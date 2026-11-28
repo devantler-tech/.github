@@ -455,4 +455,66 @@ while IFS= read -r fixture; do
   fi
 done < <(jq -c '.[]' "$fixtures")
 
+# A botantler App opens both programmed updates and agents' work (monorepo#5182), so the resolve step
+# must ask, on live state, whether the branch is a programmed updater's before anything is approved.
+resolve_run="$(yq -r '
+  [.jobs."auto-merge".steps[] | select(.id == "pr") | .run // ""] | join("\n")' "$workflow")"
+# shellcheck disable=SC2016 # matched literally in the step's script.
+for required in \
+  '--json author,headRefName,headRefOid,isCrossRepository,isDraft,state' \
+  'is-armable-bot-branch.sh "$REPOSITORY"' \
+  'if [[ "$branch_status" -eq 1 ]]; then' \
+  'elif [[ "$branch_status" -ne 0 ]]; then'; do
+  if ! grep -Fq -- "$required" <<<"$resolve_run"; then
+    echo "::error file=$workflow::the resolve step must refuse a botantler branch no programmed updater uses; missing: $required"
+    status=1
+  fi
+done
+
+# expect_branch <exit> <repository> <author> <branch> <cross-repository>
+branch_script="$(dirname "$0")/../../.scripts/is-armable-bot-branch.sh"
+expect_branch() {
+  local want="$1" got=0
+  shift
+  bash "$branch_script" "$@" >/dev/null 2>&1 || got=$?
+  if [[ "$got" -ne "$want" ]]; then
+    echo "::error file=$branch_script::$* must exit $want, got $got"
+    status=1
+  fi
+}
+for app in 'app/botantler-1' 'app/botantler-2' 'botantler-1[bot]' 'botantler-2[bot]'; do
+  # Programmed updaters keep working.
+  expect_branch 0 devantler-tech/homebrew-tap "$app" bump-ksail-7.302.2 false
+  expect_branch 0 devantler-tech/agent-plugins "$app" release-please--branches--main false
+  expect_branch 0 devantler-tech/agent-plugins "$app" deps/agent-skills-update-agentic-engineering-unslop false
+  expect_branch 0 devantler-tech/platform "$app" deps/agent-skills-update false
+  expect_branch 0 devantler-tech/wedding-app "$app" chore/template-sync_598dcd0 false
+  # Agent namespaces never qualify, whatever follows the prefix.
+  for namespace in kagent claude codex; do
+    expect_branch 1 devantler-tech/platform "$app" "$namespace/6606-broker" false
+    expect_branch 1 devantler-tech/platform "$app" "$namespace/deps/agent-skills-update" false
+    expect_branch 1 devantler-tech/homebrew-tap "$app" "$namespace/bump-ksail-7.302.2" false
+  done
+  # Nor does any other branch, another repository's shape, an empty suffix, or a fork.
+  expect_branch 1 devantler-tech/platform "$app" fix/anything false
+  expect_branch 1 devantler-tech/platform "$app" bump-ksail-7.302.2 false
+  expect_branch 1 devantler-tech/ksail "$app" release-please--branches--main false
+  expect_branch 1 devantler-tech/homebrew-tap "$app" bump- false
+  expect_branch 1 devantler-tech/platform "$app" deps/agent-skills-update- false
+  expect_branch 1 devantler-tech/platform "$app" deps/agent-skills-updated false
+  expect_branch 1 devantler-tech/wedding-app "$app" chore/template-sync_ false
+  expect_branch 1 other/homebrew-tap "$app" bump-ksail-7.302.2 false
+  expect_branch 1 devantler-tech/homebrew-tap "$app" bump-ksail-7.302.2 true
+done
+# Every other trusted author keeps its existing rule.
+for other in 'app/dependabot' 'dependabot[bot]' 'app/renovate' 'app/github-actions' 'app/cursor'; do
+  expect_branch 0 devantler-tech/platform "$other" dependabot/go_modules/x-1.2.3 false
+done
+# Input the script cannot judge is an error, never an answer.
+expect_branch 2 devantler-tech/platform app/botantler-1 '' false
+expect_branch 2 devantler-tech/platform '' fix/x false
+expect_branch 2 platform app/botantler-1 fix/x false
+expect_branch 2 devantler-tech/platform app/botantler-1 fix/x null
+expect_branch 2 devantler-tech/platform app/botantler-1 fix/x
+
 exit "$status"

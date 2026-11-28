@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The auto-merge workflow's catalogue CI projection must be production with only its display name
-# changed, its triggers reduced to workflow_call, and the auto-merge job's id-token grant removed.
+# changed, its triggers reduced to workflow_call, the auto-merge job's id-token grant removed, and
+# every job but the dry run holding only production's harden-runner step, one refusing step and empty
+# outputs. Catalogue CI always asks for the dry run, so no other job runs.
 # Production's auto-merge job asks for id-token: write to reach the GitHub token broker; pull-request
 # CI may not grant that (test-ci-idtoken-boundary.sh), and GitHub refuses a call whose caller grants
 # less than a called job asks for, even when the job never runs. So catalogue CI calls the
@@ -22,9 +24,13 @@ yq -o=json '.' "$projection" >"$work/projection.json"
 yq -o=json '.' "$ci" >"$work/ci.json"
 
 # check <production.json> <projection.json> <ci.json>: every boundary, independent of the generator.
+inert='[{"name":"Refuse to run outside the dry run","run":"echo \"::error::This copy runs the dry run only; no other job may run.\" && exit 1"}]'
 check() {
-  jq -S 'del(.name, .on, .jobs["auto-merge"].permissions["id-token"])' "$1" >"$work/expected.json"
-  jq -S 'del(.name, .on, .jobs["auto-merge"].permissions["id-token"])' "$2" >"$work/actual.json"
+  local normalize='del(.name, .on, .jobs["auto-merge"].permissions["id-token"]) |
+    .jobs |= with_entries(if .key == "dry-run" then . else
+      .value |= (del(.steps) | if has("outputs") then .outputs |= map_values("") else . end) end)'
+  jq -S "$normalize" "$1" >"$work/expected.json"
+  jq -S "$normalize" "$2" >"$work/actual.json"
   cmp -s "$work/expected.json" "$work/actual.json" ||
     { echo 'the auto-merge projection changed production behaviour; regenerate it'; return 1; }
   jq -e --slurpfile p "$1" '.on == {workflow_call: $p[0].on.workflow_call}' "$2" >/dev/null ||
@@ -34,6 +40,12 @@ check() {
   jq -e '.name == "🔀 Enable Auto-Merge (Dry-Run CI)" and
     ([.. | objects | select(has("id-token"))] | length) == 0' "$2" >/dev/null ||
     { echo 'the auto-merge projection must hold no id-token grant anywhere'; return 1; }
+  jq -e --slurpfile p "$1" --argjson inert "$inert" 'all(.jobs | to_entries[] | select(.key != "dry-run");
+      $p[0].jobs[.key].steps[0] as $first |
+      ($first.uses // "" | test("^step-security/harden-runner@[0-9a-f]{40}$")) and
+      $first.with == {"egress-policy":"audit"} and .value.steps == [$first] + $inert and
+      all(.value.outputs // {} | .[]; . == ""))' "$2" >/dev/null ||
+    { echo 'every auto-merge projection job but the dry run must hold only the harden-runner step, the refusing step and empty outputs'; return 1; }
   jq -e '[.jobs | to_entries[] | select((.value.uses // "") | test("/\\.github/workflows/enable-auto-merge(-dry-run)?\\.yaml"))] |
     (map(.key) | sort) == ["test-enable-auto-merge", "test-enable-auto-merge-actor-trust", "test-enable-auto-merge-queued"] and
     all(.[]; .value.uses == "$/.github/workflows/enable-auto-merge-dry-run.yaml" and
@@ -64,6 +76,13 @@ projection	.on.pull_request={}	must keep exactly production workflow_call trigge
 projection	.on.issue_comment={types:["created"]}	must keep exactly production workflow_call trigger
 projection	.jobs["dry-run"].steps += [{name:"extra", run:"echo unexpected"}]	changed production behaviour
 projection	del(.jobs.eligibility)	changed production behaviour
+projection	.jobs["auto-merge"].steps += [{uses:"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"}]	the refusing step
+projection	del(.jobs.eligibility.steps[0])	the refusing step
+projection	.jobs["disarm-untrusted-update"].steps|=reverse	the refusing step
+projection	.jobs["auto-merge"].steps[1].run="true"	the refusing step
+projection	.jobs.eligibility.outputs.eligible="true"	the refusing step
+projection	del(.jobs["auto-merge"].if)	changed production behaviour
+production	del(.jobs["auto-merge"].steps[0])	the refusing step
 production	.jobs["auto-merge"].permissions.actions="write"	changed production behaviour
 production	del(.jobs["auto-merge"].permissions["id-token"])	exactly contents, pull-requests and id-token
 ci	.jobs["test-enable-auto-merge"].uses="$/.github/workflows/enable-auto-merge.yaml"	only through its broker-free projection
