@@ -51,7 +51,8 @@ jobs:
       group: create-release-${{ github.repository }}-${{ github.ref }}
       cancel-in-progress: false
       queue: max
-    permissions: {}
+    permissions:
+      id-token: write # proves this job to the GitHub token broker (devantler-tech/monorepo ADR 0020)
     steps:
       - name: 🛡️ Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -110,7 +111,7 @@ jobs:
         with:
           go-version: "1.26.9"
           cache: false
-      - name: 🔨 Build before obtaining credentials
+      - name: 🔨 Build before any step exchanges a token
         env:
           GOWORK: "off"
           GOFLAGS: ""
@@ -120,16 +121,16 @@ jobs:
           set -euo pipefail
           go -C .devantler-tech-recovery/.github/scripts/inspect-release-recovery build -trimpath -o "$RUNNER_TEMP/inspect-release-recovery" .
           go -C .devantler-tech-recovery/.github/scripts/inspect-release-recovery build -trimpath -o "$RUNNER_TEMP/publish-release-recovery" ./cmd/publish-release-recovery
+      # Residual risk, accepted as in #1016: id-token: write is job-wide and both identities accept
+      # the same claims, so any step in this job could exchange for the publication token. The read
+      # and write tokens are kept apart by this step order and the writer's condition, not by the broker.
       - name: 🔑 Obtain repository-scoped read-only token
         id: read-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
         with:
-          client-id: ${{ vars.APP_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          owner: devantler-tech
-          repositories: ${{ steps.admit.outputs.name }}
-          permission-contents: read
-          permission-actions: read
+          domain: sts.platform.devantler.tech
+          scope: devantler-tech
+          identity: release-recovery-read
       - name: 🔎 Admit the incident without write authority
         id: read-admission
         shell: bash
@@ -164,14 +165,11 @@ jobs:
       - name: 🔑 Obtain repository-scoped publication token
         id: write-token
         if: steps.read-admission.outputs.missing == 'true'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
         with:
-          client-id: ${{ vars.APP_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          owner: devantler-tech
-          repositories: ${{ steps.admit.outputs.name }}
-          permission-contents: write
-          permission-actions: read
+          domain: sts.platform.devantler.tech
+          scope: devantler-tech
+          identity: release-recovery-publish
       - name: 🩹 Publish the missing release once
         id: publish
         if: steps.read-admission.outputs.missing == 'true'

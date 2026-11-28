@@ -1160,11 +1160,12 @@ changed and conflicting observations. It makes no live GitHub requests and publi
 
 To inspect a real incident, run this repository-owned workflow manually from the default branch
 after supplying the original identities. It is not a reusable workflow. Explicitly set
-`enable-inspection: true`. The App identified by `APP_CLIENT_ID` must be installed on the target
-repository with Contents and Actions read access, and `APP_PRIVATE_KEY` must be available to the
-repository. The workflow requests a token for that one repository, builds its own immutable inspector
-before obtaining the token, then prints one JSON diagnosis. Omitted enablement skips
-inspection; a skipped job is not an inspected release.
+`enable-inspection: true`. It reads with the job's built-in token, which has Contents and Actions
+read on this repository only. The inspector refuses any repository that is not public, active and
+exactly named on its first request, and everything it reads after that is public data, so it needs
+no token from the GitHub token broker and no App key. The workflow builds its own immutable
+inspector in a step that is not given the token, then prints one JSON diagnosis. Omitted enablement
+skips inspection; a skipped job is not an inspected release.
 
 This first version accepts only public active `devantler-tech` repositories, stable `vX.Y.Z` tags,
 failed push runs on the default branch and immutable original `create-release.yaml` producers from
@@ -1190,7 +1191,7 @@ the independently checked tag remains authoritative for the source in both cases
 | `run-id` | Input (string) | — | Yes | Original failed release run ID |
 | `run-attempt` | Input (string) | — | Yes | Original failed run attempt |
 | `producer-ref` | Input (string) | — | Yes | Original catalogue workflow path at its full commit SHA |
-| `APP_PRIVATE_KEY` | Secret | — | When enabled | App key used only for a repository-scoped read-only token |
+| `GITHUB_TOKEN` | Built-in token | — | When enabled | The job's own token, with Contents and Actions read on this repository only; no secret, App key or broker token is used |
 
 The manual job prints the JSON diagnosis. Failed or ambiguous reads fail the job and produce
 no successful diagnosis. No tags, release records, channel notes or aliases are written.
@@ -1217,8 +1218,8 @@ the credential-free build/refusal, even when confirmation is also true. With bot
 false, neither job runs. The temporary rollout flag was retired after protected recovery proof
 under [#603](https://github.com/devantler-tech/.github/issues/603).
 
-The job builds the inspector and publisher from this catalogue's immutable source before any
-credential exists. It then admits the incident with a read-only token for that one repository. If a
+The job builds the inspector and publisher from this catalogue's immutable source before any step
+exchanges a token. It then admits the incident with a read-only token for that one repository. If a
 matching release is already published, it stops there as a verified no-op and never requests a
 writer token. Only for a missing release does it request a token with Contents write and Actions
 read for that one repository, and run the publisher once. The publisher proves that token has
@@ -1236,7 +1237,7 @@ An unknown outcome fails; dispatch again to reconcile through fresh reads.
 2. Open this repository's **Actions → Publish Release Recovery → Run workflow**, selecting `main`.
    Enter those original incident values, not the current main SHA or a replacement tag.
 3. Leave `offline-test` false. Enable `confirm-publication` only when you intend to publish.
-   The existing repository App secret is read by the workflow; never paste it into inputs.
+   The workflow gets both tokens from the GitHub token broker; never paste a credential into inputs.
 4. Verify the run's publication readback. A retry uses the same original values; a matching published
    release is a verified no-op, not a second publication.
 
@@ -1254,10 +1255,11 @@ Any future extraction requires real repeated production use and protected rollou
 | `run-id` | Input (string) | — | Yes | Original failed release run ID |
 | `run-attempt` | Input (string) | — | Yes | Original failed run attempt |
 | `producer-ref` | Input (string) | — | Yes | Original catalogue workflow path at its full commit SHA |
-| `APP_PRIVATE_KEY` | Repository secret | — | When enabled | Existing App key for the two repository-scoped tokens; not a dispatch input |
+| `id-token: write` | Job permission | — | When enabled | Proves the job to the GitHub token broker for its two tokens, both scoped to this repository: [`release-recovery-read`](.github/chainguard/release-recovery-read.sts.yaml) (read) and [`release-recovery-publish`](.github/chainguard/release-recovery-publish.sts.yaml) (contents write, from either botantler App); no App key is read |
 
 Run `bash .github/tests/test-publish-release-recovery.sh` after changing the workflow. It checks the
-consent, scope, immutable-source and read-before-write boundaries with negative controls, verifies
+consent, scope, immutable-source and read-before-write boundaries and the exact grants of both
+trust policies with negative controls, verifies
 the complete internal offline projection, and runs the shipped steps without credentials. It does
 not prove a real publication: protected consumer
 rollout, the App's observed writer capability and the completed flag decision are recorded in

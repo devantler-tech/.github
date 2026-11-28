@@ -42,7 +42,13 @@ jobs:
     name: Inspect without publishing
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: {}
+    # The inspector refuses, on its first request, any repository that is not public, active and
+    # exactly named, and every read after that is of data GitHub serves without credentials. So
+    # the job's built-in token is enough: no broker token and no App key. Its two read grants
+    # reach only this repository, and cover the case where the inspected repository is this one.
+    permissions:
+      actions: read
+      contents: read
     outputs:
       diagnosis: ${{ steps.diagnosis.outputs.diagnosis }}
     steps:
@@ -98,7 +104,7 @@ jobs:
         with:
           go-version: "1.26.9"
           cache: false
-      - name: 🔨 Build before obtaining credentials
+      - name: 🔨 Build without the token in its environment
         id: build
         env:
           GOWORK: "off"
@@ -106,21 +112,11 @@ jobs:
           GOTOOLCHAIN: local
           CGO_ENABLED: "0"
         run: go -C .devantler-tech-inspector/.github/scripts/inspect-release-recovery build -trimpath -o "$RUNNER_TEMP/inspect-release-recovery" .
-      - name: 🔑 Obtain repository-scoped read-only token
-        id: read-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.APP_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          owner: devantler-tech
-          repositories: ${{ steps.admit.outputs.name }}
-          permission-contents: read
-          permission-actions: read
       - name: 🔎 Inspect original release evidence
         id: diagnosis
         shell: bash
         env:
-          GH_TOKEN: ${{ steps.read-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ inputs.repository }}
           TAG: ${{ inputs.tag }}
           SOURCE_SHA: ${{ inputs.source-sha }}

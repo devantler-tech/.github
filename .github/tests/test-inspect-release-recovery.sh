@@ -9,19 +9,57 @@ work="$(CDPATH='' cd -- "$work" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'release inspection: %s\n' "$1" >&2; exit 1; }
 [[ -f "$workflow" ]] || fail 'read-only workflow is missing'
+# Collect, keyed by identity, every broker trust policy in $1 that could admit the workflow ref $3:
+# one whose name or content matches $2, one whose job_workflow_ref (anchored, as the broker matches
+# it) admits $3, or one with no job_workflow_ref at all. The broker reads <identity>.sts.yaml for any
+# identity, dot-prefixed ones included.
+collect_policies() {
+  local policy found=()
+  shopt -s nullglob dotglob
+  found=("$1"/*.sts.yaml)
+  shopt -u nullglob dotglob
+  ((${#found[@]} > 0)) || fail "no broker trust policies found in $1"
+  for policy in "${found[@]}"; do
+    yq -o=json -I=0 '.' "$policy" | jq -c --arg identity "$(basename "$policy" .sts.yaml)" '{($identity): .}'
+  done | jq -s --arg names "$2" --arg ref "$3" '
+    def admits: (.claim_pattern.job_workflow_ref // null) as $p | $p == null or ($ref | test("^(?:" + $p + ")$"));
+    add | with_entries(select((.key + (.value | tostring) | test($names)) or (.value | admits)))'
+}
+policy_names='inspect-release-recovery|release-recovery-inspect'
+policy_ref='devantler-tech/.github/.github/workflows/inspect-release-recovery.yaml@refs/heads/main'
+collect_policies "$root/.github/chainguard" "$policy_names" "$policy_ref" > "$work/policies.json"
+# The collector must see every policy shape that could admit the inspector, and only those.
+mkdir "$work/chainguard-control"
+cat > "$work/chainguard-control/.release-recovery-inspect.sts.yaml" <<'YAML'
+issuer: https://token.actions.githubusercontent.com
+subject: repo:devantler-tech/.github:ref:refs/heads/main
+claim_pattern:
+  repository_owner_id: "178524219"
+  job_workflow_ref: devantler-tech/\.github/\.github/workflows/inspect-release-recovery\.yaml@refs/heads/main
+permissions:
+  contents: read
+YAML
+sed 's#inspect-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/generic.sts.yaml"
+sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/unpinned.sts.yaml"
+sed 's#inspect-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/other.sts.yaml"
+[[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-inspect","generic","unpinned"]' ]] ||
+  fail 'the trust policy collector misses a policy that could admit the inspector'
 yq -o=json '.' "$workflow" > "$work/workflow.json"
 yq -o=json '.' "$ci" > "$work/ci.json"
-jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" '{w:$w[0],c:$c[0]}' > "$work/bundle.json"
+jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" --slurpfile p "$work/policies.json" '{w:$w[0],c:$c[0],p:$p[0]}' > "$work/bundle.json"
 cat > "$work/guard.jq" <<'JQ'
   .w as $w | .c as $c | $w.jobs.inspect as $j | $j.steps as $s |
   def ordinary: .if == null and .["continue-on-error"] == null;
-  ($w.permissions == {} and $j.permissions == {} and $j.if == "inputs.enable-inspection" and $j.needs == null and $j["continue-on-error"] == null) and
+  # The inspector reads only public data, so the job's built-in token is enough: read-only, on this
+  # repository alone, and no OIDC token to exchange with the GitHub token broker.
+  ($w.permissions == {} and $j.permissions == {actions:"read",contents:"read"} and $j.if == "inputs.enable-inspection" and $j.needs == null and $j["continue-on-error"] == null) and
+  ($w | tostring | test("secrets\\.|outputs\\.token|octo-sts|create-github-app-token|id-token") | not) and
   ($w.on | keys) == ["workflow_dispatch"] and
   $w.on.workflow_dispatch.inputs["enable-inspection"].default == false and
   $w.on.workflow_dispatch.inputs["enable-inspection"].type == "boolean" and
   (["repository","tag","source-sha","run-id","run-attempt","producer-ref"] | all(. as $name |
     $w.on.workflow_dispatch.inputs[$name].type == "string" and $w.on.workflow_dispatch.inputs[$name].required == true)) and
-  ($s | length == 7 and all(ordinary)) and
+  ($s | length == 6 and all(ordinary)) and
   ($s[0].uses | test("^step-security/harden-runner@[a-f0-9]{40}$")) and $s[0].with["egress-policy"] == "audit" and
   $s[1].id == "admit" and
   $s[1].env.REPOSITORY == "${{ inputs.repository }}" and
@@ -39,15 +77,15 @@ cat > "$work/guard.jq" <<'JQ'
   $s[4].id == "build" and
   $s[4].env == {GOWORK:"off",GOFLAGS:"",GOTOOLCHAIN:"local",CGO_ENABLED:"0"} and
   $s[4].run == "go -C .devantler-tech-inspector/.github/scripts/inspect-release-recovery build -trimpath -o \"$RUNNER_TEMP/inspect-release-recovery\" ." and
-  ($s[5].uses | test("^actions/create-github-app-token@[a-f0-9]{40}$")) and
-  $s[5].id == "read-token" and
-  $s[5].with == {"client-id":"${{ vars.APP_CLIENT_ID }}","private-key":"${{ secrets.APP_PRIVATE_KEY }}",owner:"devantler-tech",repositories:"${{ steps.admit.outputs.name }}","permission-contents":"read","permission-actions":"read"} and
-  $s[6].id == "diagnosis" and
-  $s[6].env == {GH_TOKEN:"${{ steps.read-token.outputs.token }}",REPOSITORY:"${{ inputs.repository }}",TAG:"${{ inputs.tag }}",SOURCE_SHA:"${{ inputs.source-sha }}",RUN_ID:"${{ inputs.run-id }}",RUN_ATTEMPT:"${{ inputs.run-attempt }}",PRODUCER_REF:"${{ inputs.producer-ref }}"} and
-  ($s[6].run | contains("\"$RUNNER_TEMP/inspect-release-recovery\"")) and
-  ($s[6].run | contains("--repository \"$REPOSITORY\" --tag \"$TAG\" --source-sha \"$SOURCE_SHA\"")) and
-  ($s[6].run | contains("--run-id \"$RUN_ID\" --run-attempt \"$RUN_ATTEMPT\" --producer-ref \"$PRODUCER_REF\"")) and
-  ($s[6].run | contains("set -euo pipefail")) and
+  $s[5].id == "diagnosis" and
+  $s[5].env == {GH_TOKEN:"${{ github.token }}",REPOSITORY:"${{ inputs.repository }}",TAG:"${{ inputs.tag }}",SOURCE_SHA:"${{ inputs.source-sha }}",RUN_ID:"${{ inputs.run-id }}",RUN_ATTEMPT:"${{ inputs.run-attempt }}",PRODUCER_REF:"${{ inputs.producer-ref }}"} and
+  ([$s[] | select(tostring | test("github\\.token")) | .id] == ["diagnosis"]) and
+  ($s[5].run | contains("\"$RUNNER_TEMP/inspect-release-recovery\"")) and
+  ($s[5].run | contains("--repository \"$REPOSITORY\" --tag \"$TAG\" --source-sha \"$SOURCE_SHA\"")) and
+  ($s[5].run | contains("--run-id \"$RUN_ID\" --run-attempt \"$RUN_ATTEMPT\" --producer-ref \"$PRODUCER_REF\"")) and
+  ($s[5].run | contains("set -euo pipefail")) and
+  # No broker trust policy admits this workflow: its token is the built-in one.
+  (.p | length == 0) and
   ($c.jobs | has("test-inspect-release-recovery-disabled") | not) and
   ($c.jobs["ci-required-checks"].needs | index("test-inspect-release-recovery-disabled") == null) and
   ($c.jobs["ci-required-checks"].steps | all((.env.JOB_RESULTS // "") | contains("needs.test-inspect-release-recovery-disabled.result") | not)) and
@@ -55,25 +93,32 @@ cat > "$work/guard.jq" <<'JQ'
   ($c.jobs["ci-required-checks"].needs | index("test-create-release-config") != null)
 JQ
 jq -e -f "$work/guard.jq" "$work/bundle.json" >/dev/null || fail 'workflow authority, provenance or required coverage is unsafe'
+jq -S . "$work/bundle.json" > "$work/bundle-sorted.json"
 # shellcheck disable=SC2016 # Keep GitHub expressions literal in refusal controls.
 for mutation in \
   '.w.on.workflow_call={}' \
   '.w.on.workflow_dispatch.inputs["enable-inspection"].default=true' \
   '.w.on.pull_request={}' \
   '.w.jobs.inspect.if=null' \
+  '.w.permissions={contents:"read"}' \
   '.w.jobs.inspect.permissions.contents="write"' \
+  '.w.jobs.inspect.permissions.actions="write"' \
+  '.w.jobs.inspect.permissions["id-token"]="write"' \
+  '.w.jobs.inspect.permissions.issues="read"' \
   '.w.jobs.inspect.steps[1].if="false"' \
   '.w.jobs.inspect.steps[2].env.CATALOGUE_SHA="main"' \
   '.w.jobs.inspect.steps[3].with.cache=true' \
   '.w.jobs.inspect.steps[4].env.GOFLAGS="-toolexec=untrusted"' \
-  '.w.jobs.inspect.steps |= [.[0],.[1],.[2],.[3],.[5],.[4],.[6]]' \
-  '.w.jobs.inspect.steps[5].with["permission-contents"]="write"' \
-  '.w.jobs.inspect.steps[5].with.repositories=null' \
-  '.w.jobs.inspect.steps[6].env.GH_TOKEN="${{ github.token }}"' \
+  '.w.jobs.inspect.steps[4].env.GH_TOKEN="${{ github.token }}"' \
+  '.w.jobs.inspect.steps |= [.[0],.[1],.[2],.[3],.[5],.[4]]' \
+  '.w.jobs.inspect.steps[5].env.GH_TOKEN="${{ secrets.APP_PRIVATE_KEY }}"' \
+  '.w.jobs.inspect.steps[5].env.GH_TOKEN="${{ steps.read-token.outputs.token }}"' \
+  '.w.jobs.inspect.steps |= .[0:5] + [{name:"Obtain token",id:"read-token",uses:"octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05",with:{domain:"sts.platform.devantler.tech",scope:"devantler-tech",identity:"release-recovery-inspect"}}] + .[5:]' \
   '.w.on.workflow_dispatch.inputs.repository.required=false' \
-  '.w.jobs.inspect.steps[5].with["permission-actions"]="write"' \
+  '.p["release-recovery-inspect"]={issuer:"https://token.actions.githubusercontent.com",subject:"repo:devantler-tech/.github:ref:refs/heads/main",claim_pattern:{repository_owner_id:"178524219",job_workflow_ref:"devantler-tech/\\.github/\\.github/workflows/inspect-release-recovery\\.yaml@refs/heads/main"},permissions:{actions:"read",contents:"read"}}' \
   '.c.jobs["test-create-release-config"].steps |= map(select(.run != "bash .github/tests/test-inspect-release-recovery.sh"))'; do
-  jq "$mutation" "$work/bundle.json" > "$work/mutated.json"
+  jq -S "$mutation" "$work/bundle.json" > "$work/mutated.json"
+  if cmp -s "$work/bundle-sorted.json" "$work/mutated.json"; then fail "mutation changed nothing: $mutation"; fi
   if jq -e -f "$work/guard.jq" "$work/mutated.json" >/dev/null; then fail "accepted mutation: $mutation"; fi
 done
 # Run the actual admission block with disabled shell expansion of workflow inputs.
@@ -141,4 +186,4 @@ if (
 [[ "${3:-}" != --guard-only ]] || exit 0
 GOWORK=off GOFLAGS='' GOTOOLCHAIN=local go -C "$root/.github/scripts/inspect-release-recovery" test -race -count=1 ./...
 GOWORK=off GOFLAGS='' GOTOOLCHAIN=local go -C "$root/.github/scripts/inspect-release-recovery" vet ./...
-printf '%s\n' 'PASS: default-off read-only inspection, scoped authority, immutable source and native HTTP refusals'
+printf '%s\n' 'PASS: default-off read-only inspection, built-in read-only token, no broker policy, immutable source and native HTTP refusals'

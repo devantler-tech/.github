@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Guard the default-off release-recovery workflow: consent, scope, immutable source, read token
-# before writer token, and required CI coverage of both offline states. Executes shipped steps.
+# before writer token, the exact grants of both broker trust policies, and required CI coverage of
+# both offline states. Executes shipped steps.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 workflow="${1:-$root/.github/workflows/publish-release-recovery.yaml}"
@@ -10,12 +11,48 @@ work="$(CDPATH='' cd -- "$work" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'release recovery: %s\n' "$1" >&2; exit 1; }
 [[ -f "$workflow" ]] || fail 'recovery workflow is missing'
+# Collect, keyed by identity, every broker trust policy in $1 that could admit the workflow ref $3:
+# one whose name or content matches $2, one whose job_workflow_ref (anchored, as the broker matches
+# it) admits $3, or one with no job_workflow_ref at all. The broker reads <identity>.sts.yaml for any
+# identity, dot-prefixed ones included.
+collect_policies() {
+  local policy found=()
+  shopt -s nullglob dotglob
+  found=("$1"/*.sts.yaml)
+  shopt -u nullglob dotglob
+  ((${#found[@]} > 0)) || fail "no broker trust policies found in $1"
+  for policy in "${found[@]}"; do
+    yq -o=json -I=0 '.' "$policy" | jq -c --arg identity "$(basename "$policy" .sts.yaml)" '{($identity): .}'
+  done | jq -s --arg names "$2" --arg ref "$3" '
+    def admits: (.claim_pattern.job_workflow_ref // null) as $p | $p == null or ($ref | test("^(?:" + $p + ")$"));
+    add | with_entries(select((.key + (.value | tostring) | test($names)) or (.value | admits)))'
+}
+policy_names='release-recovery'
+policy_ref='devantler-tech/.github/.github/workflows/publish-release-recovery.yaml@refs/heads/main'
+collect_policies "$root/.github/chainguard" "$policy_names" "$policy_ref" > "$work/policies.json"
+# The collector must see every policy shape that could admit the publisher, and only those.
+mkdir "$work/chainguard-control"
+cat > "$work/chainguard-control/.release-recovery-extra.sts.yaml" <<'YAML'
+issuer: https://token.actions.githubusercontent.com
+subject: repo:devantler-tech/.github:ref:refs/heads/main
+claim_pattern:
+  repository_owner_id: "178524219"
+  job_workflow_ref: devantler-tech/\.github/\.github/workflows/publish-release-recovery\.yaml@refs/heads/main
+permissions:
+  contents: write
+YAML
+sed 's#publish-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-extra.sts.yaml" > "$work/chainguard-control/generic.sts.yaml"
+sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-extra.sts.yaml" > "$work/chainguard-control/unpinned.sts.yaml"
+sed 's#publish-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-extra.sts.yaml" > "$work/chainguard-control/other.sts.yaml"
+[[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-extra","generic","unpinned"]' ]] ||
+  fail 'the trust policy collector misses a policy that could admit the publisher'
 yq -o=json '.' "$workflow" > "$work/workflow.json"
 yq -o=json '.' "$ci" > "$work/ci.json"
 fixture="$root/.github/workflows/release-recovery-offline-fixture.yaml"
 [[ -f "$fixture" ]] || fail 'internal recovery fixture is missing'
 yq -o=json '.' "$fixture" > "$work/fixture.json"
-jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" --slurpfile f "$work/fixture.json" '{w:$w[0],c:$c[0],f:$f[0]}' > "$work/bundle.json"
+jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" --slurpfile f "$work/fixture.json" --slurpfile p "$work/policies.json" \
+  '{w:$w[0],c:$c[0],f:$f[0],p:$p[0]}' > "$work/bundle.json"
 cat > "$work/guard.jq" <<'JQ'
   .w as $w | .c as $c | $w.jobs.recover as $j | $j.steps as $s | $w.jobs["offline-test"] as $o |
   def ordinary: .if == null and .["continue-on-error"] == null;
@@ -28,7 +65,17 @@ cat > "$work/guard.jq" <<'JQ'
   def build: .env == {GOWORK:"off",GOFLAGS:"",GOTOOLCHAIN:"local",CGO_ENABLED:"0"} and
     (.run | contains("build -trimpath -o \"$RUNNER_TEMP/publish-release-recovery\" ./cmd/publish-release-recovery"));
   def incident: {REPOSITORY:"${{ github.repository }}",TAG:"${{ inputs.tag }}",SOURCE_SHA:"${{ inputs.source-sha }}",RUN_ID:"${{ inputs.run-id }}",RUN_ATTEMPT:"${{ inputs.run-attempt }}",PRODUCER_REF:"${{ inputs.producer-ref }}"};
-  def token($contents): {"client-id":"${{ vars.APP_CLIENT_ID }}","private-key":"${{ secrets.APP_PRIVATE_KEY }}",owner:"devantler-tech",repositories:"${{ steps.admit.outputs.name }}","permission-contents":$contents,"permission-actions":"read"};
+  # Both tokens come from the GitHub token broker (devantler-tech/monorepo ADR 0020); their grants live
+  # in the trust policy each identity names, pinned exactly below.
+  def token($identity): {domain:"sts.platform.devantler.tech",scope:"devantler-tech",identity:$identity};
+  def policy($grants): {issuer:"https://token.actions.githubusercontent.com",
+    subject:"repo:devantler-tech/.github:ref:refs/heads/main",
+    claim_pattern:{repository_owner_id:"178524219",
+      job_workflow_ref:"devantler-tech/\\.github/\\.github/workflows/publish-release-recovery\\.yaml@refs/heads/main"},
+    repositories:[".github"], permissions:$grants};
+  # Exactly these two policies may admit this workflow, each with exactly its reviewed grant.
+  .p == {"release-recovery-read":policy({actions:"read",contents:"read"}),
+    "release-recovery-publish":policy({actions:"read",contents:"write"})} and
   ($w.on | keys) == ["workflow_dispatch"] and $w.permissions == {} and
   ($w.on.workflow_dispatch.inputs | has("enable-recovery") | not) and
   $w.on.workflow_dispatch.inputs["confirm-publication"].type == "boolean" and $w.on.workflow_dispatch.inputs["confirm-publication"].default == false and
@@ -36,7 +83,7 @@ cat > "$work/guard.jq" <<'JQ'
   ($w.on.workflow_dispatch.inputs | has("repository") | not) and
   $w.on.workflow_dispatch.secrets == null and
   ($w.jobs | keys) == ["offline-test","recover"] and
-  $j.if == "inputs.confirm-publication && !inputs.offline-test" and $j.permissions == {} and $j.needs == null and
+  $j.if == "inputs.confirm-publication && !inputs.offline-test" and $j.permissions == {"id-token":"write"} and $j.needs == null and
   $j.concurrency == {group:"create-release-${{ github.repository }}-${{ github.ref }}","cancel-in-progress":false,queue:"max"} and
   ($s | length == 9) and ($s[0:7] | all(ordinary)) and ($s[7:9] | all(writer)) and
   ($s[0].uses | test("^step-security/harden-runner@[a-f0-9]{40}$")) and $s[0].with["egress-policy"] == "audit" and
@@ -45,10 +92,10 @@ cat > "$work/guard.jq" <<'JQ'
   ($s[2] | source) and
   ($s[3].uses | test("^actions/setup-go@[a-f0-9]{40}$")) and $s[3].with.cache == false and
   ($s[4] | build) and
-  ($s[5].uses | test("^actions/create-github-app-token@[a-f0-9]{40}$")) and $s[5].id == "read-token" and $s[5].with == token("read") and
+  ($s[5].uses | test("^octo-sts/action@[a-f0-9]{40}$")) and $s[5].id == "read-token" and $s[5].with == token("release-recovery-read") and
   $s[6].id == "read-admission" and $s[6].env == ({GH_TOKEN:"${{ steps.read-token.outputs.token }}"} + incident) and
   ($s[6].run | contains("\"$RUNNER_TEMP/inspect-release-recovery\"")) and
-  ($s[7].uses | test("^actions/create-github-app-token@[a-f0-9]{40}$")) and $s[7].id == "write-token" and $s[7].with == token("write") and
+  ($s[7].uses | test("^octo-sts/action@[a-f0-9]{40}$")) and $s[7].id == "write-token" and $s[7].with == token("release-recovery-publish") and
   $s[8].id == "publish" and $s[8].env == ({GH_TOKEN:"${{ steps.write-token.outputs.token }}"} + incident) and
   ($s[8].run | contains("\"$RUNNER_TEMP/publish-release-recovery\"")) and
   ([$s[] | select(.env.GH_TOKEN != null) | .id] == ["read-admission","publish"]) and
@@ -76,6 +123,7 @@ bash "$root/.github/scripts/generate-release-recovery-fixture.sh" "$workflow" "$
 yq -o=json '.' "$work/regenerated.yaml" | jq -S . > "$work/regenerated.json"
 jq -S . "$work/fixture.json" > "$work/checked.json"
 cmp -s "$work/regenerated.json" "$work/checked.json" || fail 'internal recovery fixture needs regeneration'
+jq -S . "$work/bundle.json" > "$work/bundle-sorted.json"
 # shellcheck disable=SC2016 # Keep GitHub expressions literal in refusal controls.
 for mutation in \
   '.w.on.workflow_call={}' \
@@ -95,13 +143,30 @@ for mutation in \
   '.w.jobs.recover.steps[4].env.GOFLAGS="-toolexec=untrusted"' \
   '.w.jobs.recover.steps |= [.[0],.[1],.[2],.[3],.[5],.[4],.[6],.[7],.[8]]' \
   '.w.jobs.recover.steps |= [.[0],.[1],.[2],.[3],.[4],.[7],.[6],.[5],.[8]]' \
-  '.w.jobs.recover.steps[5].with["permission-contents"]="write"' \
-  '.w.jobs.recover.steps[5].with.repositories=null' \
+  '.w.jobs.recover.steps[5].with.identity="release-recovery-publish"' \
+  '.w.jobs.recover.steps[5].with.domain="sts.example.invalid"' \
   '.w.jobs.recover.steps[6].env.GH_TOKEN="${{ steps.write-token.outputs.token }}"' \
   '.w.jobs.recover.steps[7].if=null' \
-  '.w.jobs.recover.steps[7].with["permission-issues"]="write"' \
-  '.w.jobs.recover.steps[7].with.repositories=null' \
+  '.w.jobs.recover.steps[7].with.identity="create-release"' \
+  '.w.jobs.recover.steps[7].uses="actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc"' \
+  '.w.jobs.recover.steps[7].with["private-key"]="${{ secrets.APP_PRIVATE_KEY }}"' \
   '.w.jobs.recover.steps[8].env.GH_TOKEN="${{ github.token }}"' \
+  '.w.jobs.recover.permissions.contents="read"' \
+  '.w.jobs["offline-test"].permissions["id-token"]="write"' \
+  '.p["release-recovery-read"].permissions.contents="write"' \
+  '.p["release-recovery-read"].permissions.actions="write"' \
+  '.p["release-recovery-publish"].permissions.actions="write"' \
+  '.p["release-recovery-read"] |= del(.repositories)' \
+  '.p["release-recovery-publish"] |= del(.repositories)' \
+  '.p["release-recovery-publish"].repositories += ["platform"]' \
+  '.p["release-recovery-read"].permissions.issues="read"' \
+  '.p["release-recovery-publish"].permissions.pull_requests="write"' \
+  '.p["release-recovery-publish"].subject="repo:devantler-tech/platform:ref:refs/heads/main"' \
+  '.p["release-recovery-publish"].claim_pattern.job_workflow_ref="devantler-tech/\\.github/\\.github/workflows/.*"' \
+  '.p["release-recovery-read"].issuer="https://example.invalid"' \
+  '.p["release-recovery-publish"].app="botantler-2"' \
+  '.p["release-recovery-inspect"]=.p["release-recovery-read"]' \
+  '.p |= del(.["release-recovery-read"])' \
   '.w.jobs.recover.steps[8].env.REPOSITORY="${{ inputs.tag }}"' \
   '.w.jobs["offline-test"].if="inputs.offline-test || inputs.confirm-publication"' \
   '.w.jobs["offline-test"].steps[4].env={GH_TOKEN:"${{ secrets.APP_PRIVATE_KEY }}"}' \
@@ -119,7 +184,8 @@ for mutation in \
   '.f.jobs["offline-test"].steps[4].if="false"' \
   '.f.on.workflow_call.inputs["offline-test"].default=true' \
   '.c.jobs["test-publish-release-recovery"].uses="./.github/workflows/publish-release-recovery.yaml"'; do
-  jq "$mutation" "$work/bundle.json" > "$work/mutated.json"
+  jq -S "$mutation" "$work/bundle.json" > "$work/mutated.json"
+  if cmp -s "$work/bundle-sorted.json" "$work/mutated.json"; then fail "mutation changed nothing: $mutation"; fi
   if jq -e -f "$work/guard.jq" "$work/mutated.json" >/dev/null; then fail "accepted mutation: $mutation"; fi
 done
 # The exact predicates above admit only this closed boolean routing table. The
@@ -246,4 +312,4 @@ GOWORK=off GOFLAGS='' GOTOOLCHAIN=local CGO_ENABLED=0 go -C "$root/.github/scrip
 yq -r '.jobs["offline-test"].steps[4].run' "$workflow" > "$work/refuse.sh"
 RUNNER_TEMP="$work/runner" GH_TOKEN=must-be-unset bash -euo pipefail "$work/refuse.sh" >/dev/null 2>&1 ||
   fail 'offline credential refusal failed against the real publisher'
-printf '%s\n' 'PASS: default-off confirmed recovery, scoped read-then-write authority, immutable source and offline refusal'
+printf '%s\n' 'PASS: default-off confirmed recovery, scoped read-then-write authority, exact trust policies, immutable source and offline refusal'
