@@ -2,12 +2,18 @@
 # Organization trust policy for the shared signed-fix workflow
 # (.github/workflows/apply-signed-fixes.yaml), served by the GitHub token broker
 # (devantler-tech/monorepo ADR 0020, #1001). It runs on a pull request in the calling
-# repository, where the shared Go validation calls it at a commit it pins; the pin lives
-# in this repository, so the broker policy check proves it is a commit on this
-# repository's main. Only a same-repository pull_request run of that workflow may
-# exchange its token (fork and Dependabot runs never reach the signing step). It grants
-# contents write, scoped to the calling repository, so the signing commit API can commit
-# the applied fixes. It names no App, so the broker mints from either botantler App.
+# repository, where the shared Go validation calls it at a commit it pins. Only a
+# same-repository pull_request run of that workflow may exchange its token (fork and
+# Dependabot runs never reach the signing step). It grants contents write, scoped to the
+# calling repository, so the signing commit API can commit the applied fixes. It names no
+# App, so the broker mints from either botantler App.
+#
+# Accepted risk: the broker policy check proves a pinned commit is on this repository's
+# main only before the pull request merges, and this run happens before that. So a
+# same-repository pull request can run an unmerged or fork commit of the signer and get this
+# token for its own repository. The broker matches the ref by pattern and cannot tell. That is
+# narrower than before: the same run could read the organization App key and mint any
+# permission across the organization.
 issuer: https://token.actions.githubusercontent.com
 # Both GitHub subject forms are admitted: repo:devantler-tech/<name>, and the immutable
 # repo:devantler-tech@<owner ID>/<name>@<repository ID> form (use_immutable_subject).
