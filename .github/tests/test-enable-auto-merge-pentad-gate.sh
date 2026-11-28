@@ -182,6 +182,36 @@ if [[ "$disarm_condition" != *"!cancelled()"* ||
   status=1
 fi
 
+# When both broker exchanges fail, every step after them is skipped, the
+# failed-gates disarm included. A dedicated step must then revoke stale arming
+# with the job's own token, after a checkout of the same commit that runs on
+# that same failure.
+mint_disarm_condition="$(yq -r '
+  [.jobs."auto-merge".steps[]
+   | select(.name == "🔒 Disarm auto-merge after failed token exchanges")
+   | .if // ""]
+  | join("\n")' "$workflow")"
+mint_disarm_token="$(yq -r '
+  [.jobs."auto-merge".steps[]
+   | select(.name == "🔒 Disarm auto-merge after failed token exchanges")
+   | .env.GH_TOKEN // ""]
+  | join("\n")' "$workflow")"
+mint_checkout="$(yq -r '
+  [.jobs."auto-merge".steps[]
+   | select(.name == "📥 Checkout the disarm script after failed token exchanges")
+   | (.if // "") + " ref=" + (.with.ref // "") + " path=" + (.with.path // "")]
+  | join("\n")' "$workflow")"
+# shellcheck disable=SC2016 # the expected values are literal Actions expressions.
+if [[ "$mint_disarm_condition" != *"failure()"* ||
+  "$mint_disarm_condition" != *"steps.app-token-base.outcome == 'failure'"* ||
+  "$mint_disarm_token" != '${{ github.token }}' ||
+  "$mint_checkout" != *"failure()"* ||
+  "$mint_checkout" != *"steps.app-token-base.outcome == 'failure'"* ||
+  "$mint_checkout" != *' ref=${{ job.workflow_sha }} path=.devantler-tech-actions' ]]; then
+  echo "::error file=$workflow::a failed exchange of both broker tokens must still revoke stale arming: a checkout of job.workflow_sha and a github.token disarm, both gated on failure() and steps.app-token-base.outcome == 'failure'"
+  status=1
+fi
+
 # Deleted reviewer evidence (a removed pre-merge summary or Codex clean pass)
 # must re-trigger the gate so stale legacy arming is actively revoked.
 issue_comment_types="$(yq -r '.on.issue_comment.types | join(",")' "$workflow")"
@@ -206,17 +236,21 @@ if ! grep -q 'author{login __typename}' "$workflow" ||
   status=1
 fi
 
-# The broker admits only the required-workflow path, which runs the workflow on
-# its own triggers. The Usage block documents those triggers, so it must carry
-# the same edited-review disarm trigger as the workflow itself.
+# The broker admits only the required-workflow path. A ruleset starts that
+# workflow on pull request and merge-group events only: its review and comment
+# triggers fire only in this repository, where the file lives. Consumer runs
+# confirm it (ksail, platform and agent-plugins since 2026-11-20 show only
+# pull_request and merge_group). So the Usage block must not list review or
+# comment triggers as ruleset triggers, and must say a ruleset never starts it
+# on them.
 readme_auto_merge="$(awk '
   /^### .*Enable Auto-Merge/ { in_section = 1 }
   in_section { print }
   in_section && /^### .*Publish App/ { exit }
 ' "$readme")"
-documented_review_types="$(grep -A1 'pull_request_review:' <<<"$readme_auto_merge" | tail -n 1)"
-if [[ "$documented_review_types" != *"edited"* ]]; then
-  echo "::error file=$readme::the Enable Auto-Merge Usage triggers must include pull_request_review: edited; got: $documented_review_types"
+if grep -Eq '^ *(pull_request_review|issue_comment):' <<<"$readme_auto_merge" ||
+  ! grep -Fq 'A ruleset never starts it on a review or a comment.' <<<"$readme_auto_merge"; then
+  echo "::error file=$readme::the Enable Auto-Merge Usage must not list review or comment triggers for the ruleset path, and must say a ruleset never starts it on a review or a comment"
   status=1
 fi
 

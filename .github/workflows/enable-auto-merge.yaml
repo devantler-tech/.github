@@ -532,6 +532,40 @@ jobs:
           path: .devantler-tech-actions
           persist-credentials: false
 
+      # Both token exchanges failed, for example because the broker is down.
+      # Every ordinary step is then skipped, the checkout above and the
+      # failed-gates disarm included, so an enforced PR could keep auto-merge
+      # or a merge-queue entry from an earlier run. These two steps run only
+      # then: they check out the same commit and revoke with the job's own
+      # token, fail-closed. The mutation lane above orders this with every arming.
+      - name: 📥 Checkout the disarm script after failed token exchanges
+        if: >-
+          ${{
+            failure() && steps.app-token-base.outcome == 'failure' &&
+            (inputs.enforce-review-gates || vars.ENFORCE_MERGE_GATES == 'true')
+          }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .devantler-tech-actions
+          persist-credentials: false
+
+      - name: 🔒 Disarm auto-merge after failed token exchanges
+        if: >-
+          ${{
+            failure() && steps.app-token-base.outcome == 'failure' &&
+            (inputs.enforce-review-gates || vars.ENFORCE_MERGE_GATES == 'true')
+          }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "::warning::PR #${PR_NUMBER}: no broker token was minted; revoking any auto-merge with the job token (fail-closed)."
+          bash .devantler-tech-actions/.scripts/disarm-auto-merge.sh "$REPOSITORY" "$PR_NUMBER"
+
       # The issue_comment shape cannot prove the PR is open and non-draft from
       # its payload alone, so eligibility is re-proven against live state for
       # every event shape (fail-closed: an ineligible PR is never gated on).

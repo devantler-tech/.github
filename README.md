@@ -604,22 +604,21 @@ A repository whose `EnableAutoMerge` custom property is `true` needs no caller w
 organization ruleset
 [`require-workflows-auto-merge`](deploy/organization-rulesets/require-workflows-auto-merge.yaml)
 requires this workflow from devantler-tech/.github `refs/heads/main` on pull requests to its
-default branch. GitHub runs it there on the workflow's own triggers:
+default branch. Through the ruleset, GitHub starts it only on pull request and merge-group events:
 
 ```yaml
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
-  # Review results land after the pull_request events, so the gate re-evaluates
-  # on them — including edits and dismissals, which can turn green evidence red
-  # and must be able to DISARM, and deleted comments, since removing a pre-merge
-  # summary or Codex clean pass is evidence deletion the gate must re-evaluate.
-  pull_request_review:
-    types: [submitted, edited, dismissed]
-  issue_comment:
-    types: [created, edited, deleted]
 ```
+
+The workflow also declares `pull_request_review` and `issue_comment` triggers, but those fire only
+in devantler-tech/.github, where the file lives. A ruleset never starts it on a review or a comment.
+So in a consumer repository, review evidence that lands after the last pull request run is
+evaluated on the next pull request event, such as a push or `ready_for_review`, or when the check
+is re-run. Enforced runs never arm the merge, so a late review cannot arm anything. Whatever arms
+the merge must check the current review state itself.
 
 Turn on the opt-ins with the `ENFORCE_ACTOR_TRUST` and `ENFORCE_MERGE_GATES` repository or
 organization variables set to `true`. The `enforce-actor-trust` and `enforce-review-gates` inputs
@@ -645,9 +644,12 @@ apply only to `workflow_call` runs.
 > Contents and Pull requests read. It asks for no Checks scope, because neither botantler App holds
 > that permission. The gate's freshness floor lists the head commit's check suites, and on a private
 > repository that needs **Checks: read**. So enforced gates work on public repositories. On a
-> private repository the gate lookup fails closed, so the run disarms and never approves, until both
-> Apps are granted Checks: read. Any other missing scope fails closed the same way, rather than
-> approving or arming on unproven evidence.
+> private repository the gate lookup fails closed, so the run disarms and never approves. To fix
+> that, grant both Apps Checks: read, then add `checks: read` to the `enable-auto-merge-gates`
+> policy and its exact-grants test in the same pull request. Granting the Apps alone is not enough,
+> because the token carries only what the policy requests. Adding it to the policy first breaks
+> every enforced gate, because the broker cannot mint a scope the Apps do not hold. Any other
+> missing scope fails closed the same way, rather than approving or arming on unproven evidence.
 
 #### Secrets and Inputs
 
