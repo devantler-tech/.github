@@ -126,6 +126,10 @@ jobs:
       # so no comparison on the input alone can tell absent from false.
       signed-fixes: ""
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   tidy:
@@ -154,6 +158,10 @@ jobs:
       # fresh runner by apply-signed-fixes.yaml.
       contents: read
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   golangci-lint:
@@ -180,6 +188,10 @@ jobs:
       # runner by apply-signed-fixes.yaml.
       contents: read
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   deadcode:
@@ -219,6 +231,10 @@ jobs:
       GOMEMLIMIT: 8GiB
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   govulncheck:
@@ -291,6 +307,10 @@ jobs:
       GOMEMLIMIT: 8GiB
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   lint:
@@ -316,6 +336,10 @@ jobs:
       issues: write
       pull-requests: write
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   # ── Applying fixes ───────────────────────────────────────────────────────────────────────
@@ -415,6 +439,10 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   test:
@@ -472,6 +500,10 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   coverage:
@@ -501,5 +533,9 @@ jobs:
       # must also grant this (a reusable workflow's token is capped by the caller's grant).
       code-quality: write
     steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1

@@ -7,8 +7,9 @@
 # instead: production with its display name changed, its org-required triggers removed, and each
 # signed-fix job calling this commit's broker-free signer projection without the id-token grant.
 # The self-test calls it only for its interface, and no job runs. So every other job keeps production's
-# needs, conditions and permissions, but its steps become one step that fails, and its outputs are
-# empty: pull-request CI gains no copy of steps that check out and run the pull request's code.
+# needs, conditions and permissions and its first step, which hardens the runner. One step that fails
+# replaces the rest, and its outputs are empty: pull-request CI gains no copy of steps that check out
+# and run the pull request's code.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 source="${1:-$root/.github/workflows/validate-go-project.yaml}"
@@ -23,10 +24,10 @@ yq '
     .uses = "$/.github/workflows/apply-signed-fixes-ci.yaml" |
     .uses line_comment = ""
   ) |
-  (.jobs[] | select(has("steps")) | .steps) = [{
+  (.jobs[] | select(has("steps")) | .steps) |= (.[0:1] + [{
     "name": "Refuse to run the interface copy",
     "run": "echo \"::error::This copy proves the interface only; no job may run.\" && exit 1"
-  }] |
+  }]) |
   (.jobs[] | select(has("steps") and has("outputs")) | .outputs[]) = ""
 ' "$source" >"$work"
 {

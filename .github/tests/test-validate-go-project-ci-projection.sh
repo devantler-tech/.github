@@ -2,11 +2,12 @@
 # The Go validation workflow's catalogue CI projection must be production with only these changes:
 # its display name, its org-required pull_request and merge_group triggers removed, each of the
 # three signed-fix jobs calling this commit's broker-free signer projection without production's
-# id-token grant, and every other job holding one refusing step and empty outputs. Production's signed-fix jobs ask for id-token: write because the signer they call
+# id-token grant, and every other job holding only production's harden-runner step, one refusing step
+# and empty outputs. Production's signed-fix jobs ask for id-token: write because the signer they call
 # reaches the GitHub token broker; pull-request CI may not grant that (test-ci-idtoken-boundary.sh),
 # and GitHub refuses a call whose caller grants less than a called job asks for, even when the job
 # never runs. So catalogue CI calls the projection for its interface alone. It can never reach the
-# broker, and it holds none of production's steps, which check out and run the caller's code.
+# broker, and it holds none of production's steps that check out and run the caller's code.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 production="${1:-$root/.github/workflows/validate-go-project.yaml}"
@@ -47,9 +48,11 @@ check() {
     { echo 'the Go validation projection must keep its own name, hold no id-token grant or org-required trigger, and call only the broker-free signer'; return 1; }
   jq -e --slurpfile p "$1" --argjson inert "$inert" 'all(.jobs | to_entries[];
       if ($p[0].jobs[.key] // {} | has("steps"))
-      then .value.steps == $inert and all(.value.outputs // {} | .[]; . == "")
+      then ($p[0].jobs[.key].steps[0] as $first |
+        ($first.uses // "" | test("^step-security/harden-runner@[0-9a-f]{40}$")) and
+        $first.with == {"egress-policy":"audit"} and .value.steps == [$first] + $inert) and all(.value.outputs // {} | .[]; . == "")
       else (.value | has("steps") | not) end)' "$2" >/dev/null ||
-    { echo 'every Go validation projection job with steps must hold only the refusing step and empty outputs'; return 1; }
+    { echo 'every Go validation projection job with steps must hold only the harden-runner step, the refusing step and empty outputs'; return 1; }
   jq -e '[.jobs | to_entries[] | select((.value.uses // "") | test("/\\.github/workflows/validate-go-project(-ci)?\\.yaml"))] |
     (map(.key) | sort) == ["test-validate-go-project-interface"] and
     all(.[]; .value.uses == "$/.github/workflows/validate-go-project-ci.yaml" and (.value.permissions // {} | has("id-token") | not))' "$3" >/dev/null ||
@@ -78,12 +81,16 @@ projection	.jobs["apply-golangci-lint-fixes"].with["fixes-created"]=true	changed
 projection	.jobs["apply-fixes"].secrets={"APP_PRIVATE_KEY":"${{ secrets.APP_PRIVATE_KEY }}"}	changed production behaviour
 projection	.jobs.lint.permissions.contents="write"	changed production behaviour
 projection	.jobs.extra={uses:"$/.github/workflows/apply-signed-fixes-ci.yaml"}	changed production behaviour
-projection	.jobs.test.steps+=[{uses:"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"}]	only the refusing step
-projection	.jobs.build.steps=[]	only the refusing step
-projection	del(.jobs.lint.steps)	only the refusing step
-projection	.jobs.deadcode.steps[0].run="true"	only the refusing step
-projection	.jobs.changes.outputs.go="true"	only the refusing step
-projection	.jobs["apply-fixes"].steps=[]	only the refusing step
+projection	.jobs.test.steps+=[{uses:"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"}]	the refusing step
+projection	del(.jobs.tidy.steps[0])	the refusing step
+projection	.jobs.tidy.steps|=reverse	the refusing step
+projection	.jobs.tidy.steps[0].with["egress-policy"]="block"	the refusing step
+production	del(.jobs.tidy.steps[0])	the refusing step
+projection	.jobs.build.steps=[]	the refusing step
+projection	del(.jobs.lint.steps)	the refusing step
+projection	.jobs.deadcode.steps[1].run="true"	the refusing step
+projection	.jobs.changes.outputs.go="true"	the refusing step
+projection	.jobs["apply-fixes"].steps=[]	the refusing step
 projection	del(.jobs.changes.outputs.go)	changed production behaviour
 projection	del(.jobs.changes.if)	changed production behaviour
 production	.jobs["apply-fixes"].permissions.contents="write"	changed production behaviour
