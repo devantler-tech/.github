@@ -584,11 +584,27 @@ jobs:
         run: |
           set -euo pipefail
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
-          pr_json=$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json headRefOid,isDraft,state)
+          pr_json=$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json author,headRefName,headRefOid,isCrossRepository,isDraft,state)
           HEAD_SHA=$(jq -r .headRefOid <<<"$pr_json")
           echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
           eligible=$(jq -r 'if (.isDraft | not) and .state == "OPEN" then "true" else "false" end' <<<"$pr_json")
           superseded=false
+
+          # The author alone does not prove automation: agents' work and
+          # programmed updates come from the same botantler Apps. Only a
+          # programmed branch may be approved or armed here, on live state, for
+          # every event shape. Any other answer than yes or no fails the step.
+          branch_status=0
+          bash .devantler-tech-actions/.scripts/is-armable-bot-branch.sh "$REPOSITORY" \
+            "$(jq -r .author.login <<<"$pr_json")" "$(jq -r .headRefName <<<"$pr_json")" \
+            "$(jq -r .isCrossRepository <<<"$pr_json")" || branch_status=$?
+          if [[ "$branch_status" -eq 1 ]]; then
+            eligible=false
+            echo "::notice::PR #${PR_NUMBER} is a botantler pull request from a branch no programmed updater uses; it merges through the green-review gate, never by auto-merge."
+          elif [[ "$branch_status" -ne 0 ]]; then
+            echo "::error::Unable to tell whether this branch is a programmed updater's."
+            exit "$branch_status"
+          fi
 
           # Concurrency cancels active/queued older runs, while GitHub does not
           # promise start order across the group. Keep durable live bindings
@@ -646,7 +662,7 @@ jobs:
 
           echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
           if [[ "$eligible" != "true" && "$superseded" != "true" ]]; then
-            echo "::notice::PR #${PR_NUMBER} is draft or not open; skipping the auto-merge gate."
+            echo "::notice::PR #${PR_NUMBER} is draft, not open, or not a programmed update; skipping the auto-merge gate."
           fi
 
       # Enforced-path-only read scopes, minted as a SEPARATE broker token (the
