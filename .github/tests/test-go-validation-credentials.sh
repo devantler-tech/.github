@@ -17,8 +17,13 @@ const dir = process.argv[2];
 const w = JSON.parse(fs.readFileSync(`${dir}/workflow.json`));
 const ci = JSON.parse(fs.readFileSync(`${dir}/ci.json`));
 const production = JSON.parse(fs.readFileSync(`${dir}/production.json`));
-const interfaces = Object.values(ci.jobs).filter(j => j.uses === '$/.github/workflows/validate-go-project.yaml');
-assert.equal(interfaces.length, 1, 'production workflow must have only its non-executing interface call');
+// Production's signed-fix jobs grant id-token: write, which pull-request CI may not, so CI reaches
+// its interface only through the broker-free projection (test-validate-go-project-ci-projection.sh).
+const calls = (file) => Object.values(ci.jobs).filter(j => ['./', '$/'].some(root => j.uses === `${root}.github/workflows/${file}`));
+const direct = calls('validate-go-project.yaml');
+assert.equal(direct.length, 0, 'production workflow must have only its non-executing interface call, through its broker-free projection');
+const interfaces = calls('validate-go-project-ci.yaml');
+assert.equal(interfaces.length, 1, 'production workflow must have only its non-executing interface call, through its broker-free projection');
 assert.deepEqual(interfaces[0].with, {'working-directory': '', 'apply-signed-fixes': false}, 'production interface selected executable validation');
 assert.equal(interfaces[0].secrets, undefined, 'production interface forwarded credentials');
 assert.deepEqual(production.jobs.lint.needs, ['changes'], 'production reporter lost its skipped prerequisite');

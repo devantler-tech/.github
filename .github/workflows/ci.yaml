@@ -2653,6 +2653,7 @@ jobs:
                 enable-auto-merge.yaml) proof=.github/tests/test-enable-auto-merge-dry-run-projection.sh ;;
                 create-release.yaml) proof=.github/tests/test-create-release-offline-projection.sh ;;
                 apply-signed-fixes.yaml) proof=.github/tests/test-apply-signed-fixes-ci-projection.sh ;;
+                validate-go-project.yaml) proof=.github/tests/test-validate-go-project-ci-projection.sh ;;
               esac
               if [[ -n "$proof" ]]; then
                 if ! bash "$proof"; then
@@ -2769,14 +2770,18 @@ jobs:
     permissions:
       contents: read
 
+  # Production's signed-fix jobs grant id-token: write, which this pull-request-eligible job may
+  # not (test-ci-idtoken-boundary.sh). So it calls the generated broker-free projection, which is
+  # production's interface without that grant or its steps; test-validate-go-project-ci-projection.sh
+  # checks parity.
   test-validate-go-project-interface:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Test] Validate Go Project - Production Interface"
-    uses: $/.github/workflows/validate-go-project.yaml
+    uses: $/.github/workflows/validate-go-project-ci.yaml
     with:
       working-directory: ""
       apply-signed-fixes: false
-    # These are the callee's static ceiling; no production job executes.
+    # These are the callee's static ceiling, without production's id-token grant; no job executes.
     permissions:
       contents: read
       pull-requests: write
@@ -4244,6 +4249,9 @@ jobs:
 
       - name: 🧪 Reject credential boundary regressions
         run: bash .github/tests/test-go-validation-credentials-controls.sh
+
+      - name: 🧪 Verify the Go validation CI projection holds no broker grant
+        run: bash .github/tests/test-validate-go-project-ci-projection.sh
 
       - name: ✅ Assert the lint gate blocked on the violation
         shell: bash

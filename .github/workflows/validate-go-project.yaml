@@ -59,7 +59,7 @@ on:
         description: "Run the Go test suite on every default-branch invocation, rather than only when the diff touched a Go file. `go` answers 'did a Go source file change', which is narrower than 'could the suite's verdict have changed': a Go test may read a non-Go file as its subject, so a commit touching only those files skips the suite while breaking it, and the default branch keeps reporting green. On by default, so a consumer inherits the corrected coverage without knowing this input exists; the default branch then reports whatever the suite actually says, which may be red. Set it to false only to accept a default branch whose green does not mean the suite ran (devantler-tech/ksail#6373)."
     secrets:
       APP_PRIVATE_KEY:
-        description: "GitHub App Private Key"
+        description: "Retired and unused: the signed-fix jobs get their token from the GitHub token broker. Still declared so callers that pass it keep working."
         required: false
   ### Required Workflow Triggers ###
   pull_request:
@@ -1159,6 +1159,13 @@ jobs:
   # instead of being uploaded and then silently discarded. The called workflow repeats them as
   # the write boundary, so a future caller cannot reach the commit by forgetting one.
   #
+  # The signer mints its write token from the GitHub token broker (devantler-tech/monorepo
+  # ADR 0020) through .github/chainguard/apply-signed-fixes.sts.yaml, so each signer job grants
+  # `id-token: write` and passes no App key. GitHub checks a called job's permissions when the
+  # run starts, so every caller of this workflow must grant `id-token: write` as well, even with
+  # `apply-signed-fixes: false`. Pull-request CI in this repository may not grant it, so it calls
+  # the generated broker-free projection, validate-go-project-ci.yaml.
+  #
   # The three lanes are CHAINED rather than run in parallel, and that is load-bearing. Each
   # commit is created with `expectedHeadOid` pinned to the branch tip the job checked out, so
   # two lanes committing at once would race: the second's expected tip is already stale and the
@@ -1180,46 +1187,43 @@ jobs:
     name: 📦 Tidy - apply fixes
     needs: [changes, tidy]
     if: ${{ needs.changes.outputs.signed-fixes == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@61d8f70f25d7d5deb8bd914136b329b5a59ff43b # v22.7.4
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@67d215de27b4dd1dc69cdab6903bda6b56326c41 # main (#1019), no release yet; see .github/version-pins.json
     permissions:
       contents: read
+      id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
     with:
       artifact-name: ${{ needs.tidy.outputs.fixes-artifact }}
       commit-message: "chore: tidy go modules"
       pr-owner: ${{ inputs.pr-owner }}
       fixes-created: ${{ needs.tidy.outputs.fixes-created == 'true' }}
-    secrets:
-      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
 
   apply-golangci-lint-fixes:
     name: 🧹 Lint - golangci-lint - apply fixes
     needs: [changes, golangci-lint, apply-tidy-fixes]
     if: ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.golangci-lint.result == 'success' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@61d8f70f25d7d5deb8bd914136b329b5a59ff43b # v22.7.4
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@67d215de27b4dd1dc69cdab6903bda6b56326c41 # main (#1019), no release yet; see .github/version-pins.json
     permissions:
       contents: read
+      id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
     with:
       artifact-name: ${{ needs.golangci-lint.outputs.fixes-artifact }}
       commit-message: "chore: apply golangci-lint fixes"
       pr-owner: ${{ inputs.pr-owner }}
       fixes-created: ${{ needs.golangci-lint.outputs.fixes-created == 'true' }}
-    secrets:
-      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
 
   apply-fixes:
     name: 🧹 Lint - apply fixes
     needs: [changes, lint, apply-golangci-lint-fixes]
     if: ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.lint.result == 'success' && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@61d8f70f25d7d5deb8bd914136b329b5a59ff43b # v22.7.4
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@67d215de27b4dd1dc69cdab6903bda6b56326c41 # main (#1019), no release yet; see .github/version-pins.json
     permissions:
       contents: read
+      id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
     with:
       artifact-name: ${{ needs.lint.outputs.fixes-artifact }}
       commit-message: "chore: Apply megalinter fixes"
       pr-owner: ${{ inputs.pr-owner }}
       fixes-created: ${{ needs.lint.outputs.fixes-created == 'true' }}
-    secrets:
-      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
 
   build:
     name: 🏗️ Build

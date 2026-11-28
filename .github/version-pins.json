@@ -18,6 +18,14 @@
       "refresh": "Dependabot does not read workflow-templates/. Keep it equal to the checkout pin Dependabot moves in .github/workflows; new repositories then track it themselves."
     },
     {
+      "kind": "action",
+      "pin": "devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@67d215de27b4dd1dc69cdab6903bda6b56326c41",
+      "files": [
+        ".github/workflows/validate-go-project.yaml"
+      ],
+      "refresh": "#1019 moved the signer to the GitHub token broker as a ci commit, so no release tag carries it and the pin has no version comment for Dependabot to track. Once a release contains it, move the three signed-fix callers to that release commit with its version comment, record the signer blob in test-required-workflow-no-local-calls.sh if it changed, regenerate the broker-free CI projection and remove this entry."
+    },
+    {
       "kind": "image",
       "pin": "ghcr.io/alstr/todo-to-issue-action:v5.1.15@sha256:a1794cab7e7a0306d6f74dd5249734f2c0b49e47d7549c6cdca4421bced67c9d",
       "files": [
@@ -39,9 +47,10 @@
       "pin": "postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826",
       "files": [
         ".github/workflows/validate-go-project.yaml",
-        ".github/workflows/validate-go-project-readonly.yaml"
+        ".github/workflows/validate-go-project-readonly.yaml",
+        ".github/workflows/validate-go-project-ci.yaml"
       ],
-      "refresh": "Dependabot does not read workflow service images. Resolve the new tag's digest, update the production workflow and regenerate the read-only projection."
+      "refresh": "Dependabot does not read workflow service images. Resolve the new tag's digest, update the production workflow and regenerate the read-only and broker-free CI projections."
     },
     {
       "kind": "module",
