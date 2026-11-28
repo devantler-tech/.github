@@ -1149,12 +1149,13 @@ generator and regenerate it; CI checks the complete projection and credential bo
 
 [.github/workflows/validate-go-project-ci.yaml](.github/workflows/validate-go-project-ci.yaml) is the
 internal catalogue CI entrypoint for the [Go validation](#workflow-validate-go) interface self-test.
-Generate it with `bash .github/scripts/generate-validate-go-project-ci.sh`. It is the complete
-production workflow with three changes: its display name, no organization-required `pull_request`
-or `merge_group` triggers, and the three signed-fix jobs calling this commit's
-[broker-free signer](#workflow-applied-fixes-ci) without the `id-token` grant. Pull-request CI may
-not grant an OIDC token (`test-ci-idtoken-boundary.sh`), so the interface self-test calls it. That
-call passes an empty `working-directory`, so no job executes.
+Generate it with `bash .github/scripts/generate-validate-go-project-ci.sh`. It is the production
+workflow's interface with four changes: its display name, no organization-required `pull_request`
+or `merge_group` triggers, the three signed-fix jobs calling this commit's
+[broker-free signer](#workflow-applied-fixes-ci) without the `id-token` grant, and one refusing step
+with empty outputs in place of every other job's own. Pull-request CI may not grant an OIDC token
+(`test-ci-idtoken-boundary.sh`), so the interface self-test calls it. That call passes an empty
+`working-directory`, so no job executes, and the copy holds no steps that could check out code.
 `test-validate-go-project-ci-projection.sh` compares it with production independently. Consumers
 use `validate-go-project.yaml`.
 

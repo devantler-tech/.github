@@ -107,10 +107,9 @@
       "pin": "github.com/boumenot/gocover-cobertura@v1.5.0",
       "files": [
         ".github/workflows/validate-go-project.yaml",
-        ".github/workflows/validate-go-project-readonly.yaml",
-        ".github/workflows/validate-go-project-ci.yaml"
+        ".github/workflows/validate-go-project-readonly.yaml"
       ],
-      "refresh": "Compare with the module's latest tag, update the production workflow and regenerate the read-only and broker-free CI projections."
+      "refresh": "Compare with the module's latest tag, update the production workflow and regenerate the read-only projection."
     },
     {
       "kind": "tool",
@@ -137,10 +136,9 @@
       "pin": "golang.org/x/tools/cmd/deadcode@v0.50.0",
       "files": [
         ".github/workflows/validate-go-project.yaml",
-        ".github/workflows/validate-go-project-readonly.yaml",
-        ".github/workflows/validate-go-project-ci.yaml"
+        ".github/workflows/validate-go-project-readonly.yaml"
       ],
-      "refresh": "Compare with golang.org/x/tools' latest tag, update the production workflow and regenerate the read-only and broker-free CI projections."
+      "refresh": "Compare with golang.org/x/tools' latest tag, update the production workflow and regenerate the read-only projection."
     },
     {
       "kind": "tool",
@@ -184,10 +182,9 @@
       "files": [
         ".github/workflows/ci.yaml",
         ".github/workflows/validate-go-project.yaml",
-        ".github/workflows/validate-go-project-readonly.yaml",
-        ".github/workflows/validate-go-project-ci.yaml"
+        ".github/workflows/validate-go-project-readonly.yaml"
       ],
-      "refresh": "golangci-lint. test-catalogue-tool-pin-parity.sh keeps the three places equal; the broker-free CI projection is regenerated from production. Compare with golangci-lint's latest release."
+      "refresh": "golangci-lint. test-catalogue-tool-pin-parity.sh keeps the three places equal. Compare with golangci-lint's latest release."
     }
   ]
 }

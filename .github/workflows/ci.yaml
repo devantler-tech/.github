@@ -2770,8 +2770,9 @@ jobs:
       contents: read
 
   # Production's signed-fix jobs grant id-token: write, which this pull-request-eligible job may
-  # not (test-ci-idtoken-boundary.sh). So it calls the generated broker-free projection, which
-  # is production without that grant; test-validate-go-project-ci-projection.sh checks parity.
+  # not (test-ci-idtoken-boundary.sh). So it calls the generated broker-free projection, which is
+  # production's interface without that grant or its steps; test-validate-go-project-ci-projection.sh
+  # checks parity.
   test-validate-go-project-interface:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Test] Validate Go Project - Production Interface"
