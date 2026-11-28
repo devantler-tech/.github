@@ -195,6 +195,7 @@ do not establish a product need for a shared workflow.
 | Reference | Description | Source |
 |---|---|---|
 | [Applied-fix signing](#workflow-applied-fixes) | Isolated, shared signer for eligible fixer artifacts | [apply-signed-fixes.yaml](.github/workflows/apply-signed-fixes.yaml) |
+| [Auto-merge dry-run CI](#workflow-enable-auto-merge-dry-run) | Generated broker-free projection for the auto-merge self-tests | [enable-auto-merge-dry-run.yaml](.github/workflows/enable-auto-merge-dry-run.yaml) |
 | [Release offline CI](#workflow-create-release-offline) | Generated broker-free projection for the release self-tests | [create-release-offline.yaml](.github/workflows/create-release-offline.yaml) |
 | [Applied-fix signing CI](#workflow-applied-fixes-ci) | Generated broker-free projection for the signer self-tests | [apply-signed-fixes-ci.yaml](.github/workflows/apply-signed-fixes-ci.yaml) |
 | [TODO read-only smoke](#workflow-todos-readonly) | Generated projection for credential-free scanner tests | [scan-for-todo-comments-readonly.yaml](.github/workflows/scan-for-todo-comments-readonly.yaml) |
@@ -523,16 +524,33 @@ requests opened by an allowlist of trusted single-author bots, so routine bot PR
 click.
 
 Use `dry-run: true` to exercise the workflow without changing a pull request.
-This path runs offline decision fixtures with `contents: read`, forwards no App
-secret, and has a separate concurrency lane so it cannot cancel live evaluations.
-The catalogue tests use it for default, actor-trust and pending-queue calls.
+This path runs offline decision fixtures with `contents: read`, needs no token,
+and has a separate concurrency lane so it cannot cancel live evaluations.
+The catalogue tests use it for default, actor-trust and pending-queue calls, through the
+generated [broker-free projection](#workflow-enable-auto-merge-dry-run).
 Offline mode starts only the fixture runner and skips live eligibility classification.
 Omitted or false inputs retain the unprivileged classifier and explicit successful
 reporting for ineligible live and required-workflow events.
 Caller permissions still declare the production workflow's static write ceiling,
 which GitHub validates even when those jobs are skipped; executed dry-run jobs
-receive only read access. `dry-run` defaults to `false`, and live mutations require
-`APP_PRIVATE_KEY`.
+receive only read access. `dry-run` defaults to `false`.
+
+Every App token comes from the GitHub token broker
+([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md))
+from either botantler App, scoped to the pull request's repository. Three trust policies admit only this
+workflow from devantler-tech/.github `main`, which is where the required-workflow ruleset runs it:
+[`enable-auto-merge`](.github/chainguard/enable-auto-merge.sts.yaml) (contents, pull requests and
+workflows write),
+[`enable-auto-merge-base`](.github/chainguard/enable-auto-merge-base.sts.yaml) (the fallback,
+without workflows), and
+[`enable-auto-merge-gates`](.github/chainguard/enable-auto-merge-gates.sts.yaml) (read-only gate
+lookups). No App key is read, and the `auto-merge` job asks for `id-token: write`.
+
+So the broker path works only through the organization required-workflow ruleset, which runs the
+workflow from `main`. A `workflow_call` pinned to a commit SHA gets no token, so it can approve, arm
+or revoke nothing. The policies stay main-only on purpose. They admit `pull_request` subjects, and
+the broker policy check's pin proof gates only merging. Admitting commit SHAs would therefore let a
+pull request call an unmerged revision of this workflow with a live token.
 
 Cursor Automation PRs are eligible by the exact `cursor[bot]` author identity (`app/cursor` in the
 GitHub UI). This author check reads the pull request author; a `cursor[bot]` Bugbot comment or review
@@ -611,44 +629,41 @@ tie mutable review evidence to the merge call atomically, so arming is left to w
 merge afterwards.
 
 > [!IMPORTANT]
-> **If you enable enforcement via `workflow_call`, add `pull_request_review` and `issue_comment`
-> triggers to your own caller workflow.** Review results arrive after the `pull_request` event, and a
-> reusable workflow cannot add triggers to the workflow calling it — so without these the gate never
-> re-evaluates once a review lands.
+> **Use this workflow through the organization required-workflow ruleset, not `workflow_call`.** Its
+> trust policies admit only `job_workflow_ref …/enable-auto-merge.yaml@refs/heads/main`. A caller
+> that pins `enable-auto-merge.yaml@<full-commit-sha>` is refused every token. `workflow_call` stays
+> declared so existing callers keep validating and `dry-run: true` keeps working, since it needs no
+> token.
 
 #### Usage
+
+A repository whose `EnableAutoMerge` custom property is `true` needs no caller workflow. The
+organization ruleset
+[`require-workflows-auto-merge`](deploy/organization-rulesets/require-workflows-auto-merge.yaml)
+requires this workflow from devantler-tech/.github `refs/heads/main` on pull requests to its
+default branch. Through the ruleset, GitHub starts it only on pull request and merge-group events:
 
 ```yaml
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Required when enforce-review-gates is true: review results land after
-  # the pull_request events, so the caller must re-invoke the gate on them
-  # — including edits and dismissals, which can turn green evidence red and
-  # must be able to DISARM, and deleted comments, since removing a pre-merge
-  # summary or Codex clean pass is evidence deletion the gate must re-evaluate.
-  pull_request_review:
-    types: [submitted, edited, dismissed]
-  issue_comment:
-    types: [created, edited, deleted]
-
-jobs:
-  auto-merge:
-    uses: devantler-tech/.github/.github/workflows/enable-auto-merge.yaml@<full-commit-sha> # vX.Y.Z
-    permissions:
-      actions: read
-      pull-requests: write
-      contents: write
-    with:
-      enforce-actor-trust: false # default; enable after validating trusted trigger actors
-      enforce-review-gates: false # default; flip after the repo's review lanes are validated
-    secrets:
-      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+  merge_group:
 ```
 
-> **Actor-trust note:** Callers that enable actor trust must grant `actions: read`,
-> `contents: write`, and `pull-requests: write` as shown above and should pass a stable,
-> globally caller-unique `concurrency-key`. An omitted key uses a safe repository-wide
+The workflow also declares `pull_request_review` and `issue_comment` triggers, but those fire only
+in devantler-tech/.github, where the file lives. A ruleset never starts it on a review or a comment.
+So in a consumer repository, review evidence that lands after the last pull request run is
+evaluated on the next pull request event, such as a push or `ready_for_review`, or when the check
+is re-run. Enforced runs never arm the merge, so a late review cannot arm anything. Whatever arms
+the merge must check the current review state itself.
+
+Turn on the opt-ins with the `ENFORCE_ACTOR_TRUST` and `ENFORCE_MERGE_GATES` repository or
+organization variables set to `true`. The `enforce-actor-trust` and `enforce-review-gates` inputs
+apply only to `workflow_call` runs.
+
+> **Actor-trust note:** A `workflow_call` caller that enables actor trust must grant
+> `actions: read`, `contents: write`, `pull-requests: write` and `id-token: write`, and should pass
+> a stable, globally caller-unique `concurrency-key`. An omitted key uses a safe repository-wide
 > compatibility lane, which can
 > cancel independent actor-trust call sites for the same PR but cannot let stale authority proceed;
 > explicit keys avoid that availability tradeoff. Workflow-level arbitration orders lifecycle state
@@ -656,26 +671,67 @@ jobs:
 > reauthorize or supersede it.
 > Both the original and rerun-triggering actors must be trusted for every privileged event. The
 > read scope binds stale-revocation decisions to the rejected run attempt's durable start time; the
-> write scopes revoke classic auto-merge or merge-queue state. Rejected events never receive the
-> App private key. Missing lookup or revoke authority fails the required workflow closed.
+> write scopes revoke classic auto-merge or merge-queue state. Rejected events never receive an App
+> token. Missing lookup or revoke authority fails the required workflow closed.
 >
-> **Note:** The caller grants the documented minimum above with or without enforcement.
-> Actor trust uses its caller `Actions: read` scope only to bind stale revocation to the
-> rejected run attempt's start time. Review enforcement uses a separate App token and additionally
-> requires the GitHub App installation to grant **Actions: read**, **Checks: read**, and
-> **Contents: read**. If a required scope is missing, the workflow fails closed rather than
-> approving or arming on unproven evidence.
+> **Note:** Actor trust uses its `Actions: read` scope only to bind stale revocation to the
+> rejected run attempt's start time. Review enforcement reads its evidence with a separate
+> read-only broker token,
+> [`enable-auto-merge-gates`](.github/chainguard/enable-auto-merge-gates.sts.yaml): Actions,
+> Contents and Pull requests read. It asks for no Checks scope, because neither botantler App holds
+> that permission. The gate's freshness floor lists the head commit's check suites, and on a private
+> repository that needs **Checks: read**. So enforced gates work on public repositories. On a
+> private repository the gate lookup fails closed, so the run disarms and never approves. To fix
+> that, grant both Apps Checks: read, then add `checks: read` to the `enable-auto-merge-gates`
+> policy and its exact-grants test in the same pull request. Granting the Apps alone is not enough,
+> because the token carries only what the policy requests. Adding it to the policy first breaks
+> every enforced gate, because the broker cannot mint a scope the Apps do not hold. Any other
+> missing scope fails closed the same way, rather than approving or arming on unproven evidence.
 
 #### Secrets and Inputs
 
 | Key                    | Type   | Default | Required | Description                                                               |
 |------------------------|--------|---------|----------|---------------------------------------------------------------------------|
-| `APP_PRIVATE_KEY`      | Secret | -       | No       | GitHub App private key; required for live mutations, omitted for dry-run   |
+| `APP_PRIVATE_KEY`      | Secret | -       | No       | Retired and unused: every token comes from the GitHub token broker; still declared so callers keep working |
 | `dry-run`              | Input  | `false` | No       | Run read-only offline decision fixtures without changing a pull request  |
 | `enforce-actor-trust`  | Input  | `false` | No       | Opt-in trusted-trigger enforcement with fail-closed revocation            |
 | `enforce-review-gates` | Input  | `false` | No       | Opt-in fail-closed gate before approval; agent arms after live pentad     |
 | `queue-pending-evaluations` | Input | `false` | No | Deprecated and ignored: every run retains pending evaluations |
 | `concurrency-key`      | Input  | `""`    | No       | Recommended with actor trust; omitted calls share a safe fallback lane    |
+
+</details>
+
+<a name="workflow-enable-auto-merge-dry-run"></a>
+
+### 🔀 Enable Auto-Merge (Dry-Run CI)
+
+<details>
+<summary>Purpose, interface and usage</summary>
+
+[.github/workflows/enable-auto-merge-dry-run.yaml](.github/workflows/enable-auto-merge-dry-run.yaml)
+is the internal catalogue CI entrypoint for the auto-merge self-tests. Generate it with
+`bash .github/scripts/generate-enable-auto-merge-dry-run.sh`. It is the complete production
+workflow with three changes: its display name; only its `workflow_call` trigger, so it never runs on
+its own; and the `auto-merge` job's `id-token` grant removed. So it can never reach the GitHub
+token broker.
+
+Pull-request CI may not grant an OIDC token (`test-ci-idtoken-boundary.sh`). GitHub also refuses a
+call whose caller grants less than a called job asks for, even when that job never runs. So the
+three CI auto-merge jobs call this projection with `dry-run: true`, and it runs production's
+dry-run job unchanged. `test-enable-auto-merge-dry-run-projection.sh` compares it with production
+independently. It rejects a restored grant or trigger, changed jobs, and any CI call of the
+production file. Consumers and the required-workflow ruleset use `enable-auto-merge.yaml`.
+
+#### Secrets and Inputs
+
+| Key                    | Type   | Default | Required | Description |
+|------------------------|--------|---------|----------|-------------|
+| `APP_PRIVATE_KEY`      | Secret | -       | No       | Preserved production interface; retired and unused |
+| `dry-run`              | Input  | `false` | No       | CI callers set it to run the offline decision fixtures |
+| `enforce-actor-trust`  | Input  | `false` | No       | Preserved production input; one CI caller enables it |
+| `enforce-review-gates` | Input  | `false` | No       | Preserved production input |
+| `queue-pending-evaluations` | Input | `false` | No | Preserved deprecated input; one CI caller sets it |
+| `concurrency-key`      | Input  | `""`    | No       | Preserved production input; each CI caller sets its own |
 
 </details>
 
