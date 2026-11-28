@@ -507,8 +507,13 @@ workflows write),
 [`enable-auto-merge-base`](.github/chainguard/enable-auto-merge-base.sts.yaml) (the fallback,
 without workflows), and
 [`enable-auto-merge-gates`](.github/chainguard/enable-auto-merge-gates.sts.yaml) (read-only gate
-lookups). No App key is read. The `auto-merge` job asks for `id-token: write`, so a
-`workflow_call` consumer must grant it too.
+lookups). No App key is read, and the `auto-merge` job asks for `id-token: write`.
+
+So the broker path works only through the organization required-workflow ruleset, which runs the
+workflow from `main`. A `workflow_call` pinned to a commit SHA gets no token, so it can approve, arm
+or revoke nothing. The policies stay main-only on purpose. They admit `pull_request` subjects, and
+the broker policy check's pin proof gates only merging. Admitting commit SHAs would therefore let a
+pull request call an unmerged revision of this workflow with a live token.
 
 Cursor Automation PRs are eligible by the exact `cursor[bot]` author identity (`app/cursor` in the
 GitHub UI). This author check reads the pull request author; a `cursor[bot]` Bugbot comment or review
@@ -587,43 +592,42 @@ tie mutable review evidence to the merge call atomically, so arming is left to w
 merge afterwards.
 
 > [!IMPORTANT]
-> **If you enable enforcement via `workflow_call`, add `pull_request_review` and `issue_comment`
-> triggers to your own caller workflow.** Review results arrive after the `pull_request` event, and a
-> reusable workflow cannot add triggers to the workflow calling it — so without these the gate never
-> re-evaluates once a review lands.
+> **Use this workflow through the organization required-workflow ruleset, not `workflow_call`.** Its
+> trust policies admit only `job_workflow_ref …/enable-auto-merge.yaml@refs/heads/main`. A caller
+> that pins `enable-auto-merge.yaml@<full-commit-sha>` is refused every token. `workflow_call` stays
+> declared so existing callers keep validating and `dry-run: true` keeps working, since it needs no
+> token.
 
 #### Usage
+
+A repository whose `EnableAutoMerge` custom property is `true` needs no caller workflow. The
+organization ruleset
+[`require-workflows-auto-merge`](deploy/organization-rulesets/require-workflows-auto-merge.yaml)
+requires this workflow from devantler-tech/.github `refs/heads/main` on pull requests to its
+default branch. GitHub runs it there on the workflow's own triggers:
 
 ```yaml
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Required when enforce-review-gates is true: review results land after
-  # the pull_request events, so the caller must re-invoke the gate on them
-  # — including edits and dismissals, which can turn green evidence red and
-  # must be able to DISARM, and deleted comments, since removing a pre-merge
+  merge_group:
+  # Review results land after the pull_request events, so the gate re-evaluates
+  # on them — including edits and dismissals, which can turn green evidence red
+  # and must be able to DISARM, and deleted comments, since removing a pre-merge
   # summary or Codex clean pass is evidence deletion the gate must re-evaluate.
   pull_request_review:
     types: [submitted, edited, dismissed]
   issue_comment:
     types: [created, edited, deleted]
-
-jobs:
-  auto-merge:
-    uses: devantler-tech/.github/.github/workflows/enable-auto-merge.yaml@<full-commit-sha> # vX.Y.Z
-    permissions:
-      actions: read
-      pull-requests: write
-      contents: write
-      id-token: write # every App token comes from the GitHub token broker
-    with:
-      enforce-actor-trust: false # default; enable after validating trusted trigger actors
-      enforce-review-gates: false # default; flip after the repo's review lanes are validated
 ```
 
-> **Actor-trust note:** Callers that enable actor trust must grant `actions: read`,
-> `contents: write`, and `pull-requests: write` as shown above and should pass a stable,
-> globally caller-unique `concurrency-key`. An omitted key uses a safe repository-wide
+Turn on the opt-ins with the `ENFORCE_ACTOR_TRUST` and `ENFORCE_MERGE_GATES` repository or
+organization variables set to `true`. The `enforce-actor-trust` and `enforce-review-gates` inputs
+apply only to `workflow_call` runs.
+
+> **Actor-trust note:** A `workflow_call` caller that enables actor trust must grant
+> `actions: read`, `contents: write`, `pull-requests: write` and `id-token: write`, and should pass
+> a stable, globally caller-unique `concurrency-key`. An omitted key uses a safe repository-wide
 > compatibility lane, which can
 > cancel independent actor-trust call sites for the same PR but cannot let stale authority proceed;
 > explicit keys avoid that availability tradeoff. Workflow-level arbitration orders lifecycle state
@@ -634,11 +638,15 @@ jobs:
 > write scopes revoke classic auto-merge or merge-queue state. Rejected events never receive an App
 > token. Missing lookup or revoke authority fails the required workflow closed.
 >
-> **Note:** The caller grants the documented minimum above with or without enforcement.
-> Actor trust uses its caller `Actions: read` scope only to bind stale revocation to the
-> rejected run attempt's start time. Review enforcement uses a separate read-only broker token and
-> additionally requires the App installation to grant **Actions: read**, **Checks: read**, and
-> **Contents: read**. If a required scope is missing, the workflow fails closed rather than
+> **Note:** Actor trust uses its `Actions: read` scope only to bind stale revocation to the
+> rejected run attempt's start time. Review enforcement reads its evidence with a separate
+> read-only broker token,
+> [`enable-auto-merge-gates`](.github/chainguard/enable-auto-merge-gates.sts.yaml): Actions,
+> Contents and Pull requests read. It asks for no Checks scope, because neither botantler App holds
+> that permission. The gate's freshness floor lists the head commit's check suites, and on a private
+> repository that needs **Checks: read**. So enforced gates work on public repositories. On a
+> private repository the gate lookup fails closed, so the run disarms and never approves, until both
+> Apps are granted Checks: read. Any other missing scope fails closed the same way, rather than
 > approving or arming on unproven evidence.
 
 #### Secrets and Inputs
