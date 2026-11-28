@@ -111,7 +111,7 @@ jobs:
         with:
           go-version: "1.26.9"
           cache: false
-      - name: 🔨 Build before obtaining credentials
+      - name: 🔨 Build before any step exchanges a token
         env:
           GOWORK: "off"
           GOFLAGS: ""
@@ -121,6 +121,9 @@ jobs:
           set -euo pipefail
           go -C .devantler-tech-recovery/.github/scripts/inspect-release-recovery build -trimpath -o "$RUNNER_TEMP/inspect-release-recovery" .
           go -C .devantler-tech-recovery/.github/scripts/inspect-release-recovery build -trimpath -o "$RUNNER_TEMP/publish-release-recovery" ./cmd/publish-release-recovery
+      # Residual risk, accepted as in #1016: id-token: write is job-wide and both identities accept
+      # the same claims, so any step in this job could exchange for the publication token. The read
+      # and write tokens are kept apart by this step order and the writer's condition, not by the broker.
       - name: 🔑 Obtain repository-scoped read-only token
         id: read-token
         uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
