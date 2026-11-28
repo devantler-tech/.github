@@ -52,6 +52,105 @@ policy_permission() {
   yq -r ".permissions.$2 // \"\"" "$policy"
 }
 
+# Pin the broker boundary exactly, as test-create-release-config.sh does. Each token step mints
+# from the commit-pinned octo-sts action, at the broker's domain and organization scope, under its
+# own identity, and no other step reaches the broker. Each identity's trust policy admits only this
+# workflow on main, scoped to the calling repository, with exactly its reviewed grants. The
+# policies admit pull_request subjects, so admitting a commit SHA in job_workflow_ref would let a
+# pull request call an unmerged revision; the controls below refuse that and the other widenings.
+broker_dir="$(mktemp -d)"
+trap 'rm -rf "$broker_dir"' EXIT
+policy_dir="$(dirname "$workflow")/../chainguard"
+broker_identities=(enable-auto-merge enable-auto-merge-base enable-auto-merge-gates)
+
+# check_broker <workflow.json> <policies.json>: prints the first broken boundary and fails.
+check_broker() {
+  local id identity grants
+  for id in app-token app-token-base gate-token; do
+    case "$id" in
+      app-token) identity=enable-auto-merge ;;
+      app-token-base) identity=enable-auto-merge-base ;;
+      gate-token) identity=enable-auto-merge-gates ;;
+    esac
+    jq -e --arg id "$id" --arg identity "$identity" '
+      [.jobs["auto-merge"].steps[] | select(.id == $id)] |
+      length == 1 and ((.[0].uses // "") | test("^octo-sts/action@[0-9a-f]{40}$")) and
+      .[0].with == {domain:"sts.platform.devantler.tech", scope:"devantler-tech", identity:$identity}
+    ' "$1" >/dev/null ||
+      {
+        echo "the $id broker step must mint from a commit-pinned octo-sts/action at sts.platform.devantler.tech, scope devantler-tech, as $identity"
+        return 1
+      }
+  done
+  jq -e '[.jobs[].steps[]? | select((.uses // "") | startswith("octo-sts/"))] | length == 3' "$1" >/dev/null ||
+    {
+      echo 'no step but app-token, app-token-base and gate-token may reach the broker'
+      return 1
+    }
+  for identity in "${broker_identities[@]}"; do
+    case "$identity" in
+      enable-auto-merge) grants='{"contents":"write","pull_requests":"write","workflows":"write"}' ;;
+      enable-auto-merge-base) grants='{"contents":"write","pull_requests":"write"}' ;;
+      enable-auto-merge-gates) grants='{"actions":"read","contents":"read","pull_requests":"read"}' ;;
+    esac
+    jq -e --arg identity "$identity" --argjson grants "$grants" '.[$identity] == {
+        issuer:"https://token.actions.githubusercontent.com",
+        subject_pattern:"repo:devantler-tech(/[A-Za-z0-9._-]+|@178524219/[A-Za-z0-9._-]+@[0-9]+):(pull_request|ref:refs/heads/main|ref:refs/pull/[0-9]+/merge)",
+        claim_pattern:{repository_owner_id:"178524219",
+          job_workflow_ref:"devantler-tech/\\.github/\\.github/workflows/enable-auto-merge\\.yaml@refs/heads/main"},
+        caller_repository:true, permissions:$grants}' "$2" >/dev/null ||
+      {
+        echo "the $identity trust policy must admit only this workflow on main, scoped to the calling repository, with exactly its reviewed grants"
+        return 1
+      }
+  done
+}
+
+broker_ready=true
+yq -o=json '.' "$workflow" >"$broker_dir/workflow.json" || broker_ready=false
+for identity in "${broker_identities[@]}"; do
+  yq -o=json '.' "$policy_dir/$identity.sts.yaml" | jq --arg identity "$identity" '{($identity): .}' \
+    >"$broker_dir/policy-$identity.json" || broker_ready=false
+done
+if [[ "$broker_ready" != true ]] || ! jq -s 'add' "$broker_dir/policy-enable-auto-merge.json" \
+  "$broker_dir/policy-enable-auto-merge-base.json" "$broker_dir/policy-enable-auto-merge-gates.json" \
+  >"$broker_dir/policies.json"; then
+  echo "::error file=$workflow::cannot read the auto-merge workflow or its three broker trust policies"
+  status=1
+elif ! broker_result="$(check_broker "$broker_dir/workflow.json" "$broker_dir/policies.json")"; then
+  echo "::error file=$workflow::$broker_result"
+  status=1
+else
+  broker_controls=0
+  while IFS=$'\t' read -r scope mutation diagnostic; do
+    cp "$broker_dir/workflow.json" "$broker_dir/m-workflow.json"
+    cp "$broker_dir/policies.json" "$broker_dir/m-policies.json"
+    jq "$mutation" "$broker_dir/$scope.json" >"$broker_dir/m-$scope.json"
+    if jq -e --slurp '.[0] == .[1]' "$broker_dir/$scope.json" "$broker_dir/m-$scope.json" >/dev/null; then
+      echo "::error file=$0::broker control mutation changed nothing: $mutation"
+      status=1
+    elif broker_result="$(check_broker "$broker_dir/m-workflow.json" "$broker_dir/m-policies.json")"; then
+      echo "::error file=$0::the broker boundary accepted: $mutation"
+      status=1
+    elif [[ "$broker_result" != *"$diagnostic"* ]]; then
+      echo "::error file=$0::the broker boundary refused $mutation for another reason: $broker_result"
+      status=1
+    else
+      broker_controls=$((broker_controls + 1))
+    fi
+  done <<'CASES'
+policies	.["enable-auto-merge"].claim_pattern.job_workflow_ref |= sub("@refs/heads/main$"; "@([0-9a-f]{40}|refs/heads/main)")	the enable-auto-merge trust policy
+policies	del(.["enable-auto-merge-base"].caller_repository)	the enable-auto-merge-base trust policy
+policies	.["enable-auto-merge-gates"].permissions.administration = "write"	the enable-auto-merge-gates trust policy
+policies	.["enable-auto-merge"].subject_pattern |= sub("^repo:devantler-tech"; "repo:[^:]+")	the enable-auto-merge trust policy
+workflow	(.jobs["auto-merge"].steps[] | select(.id == "gate-token")).with.identity = "enable-auto-merge"	the gate-token broker step
+workflow	(.jobs["auto-merge"].steps[] | select(.id == "app-token")).uses = "octo-sts/action@v1.1.1"	the app-token broker step
+workflow	(.jobs["auto-merge"].steps[] | select(.id == "app-token-base")).with.domain = "sts.example.com"	the app-token-base broker step
+workflow	.jobs["auto-merge"].steps += [{id:"extra-token", uses:"octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05", with:{domain:"sts.platform.devantler.tech", scope:"devantler-tech", identity:"enable-auto-merge"}}]	no step but app-token
+CASES
+  echo "broker boundary: steps and trust policies pinned; $broker_controls regressions refused"
+fi
+
 gate_contents_permission="$(policy_permission gate-token contents)"
 if [[ "$gate_contents_permission" != "read" ]]; then
   echo "::error file=$workflow::the enforced gate token needs Contents: read to resolve abbreviated Codex commit IDs uniquely"
@@ -107,9 +206,9 @@ if ! grep -q 'author{login __typename}' "$workflow" ||
   status=1
 fi
 
-# Reusable workflows cannot schedule their callers. The caller-facing Usage
-# block must therefore carry the same edited-review disarm trigger as the
-# workflow itself; consumers copy this example when opting into enforcement.
+# The broker admits only the required-workflow path, which runs the workflow on
+# its own triggers. The Usage block documents those triggers, so it must carry
+# the same edited-review disarm trigger as the workflow itself.
 readme_auto_merge="$(awk '
   /^### .*Enable Auto-Merge/ { in_section = 1 }
   in_section { print }
@@ -117,7 +216,7 @@ readme_auto_merge="$(awk '
 ' "$readme")"
 documented_review_types="$(grep -A1 'pull_request_review:' <<<"$readme_auto_merge" | tail -n 1)"
 if [[ "$documented_review_types" != *"edited"* ]]; then
-  echo "::error file=$readme::the Enable Auto-Merge caller example must include pull_request_review: edited; got: $documented_review_types"
+  echo "::error file=$readme::the Enable Auto-Merge Usage triggers must include pull_request_review: edited; got: $documented_review_types"
   status=1
 fi
 
@@ -313,7 +412,7 @@ fi
 # happened to use the same commit SHA. Reusing the oldest cross-branch suite
 # makes a stale summary look newer than the PR's adoption of the head.
 floor_test_dir="$(mktemp -d)"
-trap 'rm -rf "$floor_test_dir"' EXIT
+trap 'rm -rf "$broker_dir" "$floor_test_dir"' EXIT
 mkdir -p "$floor_test_dir/bin"
 cat >"$floor_test_dir/bin/gh" <<'EOF'
 #!/usr/bin/env bash
