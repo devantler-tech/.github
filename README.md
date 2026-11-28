@@ -201,6 +201,7 @@ do not establish a product need for a shared workflow.
 | [TODO default fixture](#workflow-todos-fixture) | Offline dependencies for testing the production defaults | [scan-for-todo-comments-default-fixture.yaml](.github/workflows/scan-for-todo-comments-default-fixture.yaml) |
 | [Release-recovery offline fixture](#workflow-recovery-fixture) | Generated complete offline build/refusal job, with no publisher or secret interface | [release-recovery-offline-fixture.yaml](.github/workflows/release-recovery-offline-fixture.yaml) |
 | [Go read-only projection](#workflow-go-readonly) | Generated Go validation with Code Quality uploads but no repository-mutation credentials; not a consumer interface | [validate-go-project-readonly.yaml](.github/workflows/validate-go-project-readonly.yaml) |
+| [Go validation CI](#workflow-go-ci) | Generated broker-free projection for the Go validation interface self-test | [validate-go-project-ci.yaml](.github/workflows/validate-go-project-ci.yaml) |
 
 Some required sources also expose `workflow_call` for their native regression fixtures. Those
 fixture calls do not make them public reusable products. Every declared input and secret remains
@@ -330,8 +331,9 @@ runs the signing step. Catalogue CI calls the generated
 internal catalogue CI entrypoint for the signed-fix self-tests. Generate it with
 `bash .github/scripts/generate-apply-signed-fixes-ci.sh`. It is the complete production workflow
 with its display name changed and the `apply-fixes` job's `id-token` grant removed. Pull-request CI
-may not grant an OIDC token (`test-ci-idtoken-boundary.sh`), so the two CI self-tests call it. They
-never reach the signing step. `test-apply-signed-fixes-ci-projection.sh` compares it with
+may not grant an OIDC token (`test-ci-idtoken-boundary.sh`), so the two CI self-tests call it, as
+does the [Go validation CI projection](#workflow-go-ci). They never reach the signing step.
+`test-apply-signed-fixes-ci-projection.sh` compares it with
 production independently. Consumers use `apply-signed-fixes.yaml`.
 
 #### Secrets and Inputs
@@ -961,9 +963,10 @@ list. With `use-app-token: true`, the merge and the sync are signed as one commi
 
 #### Usage
 
-This example disables fixer commits and needs no App secret. The public workflow still declares
-the linter's issue/PR feedback permissions and the coverage uploader's Code Quality permission;
-disabling fixer commits does not make the whole workflow credential-free.
+This example disables fixer commits. No App secret is needed either way: the signed-fix jobs get
+their token from the GitHub token broker. The public workflow still declares the linter's issue/PR
+feedback permissions, the coverage uploader's Code Quality permission and the signed-fix jobs'
+`id-token: write`; disabling fixer commits does not make the whole workflow credential-free.
 
 ```yaml
 jobs:
@@ -974,6 +977,7 @@ jobs:
       issues: write # required by the public workflow's linter job
       pull-requests: write # required by the public workflow's linter job
       code-quality: write # required for GitHub Code Quality coverage upload
+      id-token: write # required by the signed-fix jobs, even with apply-signed-fixes: false
     with:
       pr-owner: ${{ github.event.pull_request.user.login }} # optional
       apply-signed-fixes: false
@@ -981,11 +985,13 @@ jobs:
 
 > **Note:** The calling workflow must grant `code-quality: write` so coverage can be uploaded to GitHub Code Quality. Coverage requires the repo's **Code Quality** to be enabled (_Settings → Code quality_).
 
+> **Note:** The calling job must also grant `id-token: write`. The signed-fix jobs call the [signer](#workflow-applied-fixes), which gets its token from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). GitHub checks a called job's permissions when the run starts, so a caller that omits the grant fails even with `apply-signed-fixes: false`. The `APP_PRIVATE_KEY` secret is retired. Catalogue CI calls the generated [broker-free projection](#workflow-go-ci).
+
 #### Secrets and Inputs
 
 | Key               | Type           | Default | Required | Description                                                         |
 |-------------------|----------------|---------|----------|---------------------------------------------------------------------|
-| `APP_PRIVATE_KEY`     | Secret          | -       | No       | GitHub App private key for authenticating the workflow                                                                                                                                                                          |
+| `APP_PRIVATE_KEY`     | Secret          | -       | No       | Retired and unused: the signed-fix jobs get their token from the GitHub token broker. Still declared so callers that pass it keep working                                                                                       |
 | `pr-owner`            | Input (string)  | -       | No       | Pull request author login. Signed fixes exclude exactly dependabot[bot], dependabot, renovate[bot], renovatebot and renovate                                                                                                                                                             |
 | `apply-signed-fixes`  | Input (boolean) | `true`  | No       | Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit (on by default; the org-required direct run is opted in by its workflow ref). Pass false to keep a caller read-only. Forks, Dependabot/Renovate branches and non-PR events are always read-only and fail with their diff if changes remain; other same-repository automation branches (release, bot-authored) do receive fixer commits like any contributor branch                                                                                                               |
 | `working-directory`   | Input (string)  | `""`    | No       | Tracked module directory. Empty called inputs select the root; input-free required runs prefer a tracked root module, otherwise the sole tracked nested module. Unsafe or ambiguous selection fails. |
@@ -1131,6 +1137,43 @@ generator and regenerate it; CI checks the complete projection and credential bo
 | `apply-signed-fixes` | Input (boolean) | `false` | No | Ignored: signed fixes are always disabled |
 | `manual-workflow-fixes` | Input (boolean) | `false` | No | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail |
 | `test-default-branch` | Input (boolean) | `true` | No | Run the suite on default-branch invocations |
+
+</details>
+
+<a name="workflow-go-ci"></a>
+
+### ✅ Validate Go Project (Broker-free CI)
+
+<details>
+<summary>Purpose, interface and usage</summary>
+
+[.github/workflows/validate-go-project-ci.yaml](.github/workflows/validate-go-project-ci.yaml) is the
+internal catalogue CI entrypoint for the [Go validation](#workflow-validate-go) interface self-test.
+Generate it with `bash .github/scripts/generate-validate-go-project-ci.sh`. It is the complete
+production workflow with three changes: its display name, no organization-required `pull_request`
+or `merge_group` triggers, and the three signed-fix jobs calling this commit's
+[broker-free signer](#workflow-applied-fixes-ci) without the `id-token` grant. Pull-request CI may
+not grant an OIDC token (`test-ci-idtoken-boundary.sh`), so the interface self-test calls it. That
+call passes an empty `working-directory`, so no job executes.
+`test-validate-go-project-ci-projection.sh` compares it with production independently. Consumers
+use `validate-go-project.yaml`.
+
+#### Secrets and Inputs
+
+| Key | Type | Default | Required | Description |
+|-----|------|---------|----------|-------------|
+| `pr-owner` | Input (string) | - | No | Preserved production input |
+| `apply-signed-fixes` | Input (boolean) | `true` | No | Preserved production input; the CI caller passes `false` |
+| `working-directory` | Input (string) | `""` | No | Preserved production input; the CI caller passes `""`, so no job executes |
+| `enable-postgresql-fixture` | Input (boolean) | `false` | No | Preserved production input |
+| `enable-test-parallelism` | Input (boolean) | `false` | No | Preserved production input |
+| `test-parallelism` | Input (number) | `8` | No | Preserved production input |
+| `go-memory-limit` | Input (string) | `8GiB` | No | Preserved production input |
+| `minimum-free-disk-gib` | Input (number) | `0` | No | Preserved production input |
+| `measure-disk-usage` | Input (boolean) | `false` | No | Preserved production input |
+| `manual-workflow-fixes` | Input (boolean) | `false` | No | Preserved production input |
+| `test-default-branch` | Input (boolean) | `true` | No | Preserved production input |
+| `APP_PRIVATE_KEY` | Secret | - | No | Preserved production interface; retired and unused |
 
 </details>
 
