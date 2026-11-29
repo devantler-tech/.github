@@ -41,8 +41,9 @@ jobs:
           set -euo pipefail
           # Callers: GitHub Actions tokens from the devantler-tech organization,
           # matched by its numeric ID, which survives renames and cannot be
-          # re-registered. No other caller is ever admitted, customers included
-          # (ADR 0020): the brokers serve the maintainer's own systems only.
+          # re-registered; and the platform workloads listed below. No other caller
+          # is ever admitted, customers included (ADR 0020): the brokers serve the
+          # maintainer's own systems only.
           readonly actions_issuer=https://token.actions.githubusercontent.com
           readonly org_id=178524219
           # A shared workflow called from another repository runs on that
@@ -88,6 +89,32 @@ jobs:
           readonly cross_repository_grants='{
             "scan-for-todo-comments": [{"organization_projects": "write"}]
           }'
+          # Platform workloads prove who they are with a service-account token from
+          # the cluster's public issuer. Each one's policy is listed here in full, by
+          # identity, and must live in devantler-tech/.github. A policy for this issuer
+          # must equal its listed one exactly: no pattern, claim, audience, App,
+          # repository list or permission more or less.
+          readonly platform_issuer=https://oidc.platform.devantler.tech
+          readonly platform_policies='{
+            "agentic-engineer": {
+              "issuer": "https://oidc.platform.devantler.tech",
+              "subject": "system:serviceaccount:kagent-credentials:github-token-refresher",
+              "permissions": {
+                "actions": "write", "checks": "read", "contents": "write", "issues": "write", "members": "read",
+                "merge_queues": "write", "metadata": "read", "organization_projects": "write", "pull_requests": "write",
+                "repository_advisories": "write", "secret_scanning_alerts": "read", "security_events": "read",
+                "statuses": "read", "vulnerability_alerts": "read", "workflows": "write"
+              }
+            },
+            "crossplane-github": {
+              "issuer": "https://oidc.platform.devantler.tech",
+              "subject": "system:serviceaccount:github-config:github-token-refresher",
+              "permissions": {
+                "administration": "write", "contents": "read", "issues": "write", "members": "write", "metadata": "read",
+                "organization_administration": "write", "repository_custom_properties": "write"
+              }
+            }
+          }'
           # The broker decodes a policy through JSON with Go's case-insensitive
           # field matching (sigs.k8s.io/yaml), so only the exact field names it
           # defines are allowed: any other spelling could set a field unseen here.
@@ -129,6 +156,15 @@ jobs:
             fi
             unknown="$(jq -r --argjson fields "${fields}" '[keys[] | select(. as $k | $fields | index($k) | not)] | join(", ")' <<<"${json}")"
             [[ -z "${unknown}" ]] || fail "${policy}" "uses fields the broker does not define in this exact spelling: ${unknown}"
+            if [[ "$(jq --arg issuer "${platform_issuer}" '.issuer == $issuer' <<<"${json}")" == true ]]; then
+              identity="${policy##*/}"
+              if [[ "${GITHUB_REPOSITORY:-}" != devantler-tech/.github ||
+                "$(jq --arg identity "${identity%.sts.yaml}" --argjson policies "${platform_policies}" \
+                  '. as $policy | $policies[$identity] as $listed | $listed != null and $listed == $policy' <<<"${json}")" != true ]]; then
+                fail "${policy}" "is not exactly the reviewed policy of a platform workload: only devantler-tech/.github's own listed policies may accept ${platform_issuer}"
+              fi
+              continue
+            fi
             if [[ "$(jq 'has("issuer_pattern") or has("app_pattern")' <<<"${json}")" != false ]]; then
               fail "${policy}" 'uses issuer_pattern or app_pattern; name the issuer and App exactly'
             fi

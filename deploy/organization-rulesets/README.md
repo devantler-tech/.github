@@ -348,7 +348,7 @@ request to every default branch pass the [broker policy check](../../.github/wor
 ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md), #1001).
 The check reads each `.github/chainguard/*.sts.yaml` and refuses a policy that:
 
-- names any issuer but GitHub Actions, or uses `issuer_pattern` or `app_pattern`;
+- names any issuer but GitHub Actions (see the exception below), or uses `issuer_pattern` or `app_pattern`;
 - does not pin its callers to the devantler-tech organization ID (`repository_owner_id`); no other
   caller is ever admitted, customers included;
 - names no permissions (GitHub can read an empty set as every permission the App holds);
@@ -359,6 +359,11 @@ The check reads each `.github/chainguard/*.sts.yaml` and refuses a policy that:
   one of this repository's own policies, for a listed workflow on `main`, or a listed shared
   workflow's caller policy (any devantler-tech `main`, scoped to the caller, naming no App), with
   exactly that workflow's reviewed set.
+
+The one exception to these rules is a platform workload (devantler-tech/platform#6606). Its policy
+accepts the cluster's public token issuer, `https://oidc.platform.devantler.tech`, lives in this
+repository, and must equal the one listed in the check exactly: identity, subject and permissions, with
+nothing added.
 
 It also refuses a pull request whose workflows pin a `devantler-tech/.github` or
 `devantler-tech/update-agent-skills-action` shared workflow at a commit (`…@<sha>`) that is not on

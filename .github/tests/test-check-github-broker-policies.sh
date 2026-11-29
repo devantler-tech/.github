@@ -46,7 +46,7 @@ expect() {
   rm -rf "$tmp/repo"
   mkdir -p "$tmp/repo/.github/chainguard"
   if [[ -n "$4" ]]; then
-    printf '%s\n' "$4" >"$tmp/repo/.github/chainguard/case.sts.yaml"
+    printf '%s\n' "$4" >"$tmp/repo/.github/chainguard/${identity:-case}.sts.yaml"
   fi
   (cd "$tmp/repo" && GITHUB_REPOSITORY="${repository:-devantler-tech/platform}" bash "$tmp/check.sh") >"$tmp/out" 2>&1 || status=$?
   [[ "$status" == "$want" ]] || { cat "$tmp/out" >&2; fail "$name: expected exit $want, got $status"; }
@@ -208,6 +208,48 @@ repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the
   "$(ref_suffix='[0-9a-f]{40}' shared scan-for-todo-comments "$projects_write")"
 repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the workflow widened by an alternative' \
   "$(ref_suffix='([0-9a-f]{40}|refs/heads/main|.*)' shared scan-for-todo-comments "$projects_write")"
+
+# Platform workloads: only devantler-tech/.github's own policies, each exactly the reviewed one.
+# workload <subject> <permission lines> [extra lines]
+readonly platform_issuer=https://oidc.platform.devantler.tech
+workload() { printf '%s\n' '---' "issuer: ${workload_issuer:-$platform_issuer}" "subject: $1" 'permissions:' "$2" "${3:-}"; }
+readonly agents=system:serviceaccount:kagent-credentials:github-token-refresher
+readonly agents_grant=$'  actions: write\n  checks: read\n  contents: write\n  issues: write\n  members: read\n  merge_queues: write\n  metadata: read\n  organization_projects: write\n  pull_requests: write\n  repository_advisories: write\n  secret_scanning_alerts: read\n  security_events: read\n  statuses: read\n  vulnerability_alerts: read\n  workflows: write'
+readonly crossplane=system:serviceaccount:github-config:github-token-refresher
+readonly crossplane_grant=$'  administration: write\n  contents: read\n  issues: write\n  members: write\n  metadata: read\n  organization_administration: write\n  repository_custom_properties: write'
+readonly not_reviewed='is not exactly the reviewed policy of a platform workload'
+dotgithub_expect() { repository=devantler-tech/.github identity="$1" expect "$2" "$3" "$4" "$5"; }
+dotgithub_expect agentic-engineer 0 '1 broker trust policies' "the agents' reviewed policy" "$(workload "$agents" "$agents_grant")"
+dotgithub_expect crossplane-github 0 '1 broker trust policies' "Crossplane's reviewed policy" "$(workload "$crossplane" "$crossplane_grant")"
+identity=agentic-engineer expect 1 "$not_reviewed" "the agents' policy in another repository" "$(workload "$agents" "$agents_grant")"
+dotgithub_expect case 1 "$not_reviewed" 'a reviewed policy under an unlisted identity' "$(workload "$agents" "$agents_grant")"
+dotgithub_expect .agentic-engineer 1 "$not_reviewed" 'a reviewed policy under a dotted identity' "$(workload "$agents" "$agents_grant")"
+dotgithub_expect crossplane-github 1 "$not_reviewed" "the agents' policy under Crossplane's identity" "$(workload "$agents" "$agents_grant")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" "Crossplane's permissions for the agents" "$(workload "$agents" "$crossplane_grant")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" "the agents' permissions for Crossplane's subject" "$(workload "$crossplane" "$agents_grant")"
+for subject in system:serviceaccount:kagent-credentials:default system:serviceaccount:agentic-engineer:github-token-refresher \
+  'system:serviceaccount:kagent-credentials:.*' "${agents}x" "''"; do
+  dotgithub_expect agentic-engineer 1 "$not_reviewed" "the subject $subject" "$(workload "$subject" "$agents_grant")"
+done
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'no subject' "$(workload "$agents" "$agents_grant" | grep -v '^subject')"
+for extra in "subject_pattern: system:serviceaccount:.*" $'claim_pattern:\n  sub: .*' 'audience: https://api.example.com' 'audience_pattern: .*' \
+  'app: botantler-1' 'app_pattern: .*' 'issuer_pattern: .*' 'caller_repository: true' $'repositories:\n  - platform' $'repository_ids:\n  - 1'; do
+  dotgithub_expect agentic-engineer 1 '' "the reviewed policy with ${extra%%$'\n'*}" "$(workload "$agents" "$agents_grant" "$extra")"
+done
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'one permission more' "$(workload "$agents" "$agents_grant"$'\n  administration: write')"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'one permission less' "$(workload "$agents" "$(grep -v workflows <<<"$agents_grant")")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'a permission raised' "$(workload "$agents" "${agents_grant/members: read/members: write}")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'no permissions' "$(workload "$agents" '' | sed 's/^permissions:$/permissions: {}/')"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" "a GitHub workflow's claims under the cluster's issuer" \
+  "$(policy "issuer: $platform_issuer" "$owner" "$read_only")"
+for other in "$platform_issuer/" http://oidc.platform.devantler.tech https://oidc.platform.devantler.tech.example.com \
+  https://OIDC.platform.devantler.tech https://192.0.2.1:6443 https://kubernetes.default.svc; do
+  workload_issuer="$other" dotgithub_expect agentic-engineer 1 'must accept exactly the GitHub Actions issuer' "the issuer $other" \
+    "$(workload_issuer="$other" workload "$agents" "$agents_grant")"
+done
+dotgithub_expect agentic-engineer 1 'must accept exactly the GitHub Actions issuer' 'a list of issuers' \
+  "$(workload "$agents" "$agents_grant" | sed "s|^issuer: .*|issuer: [$platform_issuer]|")"
+dotgithub_expect agentic-engineer 1 'anchors, aliases' 'a reviewed policy with an anchor' "$(workload "&s $agents" "$agents_grant")"
 
 # Every policy in a repository is checked, not just the first.
 rm -rf "$tmp/repo"
