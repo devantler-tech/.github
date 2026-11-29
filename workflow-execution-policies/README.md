@@ -12,8 +12,8 @@ applies them instead. When a change here lands on `main`, every day, and on dema
 [`scripts/apply-workflow-execution-policies.sh`](../scripts/apply-workflow-execution-policies.sh):
 the organization's policies are made to match these files, matched by name, and each one is read
 back and must match. A policy changed by hand is set back on the next run. Nothing is deleted: a live
-policy that no file names is reported and left alone. The token comes from the organization-wide App
-credential (`APP_CLIENT_ID` and `APP_PRIVATE_KEY`) and carries organization administration only.
+policy that no file names is reported and left alone. The token comes from the GitHub token
+broker and carries organization administration only; no App key is read.
 Moving the policies into `deploy/` once the provider supports them is tracked in
 [#226](https://github.com/devantler-tech/.github/issues/226). Roadmap:
 [#202](https://github.com/devantler-tech/.github/issues/202).

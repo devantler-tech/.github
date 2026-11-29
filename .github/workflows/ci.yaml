@@ -4853,7 +4853,7 @@ jobs:
   # contract and the read-only permission contract, since GitHub
   # rejects a called workflow at startup if any of its jobs elevates beyond these caller
   # permissions. The call commits nothing by construction as well as by gate: no patch
-  # artifact exists and no App key is passed.
+  # artifact exists and the job may not ask the token broker for a token.
   test-apply-signed-fixes-suppresses-bots:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Test] Apply Signed Fixes - Refuses A Dependency-Bot Branch"
@@ -4874,9 +4874,9 @@ jobs:
   # construction: the sentinel message matches no commit, so the check reports "nothing to
   # verify" and exits.
   #
-  # And it is self-enforcing rather than merely illustrative. No App key is passed, so if the
-  # `fixes-created` gating ever regressed and the token step ran, `create-github-app-token`
-  # would fail with an empty private key and take this job red. A green here therefore asserts
+  # And it is self-enforcing rather than merely illustrative. No `id-token: write` is granted,
+  # so if the `fixes-created` gating ever regressed and the token step ran, it could not ask the
+  # token broker for a token and would take this job red. A green here therefore asserts
   # both halves at once: the check ran, and nothing privileged did.
   test-apply-signed-fixes-verifies-without-a-patch:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"

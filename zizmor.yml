@@ -27,8 +27,7 @@ rules:
   # secrets-outside-env: kept disabled. The rule prefers a `${{ secrets.* }}`
   # value to be lifted into `env:` and referenced indirectly rather than written
   # inline. Here every reference is already a scoped composite-action input
-  # passed via `with:` (`github-token:` to login-to-ghcr and setup-go-toolchain;
-  # `app-private-key:` to approve-pr, create-issues-from-todos, run-dotnet-tests)
+  # passed via `with:` (`github-token:` to login-to-ghcr and setup-go-toolchain)
   # or a named secret forwarded to a reusable workflow. Routing each through
   # `env:` first is possible but only adds boilerplate — the secret still ends up
   # as the same action input, so exposure is unchanged — and the rule fires on
