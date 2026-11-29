@@ -21,6 +21,9 @@ Dry-run mode needs no GitHub App credentials and performs no mutation.
 The combined approval and auto-merge example needs `contents: write` and
 `pull-requests: write` on its containing job.
 
+Bring your own App. devantler-tech's workflows hold no App key: they get their tokens from the GitHub
+token broker.
+
 ### Approve a PR from a trusted bot
 
 ```yaml
@@ -28,8 +31,8 @@ steps:
   - name: Approve PR
     uses: devantler-tech/.github/actions/approve-pr@<full-commit-sha> # vX.Y.Z
     with:
-      client-id: ${{ vars.APP_CLIENT_ID }}
-      app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      client-id: ${{ vars.MY_APP_CLIENT_ID }}
+      app-private-key: ${{ secrets.MY_APP_PRIVATE_KEY }}
       pr-number: ${{ github.event.pull_request.number }}
 ```
 
@@ -40,8 +43,8 @@ steps:
   - name: Approve PR
     uses: devantler-tech/.github/actions/approve-pr@<full-commit-sha> # vX.Y.Z
     with:
-      client-id: ${{ vars.APP_CLIENT_ID }}
-      app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      client-id: ${{ vars.MY_APP_CLIENT_ID }}
+      app-private-key: ${{ secrets.MY_APP_PRIVATE_KEY }}
       pr-number: ${{ github.event.pull_request.number }}
 
   - name: Enable auto-merge
