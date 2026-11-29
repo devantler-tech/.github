@@ -147,7 +147,7 @@ repository=devantler-tech/.github expect 0 '' 'the secrets check with its listed
 repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the secret reads for another workflow' \
   "$(dotgithub governance-audits "$secret_names")"
 expect 1 'outside the reviewed allowlist' 'the secret reads in another repository' "$(dotgithub actions-secrets-check "$secret_names")"
-for name in secrets environments dependabot_secrets codespaces_secrets; do
+for name in secrets environments dependabot_secrets codespaces_secrets actions_variables; do
   expect 1 'outside the reviewed allowlist' "$name read outside devantler-tech/.github" \
     "$(policy "$issuer" "$owner" $'permissions:\n  '"$name: read")"
   repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "$name read for an unlisted workflow" \
@@ -159,6 +159,20 @@ for name in dependabot_secrets environments organization_dependabot_secrets orga
   repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the secrets check without $name" \
     "$(dotgithub actions-secrets-check "$(grep -v "^  $name:" <<<"$secret_names")")"
 done
+# The check may also list variables, with both reads or neither.
+readonly variable_names=$'  actions_variables: read\n  organization_actions_variables: read'
+repository=devantler-tech/.github expect 0 '' 'the secrets check with the variable reads too' \
+  "$(dotgithub actions-secrets-check "$secret_names"$'\n'"$variable_names")"
+for name in actions_variables organization_actions_variables; do
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the secrets check with only $name" \
+    "$(dotgithub actions-secrets-check "$secret_names"$'\n'"  $name: read")"
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the secrets check with $name write" \
+    "$(dotgithub actions-secrets-check "$secret_names"$'\n'"${variable_names/  $name: read/  $name: write}")"
+done
+repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the variable reads without the secret reads' \
+  "$(dotgithub actions-secrets-check "$variable_names")"
+repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the variable reads for another workflow' \
+  "$(dotgithub governance-audits "$variable_names")"
 repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the secrets check with codespaces secrets too' \
   "$(dotgithub actions-secrets-check "$secret_names"$'\n  codespaces_secrets: read')"
 # Nothing is listed today, so exercise the pin rule with one fixture entry in a copy of the check.

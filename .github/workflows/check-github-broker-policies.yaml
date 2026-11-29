@@ -63,7 +63,7 @@ jobs:
           # permissions, so nothing is listed. A policy that writes check runs would
           # be listed here (ADR 0020).
           readonly app_pins='{}'
-          # Privileged permissions (administration, members, secrets, environments and any
+          # Privileged permissions (administration, members, secrets, variables, environments and any
           # organization_* permission) are granted only to this repository's own
           # workflows, on main, each with exactly a reviewed set. A policy that
           # asks for one must live in devantler-tech/.github, name that exact
@@ -71,10 +71,17 @@ jobs:
           readonly dotgithub_subject='repo:devantler-tech/.github:ref:refs/heads/main'
           readonly dotgithub_workflow_re='^devantler-tech/\\\.github/\\\.github/workflows/([a-z0-9-]+)\\\.yaml@refs/heads/main$'
           readonly privileged_grants='{
-            "actions-secrets-check.yaml": [{
-              "dependabot_secrets": "read", "environments": "read", "organization_dependabot_secrets": "read",
-              "organization_secrets": "read", "secrets": "read"
-            }],
+            "actions-secrets-check.yaml": [
+              {
+                "dependabot_secrets": "read", "environments": "read", "organization_dependabot_secrets": "read",
+                "organization_secrets": "read", "secrets": "read"
+              },
+              {
+                "actions_variables": "read", "dependabot_secrets": "read", "environments": "read",
+                "organization_actions_variables": "read", "organization_dependabot_secrets": "read",
+                "organization_secrets": "read", "secrets": "read"
+              }
+            ],
             "apply-custom-properties.yaml": [
               {"organization_administration": "write", "organization_custom_properties": "admin"},
               {"organization_custom_properties": "read"}
@@ -197,7 +204,7 @@ jobs:
             app="$(jq -r 'if (.app | type) == "string" then .app elif has("app") then "?" else "" end' <<<"${json}")"
             workflow="$(jq -r '.claim_pattern.job_workflow_ref // ""' <<<"${json}")"
             caller_scoped="$(jq '.caller_repository == true and (has("repositories") | not) and (has("repository_ids") | not)' <<<"${json}")"
-            privileged="$(jq -c '(.permissions // {}) | with_entries(select((.key | IN("administration", "members", "secrets", "environments", "dependabot_secrets", "codespaces_secrets")) or (.key | startswith("organization_"))))' <<<"${json}")"
+            privileged="$(jq -c '(.permissions // {}) | with_entries(select((.key | IN("administration", "members", "secrets", "environments", "dependabot_secrets", "codespaces_secrets", "actions_variables")) or (.key | startswith("organization_"))))' <<<"${json}")"
             if [[ "${privileged}" != '{}' ]]; then
               listed=false
               if [[ "${GITHUB_REPOSITORY:-}" == devantler-tech/.github &&
