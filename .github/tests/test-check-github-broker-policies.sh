@@ -139,6 +139,28 @@ repository=devantler-tech/.github expect 0 '' 'the coverage check with organizat
   "$(dotgithub repository-coverage-check $'  metadata: read\n  organization_administration: read')"
 repository=devantler-tech/.github expect 0 '' 'the custom properties read-back with no App' \
   "$(dotgithub apply-custom-properties $'  metadata: read\n  organization_custom_properties: read')"
+# Listing secret names is for the one check that compares them with the declared file. GitHub never
+# returns a value through these, but a write could add or delete a secret, so no other policy asks.
+readonly secret_names=$'  dependabot_secrets: read\n  environments: read\n  organization_dependabot_secrets: read\n  organization_secrets: read\n  secrets: read'
+repository=devantler-tech/.github expect 0 '' 'the secrets check with its listed reads' \
+  "$(dotgithub actions-secrets-check $'  metadata: read\n'"$secret_names")"
+repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the secret reads for another workflow' \
+  "$(dotgithub governance-audits "$secret_names")"
+expect 1 'outside the reviewed allowlist' 'the secret reads in another repository' "$(dotgithub actions-secrets-check "$secret_names")"
+for name in secrets environments dependabot_secrets codespaces_secrets; do
+  expect 1 'outside the reviewed allowlist' "$name read outside devantler-tech/.github" \
+    "$(policy "$issuer" "$owner" $'permissions:\n  '"$name: read")"
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "$name read for an unlisted workflow" \
+    "$(dotgithub stale-repository-identifier "  $name: read")"
+done
+for name in dependabot_secrets environments organization_dependabot_secrets organization_secrets secrets; do
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the secrets check with $name write" \
+    "$(dotgithub actions-secrets-check "${secret_names/  $name: read/  $name: write}")"
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the secrets check without $name" \
+    "$(dotgithub actions-secrets-check "$(grep -v "^  $name:" <<<"$secret_names")")"
+done
+repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the secrets check with codespaces secrets too' \
+  "$(dotgithub actions-secrets-check "$secret_names"$'\n  codespaces_secrets: read')"
 # Nothing is listed today, so exercise the pin rule with one fixture entry in a copy of the check.
 cp "$tmp/check.sh" "$tmp/check.real.sh"
 sed 's|readonly app_pins='"'"'{}'"'"'|readonly app_pins='"'"'{"apply-custom-properties.yaml": {"app": "botantler-1", "permission": "organization_custom_properties"}}'"'"'|' \
