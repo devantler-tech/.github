@@ -11,9 +11,10 @@ def expressions:
   [match("\\$\\{\\{((?:[^'}]|'[^']*'|\\}(?!\\}))*)\\}\\}"; "g").captures[0].string] |
   if length == ([$text | match("\\$\\{\\{"; "g")] | length) then .[] else error("an unreadable expression") end;
 
-# A condition is an expression without the braces.
+# A condition is an expression without the braces. Quoted text in braces is one that only a run knows.
 def conditions:
-  .. | objects | to_entries[] | select(.key | test("(^|-)if$"; "i")) | .value | strings;
+  .. | objects | to_entries[] | select(.key | test("(^|-)if$"; "i")) | .value | strings |
+  if test("\\$\\{\\{\\s*'") then error("a quoted condition") else . end;
 
 # context['name'] means context.name. Other quoted text reads nothing, and neither does a property of the
 # same name on another context, such as inputs.secrets.

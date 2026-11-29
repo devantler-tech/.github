@@ -6,8 +6,9 @@
 #   1. it deletes each name the file lists under `remove`;
 #   2. it takes an organization secret or variable away from every repository its entry does not list.
 #
-# It never creates, reads or changes a value, never shares a name with one more repository, and acts on
-# no name that the file does not list. It looks at everything first: one refusal and nothing changes.
+# It never creates or changes a value, never shares a name with one more repository, and acts on no name
+# that the file does not list. GitHub never returns a secret's value; a variable's value comes with its name
+# and is dropped unread. It looks at everything first: one refusal and nothing changes.
 #
 # It refuses
 #   - a file that check-actions-secrets.sh --validate refuses, such as one that removes a name it still
@@ -16,13 +17,14 @@
 #     GitHub does: an old name, another case or a stray space can reach the same place;
 #   - a name that a workflow or the Dependabot configuration of a repository that would lose it reads, or
 #     may read: one that takes a whole context (toJSON(secrets), secrets[matrix.name]), or that hands every
-#     secret to another workflow (`secrets: inherit`). For a variable it follows the workflows that those
-#     call, at the version they call. Composite actions are not searched, because they can read neither;
+#     secret to another workflow (`secrets: inherit`). For a variable, and for a name in an environment, it
+#     follows the workflows that those call, at the version they call: a called workflow reads those without
+#     being handed them. Composite actions are not searched, because they can read neither;
 #   - narrowing a secret that GitHub shares by visibility, because that needs the value again;
 #   - more than five changes in one run.
 #
-# It cannot see a reader on another branch, or one that asks GitHub's API for a name. It stops at an
-# environment of a private repository, which its token cannot list.
+# It cannot see a reader on another branch, one that asks GitHub's API for a name, or one that lands while it
+# runs. It stops at an environment of a private repository, which its token cannot list.
 #
 # Environment:
 #   GH_TOKEN                   the token broker's actions-secrets-apply policy
@@ -74,10 +76,14 @@ done
 ACTIONS_SECRETS_DECLARED="$declared" ACTIONS_SECRETS_OWNER="$owner" "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" --validate >/dev/null 2>&1 ||
   abort 'the declared file is not valid'
 yq -o=json -I=0 '.' "$declared" >"$work/file.json" 2>/dev/null || abort 'the declared file is not valid'
-# A run can be started again long after its commit, so only what main says now counts.
-current="$(gh api --method GET "repos/$owner/.github/contents/.github/actions-secrets.yaml?ref=main" --jq .sha 2>/dev/null)" ||
-  abort 'the file on main could not be read'
-[[ "$(git hash-object --no-filters "$declared")" == "$current" ]] || abort 'the declared file is not the one on main'
+# Only what main says now counts: a run can wait, or start long after its commit. Each write asks again.
+is_current() {
+  local current
+  current="$(gh api --method GET "repos/$owner/.github/contents/.github/actions-secrets.yaml?ref=main" --jq .sha 2>/dev/null)" ||
+    abort 'the file on main could not be read'
+  [[ "$(git hash-object --no-filters "$declared")" == "$current" ]] || abort 'the declared file is not the one on main'
+}
+is_current
 
 # list <path> <array field> <file>: every page as one array, proven complete by the total of each page.
 list() {
@@ -238,9 +244,9 @@ has() {
   ((status < 2)) || abort 'a repository could not be searched'
   return "$status"
 }
-# readers <label> <context> <name> <file of repositories, one a line>: refuses when one of them may read the
-# name. This repository is always searched too, because rulesets run its workflows in the others. The log is
-# public, so it never says which private repository reads a name.
+# readers <label> <context> <name> <file of repositories, one a line> <level>: refuses when one of them may
+# read the name. This repository is always searched too, because rulesets run its workflows in the others. The
+# log is public, so it never says which private repository reads a name.
 readers() {
   local repository id shown files
   printf '%s\n' .github | sort -u - "$4" >"$work/searched" || abort 'a list of repositories could not be read'
@@ -249,7 +255,7 @@ readers() {
     shown="$(jq -r --arg name "$repository" 'if any(.[]; .name == $name and (.private | not)) then $name else "a private repository" end' "$work/installed.json")"
     source_of "$repository" "$id"
     files=("$work/source/$id/names")
-    if [[ "$2" == vars ]]; then
+    if [[ "$2" == vars || "$5" == environment ]]; then
       calls_of "$id"
       files+=("$work/source/$id/called")
     fi
@@ -289,7 +295,7 @@ while IFS='|' read -r level store repository environment name; do
   else
     printf '%s\n' "$repository" >"$work/losing"
   fi
-  readers "$label" "$context" "$name" "$work/losing"
+  readers "$label" "$context" "$name" "$work/losing" "$level"
   echo "delete|$path|$label" >>"$work/plan"
 done <"$work/remove"
 
@@ -313,8 +319,9 @@ while IFS= read -r entry; do
   fi
   context=secrets
   [[ "$store" != variables ]] || context=vars
-  readers "$label" "$context" "$name" "$work/losing"
-  echo "narrow|$path|$label|$visibility|$keep" >>"$work/plan"
+  readers "$label" "$context" "$name" "$work/losing" organization
+  lose="$(jq -r --argjson entry "$entry" 'map(select(.name | IN($entry.repositories[]) | not) | .id) | join(" ")' "$work/reached.json")"
+  echo "narrow|$path|$label|$visibility|$keep|$lose" >>"$work/plan"
 done <"$work/organization"
 
 if ((changes > limit)); then
@@ -327,7 +334,8 @@ if ((refusals > 0)); then
 fi
 
 # --- Apply, and read each change back ----------------------------------------------
-while IFS='|' read -r action path label from keep; do
+while IFS='|' read -r action path label from keep lose; do
+  is_current
   case "$action" in
   delete)
     gh api --method DELETE "$path" --silent 2>/dev/null || abort "$label could not be deleted"
@@ -336,15 +344,18 @@ while IFS='|' read -r action path label from keep; do
     ;;
   narrow)
     if [[ "$from" == selected ]]; then
-      jq -n --argjson ids "$keep" '{selected_repository_ids: $ids}' |
-        gh api --method PUT "$path/repositories" --input - --silent 2>/dev/null || abort "$label could not be narrowed"
+      # One repository at a time: a list written back could share the name again with one taken off meanwhile.
+      for id in $lose; do
+        gh api --method DELETE "$path/repositories/$id" --silent 2>/dev/null || abort "$label could not be narrowed"
+      done
     else
       jq -n --argjson ids "$keep" '{visibility: "selected", selected_repository_ids: $ids}' |
         gh api --method PATCH "$path" --input - --silent 2>/dev/null || abort "$label could not be narrowed"
     fi
     reach "$path" "$work/reached.json"
-    [[ "$visibility" == selected && "$(jq -c 'map(.id) | sort' "$work/reached.json")" == "$keep" ]] ||
+    if [[ "$visibility" != selected ]] || ! jq -e --argjson keep "$keep" '(map(.id) - $keep | length) == 0' "$work/reached.json" >/dev/null; then
       abort "$label is not shared as asked"
+    fi
     echo "apply-actions-secrets: narrowed $label"
     ;;
   esac

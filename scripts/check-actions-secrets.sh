@@ -96,7 +96,7 @@ jq -e '
   def removal:
     type == "object" and (.name | type == "string" and test("^[A-Z_][A-Z0-9_]*$")) and
     (.why | type == "string" and test("^[^\\s].{9,}")) and
-    (.confirmed | type == "string" and test("^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")) and
+    (.confirmed | type == "string" and test("^20[0-9]{2}-[0-9]{2}-[0-9]{2}$") and . == ("\(.)T00:00:00Z" | fromdateiso8601 | todate[0:10])) and
     ((has("store") | not) or (.store | IN("actions", "dependabot"))) and
     ((has("repository") | not) or (.repository | type == "string" and test("^[A-Za-z0-9._-]+$") and . != "." and . != "..")) and
     ((has("environment") | not) or (.environment | type == "string" and test("^[A-Za-z0-9._-]([A-Za-z0-9._ -]*[A-Za-z0-9._-])?$"))) and

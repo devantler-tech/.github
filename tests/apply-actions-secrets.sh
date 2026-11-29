@@ -75,6 +75,8 @@ case "$method $path" in
 'GET repos/devantler-tech/.github/contents/.github/actions-secrets.yaml')
   [[ "$ref" == main ]] || refuse 'HTTP 404'
   if [[ -e "$FIXTURES/other-main" ]]; then echo 0; else git hash-object --no-filters "$ACTIONS_SECRETS_DECLARED"; fi
+  # The file changes on main once the run has looked at it.
+  if [[ -e "$FIXTURES/moving-main" ]]; then touch "$FIXTURES/other-main"; fi
   ;;
 'GET repos/'*/contents/*)
   [[ -e "$FIXTURES/called/${path//\//$tilde}@$ref" ]] || refuse 'HTTP 404'
@@ -89,16 +91,21 @@ case "$method $path" in
     esac
   fi
   ;;
+'DELETE orgs/'*/repositories/*)
+  id="${path##*/}"
+  jq -e --argjson id "$id" 'any(.[].repositories[]; .id == $id)' "${file%~*}" >/dev/null || refuse 'HTTP 404'
+  jq --argjson id "$id" '[.[].repositories[] | select(.id != $id)] | [{total_count: length, repositories: .}]' "${file%~*}" >"$file.new"
+  mv "$file.new" "${file%~*}"
+  ;;
 'DELETE '*)
   [[ -e "$file" ]] || refuse 'HTTP 404'
   rm "$file"
   ;;
-'PUT '*/repositories | 'PATCH orgs/'*)
+'PATCH orgs/'*)
   jq -c . >"$FIXTURES/body"
-  jq -e --arg method "$method" 'if $method == "PUT" then keys == ["selected_repository_ids"] else
-    keys == ["selected_repository_ids", "visibility"] and .visibility == "selected" end' "$FIXTURES/body" >/dev/null || refuse 'HTTP 422'
+  jq -e 'keys == ["selected_repository_ids", "visibility"] and .visibility == "selected"' "$FIXTURES/body" >/dev/null || refuse 'HTTP 422'
   jq -c . "$FIXTURES/body" >>"$FIXTURES/writes"
-  target="${file%~repositories}"
+  target="$file"
   jq '.visibility = "selected"' "$target" >"$target.new" && mv "$target.new" "$target"
   jq -s '.[0].selected_repository_ids as $ids | [.[1][0].repositories[] | select(.id | IN($ids[]))] |
     [{total_count: length, repositories: .}]' "$FIXTURES/body" "$FIXTURES/api/installation~repositories" >"$target~repositories"
@@ -180,7 +187,7 @@ for name in api tree called; do mv "$work/$name" "$work/$name.base"; done
 mv "$work/declared.yaml" "$work/declared.base"
 reset() {
   local name
-  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main"
+  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main" "$work/moving-main"
   for name in api tree called; do cp -R "$work/$name.base" "$work/$name"; done
   cp "$work/declared.base" "$work/declared.yaml"
 }
@@ -224,6 +231,7 @@ deleted() { run 0 '1 change(s) applied' "DELETE $1" "$2"; }
 old=repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY
 old_flag=repos/devantler-tech/unifi/actions/variables/OLD_VARIABLE
 user=orgs/devantler-tech/actions/variables/KEPT_USER
+kept=orgs/devantler-tech/actions/secrets/KEPT_TOKEN
 narrowed="PATCH $user;{\"visibility\":\"selected\",\"selected_repository_ids\":[105,107]}"
 reset
 settled
@@ -246,17 +254,21 @@ run 0 '0 change(s) applied' "$narrowed" 'leaves a narrowed variable alone'
 reset
 change "$user" '.visibility = "selected"'
 shares "$user" ksail platform unifi
-run 0 '1 change(s) applied' "PUT $user/repositories;{\"selected_repository_ids\":[105,107]}" 'narrows a selected variable'
+run 0 '1 change(s) applied' "DELETE $user/repositories/108" 'narrows a selected variable'
 reset
 settled
 shares orgs/devantler-tech/actions/secrets/KEPT_TOKEN ksail platform unifi
-run 0 '1 change(s) applied' 'PUT orgs/devantler-tech/actions/secrets/KEPT_TOKEN/repositories;{"selected_repository_ids":[105,107]}' 'narrows a secret'
+run 0 '1 change(s) applied' "DELETE $kept/repositories/108" 'narrows a secret'
 reset
 settled
 shares orgs/devantler-tech/actions/secrets/KEPT_TOKEN ksail
 run 0 '0 change(s) applied' '' 'never shares a secret with one more repository'
 shares orgs/devantler-tech/actions/secrets/KEPT_TOKEN ksail unifi
-run 0 '1 change(s) applied' 'PUT orgs/devantler-tech/actions/secrets/KEPT_TOKEN/repositories;{"selected_repository_ids":[105]}' 'narrows without adding a repository'
+run 0 '1 change(s) applied' "DELETE $kept/repositories/108" 'narrows without adding a repository'
+reset
+settled
+shares "$kept" cloudflare ksail unifi platform
+run 0 '1 change(s) applied' "DELETE $kept/repositories/101;DELETE $kept/repositories/108" 'narrows a secret by two repositories'
 reset
 settled
 rm "$(file_of orgs/devantler-tech/actions/secrets/KEPT_TOKEN)"
@@ -431,6 +443,12 @@ refused 'the repository name OLD_VARIABLE is still read in .github' 'a variable 
 removing "$old_repository"
 calls devantler-tech/ksail/.github/workflows/shared.yaml@main
 deleted "$old" 'a called workflow has no secrets but those it is handed by name'
+removing "$old_environment"
+workflow khoist 'jobs: {a: {uses: devantler-tech/ksail/.github/workflows/shared.yaml@v1}}'
+called devantler-tech/ksail shared.yaml v1 'x: ${{ secrets.OLD_ENVIRONMENT }}'
+refused 'the environment name OLD_ENVIRONMENT is still read in khoist' 'a name in an environment that a called workflow reads'
+called devantler-tech/ksail shared.yaml v1 'x: 1'
+deleted repos/devantler-tech/khoist/environments/pre%20view/secrets/OLD_ENVIRONMENT 'the same call without the reader'
 for use in ./.github/workflows/case.yaml '$/.github/workflows/case.yaml'; do
   removing "$old_variable"
   calls "$use"
@@ -504,6 +522,8 @@ shape '.remove = {}' 'a list that is not one'
 shape '.remove[0] = "OLD_REPOSITORY"' 'an entry that is a name only'
 shape 'del(.remove[0].confirmed)' 'a removal that nobody confirmed'
 shape '.remove[0].confirmed = "yes"' 'a confirmation without a day'
+shape '.remove[0].confirmed = "2026-02-30"' 'a confirmation on a day that does not exist'
+shape '.remove[0].confirmed = "2026-11-29 "' 'a confirmation with more than a day'
 shape 'del(.remove[0].why)' 'a removal without a reason'
 shape '.remove[0].why = "x"' 'a removal with an empty reason'
 shape '.remove[0].why = "Its last reader\tis gone."' 'a character that cannot be seen'
@@ -550,6 +570,9 @@ done
 removing "$old_repository"
 touch "$work/other-main"
 stopped 'the declared file is not the one on main' 'a run that is started again after the file changed'
+removing "$old_repository"
+touch "$work/moving-main"
+stopped 'the declared file is not the one on main' 'a file that changes on main while the run looks'
 # What cannot be read in full is never something that reads nothing.
 while IFS='|' read -r path reason; do
   reset
@@ -595,7 +618,7 @@ deleted "$old" 'the same answer unchanged'
 removing "$old_repository"
 jq -n "$answer | .data.repository.workflows.entries[0].object.text = \"x: \${{ secrets.OLD_REPOSITORY }}\" | .data.repository.workflows.entries[0].mode = 33261" >"$work/tree/unifi.answer"
 refused "$still" 'a reader in a workflow that can be executed'
-for text in 'a: [' 'x: ${{ secrets.A' "x: \${{ 'a }}"; do
+for text in 'a: [' 'x: ${{ secrets.A' "x: \${{ 'a }}" "if: \"\${{ 'vars.OLD_VARIABLE' }}\""; do
   removing "$old_repository"
   workflow unifi "$text"
   stopped 'a workflow could not be read' "a workflow with $text"
@@ -657,7 +680,8 @@ verify() {
   jq -e '
     def normalized: gsub("\\s+";" ") | sub(" $";"");
     (.on | keys == ["push","workflow_dispatch"]) and .on.push.branches == ["main"] and
-    (.on.push | keys == ["branches","paths"]) and (.on.workflow_dispatch | IN(null, {})) and .permissions == {} and
+    (.on.push | keys == ["branches","paths"]) and (.on.push.paths | sort) ==
+      [".github/actions-secrets.yaml",".github/workflows/actions-secrets-apply.yaml","scripts/apply-actions-secrets.sh"] and (.on.workflow_dispatch | IN(null, {})) and .permissions == {} and
     .concurrency == {group:"actions-secrets-apply","cancel-in-progress":false} and
     (.jobs | keys == ["actions-secrets-apply"]) and (.jobs["actions-secrets-apply"] |
     (.if | normalized) == "github.repository == '\''devantler-tech/.github'\'' && github.ref == '\''refs/heads/main'\'' && github.run_attempt == 1" and
@@ -665,7 +689,7 @@ verify() {
     .env == null and .container == null and .services == null and
     (.steps[0].uses | test("^actions/checkout@[0-9a-f]{40}$")) and
     .steps[0].with == {ref:"${{ github.workflow_sha }}","persist-credentials":false} and
-    (.steps[1].uses | test("^octo-sts/action@[0-9a-f]{40}$")) and
+    .steps[1].id == "app-token" and (.steps[1].uses | test("^octo-sts/action@[0-9a-f]{40}$")) and
     .steps[1].with == {domain:"sts.platform.devantler.tech",scope:"devantler-tech",identity:"actions-secrets-apply"} and
     .steps[2].env == {GH_TOKEN:"${{ steps.app-token.outputs.token }}"} and
     .steps[2].run == "bash scripts/apply-actions-secrets.sh" and
@@ -682,6 +706,8 @@ done <<'CASES'
 any branch	.jobs["actions-secrets-apply"].if="true"
 a pull request trigger	.on.pull_request={}
 a run that is started again	.jobs["actions-secrets-apply"].if |= sub(" && github.run_attempt == 1";"")
+pushes that leave out the file	.on.push.paths -= [".github/actions-secrets.yaml"]
+a token that nothing reads	del(.jobs["actions-secrets-apply"].steps[1].id)
 a schedule	.on.schedule=[{"cron":"0 0 * * *"}]
 pushes to any branch	.on.push={"paths":["x"]}
 an input	.on.workflow_dispatch={"inputs":{"name":{"type":"string"}}}
