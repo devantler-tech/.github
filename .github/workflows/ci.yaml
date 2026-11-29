@@ -5095,6 +5095,11 @@ jobs:
       - name: 🧪 Test repository coverage check
         run: bash tests/repository-coverage.sh
 
+      # The live comparison runs on a schedule (actions-secrets-check.yaml); this pins its logic
+      # against an offline stand-in for the API, so it stays PR-safe.
+      - name: 🧪 Test Actions secrets check
+        run: bash tests/actions-secrets.sh
+
   ci-required-checks:
     timeout-minutes: 5
     name: CI - Required Checks
