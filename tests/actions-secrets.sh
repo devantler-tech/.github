@@ -400,6 +400,11 @@ for path in repos/devantler-tech/ksail/actions/variables repos/devantler-tech/un
   echo 'not json' | put "$path"
   check 2 "$unknown" "an unusable answer for $path"
 done
+for name in 'A NAME' lower 'A/../B'; do
+  reset
+  listing secrets "$name" | put repos/devantler-tech/wedding-app/actions/secrets
+  check 2 'actions-secrets: a listing of names is not usable' "a listing with the name $name"
+done
 reset
 touch "$(path_of "$users").fail"
 check 2 'actions-secrets: a listing could not be read: orgs/actions/variables/repositories (HTTP 403)' 'a refused sharing list names no variable'

@@ -175,8 +175,8 @@ bash tests/workflow-execution-policies.sh # reviewed execution policies are vali
 bash tests/apply-workflow-execution-policies.sh # the policy reconciler, against an offline API stand-in
 ```
 
-Those sixteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` job runs; the
-same workflow also runs the catalogue's tests (see [Actions catalogue](#actions-catalogue)). Pull requests additionally pass
+Those sixteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
+`test-declared-names` jobs run; the same workflow also runs the catalogue's tests (see [Actions catalogue](#actions-catalogue)). Pull requests additionally pass
 their changed paths and title through `scripts/validate-release-contract.sh` and their base/head
 renders plus the pull-request body through `scripts/validate-deploy-deletions.sh` (every managed
 resource that leaves the render needs its own `Deletion-Acknowledged: <Kind>.<group>/<name>` body line, spelled the way the
