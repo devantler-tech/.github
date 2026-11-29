@@ -105,7 +105,14 @@ if ! jq -e --arg owner "$owner" '
   keys == ["secrets"] and (.secrets | type == "array" and length > 0 and all(.[]; entry) and
     (map([.level, .store, (.repository // ""), (.environment // ""), .name]) | (unique | length) == length)) and
   (.secrets | all(.[]; . as $e | $e.readers | all(.[]; split("/")[0] as $r |
-    if $e.level == "organization" then $e.repositories | index([$r]) != null else $e.repository == $r end)))
+    if $e.level == "organization" then $e.repositories | index([$r]) != null else $e.repository == $r end))) and
+  # Every repository that an organization secret is shared with has a reader of its own.
+  (.secrets | all(.[]; . as $e | $e.level != "organization" or
+    ($e.repositories - ($e.readers | map(split("/")[0])) | length) == 0)) and
+  # A repository holds a name at one level only: a lower level would hide a higher one from its reader.
+  ([.secrets[] | .store as $store | .name as $name | .level as $level |
+    (.repositories // [.repository])[] | {store: $store, name: $name, repository: ., level: $level}] |
+    group_by([.store, .name, .repository]) | all(.[]; (map(.level) | unique | length) == 1))
 ' "$work/declared.json" >/dev/null 2>&1; then
   abort "the declared file does not have the shape its header describes"
 fi

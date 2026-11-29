@@ -79,6 +79,9 @@ base() {
   printf '%s\n' 'jobs:' '  a:' '    env:' "      TOKEN: \${{ secrets.DNS_TOKEN }}" |
     put repos/devantler-tech/cloudflare/contents/.github/workflows/dns.yaml
   echo '{"state": "active"}' | put repos/devantler-tech/cloudflare/actions/workflows/dns.yaml
+  printf '%s\n' 'jobs:' '  a:' '    env:' "      TOKEN: \${{ secrets.SHARED_TOKEN }}" |
+    put repos/devantler-tech/ksail/contents/.github/workflows/release.yaml
+  echo '{"state": "active"}' | put repos/devantler-tech/ksail/actions/workflows/release.yaml
   printf '%s\n' 'registries:' '  one:' "    password: \${{secrets.REGISTRY_TOKEN}}" |
     put repos/devantler-tech/ksail/contents/.github/dependabot.yaml
   cat >"$work/declared.yaml" <<'YAML'
@@ -109,7 +112,7 @@ secrets:
     level: organization
     store: actions
     repositories: [ksail, platform]
-    readers: [platform/.github/workflows/deploy.yaml]
+    readers: [platform/.github/workflows/deploy.yaml, ksail/.github/workflows/release.yaml]
     why: Two repositories publish with it.
     replace: Create a new one.
 YAML
@@ -287,7 +290,10 @@ shape '.secrets[0].readers[0] = "cloudflare/.github/workflows/dns.yaml"' 'a read
 shape '.secrets[0].readers[0] = "platform/.github/workflows/../x.yaml"' 'a reader outside the workflows folder'
 shape '.secrets[0].readers[0] = "platform/scripts/x.sh"' 'a reader that is not a workflow'
 shape '.secrets[3].readers[0] = "cloudflare/.github/workflows/dns.yaml"' 'a reader the secret is not shared with'
-shape '.secrets[3].repositories = ["platform"]' 'an organization secret for one repository without a reason'
+shape '.secrets[3].readers = ["platform/.github/workflows/deploy.yaml"]' 'an organization secret shared with a repository that has no reader'
+shape '.secrets[0].name = "SHARED_TOKEN"' 'an environment secret that hides an organization secret'
+shape '.secrets[1].name = "DEPLOY_KEY" | .secrets[1].repository = "platform" | .secrets[1].readers = ["platform/.github/workflows/deploy.yaml"]' 'an environment secret that hides a repository secret'
+shape '.secrets[3].repositories = ["platform"] | .secrets[3].readers = ["platform/.github/workflows/deploy.yaml"]' 'an organization secret for one repository without a reason'
 shape '.secrets[3].one_repository = "It moves when it is rotated."' 'a one-repository reason on a shared secret'
 shape '.secrets += [.secrets[0]]' 'a secret declared twice'
 shape '.other = 1' 'another top-level field'
@@ -302,7 +308,7 @@ reset
 rm "$work/declared.yaml"
 check 2 "$unknown" 'no declared file'
 reset
-edit '.secrets[3].repositories = ["platform"] | .secrets[3].one_repository = "It moves when it is rotated."'
+edit '.secrets[3].repositories = ["platform"] | .secrets[3].readers = ["platform/.github/workflows/deploy.yaml"] | .secrets[3].one_repository = "It moves when it is rotated."'
 listing repositories platform | put "$sharing"
 check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" 'an organization secret for one repository with a reason'
 
@@ -317,7 +323,7 @@ verify() {
     (.on | keys == ["push","schedule","workflow_dispatch"]) and .on.push.branches == ["main"] and
     (.on.push | keys == ["branches","paths"]) and .permissions == {} and
     (.jobs | keys == ["actions-secrets-check","report-actions-secrets-check"]) and
-    .jobs["actions-secrets-check"] as $check |
+    (.jobs["actions-secrets-check"] as $check |
     ($check.if | normalized) == "github.repository == '\''devantler-tech/.github'\'' && github.ref == '\''refs/heads/main'\''" and
     $check.permissions == {contents:"read","id-token":"write"} and
     ($check.steps | length) == 3 and
@@ -326,7 +332,7 @@ verify() {
     $check.steps[1].with == {domain:"sts.platform.devantler.tech",scope:"devantler-tech",identity:"actions-secrets-check"} and
     $check.steps[2].env == {GH_TOKEN:"${{ steps.app-token.outputs.token }}",READ_TOKEN:"${{ github.token }}"} and
     $check.steps[2].run == "bash scripts/check-actions-secrets.sh" and
-    all($check.steps[]; .if == null and .["continue-on-error"] == null) and
+    all($check.steps[]; .if == null and .["continue-on-error"] == null)) and
     (.jobs["report-actions-secrets-check"].permissions == {contents:"read",issues:"write"}) and
     ([.. | strings | select(test("\\{\\{ *secrets\\."))] | length) == 0
   ' "$1" >/dev/null 2>&1
