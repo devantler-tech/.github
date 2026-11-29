@@ -5118,6 +5118,9 @@ jobs:
       - name: 🧪 Test Actions secrets check
         run: bash tests/actions-secrets.sh
 
+      - name: 🧪 Test the workflow that applies the declared secrets and variables
+        run: bash tests/apply-actions-secrets.sh
+
   ci-required-checks:
     timeout-minutes: 5
     name: CI - Required Checks

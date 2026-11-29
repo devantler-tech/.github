@@ -169,13 +169,14 @@ bash tests/deploy-deletions.sh          # removed deploy/ resources must be ackn
 bash tests/repository-drift.sh          # declared-vs-live comparison logic
 bash tests/repository-coverage.sh       # live-org-vs-deploy/ comparison logic
 bash tests/actions-secrets.sh           # declared-vs-live names, against an offline API stand-in
+bash tests/apply-actions-secrets.sh     # removing and narrowing names, against an offline API stand-in
 bash tests/workflow-execution-inventory.sh # who and what can start each workflow
 bash tests/workflow-execution-actors.sh  # live actor IDs/types observed per workflow and event
 bash tests/workflow-execution-policies.sh # reviewed execution policies are valid desired state
 bash tests/apply-workflow-execution-policies.sh # the policy reconciler, against an offline API stand-in
 ```
 
-Those sixteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
+Those seventeen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
 `test-declared-names` jobs run; the same workflow also runs the catalogue's tests (see [Actions catalogue](#actions-catalogue)). Pull requests additionally pass
 their changed paths and title through `scripts/validate-release-contract.sh` and their base/head
 renders plus the pull-request body through `scripts/validate-deploy-deletions.sh` (every managed
@@ -232,7 +233,10 @@ Repo-specific watch-list for the daily engineer:
   longer read, or shared with other repositories than listed. It compares names only and changes
   nothing. Its log is public, so it prints counts: run it locally with `--names` to see which, and keep
   undeclared names out of public artifacts. A failing run on `main` opens the issue
-  *Scheduled Actions secrets check is failing on main*, and the next passing run closes it.
+  *Scheduled Actions secrets check is failing on main*, and the next passing run closes it. To remove a
+  name the maintainer has confirmed, list it under `remove`: `actions-secrets-apply.yaml` deletes it,
+  and takes an organization name away from repositories its entry does not list. Read the header of
+  [`scripts/apply-actions-secrets.sh`](scripts/apply-actions-secrets.sh) for what it refuses.
 - **Declared settings that never landed.** `repository-drift-check.yaml` runs
   [`scripts/check-repository-drift.sh`](scripts/check-repository-drift.sh) and fails when a
   `forProvider` field disagrees with the live repository. Cluster state cannot answer this alone: a

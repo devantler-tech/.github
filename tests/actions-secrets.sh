@@ -164,6 +164,7 @@ variables:
     readers: [khoist/.github/workflows/pull.yaml, ksail/.github/workflows/pull.yaml]
     why: Two repositories sign in with it.
     replace: Enter the name of the account.
+remove: []
 YAML
 }
 # check <exit status> <line the output must have> <case> [extra arguments]

@@ -83,9 +83,29 @@ ambiguous="$(yq '[.. | select((anchor != "") or (kind == "alias") or
 [[ "$ambiguous" == 0 ]] || abort 'the declared file uses anchors, aliases, merge keys or duplicate keys'
 yq -o=json -I=0 '.' "$declared" >"$work/file.json" 2>/dev/null || abort 'the declared file is not valid YAML'
 # A variable is an entry without a store. From here on it has one of its own, so both kinds share every rule.
-jq -e 'keys == ["secrets", "variables"] and (.secrets | type == "array" and all(.[]; type == "object" and .store != "variables")) and
+jq -e 'keys == ["remove", "secrets", "variables"] and (.secrets | type == "array" and all(.[]; type == "object" and .store != "variables")) and
   (.variables | type == "array" and all(.[]; type == "object" and (has("store") | not)))' "$work/file.json" >/dev/null 2>&1 ||
   abort 'the declared file does not have the shape its header describes'
+# What is to be removed names one place exactly: never one that is still declared, and never the platform's
+# production environment, whose secrets deploys and recovery need. GitHub ignores case in all of these.
+jq -e '
+  def place: [.level, (.store // "variables"), (.repository // "" | ascii_downcase), (.environment // "" | ascii_downcase), .name];
+  def removal:
+    type == "object" and (.name | type == "string" and test("^[A-Z_][A-Z0-9_]*$")) and
+    (.why | type == "string" and test("^[^\\s].{9,}")) and
+    (.confirmed | type == "string" and test("^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")) and
+    ((has("store") | not) or (.store | IN("actions", "dependabot"))) and
+    (.repository // "x" | type == "string" and test("^[A-Za-z0-9._-]+$") and . != "." and . != "..") and
+    (.environment // "x" | type == "string" and test("^[A-Za-z0-9._ -]+$")) and
+    ((keys - ["store"]) as $keys | if .level == "organization" then $keys == ["confirmed", "level", "name", "why"]
+    elif .level == "repository" then $keys == ["confirmed", "level", "name", "repository", "why"]
+    elif .level == "environment" then
+      $keys == ["confirmed", "environment", "level", "name", "repository", "why"] and .store != "dependabot" and
+      ([.repository, .environment] | map(ascii_downcase)) != ["platform", "prod"]
+    else false end);
+  ((.secrets + .variables) | map(select(type == "object") | place)) as $declared |
+  .remove | type == "array" and all(.[]; removal) and (map(place) | (unique | length) == length and (. - $declared) == .)
+' "$work/file.json" >/dev/null 2>&1 || abort 'the list of what to remove does not have the shape its header describes'
 jq '{secrets: (.secrets + (.variables | map(.store = "variables")))}' "$work/file.json" >"$work/declared.json" ||
   abort 'the declared file could not be read'
 if ! jq -e --arg owner "$owner" '
