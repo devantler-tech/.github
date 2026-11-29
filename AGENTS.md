@@ -168,15 +168,15 @@ bash tests/release-contract.sh          # deploy/ changes must trigger a release
 bash tests/deploy-deletions.sh          # removed deploy/ resources must be acknowledged per resource
 bash tests/repository-drift.sh          # declared-vs-live comparison logic
 bash tests/repository-coverage.sh       # live-org-vs-deploy/ comparison logic
-bash tests/actions-secrets.sh           # declared-vs-live secret names, against an offline API stand-in
+bash tests/actions-secrets.sh           # declared-vs-live names, against an offline API stand-in
 bash tests/workflow-execution-inventory.sh # who and what can start each workflow
 bash tests/workflow-execution-actors.sh  # live actor IDs/types observed per workflow and event
 bash tests/workflow-execution-policies.sh # reviewed execution policies are valid desired state
 bash tests/apply-workflow-execution-policies.sh # the policy reconciler, against an offline API stand-in
 ```
 
-Those sixteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` job runs; the
-same workflow also runs the catalogue's tests (see [Actions catalogue](#actions-catalogue)). Pull requests additionally pass
+Those sixteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
+`test-declared-names` jobs run; the same workflow also runs the catalogue's tests (see [Actions catalogue](#actions-catalogue)). Pull requests additionally pass
 their changed paths and title through `scripts/validate-release-contract.sh` and their base/head
 renders plus the pull-request body through `scripts/validate-deploy-deletions.sh` (every managed
 resource that leaves the render needs its own `Deletion-Acknowledged: <Kind>.<group>/<name>` body line, spelled the way the
@@ -223,14 +223,15 @@ Repo-specific watch-list for the daily engineer:
   would hide an undeclared private repository; it fails closed when the App installation is
   limited to selected repositories or the listing misses a declared one. A failing run on `main` opens the issue *Scheduled repository coverage check is failing on
   main*, and the next passing run closes it.
-- **Actions secrets.** Every stored Actions or Dependabot secret in the organization is declared in
+- **Actions secrets and variables.** Every stored Actions or Dependabot secret and Actions variable in
+  the organization is declared in
   [`.github/actions-secrets.yaml`](.github/actions-secrets.yaml) (monorepo ADR 0021): create, move or
   remove one only with a change there. `actions-secrets-check.yaml` runs
   [`scripts/check-actions-secrets.sh`](scripts/check-actions-secrets.sh) daily at 05:41 UTC, after a
-  change to the file and on `workflow_dispatch`. It fails on a secret that is undeclared, missing, no
-  longer read, or shared with other repositories than listed. It reads names only and never changes a
-  secret. Its log is public, so it prints counts: run it locally with `--names` to see which, and keep
-  the names of undeclared secrets out of public artifacts. A failing run on `main` opens the issue
+  change to the file and on `workflow_dispatch`. It fails on one that is undeclared, missing, no
+  longer read, or shared with other repositories than listed. It compares names only and changes
+  nothing. Its log is public, so it prints counts: run it locally with `--names` to see which, and keep
+  undeclared names out of public artifacts. A failing run on `main` opens the issue
   *Scheduled Actions secrets check is failing on main*, and the next passing run closes it.
 - **Declared settings that never landed.** `repository-drift-check.yaml` runs
   [`scripts/check-repository-drift.sh`](scripts/check-repository-drift.sh) and fails when a
