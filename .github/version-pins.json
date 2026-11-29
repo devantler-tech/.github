@@ -18,14 +18,6 @@
       "refresh": "Dependabot does not read workflow-templates/. Keep it equal to the checkout pin Dependabot moves in .github/workflows; new repositories then track it themselves."
     },
     {
-      "kind": "action",
-      "pin": "devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@67d215de27b4dd1dc69cdab6903bda6b56326c41",
-      "files": [
-        ".github/workflows/validate-go-project.yaml"
-      ],
-      "refresh": "#1019 moved the signer to the GitHub token broker as a ci commit, so no release tag carries it and the pin has no version comment for Dependabot to track. Once a release contains it, move the three signed-fix callers to that release commit with its version comment, record the signer blob in test-required-workflow-no-local-calls.sh if it changed, regenerate the broker-free CI projection and remove this entry."
-    },
-    {
       "kind": "image",
       "pin": "ghcr.io/alstr/todo-to-issue-action:v5.1.15@sha256:a1794cab7e7a0306d6f74dd5249734f2c0b49e47d7549c6cdca4421bced67c9d",
       "files": [

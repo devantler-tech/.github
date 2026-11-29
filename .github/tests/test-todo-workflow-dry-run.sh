@@ -31,9 +31,10 @@ guard() {
       $wf.on.workflow_call.inputs.project.type != "string" or
       $wf.on.workflow_call.inputs.project.default != "organization/devantler-tech/5"
     then error("production project choices must preserve their existing defaults")
-    elif $wf.on.workflow_call.inputs["dry-run"].default != false or
-      $wf.on.workflow_call.secrets.APP_PRIVATE_KEY.required != false
-    then error("dry-run stays default-off and its unused secret must be optional")
+    elif $wf.on.workflow_call.inputs["dry-run"].default != false
+    then error("dry-run stays default-off")
+    elif $wf.on.workflow_call | has("secrets")
+    then error("the workflow must declare no secrets at all")
     elif $wf.permissions != {} or $wf.jobs.todos.if != "${{ !inputs.dry-run }}" or
       $wf.jobs.todos.permissions != {contents:"read",issues:"write","id-token":"write"} or
       ([$wf.jobs.todos.steps[] | select(.uses == "$/actions/create-issues-from-todos") | .with] !=
@@ -111,7 +112,10 @@ while IFS=$'\t' read -r label mutation diagnostic; do
   count=$((count + 1))
 done <<'CASES'
 retired vendor flag restored	.workflow.on.workflow_call.inputs["exclude-vendored"]={type:"boolean",default:true}	retired vendor input
-required unused secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	unused secret
+required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	declare no secrets
+optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
+another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
+empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
 optional project default activated	.workflow.on.workflow_call.inputs["optional-project-auth"].default=true	existing defaults
 optional project wrong type	.workflow.on.workflow_call.inputs["optional-project-auth"].type="string"	existing defaults
 project default changed	.workflow.on.workflow_call.inputs.project.default=""	existing defaults

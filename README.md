@@ -51,8 +51,8 @@ jobs:
   release:
     # a reusable workflow — the whole job comes from here
     uses: devantler-tech/.github/.github/workflows/create-release.yaml@<full-commit-sha> # vX.Y.Z
-    secrets:
-      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+    permissions:
+      id-token: write # the release token comes from the GitHub token broker; pass no App key
 ```
 
 Replace `<full-commit-sha>` with the selected release's full 40-character commit SHA and `vX.Y.Z` with its version. The placeholders must be replaced before running these examples. The action and workflow indexes below link to their source or reference. Action READMEs and the collapsible workflow references describe the individual interfaces.
@@ -300,7 +300,7 @@ signature. Actual lint errors still fail the job and prevent signer writes;
 `validate-go-project`'s read-only mode still fails on uncommitted fixes.
 Consumer rollout and flag removal are tracked in [#275](https://github.com/devantler-tech/.github/issues/275).
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key | Type | Default | Required | Description |
 |-----|------|---------|----------|-------------|
@@ -308,7 +308,6 @@ Consumer rollout and flag removal are tracked in [#275](https://github.com/devan
 | `commit-message` | Input (string) | `chore: Apply megalinter fixes` | No | Commit message for the applied patch |
 | `pr-owner` | Input (string) | `""` | No | Pull request author login used to suppress commits to dependency-bot branches |
 | `fixes-created` | Input (boolean) | `true` | No | Whether a patch exists; false skips signing and retains the branch-tip signature check |
-| `APP_PRIVATE_KEY` | Secret | - | No | Retired and unused: the signing token comes from the GitHub token broker. Still declared so callers that pass it keep parsing |
 
 The signing token comes from the GitHub token broker
 ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md))
@@ -337,7 +336,7 @@ does the [Go validation CI projection](#workflow-go-ci). They never reach the si
 `test-apply-signed-fixes-ci-projection.sh` compares it with
 production independently. Consumers use `apply-signed-fixes.yaml`.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key | Type | Default | Required | Description |
 |-----|------|---------|----------|-------------|
@@ -345,7 +344,6 @@ production independently. Consumers use `apply-signed-fixes.yaml`.
 | `commit-message` | Input (string) | `chore: Apply megalinter fixes` | No | Preserved production input; CI callers pass a sentinel |
 | `pr-owner` | Input (string) | `""` | No | Preserved production input; one CI caller passes a dependency bot |
 | `fixes-created` | Input (boolean) | `true` | No | Preserved production input; one CI caller sets it false |
-| `APP_PRIVATE_KEY` | Secret | - | No | Preserved production interface; retired and unused |
 
 </details>
 
@@ -390,12 +388,10 @@ jobs:
       disable-issue-side-effects: true
 ```
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key                          | Type            | Default | Required | Description                                                               |
 |------------------------------|-----------------|---------|----------|---------------------------------------------------------------------------|
-| `APP_PRIVATE_KEY`            | Secret          | -       | No       | Retired: unused, because the release token comes from the GitHub token broker. Still declared so existing callers parse |
-| `RELEASE_APP_PRIVATE_KEY`    | Secret          | -       | No       | Retired ([#933](https://github.com/devantler-tech/.github/issues/933)): unused |
 | `disable-issue-side-effects` | Input (boolean) | `false` | No       | Disable success/fail hooks and omit issue/pull-request token permissions  |
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Warn about missing explicit breaking-header handling in supported JSON configurations |
 | `dry-run`                    | Input (boolean) | `false` | No       | Run semantic-release in dry-run mode (no tags or publishes)               |
@@ -404,8 +400,8 @@ jobs:
 | `block-egress`               | Input (boolean) | `false` | No       | Refuse every outbound host from the release job except `github.com`, `api.github.com`, `registry.npmjs.org` and the GitHub token broker (`sts.platform.devantler.tech`), the hosts it needs ([#912](https://github.com/devantler-tech/.github/issues/912)). GitHub's own OIDC endpoint stays reachable in block mode |
 
 The protected mode and its dedicated release App were retired in
-[#933](https://github.com/devantler-tech/.github/issues/933); its input and secret stay declared
-so older callers still parse, and `protected-release: true` fails the run instead of skipping the
+[#933](https://github.com/devantler-tech/.github/issues/933); its input stays declared so
+older callers still parse, and `protected-release: true` fails the run instead of skipping the
 release.
 
 </details>
@@ -430,12 +426,10 @@ and egress-probe jobs unchanged. `test-create-release-offline-projection.sh` com
 production independently. It rejects a restored grant, changed jobs, and any CI call of the
 production file. Consumers use `create-release.yaml`.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key                          | Type            | Default | Required | Description |
 |------------------------------|-----------------|---------|----------|-------------|
-| `APP_PRIVATE_KEY`            | Secret          | -       | No       | Preserved production interface; retired and unused |
-| `RELEASE_APP_PRIVATE_KEY`    | Secret          | -       | No       | Preserved production interface; retired and unused |
 | `disable-issue-side-effects` | Input (boolean) | `false` | No       | Preserved production input; CI exercises both states |
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Preserved production input |
 | `dry-run`                    | Input (boolean) | `false` | No       | CI callers set it with `offline-test` |
@@ -699,11 +693,10 @@ apply only to `workflow_call` runs.
 > every enforced gate, because the broker cannot mint a scope the Apps do not hold. Any other
 > missing scope fails closed the same way, rather than approving or arming on unproven evidence.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key                    | Type   | Default | Required | Description                                                               |
 |------------------------|--------|---------|----------|---------------------------------------------------------------------------|
-| `APP_PRIVATE_KEY`      | Secret | -       | No       | Retired and unused: every token comes from the GitHub token broker; still declared so callers keep working |
 | `dry-run`              | Input  | `false` | No       | Run read-only offline decision fixtures without changing a pull request  |
 | `enforce-actor-trust`  | Input  | `false` | No       | Opt-in trusted-trigger enforcement with fail-closed revocation            |
 | `enforce-review-gates` | Input  | `false` | No       | Opt-in fail-closed gate before approval; agent arms after live pentad     |
@@ -733,11 +726,10 @@ dry-run job unchanged. `test-enable-auto-merge-dry-run-projection.sh` compares i
 independently. It rejects a restored grant or trigger, changed jobs, and any CI call of the
 production file. Consumers and the required-workflow ruleset use `enable-auto-merge.yaml`.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key                    | Type   | Default | Required | Description |
 |------------------------|--------|---------|----------|-------------|
-| `APP_PRIVATE_KEY`      | Secret | -       | No       | Preserved production interface; retired and unused |
 | `dry-run`              | Input  | `false` | No       | CI callers set it to run the offline decision fixtures |
 | `enforce-actor-trust`  | Input  | `false` | No       | Preserved production input; one CI caller enables it |
 | `enforce-review-gates` | Input  | `false` | No       | Preserved production input |
@@ -769,11 +761,10 @@ jobs:
       ignore: "^third_party/"
 ```
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key               | Type            | Default | Required | Description                                                |
 |-------------------|-----------------|---------|----------|------------------------------------------------------------|
-| `APP_PRIVATE_KEY` | Secret          | -       | No       | Retired and unused; still declared so callers that pass it keep working |
 | `dry-run`         | Input (boolean) | `false` | No       | Exercise the action wrapper offline without creating issues |
 | `ignore`          | Input (string)  | `""`    | No       | Regular expression matching repository-relative paths to ignore |
 | `optional-project-auth` | Input (boolean) | `false` | No | Opt in to project integration being optional |
@@ -824,11 +815,10 @@ A third call exercises the actual production steps with optional integration,
 an empty project and every source path excluded. All three grant only
 `contents: read` and omit secrets; none can write issues or change a project.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key               | Type            | Default | Required | Description |
 |-------------------|-----------------|---------|----------|-------------|
-| `APP_PRIVATE_KEY` | Secret          | -       | No       | Preserved production interface; catalogue smoke callers must omit it |
 | `dry-run`         | Input (boolean) | `false` | No       | Catalogue callers explicitly enable offline execution |
 | `ignore`          | Input (string)  | `""`    | No       | Repository-relative path expression forwarded to the wrapper |
 | `optional-project-auth` | Input (boolean) | `false` | No | Preserved production choice; the no-project evaluation enables it |
@@ -860,11 +850,10 @@ Required positive and broken-token callers verify default-off routing, the defau
 project and exact token forwarding without creating issues or changing projects.
 This is wrapper coverage, not live token generation or project-adoption proof.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `APP_PRIVATE_KEY` | Secret | - | No | Retained source interface; never pass a key to this fixture |
 | `dry-run` | Input | `false` | No | Retained production default; the fixture executes the production branch |
 | `ignore` | Input | `""` | No | Forwarded scanner exclusion pattern |
 | `optional-project-auth` | Input | `false` | No | Retained compatibility default, omitted by the positive caller |
@@ -989,11 +978,10 @@ marked comment, and the sync PR carries the merged list. The caller's own entrie
 are kept. To keep a single template entry out, add a `!<entry>` line to the caller's
 list. With `use-app-token: true`, the merge and the sync are signed as one commit.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key                              | Type            | Default                                          | Required | Description                                                                 |
 |----------------------------------|-----------------|--------------------------------------------------|----------|-----------------------------------------------------------------------------|
-| `APP_PRIVATE_KEY`                | Secret          | -                                                | No       | Retired: unused since the token comes from the GitHub token broker; declared so existing callers still parse |
 | `source-repo-path`               | Input (string)  | -                                                | Yes      | `owner/repo` of the upstream template to sync from                          |
 | `upstream-branch`                | Input (string)  | `main`                                           | No       | Branch of the template repository to sync from                              |
 | `pr-title`                       | Input (string)  | `chore: sync changes from the upstream template` | No       | Title of the sync PR (Conventional-Commit by default)                       |
@@ -1050,13 +1038,12 @@ jobs:
 
 > **Note:** The calling workflow must grant `code-quality: write` so coverage can be uploaded to GitHub Code Quality. Coverage requires the repo's **Code Quality** to be enabled (_Settings → Code quality_).
 
-> **Note:** The calling job must also grant `id-token: write`. The signed-fix jobs call the [signer](#workflow-applied-fixes), which gets its token from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). GitHub checks a called job's permissions when the run starts, so a caller that omits the grant fails even with `apply-signed-fixes: false`. The `APP_PRIVATE_KEY` secret is retired. Catalogue CI calls the generated [broker-free projection](#workflow-go-ci).
+> **Note:** The calling job must also grant `id-token: write`. The signed-fix jobs call the [signer](#workflow-applied-fixes), which gets its token from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). GitHub checks a called job's permissions when the run starts, so a caller that omits the grant fails even with `apply-signed-fixes: false`. The workflow declares no secrets, so a caller that passes an App key fails to start. Catalogue CI calls the generated [broker-free projection](#workflow-go-ci).
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key               | Type           | Default | Required | Description                                                         |
 |-------------------|----------------|---------|----------|---------------------------------------------------------------------|
-| `APP_PRIVATE_KEY`     | Secret          | -       | No       | Retired and unused: the signed-fix jobs get their token from the GitHub token broker. Still declared so callers that pass it keep working                                                                                       |
 | `pr-owner`            | Input (string)  | -       | No       | Pull request author login. Signed fixes exclude exactly dependabot[bot], dependabot, renovate[bot], renovatebot and renovate                                                                                                                                                             |
 | `apply-signed-fixes`  | Input (boolean) | `true`  | No       | Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit (on by default; the org-required direct run is opted in by its workflow ref). Pass false to keep a caller read-only. Forks, Dependabot/Renovate branches and non-PR events are always read-only and fail with their diff if changes remain; other same-repository automation branches (release, bot-authored) do receive fixer commits like any contributor branch                                                                                                               |
 | `working-directory`   | Input (string)  | `""`    | No       | Tracked module directory. Empty called inputs select the root; input-free required runs prefer a tracked root module, otherwise the sole tracked nested module. Unsafe or ambiguous selection fails. |
@@ -1225,7 +1212,7 @@ not grant an OIDC token
 `test-validate-go-project-ci-projection.sh` compares it with production independently. Consumers
 use `validate-go-project.yaml`.
 
-#### Secrets and Inputs
+#### Inputs
 
 | Key | Type | Default | Required | Description |
 |-----|------|---------|----------|-------------|
@@ -1240,7 +1227,6 @@ use `validate-go-project.yaml`.
 | `measure-disk-usage` | Input (boolean) | `false` | No | Preserved production input |
 | `manual-workflow-fixes` | Input (boolean) | `false` | No | Preserved production input |
 | `test-default-branch` | Input (boolean) | `true` | No | Preserved production input |
-| `APP_PRIVATE_KEY` | Secret | - | No | Preserved production interface; retired and unused |
 
 </details>
 

@@ -72,13 +72,6 @@ on:
         required: false
         default: false
         type: boolean
-    secrets:
-      APP_PRIVATE_KEY:
-        description: >-
-          Retired: the App token now comes from the GitHub token broker
-          (devantler-tech/monorepo ADR 0020), so this key is unused. Declared
-          so existing callers that still pass it keep parsing.
-        required: false
 
 permissions: {}
 
