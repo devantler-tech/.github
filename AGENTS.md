@@ -237,9 +237,10 @@ Repo-specific watch-list for the daily engineer:
   newer one. `tests/repository-drift.sh` pins that wiring.
 - **Workflow execution policies are applied by a workflow, not Crossplane.**
   `apply-workflow-execution-policies.yaml` runs when a change to `workflow-execution-policies/` or
-  its reconciler lands on `main`, daily at 05:43 UTC, and on `workflow_dispatch`. It mints a token
-  from `APP_CLIENT_ID` / `APP_PRIVATE_KEY` with organization administration only, makes the live
-  policies match the files by name, reads each back, and never deletes one. A red run names the
+  its reconciler lands on `main`, daily at 05:43 UTC, and on `workflow_dispatch`. It gets a token
+  with organization administration only from the GitHub token broker, through
+  `.github/chainguard/apply-workflow-execution-policies.sts.yaml`, makes the live policies match the
+  files by name, reads each back, and never deletes one. A red run names the
   policy and prints `FAILED`, `MISMATCH` or `UNKNOWN`; fix the file or the credential, never the
   live policy. Moving these into `deploy/` once the provider supports them is
   [#226](https://github.com/devantler-tech/.github/issues/226).
@@ -297,21 +298,24 @@ Read the [workflow and CI contracts](.github/agent-guides/workflows.md#test-jobs
 
 ### Authentication Patterns
 
-GitHub App tokens (not `GITHUB_TOKEN`) are used for operations that must trigger other workflows or bypass branch protection:
+GitHub App tokens (not `GITHUB_TOKEN`) are used for operations that must trigger other workflows or bypass branch protection. They come from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)): the job proves its identity with an OIDC token, and the broker mints what one reviewed trust policy allows. No workflow here reads an App key:
 
 ```yaml
-- name: 🔑 Generate GitHub App Token
-  uses: actions/create-github-app-token@<sha> # <version>
-  id: app-token
-  with:
-    client-id: ${{ vars.APP_CLIENT_ID }}
-    private-key: ${{ secrets.APP_PRIVATE_KEY }}
+permissions:
+  id-token: write # proves this job's identity to the GitHub token broker
+steps:
+  - name: 🔑 Get a GitHub App token from the token broker
+    uses: octo-sts/action@<sha> # <version>
+    id: app-token
+    with:
+      domain: sts.platform.devantler.tech
+      scope: devantler-tech
+      identity: <identity> # .github/chainguard/<identity>.sts.yaml
 ```
 
-Two App identities exist:
-
-- **botantler-1** — `APP_CLIENT_ID` (var) + `APP_PRIVATE_KEY` (secret): the primary release and automation identity (cuts releases, commits signed fixes, arms auto-merge).
-- **botantler-2** — `APP_CLIENT_ID_2` (var) + `APP_PRIVATE_KEY_2` (secret): the approver identity for workflows that approve a pull request another identity opened (a pull request cannot be approved by its opener).
+- **Trust policies** — each `.github/chainguard/<identity>.sts.yaml` names the workflow and callers that may ask, and the permissions and repository scope of the token. Add or widen one only in a reviewed pull request; [`check-github-broker-policies.yaml`](.github/workflows/check-github-broker-policies.yaml) checks every policy.
+- **Callers** — a job that calls a shared workflow which gets a broker token grants `id-token: write`, even when that call mints none: GitHub checks a called job's permissions when the run starts. The shared workflows declare no App key secret, so a caller that passes one fails to start.
+- **Two App identities** — botantler-1 and botantler-2 are interchangeable. A policy names no App, and the broker mints from whichever has more rate limit left. A pull request cannot be approved by its opener.
 
 ### Validation Commands
 

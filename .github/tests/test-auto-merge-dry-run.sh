@@ -15,9 +15,10 @@ guard() {
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
     .workflow as $w | .ci as $ci | $w.jobs["dry-run"] as $job |
     if $w.on.workflow_call.inputs["dry-run"].type != "boolean" or
-      $w.on.workflow_call.inputs["dry-run"].default != false or
-      $w.on.workflow_call.secrets.APP_PRIVATE_KEY.required != false
-    then error("dry-run must be default-off and secret-free")
+      $w.on.workflow_call.inputs["dry-run"].default != false
+    then error("dry-run must be default-off")
+    elif $w.on.workflow_call | has("secrets")
+    then error("the workflow must declare no secrets at all")
     elif $w.jobs.eligibility.if != "!inputs.dry-run" or
       $w.jobs.eligibility.permissions != {} or $w.jobs.eligibility.needs != null or
       ($w.jobs.eligibility["continue-on-error"] // false) != false
@@ -79,7 +80,10 @@ while IFS=$'\t' read -r label mutation diagnostic; do
   }
   count=$((count + 1))
 done <<'CASES'
-required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	secret-free
+required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	declare no secrets
+optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
+another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
+empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
 live path changed	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
 redundant eligibility runner	.workflow.jobs.eligibility.if=null	offline eligibility
 reversed eligibility	.workflow.jobs.eligibility.if="inputs.dry-run"	offline eligibility

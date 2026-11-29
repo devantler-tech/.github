@@ -43,10 +43,6 @@ on:
         type: boolean
         default: true
         description: "Whether the caller's fixer produced a patch on THIS run. False means the fixer ran clean, so no artifact exists: the signing steps are skipped and only the branch-tip signature check runs."
-    secrets:
-      APP_PRIVATE_KEY:
-        description: "Retired and unused: the signing token comes from the GitHub token broker. Still declared so callers that pass it keep parsing."
-        required: false
 permissions: {}
 jobs:
   apply-fixes:

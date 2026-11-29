@@ -2,10 +2,6 @@
 name: "\U0001F500 Enable Auto-Merge (Dry-Run CI)"
 on:
   workflow_call:
-    secrets:
-      APP_PRIVATE_KEY:
-        required: false
-        description: "Retired and unused: every token comes from the GitHub token broker. Still declared so callers that pass it keep working."
     inputs:
       dry-run:
         type: boolean

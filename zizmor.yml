@@ -20,11 +20,10 @@ rules:
   # split into a dedicated workflow.
   excessive-permissions:
     disable: true
-  # secrets-inherit: RE-ENABLED 2026-05-29 — no workflow uses `secrets: inherit`.
-  # The release/label-sync callers forward secrets to reusable workflows
-  # explicitly by name (`secrets: { APP_PRIVATE_KEY: ... }`), which is the
-  # pattern this rule encourages. Enabling it costs nothing today and guards
-  # against a future `secrets: inherit` regression.
+  # secrets-inherit: RE-ENABLED 2026-05-29 — no workflow uses `secrets: inherit`,
+  # and no job here forwards a secret to a reusable workflow: App tokens come from
+  # the GitHub token broker. Enabling it costs nothing today and guards against a
+  # future `secrets: inherit` regression.
   # secrets-outside-env: kept disabled. The rule prefers a `${{ secrets.* }}`
   # value to be lifted into `env:` and referenced indirectly rather than written
   # inline. Here every reference is already a scoped composite-action input

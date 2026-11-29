@@ -32,13 +32,6 @@ on:
         required: false
         default: false
         type: boolean
-    secrets:
-      RELEASE_APP_PRIVATE_KEY:
-        description: "Retired (#933): unused. Declared so existing callers still parse."
-        required: false
-      APP_PRIVATE_KEY:
-        description: "Retired: unused. The release token comes from the GitHub token broker. Declared so existing callers still parse."
-        required: false
 
 permissions: {}
 
@@ -383,7 +376,7 @@ jobs:
       - name: Refuse the retired protected-release mode
         shell: bash
         run: |
-          echo "::error::protected-release was retired with its dedicated release App (devantler-tech/.github#933). Remove the input and pass APP_PRIVATE_KEY instead of RELEASE_APP_PRIVATE_KEY."
+          echo "::error::protected-release was retired with its dedicated release App (devantler-tech/.github#933). Remove the input: the release token comes from the GitHub token broker."
           exit 1
 
   offline-test:

@@ -57,10 +57,6 @@ on:
         type: boolean
         default: true
         description: "Run the Go test suite on every default-branch invocation, rather than only when the diff touched a Go file. `go` answers 'did a Go source file change', which is narrower than 'could the suite's verdict have changed': a Go test may read a non-Go file as its subject, so a commit touching only those files skips the suite while breaking it, and the default branch keeps reporting green. On by default, so a consumer inherits the corrected coverage without knowing this input exists; the default branch then reports whatever the suite actually says, which may be red. Set it to false only to accept a default branch whose green does not mean the suite ran (devantler-tech/ksail#6373)."
-    secrets:
-      APP_PRIVATE_KEY:
-        description: "Retired and unused: the signed-fix jobs get their token from the GitHub token broker. Still declared so callers that pass it keep working."
-        required: false
 # Invocation-aware concurrency: two invocations that differ in any way are different
 # logical invocations and must not cancel each other. Only reruns of the SAME invocation
 # supersede. Two discriminators are needed, for two separate collisions both seen live:
