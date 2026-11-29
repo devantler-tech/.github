@@ -131,10 +131,16 @@ command -v gh >/dev/null || abort "required tool 'gh' not found"
 export GH_TOKEN
 read_token="${READ_TOKEN:-$GH_TOKEN}"
 
-# pages <path> <array field or empty> <file>: every page as one array, proven complete by the
-# total that each page reports.
+# pages <path> <array field> <file>: every page as one array, proven complete by the total that each
+# page reports. A refusal names the kind of listing and the HTTP status, never the path, which can hold
+# a name that is not public.
 pages() {
-  gh api --method GET --paginate --slurp "$1" >"$work/pages.json" 2>/dev/null || abort 'a listing could not be read'
+  if ! gh api --method GET --paginate --slurp "$1" >"$work/pages.json" 2>"$work/pages.error"; then
+    local kind status
+    kind="$(sed -E 's|[?].*||; s|^(repos)/[^/]+/[^/]+|\1|; s|^(orgs)/[^/]+|\1|; s|environments/[^/]+|environments|; s|secrets/[^/]+|secrets|' <<<"$1")"
+    status="$(grep -oE 'HTTP [0-9]{3}' "$work/pages.error" | head -n 1 || true)"
+    abort "a listing could not be read: $kind (${status:-no HTTP status})"
+  fi
   jq -e -s --arg field "$2" 'length == 1 and (.[0] | type == "array" and length > 0 and
     all(.[]; type == "object" and (.total_count | type == "number") and (.[$field] | type == "array")) and
     (map(.total_count) | unique | length == 1) and ([.[][$field][]] | length) == .[0].total_count and

@@ -304,6 +304,12 @@ jq -n '[{total_count: 2, secrets: [{name: "DNS_TOKEN"}]}, {total_count: 2, secre
   put repos/devantler-tech/cloudflare/actions/secrets
 check 2 "$unknown" 'a name listed twice, so another one may be missing'
 reset
+touch "$(path_of repos/devantler-tech/platform/environments/prod/secrets).fail"
+check 2 'actions-secrets: a listing could not be read: repos/environments/secrets (HTTP 403)' 'a refusal names its kind and status only'
+reset
+touch "$(path_of "$sharing").fail"
+check 2 'actions-secrets: a listing could not be read: orgs/actions/secrets/repositories (HTTP 403)' 'a refused sharing list names no secret'
+reset
 change installation/repositories 'map(.repositories |= map(select(.name != "unifi"))) | map(.total_count -= 1)'
 check 2 "$unknown" 'a listing that misses a declared repository'
 reset
@@ -457,7 +463,7 @@ yq -o=json '.' "$root/.github/chainguard/actions-secrets-check.sts.yaml" | jq -e
   issuer:"https://token.actions.githubusercontent.com", subject:"repo:devantler-tech/.github:ref:refs/heads/main",
   claim_pattern:{repository_owner_id:"178524219",
     job_workflow_ref:"devantler-tech/\\.github/\\.github/workflows/actions-secrets-check\\.yaml@refs/heads/main"},
-  permissions:{dependabot_secrets:"read",environments:"read",metadata:"read",
+  permissions:{actions:"read",dependabot_secrets:"read",environments:"read",metadata:"read",
     organization_dependabot_secrets:"read",organization_secrets:"read",secrets:"read"}}' >/dev/null ||
   fail 'the trust policy must stay exactly the reviewed unscoped read-only grant'
 echo "actions-secrets: $cases cases passed"
