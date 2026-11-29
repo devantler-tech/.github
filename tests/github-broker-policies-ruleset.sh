@@ -27,11 +27,12 @@ check_rules() {
   local observed
   observed="$(yq -o=json -I=0 '.' "$1" | jq -s '[.[] | select(.kind == "OrganizationRuleset")]')" || { fail 'unreadable render'; return 1; }
   jq -e --argjson expected "$expected" '
-    [.[] | select(.metadata.name == "require-github-broker-policies")]
+    [.[] | select(.spec.forProvider.name == $expected.forProvider.name or .metadata.name == "require-workflows-github-broker-policies")]
     | length == 1
       and .[0].apiVersion == "enterprise.github.m.upbound.io/v1alpha1"
       and .[0].spec == $expected
-      and ((.[0].metadata.annotations // {}) | has("crossplane.io/external-name") | not)
+      and .[0].metadata.name == "require-workflows-github-broker-policies"
+      and .[0].metadata.annotations == {"crossplane.io/external-name": "28047878"}
   ' <<<"$observed" >/dev/null || { fail 'unexpected broker policy ruleset'; return 1; }
 }
 check_ci() {
@@ -47,7 +48,7 @@ check_ci "$root/.github/workflows/ci.yaml"
 [[ -f "$root/.github/workflows/check-github-broker-policies.yaml" ]] || { fail 'the required workflow is missing'; exit 1; }
 
 # Every way the ruleset could stop covering a repository, or cover it less, fails.
-selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-github-broker-policies")'
+selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-workflows-github-broker-policies")'
 mutations=(
   '.spec.managementPolicies += ["Delete"]'
   '.spec.managementPolicies = ["Observe"]'
@@ -68,6 +69,9 @@ mutations=(
   '.spec.forProvider.rules[0].requiredWorkflows[0].doNotEnforceOnCreate = false'
   'del(.spec.forProvider.rules[0].requiredWorkflows)'
   '.metadata.annotations."crossplane.io/external-name" = "1"'
+  'del(.metadata.annotations)'
+  '.metadata.annotations."crossplane.io/paused" = "true"'
+  '.metadata.name = "require-github-broker-policies"'
   '.spec.providerConfigRef.name = "another-provider"'
 )
 for change in "${mutations[@]}"; do

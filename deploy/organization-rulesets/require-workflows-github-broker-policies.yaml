@@ -2,12 +2,15 @@
 # callers and pin the App their access needs (devantler-tech/monorepo ADR 0020,
 # #1001). The required workflow holds the rules; this ruleset makes every pull
 # request to every default branch pass it, with no repository opt-out. The
-# organization admin bypass matches the other required-workflow rules. Net-new,
-# non-deleting.
+# organization admin bypass matches the other required-workflow rules.
+# Non-deleting. Created by Crossplane on 2026-11-25 under another object name, whose
+# record of the creation was lost; this object adopts that ruleset by its ID.
 apiVersion: enterprise.github.m.upbound.io/v1alpha1
 kind: OrganizationRuleset
 metadata:
-  name: require-github-broker-policies
+  name: require-workflows-github-broker-policies
+  annotations:
+    crossplane.io/external-name: "28047878" # numeric ruleset id
 spec:
   managementPolicies:
     - Observe
