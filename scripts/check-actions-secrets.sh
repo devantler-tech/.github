@@ -77,8 +77,9 @@ done
 # --- The declared file ------------------------------------------------------------
 [[ -s "$declared" ]] || abort 'the declared file is missing or empty'
 [[ "$(yq ea '[.] | length' "$declared" 2>/dev/null)" == 1 ]] || abort 'the declared file is not one YAML document'
-ambiguous="$(yq '[.. | select((anchor != "") or (kind == "alias") or
-  (tag == "!!map" and ((keys | length) != (keys | unique | length) or (keys | contains(["<<"])))))] | length' "$declared" 2>/dev/null)" ||
+ambiguous="$(yq '([.. | select((anchor != "") or (kind == "alias") or
+  (tag == "!!map" and (keys | length) != (keys | unique | length)))] | length) +
+  ([... | select(is_key and (tag == "!!merge" or . == "<<"))] | length)' "$declared" 2>/dev/null)" ||
   abort 'the declared file is not valid YAML'
 [[ "$ambiguous" == 0 ]] || abort 'the declared file uses anchors, aliases, merge keys or duplicate keys'
 yq -o=json -I=0 '.' "$declared" >"$work/file.json" 2>/dev/null || abort 'the declared file is not valid YAML'

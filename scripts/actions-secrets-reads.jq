@@ -22,5 +22,8 @@ def names($context):
   "\($context) \(.captures[0].string // "*" | ascii_upcase)";
 
 ((expressions, conditions) | (names("secrets"), names("vars"))),
+# A called job that selects an environment reads that environment's secret by the name it was handed, also
+# when the value handed to it is another one.
+(objects | .jobs | objects | .[] | objects | .secrets | objects | keys_unsorted[] | "secrets \(ascii_upcase)"),
 (.. | objects | to_entries[] | select(.key == "secrets") | .value | strings |
   select(test("^\\s*inherit\\s*$"; "i")) | "inherit")

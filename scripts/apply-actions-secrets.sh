@@ -21,6 +21,9 @@
 #   - narrowing a secret that GitHub shares by visibility, because that needs the value again;
 #   - more than five changes in one run.
 #
+# It cannot see a reader on another branch, or one that asks GitHub's API for a name. It stops at an
+# environment of a private repository, which its token cannot list.
+#
 # Environment:
 #   GH_TOKEN                   the token broker's actions-secrets-apply policy
 #   ACTIONS_SECRETS_DECLARED   the declared file (default .github/actions-secrets.yaml)
@@ -142,7 +145,14 @@ reach() {
 mkdir "$work/source"
 # read_workflow <file> <names file> <calls file>: adds what it reads and the workflows it calls.
 read_workflow() {
+  # JSON keeps one of two equal keys, and an expression may be the key of several values. A merge key hides
+  # what it merges.
+  yq '([.. | select(tag == "!!map" and (keys | length) != (keys | unique | length))] | length) +
+    ([... | select(is_key and (tag == "!!merge" or . == "<<"))] | length)' "$1" 2>/dev/null | sort -u >"$work/ambiguous" ||
+    abort 'a workflow could not be read'
+  [[ "$(<"$work/ambiguous")" == 0 ]] || abort 'a workflow has two equal keys or a merge key'
   yq -o=json -I=0 'explode(.)' "$1" >"$work/workflow.json" 2>/dev/null || abort 'a workflow could not be read'
+  [[ -s "$work/workflow.json" ]] || abort 'a workflow could not be read'
   jq -r -f "$root/scripts/actions-secrets-reads.jq" "$work/workflow.json" >>"$2" 2>/dev/null || abort 'a workflow could not be read'
   jq -r 'objects | .jobs | objects | .[] | objects | .uses | strings' "$work/workflow.json" >>"$3" 2>/dev/null ||
     abort 'a workflow could not be read'
@@ -164,8 +174,8 @@ source_of() {
     jq -c -e --argjson id "$2" '.data.repository |
       if .databaseId == $id and .isEmpty == true then []
       elif .databaseId == $id and .isEmpty == false and (.defaultBranchRef.target.oid | type == "string") then
-        [(.workflows.entries // [] | .[] | select(.name | test("\\.ya?ml$"))),
-         (.configuration.entries // [] | .[] | select(.name | test("^dependabot\\.ya?ml$")))] |
+        [(.workflows.entries // [] | .[] | select(.name | test("\\.ya?ml$"; "i"))),
+         (.configuration.entries // [] | .[] | select(.name | test("^dependabot\\.ya?ml$"; "i")))] |
         if all(.[]; .type == "blob" and (.mode | IN(33188, 33261)) and .object.isBinary == false and
           .object.isTruncated == false and (.object.text | type == "string")) then map(.object.text) else false end
       else false end' >"$folder/texts.json" 2>/dev/null || abort 'a repository could not be read'

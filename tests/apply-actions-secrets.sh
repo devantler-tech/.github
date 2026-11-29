@@ -20,6 +20,7 @@ set -euo pipefail
 shift
 method=''
 silent=false
+input=false
 path=''
 ref=''
 name=''
@@ -27,7 +28,7 @@ while (($# > 0)); do
   case "$1" in
   --method) method="$2" && shift 2 ;;
   --jq) [[ "$2" == .visibility || "$2" == .sha ]] || exit 82; shift 2 ;;
-  --input) [[ "$2" == - ]] || exit 83; shift 2 ;;
+  --input) [[ "$2" == - ]] && input=true || exit 83; shift 2 ;;
   -H) shift 2 ;;
   -f) [[ "$2" != name=* ]] || name="${2#name=}"; shift 2 ;;
   --paginate | --slurp) shift ;;
@@ -41,7 +42,10 @@ refuse() { echo "gh: LEAKED_NAME ($1)" >&2; exit 1; }
 [[ ! -e "$file.fail" ]] || refuse 'HTTP 403'
 if [[ "$path" != graphql && "$method" != GET ]]; then
   echo "$method $path" >>"$FIXTURES/writes"
-  [[ ! -e "$FIXTURES/ignore-writes" ]] || exit 0
+  if [[ -e "$FIXTURES/ignore-writes" ]]; then
+    [[ "$input" == false ]] || cat >/dev/null
+    exit 0
+  fi
 fi
 case "$method $path" in
 ' graphql')
@@ -108,7 +112,13 @@ cat >"$work/bin/grep" <<'STUB'
 [[ "$1" != -Fxq || ! -e "$FIXTURES/broken-search" ]] || exit 2
 exec /usr/bin/grep "$@"
 STUB
-chmod +x "$work/bin/gh" "$work/bin/grep"
+# Neither must a decoder that says nothing.
+cat >"$work/bin/yq" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" != *'explode(.)'* || ! -e "$FIXTURES/silent-decoder" ]] || exit 0
+PATH="${PATH#*:}" exec yq "$@"
+STUB
+chmod +x "$work/bin/gh" "$work/bin/grep" "$work/bin/yq"
 put() { local tilde='~'; cat >"$work/api/${1//\//$tilde}"; }
 file_of() { local tilde='~'; printf '%s/%s' "$work/api" "${1//\//$tilde}"; }
 repositories=(.github cloudflare fleet-gitops homebrew-tap khoist ksail monorepo platform unifi wedding-app)
@@ -169,7 +179,7 @@ YAML
 for name in api tree called; do mv "$work/$name" "$work/$name.base"; done
 mv "$work/declared.yaml" "$work/declared.base"
 reset() {
-  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/other-main"
+  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main"
   for name in api tree called; do cp -R "$work/$name.base" "$work/$name"; done
   cp "$work/declared.base" "$work/declared.yaml"
 }
@@ -297,6 +307,15 @@ refused "$still" 'a secret read in a second document'
 removing "$old_repository"
 printf '%s' 'x: ${{ secrets.OLD_REPOSITORY }}' >"$work/tree/unifi/.github/workflows/other.yml"
 refused "$still" 'a secret read in another workflow'
+removing "$old_repository"
+printf '%s\n' 'x: ${{ secrets.OLD_REPOSITORY }}' >"$work/tree/unifi/.github/workflows/OTHER.YML"
+refused "$still" 'a secret read in a workflow whose name ends in capitals'
+removing "$old_repository"
+workflow unifi 'jobs: {a: {uses: devantler-tech/ksail/.github/workflows/shared.yaml@main, secrets: {old_repository: "${{ secrets.FALLBACK }}"}}}'
+refused "$still" 'a name that another value is handed on under'
+removing "$old_repository"
+workflow unifi 'on: {workflow_call: {secrets: {OLD_REPOSITORY: {required: true}}}}'
+deleted "$old" 'a name that a workflow only asks its caller for'
 removing "$old_variable"
 workflow unifi 'if: vars.OLD_VARIABLE'
 refused 'the repository name OLD_VARIABLE is still read in unifi' 'a variable that is still read'
@@ -505,6 +524,14 @@ shape '.remove[0].value = "x"' 'a field that could hold a value'
 reset
 rm "$work/declared.yaml"
 stopped 'the declared file is not valid' 'no declared file'
+# One entry is written once, and in one place.
+for text in $'remove:\n  - <<: {level: organization}\n    name: X_X\n    confirmed: "2026-11-29"\n    why: Its last reader is gone.' \
+  $'remove:\n  - name: X_X\n    name: Y_Y\n    level: organization\n    confirmed: "2026-11-29"\n    why: Its last reader is gone.'; do
+  reset
+  { sed '/^remove:/,$d' "$work/declared.yaml"; printf '%s\n' "$text"; } >"$work/changed.yaml"
+  mv "$work/changed.yaml" "$work/declared.yaml"
+  stopped 'the declared file is not valid' "a declared file with $text"
+done
 # One place has one name, and one file says what to do.
 for name in Unifi unifi-old unfi archived-fixture; do
   reset
@@ -571,6 +598,15 @@ for text in 'a: [' 'x: ${{ secrets.A' "x: \${{ 'a }}"; do
   workflow unifi "$text"
   stopped 'a workflow could not be read' "a workflow with $text"
 done
+for text in $'${{ insert }}: ${{ secrets }}\n${{ insert }}: ${{ fromJSON(inputs.more) }}' $'x: 1\ny: {z: "${{ secrets.OLD_REPOSITORY }}", z: 1}' \
+  $'a: &a {x: "${{ secrets.OLD_REPOSITORY }}"}\nb: {<<: *a}' $'b: {<<: {x: "${{ secrets.OLD_REPOSITORY }}"}, x: 1}' $'"<<": {x: "${{ secrets.OLD_REPOSITORY }}"}' $'x: 1\n---\ny: 1\ny: 2'; do
+  removing "$old_repository"
+  workflow unifi "$text"
+  stopped 'a workflow has two equal keys or a merge key' "a workflow with $text"
+done
+removing "$old_repository"
+touch "$work/silent-decoder"
+stopped 'a workflow could not be read' 'a decoder that says nothing'
 for path in installation/repositories orgs/devantler-tech/actions/secrets/KEPT_TOKEN/repositories; do
   reset
   change "$path" '.[0].total_count += 1'
@@ -612,7 +648,7 @@ verify() {
     (.on.push | keys == ["branches","paths"]) and (.on.workflow_dispatch | IN(null, {})) and .permissions == {} and
     .concurrency == {group:"actions-secrets-apply","cancel-in-progress":false} and
     (.jobs | keys == ["actions-secrets-apply"]) and (.jobs["actions-secrets-apply"] |
-    (.if | normalized) == "github.repository == '\''devantler-tech/.github'\'' && github.ref == '\''refs/heads/main'\''" and
+    (.if | normalized) == "github.repository == '\''devantler-tech/.github'\'' && github.ref == '\''refs/heads/main'\'' && github.run_attempt == 1" and
     .permissions == {contents:"read","id-token":"write"} and (.steps | length) == 3 and
     .env == null and .container == null and .services == null and
     (.steps[0].uses | test("^actions/checkout@[0-9a-f]{40}$")) and
@@ -633,6 +669,7 @@ while IFS=$'\t' read -r name mutation; do
 done <<'CASES'
 any branch	.jobs["actions-secrets-apply"].if="true"
 a pull request trigger	.on.pull_request={}
+a run that is started again	.jobs["actions-secrets-apply"].if |= sub(" && github.run_attempt == 1";"")
 a schedule	.on.schedule=[{"cron":"0 0 * * *"}]
 pushes to any branch	.on.push={"paths":["x"]}
 an input	.on.workflow_dispatch={"inputs":{"name":{"type":"string"}}}
