@@ -9,7 +9,9 @@
 #   check-actions-secrets.sh --names      compare and print the names; run it locally, never in CI,
 #                                         with a maintainer's login (`GH_TOKEN="$(gh auth token)"`).
 #                                         It lists organization secrets through the repositories
-#                                         that see them, and no organization Dependabot secrets.
+#                                         that see them, and organization Dependabot secrets only
+#                                         with an organization owner's token: without one it never
+#                                         reports a match (exit 2).
 #   check-actions-secrets.sh --validate   check the declared file's shape only; reads no API
 #
 # A finding is one of:
@@ -135,7 +137,8 @@ pages() {
   gh api --method GET --paginate --slurp "$1" >"$work/pages.json" 2>/dev/null || abort 'a listing could not be read'
   jq -e -s --arg field "$2" 'length == 1 and (.[0] | type == "array" and length > 0 and
     all(.[]; type == "object" and (.total_count | type == "number") and (.[$field] | type == "array")) and
-    (map(.total_count) | unique | length == 1) and ([.[][$field][]] | length) == .[0].total_count)' \
+    (map(.total_count) | unique | length == 1) and ([.[][$field][]] | length) == .[0].total_count and
+    ([.[][$field][] | .name] | (unique | length) == length))' \
     "$work/pages.json" >/dev/null 2>&1 || abort 'a listing was incomplete'
   jq --arg field "$2" '[.[][$field][]]' "$work/pages.json" >"$3" || abort 'a listing could not be read'
 }
@@ -199,11 +202,18 @@ while IFS= read -r repository; do
 done <"$work/active"
 
 organization_stores=(actions dependabot)
+incomplete=false
 if [[ "$names" == true ]]; then
   organization_stores=()
   touch "$work/seen-by"
   jq -nR '[inputs | split(" ") | {repository: .[0], name: .[1]}] | group_by(.name)[] |
     {store: "actions", name: .[0].name, repositories: (map(.repository) | sort)}' -c "$work/seen-by" >"$work/sharing.jsonl"
+  if gh api --method GET "orgs/$owner/dependabot/secrets?per_page=100" >/dev/null 2>&1; then
+    organization_stores=(dependabot)
+  else
+    incomplete=true
+    echo "actions-secrets: organization Dependabot secrets were not listed; that needs an organization owner's token"
+  fi
 fi
 for store in ${organization_stores[@]+"${organization_stores[@]}"}; do
   pages "orgs/$owner/$store/secrets?per_page=100" secrets "$work/organization.json"
@@ -241,10 +251,11 @@ comm -13 "$work/declared.sorted" "$work/live.keys" >"$work/undeclared"
 comm -23 "$work/declared.sorted" "$work/live.keys" >"$work/missing"
 
 : >"$work/unread"
-jq -c '.secrets[] | .name as $name | .readers[] | {name: $name, reader: .}' "$work/declared.json" >"$work/readers.jsonl"
+jq -c '.secrets[] | .name as $name | (.environment // "") as $environment | .readers[] | {name: $name, reader: ., environment: $environment}' "$work/declared.json" >"$work/readers.jsonl"
 while IFS= read -r item; do
   name="$(jq -r .name <<<"$item")"
   reader="$(jq -r .reader <<<"$item")"
+  environment="$(jq -r .environment <<<"$item")"
   repository="${reader%%/*}"
   path="${reader#*/}"
   [[ "$(jq -r --arg name "$repository" '.[] | select(.name == $name) | "\(.archived) \(.private)"' "$work/repositories.json")" == 'false false' ]] || {
@@ -266,15 +277,20 @@ while IFS= read -r item; do
         : >"$copy"
       fi
     fi
-    # Only values count: a name in a comment is not a reader.
-    if [[ -s "$copy" ]]; then
-      yq -o=json -I=0 '.' "$copy" 2>/dev/null | jq -r '.. | strings' >"$copy.values" 2>/dev/null ||
-        abort 'a reader is not valid YAML'
-    else
-      : >"$copy.values"
-    fi
   fi
-  grep -Eq "(^|[^A-Za-z0-9_.])secrets\\.${name}([^A-Za-z0-9_]|\$)" "$copy.values" || echo "$item" >>"$work/unread"
+  # Only an expression reads a secret, never a comment or plain text. An environment secret is read by
+  # a job that names the environment. A quoted name counts as an index (secrets['NAME']) only.
+  : >"$work/expressions"
+  if [[ -s "$copy" ]]; then
+    yq -o=json -I=0 '.' "$copy" 2>/dev/null | jq -r --arg environment "$environment" '
+      (if $environment == "" then . else
+        [(.jobs // {})[] | select((.environment | if type == "object" then .name else . end) == $environment)] end) |
+      .. | strings | match("\\$\\{\\{([\\s\\S]*?)\\}\\}"; "g").captures[0].string |
+      gsub("secrets\\s*\\[\\s*\u0027(?<index>[A-Za-z0-9_]+)\u0027\\s*\\]"; "secrets.\(.index)"; "i") |
+      gsub("\u0027[^\u0027]*\u0027"; "") | gsub("\\s+"; "")' >"$work/expressions" 2>/dev/null ||
+      abort 'a reader is not valid YAML'
+  fi
+  grep -Eiq "(^|[^a-z0-9_.-])secrets\\.${name}([^a-z0-9_-]|\$)" "$work/expressions" || echo "$item" >>"$work/unread"
 done <"$work/readers.jsonl"
 
 : >"$work/shared"
@@ -302,5 +318,9 @@ finished=1
 if ((total > 0)); then
   echo "actions-secrets: $total finding(s): $live_count live and $declared_count declared secrets in $active_count active repositories" >&2
   exit 1
+fi
+if [[ "$incomplete" == true ]]; then
+  echo 'actions-secrets: UNKNOWN, the organization Dependabot secrets were not compared' >&2
+  exit 2
 fi
 echo "actions-secrets: all $live_count secrets in $active_count active repositories are declared, exist and are read"
