@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs the real secrets check against an offline stand-in for GitHub's API: what matches passes, every
-# kind of difference fails for its own reason, anything unreadable is UNKNOWN, and no name is printed.
-# Also pins the workflow and the broker policy that give it a token that can only read names.
+# Runs the real check of secrets and variables against an offline stand-in for GitHub's API: what matches
+# passes, every kind of difference fails for its own reason, anything unreadable is UNKNOWN, no name is
+# printed, and a variable's value is neither printed nor written to a file. Also pins the workflow and the broker policy that give it a token that can only read names.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
@@ -34,15 +34,30 @@ repos/*/contents/* | repos/*/actions/workflows/*) want=read ;;
 *) want=names ;;
 esac
 [[ "$GH_TOKEN" == "fixture-$want" ]] || { echo "wrong token for $path" >&2; exit 82; }
-file="$FIXTURES/$(printf '%s' "$path" | tr '/' '~')"
+tilde='~'
+file="$FIXTURES/${path//\//$tilde}"
 [[ ! -e "$file.fail" ]] || { echo 'gh: LEAKED_NAME is forbidden (HTTP 403)' >&2; exit 1; }
 [[ -e "$file" ]] || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
 if [[ -n "$jq_filter" ]]; then jq -r "$jq_filter" "$file"; else cat "$file"; fi
 STUB
-chmod +x "$work/bin/gh"
+# The check removes its own folder at the end, so this sees a value that was left in it.
+cat >"$work/bin/rm" <<'STUB'
+#!/usr/bin/env bash
+if grep -rqs LEAKED_VALUE "${@: -1}"; then touch "$FIXTURES.value"; fi
+exec /bin/rm "$@"
+STUB
+chmod +x "$work/bin/gh" "$work/bin/rm"
 put() { cat >"$work/api/$(printf '%s' "$1" | tr '/' '~')"; }
 path_of() { printf '%s/%s' "$work/api" "$(printf '%s' "$1" | tr '/' '~')"; }
 listing() { jq -n --arg field "$1" --args '[{total_count: ($ARGS.positional | length), ($field): [$ARGS.positional[] | {name: .}]}]' "${@:2}"; }
+# GitHub returns a variable's value with its name.
+variables() { listing variables "$@" | jq '.[].variables[].value = "LEAKED_VALUE"'; }
+# reader <repository> <workflow> <environment or nothing> <what it reads>: an active workflow.
+reader() {
+  printf '%s\n' 'jobs:' '  a:' "    ${3:+environment: }${3:-name: no environment}" '    env:' "      VALUE: \${{ $4 }}" |
+    put "repos/devantler-tech/$1/contents/.github/workflows/$2"
+  echo '{"state": "active"}' | put "repos/devantler-tech/$1/actions/workflows/$2"
+}
 # Ten of the repositories deploy/ declares, plus one archived leftover that is never read.
 mkdir -p "$work/manifests"
 printf '%s\n' .github cloudflare fleet-gitops homebrew-tap khoist ksail monorepo platform unifi wedding-app >"$work/names"
@@ -63,11 +78,25 @@ base() {
     for store in actions dependabot; do
       listing secrets | put "repos/devantler-tech/$name/$store/secrets"
     done
+    variables | put "repos/devantler-tech/$name/actions/variables"
     listing environments | put "repos/devantler-tech/$name/environments"
   done <"$work/names"
   listing environments prod 'pre view' | put repos/devantler-tech/platform/environments
   listing secrets DEPLOY_KEY | put repos/devantler-tech/platform/environments/prod/secrets
   listing secrets | put repos/devantler-tech/platform/environments/pre%20view/secrets
+  variables | put repos/devantler-tech/platform/environments/prod/variables
+  variables | put repos/devantler-tech/platform/environments/pre%20view/variables
+  # A variable of each level, in a workflow of its own.
+  variables SITE_FLAG | put repos/devantler-tech/khoist/actions/variables
+  reader khoist site.yaml '' vars.SITE_FLAG
+  listing environments pages | put repos/devantler-tech/unifi/environments
+  listing secrets | put repos/devantler-tech/unifi/environments/pages/secrets
+  variables PAGES_HOST | put repos/devantler-tech/unifi/environments/pages/variables
+  reader unifi pages.yaml pages vars.PAGES_HOST
+  variables SHARED_USER | jq '.[0].variables[0].visibility = "selected"' | put orgs/devantler-tech/actions/variables
+  listing repositories khoist ksail | put orgs/devantler-tech/actions/variables/SHARED_USER/repositories
+  reader khoist pull.yaml '' vars.SHARED_USER
+  reader ksail pull.yaml '' vars.SHARED_USER
   listing secrets DNS_TOKEN | put repos/devantler-tech/cloudflare/actions/secrets
   listing secrets REGISTRY_TOKEN | put repos/devantler-tech/ksail/dependabot/secrets
   jq -n '[{total_count: 1, secrets: [{name: "SHARED_TOKEN", visibility: "selected"}]}]' | put orgs/devantler-tech/actions/secrets
@@ -115,6 +144,26 @@ secrets:
     readers: [platform/.github/workflows/deploy.yaml, ksail/.github/workflows/release.yaml]
     why: Two repositories publish with it.
     replace: Create a new one.
+variables:
+  - name: SITE_FLAG
+    level: repository
+    repository: khoist
+    readers: [khoist/.github/workflows/site.yaml]
+    why: It turns the publication on.
+    replace: Set it to true.
+  - name: PAGES_HOST
+    level: environment
+    repository: unifi
+    environment: pages
+    readers: [unifi/.github/workflows/pages.yaml]
+    why: The site has another address in each environment.
+    replace: Enter the address of the site.
+  - name: SHARED_USER
+    level: organization
+    repositories: [khoist, ksail]
+    readers: [khoist/.github/workflows/pull.yaml, ksail/.github/workflows/pull.yaml]
+    why: Two repositories sign in with it.
+    replace: Enter the name of the account.
 YAML
 }
 # check <exit status> <line the output must have> <case> [extra arguments]
@@ -125,10 +174,11 @@ check() {
     >"$work/out" 2>&1 || status=$?
   [[ "$status" == "$1" ]] || { cat "$work/out" >&2; fail "$3: expected exit $1, got $status"; }
   grep -Fxq -- "$2" "$work/out" || { cat "$work/out" >&2; fail "$3: missing '$2'"; }
-  if grep -Eq 'DEPLOY_KEY|DNS_TOKEN|REGISTRY_TOKEN|SHARED_TOKEN|STRAGGLER|LEAKED_NAME' "$work/out"; then
+  if grep -Eq 'DEPLOY_KEY|DNS_TOKEN|REGISTRY_TOKEN|SHARED_TOKEN|SITE_FLAG|PAGES_HOST|SHARED_USER|STRAGGLER|LEAKED' "$work/out"; then
     cat "$work/out" >&2
-    fail "$3: printed a secret's name"
+    fail "$3: printed a name or a value"
   fi
+  [[ ! -e "$work/api.value" ]] || fail "$3: wrote a variable's value to a file"
   if [[ "$status" != 0 ]] && grep -q 'are declared, exist and are read' "$work/out"; then
     fail "$3: reported success with status $status"
   fi
@@ -144,9 +194,10 @@ mv "$work/api" "$work/api.base"
 mv "$work/declared.yaml" "$work/declared.base"
 repositories="$(wc -l <"$work/names" | tr -d ' ')"
 unknown='actions-secrets: UNKNOWN, the check did not finish'
+matches="actions-secrets: all 7 secrets and variables in $repositories active repositories are declared, exist and are read"
 
 reset
-check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" 'everything matches'
+check 0 "$matches" 'everything matches'
 
 # An undeclared secret, wherever it is.
 for where in actions dependabot; do
@@ -206,7 +257,7 @@ read_as() {
 }
 while IFS= read -r form; do
   read_as "$form"
-  check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" "a reader with $form"
+  check 0 "$matches" "a reader with $form"
 done <<'FORMS'
 ${{ secrets.DNS_TOKEN }}
 "${{secrets.dns_token}}"
@@ -244,11 +295,11 @@ check 1 'actions-secrets: unread 1' 'an environment secret read outside every jo
 for environment in PROD Prod; do
   reset
   printf '%s\n' 'jobs:' '  a:' "    environment: $environment" '    env:' "      KEY: \${{ secrets.DEPLOY_KEY }}" "      TOKEN: \${{ secrets.SHARED_TOKEN }}" | put "$deploy"
-  check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" "an environment spelled $environment"
+  check 0 "$matches" "an environment spelled $environment"
 done
 reset
 printf '%s\n' 'jobs:' '  a:' '    environment:' '      name: prod' '    env:' "      KEY: \${{ secrets.DEPLOY_KEY }}" "      TOKEN: \${{ secrets.SHARED_TOKEN }}" | put "$deploy"
-check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" 'an environment given by name'
+check 0 "$matches" 'an environment given by name'
 for state in disabled_manually disabled_inactivity deleted; do
   reset
   echo "{\"state\": \"$state\"}" | put repos/devantler-tech/cloudflare/actions/workflows/dns.yaml
@@ -277,6 +328,81 @@ for visibility in all private; do
   change orgs/devantler-tech/actions/secrets ".[0].secrets[0].visibility = \"$visibility\""
   check 1 'actions-secrets: shared 1' "shared with $visibility repositories"
 done
+
+# A variable is held to the same rules, at every level.
+reset
+variables STRAGGLER | put repos/devantler-tech/wedding-app/actions/variables
+check 1 'actions-secrets: undeclared 1' 'an undeclared repository variable'
+reset
+variables STRAGGLER | put repos/devantler-tech/fleet-gitops/actions/variables
+check 1 'actions-secrets: undeclared 1' 'an undeclared variable in a private repository'
+reset
+variables STRAGGLER | put repos/devantler-tech/platform/environments/prod/variables
+check 1 'actions-secrets: undeclared 1' 'an undeclared environment variable'
+reset
+change orgs/devantler-tech/actions/variables '.[0].variables += [{name: "STRAGGLER", value: "LEAKED_VALUE", visibility: "all"}] | .[0].total_count = 2'
+check 1 'actions-secrets: undeclared 1' 'an undeclared organization variable'
+reset
+jq -s add <(variables SITE_FLAG | jq '.[0].total_count = 2') <(variables STRAGGLER | jq '.[0].total_count = 2') |
+  put repos/devantler-tech/khoist/actions/variables
+check 1 'actions-secrets: undeclared 1' 'an undeclared variable on a second page'
+reset
+variables DNS_TOKEN | put repos/devantler-tech/cloudflare/actions/variables
+check 1 'actions-secrets: undeclared 1' "a variable with a declared secret's name"
+reset
+variables | put repos/devantler-tech/khoist/actions/variables
+listing secrets SITE_FLAG | put repos/devantler-tech/khoist/actions/secrets
+check 1 'actions-secrets: missing 1' "a secret with a declared variable's name"
+reset
+variables | put repos/devantler-tech/unifi/environments/pages/variables
+check 1 'actions-secrets: missing 1' 'a declared environment variable that does not exist'
+# shellcheck disable=SC2016 # the expressions are data
+for form in "vars['SITE_FLAG']" 'VARS.site_flag' "format('}}{0}', vars.SITE_FLAG)"; do
+  reset
+  reader khoist site.yaml '' "$form"
+  check 0 "$matches" "a variable read as $form"
+done
+for form in secrets.SITE_FLAG "secrets['SITE_FLAG']" vars.SITE_FLAG_OLD "'vars.SITE_FLAG'" "vars['SITE_FLAG_OLD']" my_vars.SITE_FLAG; do
+  reset
+  reader khoist site.yaml '' "$form"
+  check 1 'actions-secrets: unread 1' "a variable read as $form"
+done
+for form in vars.DNS_TOKEN "vars['DNS_TOKEN']"; do
+  reset
+  reader cloudflare dns.yaml '' "$form"
+  check 1 'actions-secrets: unread 1' "a secret read as $form"
+done
+reset
+reader unifi pages.yaml other vars.PAGES_HOST
+check 1 'actions-secrets: unread 1' 'an environment variable read by a job with another environment'
+reset
+reader unifi pages.yaml '' vars.PAGES_HOST
+check 1 'actions-secrets: unread 1' 'an environment variable read by a job with no environment'
+users=orgs/devantler-tech/actions/variables/SHARED_USER/repositories
+reset
+listing repositories khoist ksail unifi | put "$users"
+check 1 'actions-secrets: shared 1' 'a variable shared with one repository more'
+reset
+change orgs/devantler-tech/actions/variables '.[0].variables[0].visibility = "all"'
+check 1 'actions-secrets: shared 1' 'a variable shared with every repository'
+for path in repos/devantler-tech/ksail/actions/variables repos/devantler-tech/unifi/environments/pages/variables \
+  orgs/devantler-tech/actions/variables "$users"; do
+  reset
+  touch "$(path_of "$path").fail"
+  check 2 "$unknown" "an unreadable $path"
+  reset
+  rm "$(path_of "$path")"
+  check 2 "$unknown" "a missing $path"
+  reset
+  change "$path" '.[0].total_count += 1'
+  check 2 "$unknown" "an incomplete $path"
+  reset
+  echo 'not json' | put "$path"
+  check 2 "$unknown" "an unusable answer for $path"
+done
+reset
+touch "$(path_of "$users").fail"
+check 2 'actions-secrets: a listing could not be read: orgs/actions/variables/repositories (HTTP 403)' 'a refused sharing list names no variable'
 
 # Anything that cannot be read in full is UNKNOWN, never a pass.
 for path in installation/repositories repos/devantler-tech/ksail/actions/secrets repos/devantler-tech/ksail/dependabot/secrets \
@@ -337,6 +463,7 @@ locally() {
     "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" --names >"$work/out" 2>&1 || status=$?
   [[ "$status" == "$1" ]] || { cat "$work/out" >&2; fail "$3: expected exit $1, got $status"; }
   grep -Fq -- "$2" "$work/out" || { cat "$work/out" >&2; fail "$3: missing '$2'"; }
+  if grep -q LEAKED_VALUE "$work/out" || [[ -e "$work/api.value" ]]; then fail "$3: kept a variable's value"; fi
   cases=$((cases + 1))
 }
 local_base() {
@@ -344,7 +471,11 @@ local_base() {
   jq '[[.[].repositories[]]]' "$(path_of installation/repositories)" | put orgs/devantler-tech/repos
   while IFS= read -r name; do
     listing secrets | put "repos/devantler-tech/$name/actions/organization-secrets"
+    variables | put "repos/devantler-tech/$name/actions/organization-variables"
   done <"$work/names"
+  for name in khoist ksail; do
+    variables SHARED_USER | put "repos/devantler-tech/$name/actions/organization-variables"
+  done
   for name in ksail platform; do
     listing secrets SHARED_TOKEN | put "repos/devantler-tech/$name/actions/organization-secrets"
   done
@@ -357,6 +488,12 @@ locally 1 '"name":"STRAGGLER"' 'a local run names an undeclared secret'
 local_base
 listing secrets SHARED_TOKEN | put repos/devantler-tech/unifi/actions/organization-secrets
 locally 1 'actions-secrets: shared 1' 'a local run sees wider sharing'
+local_base
+variables SHARED_USER | put repos/devantler-tech/unifi/actions/organization-variables
+locally 1 'actions-secrets: shared 1' "a local run sees a variable's wider sharing"
+local_base
+variables STRAGGLER | put repos/devantler-tech/unifi/actions/variables
+locally 1 '"name":"STRAGGLER"' 'a local run names an undeclared variable'
 local_base
 jq -n '[{total_count: 1, secrets: [{name: "STRAGGLER", visibility: "all"}]}]' | put orgs/devantler-tech/dependabot/secrets
 locally 1 '"name":"STRAGGLER"' 'a local run by an owner names an organization Dependabot secret'
@@ -395,7 +532,19 @@ shape '.secrets[3].repositories = ["platform"] | .secrets[3].readers = ["platfor
 shape '.secrets[3].one_repository = "It moves when it is rotated."' 'a one-repository reason on a shared secret'
 shape '.secrets += [.secrets[0]]' 'a secret declared twice'
 shape '.other = 1' 'another top-level field'
-shape '.secrets = []' 'no secrets'
+shape '.secrets = [] | .variables = []' 'nothing'
+shape 'del(.variables)' 'no list of variables'
+shape '.variables = {}' 'variables that are not a list'
+shape '.variables[0] = "SITE_FLAG"' 'a variable that is not an entry'
+shape '.variables[0].store = "actions"' 'a variable with a store'
+shape '.secrets[1].store = "variables"' 'a secret in the store of the variables'
+shape '.variables[0].value = "x"' 'a field that could hold a value of a variable'
+shape '.variables[0].readers = ["khoist/.github/dependabot.yaml"]' 'a variable read by a Dependabot configuration'
+shape 'del(.variables[0].readers)' 'a variable with no readers'
+shape '.variables[0].name = "GITHUB_REF"' 'a variable with a reserved name'
+shape '.variables[0].name = "PAGES_HOST" | .variables[0].repository = "unifi" | .variables[0].readers = ["unifi/.github/workflows/pages.yaml"]' 'an environment variable that hides a repository variable'
+shape '.variables[2].readers = ["khoist/.github/workflows/pull.yaml"]' 'a variable shared with a repository that has no reader'
+shape '.variables += [.variables[0]]' 'a variable declared twice'
 reset
 printf '%s\n' '---' 'secrets: []' >>"$work/declared.yaml"
 check 2 "$unknown" 'two documents'
@@ -408,7 +557,7 @@ check 2 "$unknown" 'no declared file'
 reset
 edit '.secrets[3].repositories = ["platform"] | .secrets[3].readers = ["platform/.github/workflows/deploy.yaml"] | .secrets[3].one_repository = "It moves when it is rotated."'
 listing repositories platform | put "$sharing"
-check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" 'an organization secret for one repository with a reason'
+check 0 "$matches" 'an organization secret for one repository with a reason'
 
 # The committed file has the reviewed shape, and needs no API to prove it.
 "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" --validate >/dev/null || fail 'the declared file is not valid'
@@ -463,7 +612,8 @@ yq -o=json '.' "$root/.github/chainguard/actions-secrets-check.sts.yaml" | jq -e
   issuer:"https://token.actions.githubusercontent.com", subject:"repo:devantler-tech/.github:ref:refs/heads/main",
   claim_pattern:{repository_owner_id:"178524219",
     job_workflow_ref:"devantler-tech/\\.github/\\.github/workflows/actions-secrets-check\\.yaml@refs/heads/main"},
-  permissions:{actions:"read",dependabot_secrets:"read",environments:"read",metadata:"read",
-    organization_dependabot_secrets:"read",organization_secrets:"read",secrets:"read"}}' >/dev/null ||
+  permissions:{actions:"read",actions_variables:"read",dependabot_secrets:"read",environments:"read",metadata:"read",
+    organization_actions_variables:"read",organization_dependabot_secrets:"read",organization_secrets:"read",
+    secrets:"read"}}' >/dev/null ||
   fail 'the trust policy must stay exactly the reviewed unscoped read-only grant'
 echo "actions-secrets: $cases cases passed"
