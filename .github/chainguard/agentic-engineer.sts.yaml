@@ -1,0 +1,28 @@
+---
+# Organization trust policy for the platform's agents (the Agentic Engineer's
+# kagent lane), served by the GitHub token broker (devantler-tech/monorepo ADR
+# 0020, devantler-tech/platform#6606). Only the lane's token refresher, proven by
+# a service-account token of the platform cluster, may exchange. The token reaches
+# the agents only through their egress gateway, which puts it on their requests.
+# It holds what the lane's own App held: to work on issues, branches and pull
+# requests in every repository, and to read checks, alerts and members. It names
+# no App, so the broker mints from either botantler App.
+# check-github-broker-policies.yaml lists this policy in full, so change both.
+issuer: https://oidc.platform.devantler.tech
+subject: system:serviceaccount:kagent-credentials:github-token-refresher
+permissions:
+  actions: write
+  checks: read
+  contents: write
+  issues: write
+  members: read
+  merge_queues: write
+  metadata: read
+  organization_projects: write
+  pull_requests: write
+  repository_advisories: write
+  secret_scanning_alerts: read
+  security_events: read
+  statuses: read
+  vulnerability_alerts: read
+  workflows: write
