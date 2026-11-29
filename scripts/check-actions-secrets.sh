@@ -284,8 +284,9 @@ while IFS= read -r item; do
   if [[ -s "$copy" ]]; then
     yq -o=json -I=0 '.' "$copy" 2>/dev/null | jq -r --arg environment "$environment" '
       (if $environment == "" then . else
-        [(.jobs // {})[] | select((.environment | if type == "object" then .name else . end) == $environment)] end) |
-      .. | strings | match("\\$\\{\\{([\\s\\S]*?)\\}\\}"; "g").captures[0].string |
+        [(.jobs // {})[] | select((.environment | if type == "object" then .name else . end | strings | ascii_downcase) ==
+          ($environment | ascii_downcase))] end) |
+      .. | strings | match("\\$\\{\\{((?:[^\u0027}]|\u0027[^\u0027]*\u0027|\\}(?!\\}))*)\\}\\}"; "g").captures[0].string |
       gsub("secrets\\s*\\[\\s*\u0027(?<index>[A-Za-z0-9_]+)\u0027\\s*\\]"; "secrets.\(.index)"; "i") |
       gsub("\u0027[^\u0027]*\u0027"; "") | gsub("\\s+"; "")' >"$work/expressions" 2>/dev/null ||
       abort 'a reader is not valid YAML'

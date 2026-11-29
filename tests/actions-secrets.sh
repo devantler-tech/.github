@@ -213,6 +213,8 @@ ${{ secrets.DNS_TOKEN }}
 "${{ secrets['DNS_TOKEN'] }}"
 "${{ secrets[ 'dns_token' ] || '' }}"
 "a ${{ github.ref }} b ${{ secrets.DNS_TOKEN }}"
+"${{ format('}}{0}', secrets.DNS_TOKEN) }}"
+"${{ format('it''s {0}', secrets.DNS_TOKEN) }}"
 FORMS
 while IFS= read -r form; do
   read_as "$form"
@@ -225,6 +227,8 @@ done <<'FORMS'
 "${{ secrets.DNS_TOKEN-OLD }}"
 "${{ my_secrets.DNS_TOKEN }}"
 "${{ inputs.secrets.DNS_TOKEN }}"
+"${{ format('}} secrets.DNS_TOKEN') }}"
+"${{ github.ref }} secrets.DNS_TOKEN ${{ github.sha }}"
 FORMS
 deploy="repos/devantler-tech/platform/contents/.github/workflows/deploy.yaml"
 # An environment secret is read only by a job that selects that environment.
@@ -237,6 +241,11 @@ done
 reset
 printf '%s\n' 'env:' "  KEY: \${{ secrets.DEPLOY_KEY }}" 'jobs:' '  a:' '    environment: prod' '    env:' "      TOKEN: \${{ secrets.SHARED_TOKEN }}" | put "$deploy"
 check 1 'actions-secrets: unread 1' 'an environment secret read outside every job'
+for environment in PROD Prod; do
+  reset
+  printf '%s\n' 'jobs:' '  a:' "    environment: $environment" '    env:' "      KEY: \${{ secrets.DEPLOY_KEY }}" "      TOKEN: \${{ secrets.SHARED_TOKEN }}" | put "$deploy"
+  check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" "an environment spelled $environment"
+done
 reset
 printf '%s\n' 'jobs:' '  a:' '    environment:' '      name: prod' '    env:' "      KEY: \${{ secrets.DEPLOY_KEY }}" "      TOKEN: \${{ secrets.SHARED_TOKEN }}" | put "$deploy"
 check 0 "actions-secrets: all 4 secrets in $repositories active repositories are declared, exist and are read" 'an environment given by name'
