@@ -175,6 +175,28 @@ repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the
   "$(dotgithub governance-audits "$variable_names")"
 repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the secrets check with codespaces secrets too' \
   "$(dotgithub actions-secrets-check "$secret_names"$'\n  codespaces_secrets: read')"
+# Writing is for the one workflow that applies what a merged declaration names, with exactly its listed
+# set. The check that only compares can never hold it, and neither can any other workflow.
+readonly apply_writes=$'  actions_variables: write\n  dependabot_secrets: write\n  environments: write\n  organization_actions_variables: write\n  organization_dependabot_secrets: write\n  organization_secrets: write\n  secrets: write'
+repository=devantler-tech/.github expect 0 '' 'the apply workflow with its listed writes' \
+  "$(dotgithub actions-secrets-apply $'  metadata: read\n'"$apply_writes")"
+for workflow_name in actions-secrets-check governance-audits stale-repository-identifier; do
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the apply writes for $workflow_name" \
+    "$(dotgithub "$workflow_name" "$apply_writes")"
+done
+expect 1 'outside the reviewed allowlist' 'the apply writes in another repository' "$(dotgithub actions-secrets-apply "$apply_writes")"
+for name in actions_variables dependabot_secrets environments organization_actions_variables organization_dependabot_secrets organization_secrets secrets; do
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the apply workflow without $name" \
+    "$(dotgithub actions-secrets-apply "$(grep -v "^  $name:" <<<"$apply_writes")")"
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "$name write for an unlisted workflow" \
+    "$(dotgithub stale-repository-identifier "  $name: write")"
+done
+for extra in 'administration: write' 'organization_administration: write' 'members: read' 'codespaces_secrets: write'; do
+  repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' "the apply workflow with $extra too" \
+    "$(dotgithub actions-secrets-apply "$apply_writes"$'\n'"  $extra")"
+done
+repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the apply workflow from another branch' \
+  "$(dotgithub actions-secrets-apply "$apply_writes" | sed 's|yaml@refs/heads/main|yaml@refs/heads/other|')"
 # Nothing is listed today, so exercise the pin rule with one fixture entry in a copy of the check.
 cp "$tmp/check.sh" "$tmp/check.real.sh"
 sed 's|readonly app_pins='"'"'{}'"'"'|readonly app_pins='"'"'{"apply-custom-properties.yaml": {"app": "botantler-1", "permission": "organization_custom_properties"}}'"'"'|' \

@@ -71,6 +71,11 @@ jobs:
           readonly dotgithub_subject='repo:devantler-tech/.github:ref:refs/heads/main'
           readonly dotgithub_workflow_re='^devantler-tech/\\\.github/\\\.github/workflows/([a-z0-9-]+)\\\.yaml@refs/heads/main$'
           readonly privileged_grants='{
+            "actions-secrets-apply.yaml": [{
+              "actions_variables": "write", "dependabot_secrets": "write", "environments": "write",
+              "organization_actions_variables": "write", "organization_dependabot_secrets": "write",
+              "organization_secrets": "write", "secrets": "write"
+            }],
             "actions-secrets-check.yaml": [
               {
                 "dependabot_secrets": "read", "environments": "read", "organization_dependabot_secrets": "read",
