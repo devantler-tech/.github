@@ -673,6 +673,11 @@ run 2 'the repository name OLD_REPOSITORY is still there' "DELETE $old" 'a delet
 reset
 touch "$work/ignore-writes"
 run 2 'the organization name KEPT_USER is not shared as asked' "PATCH $user" 'a narrowing that did nothing'
+reset
+settled
+shares "$kept" ksail platform unifi
+touch "$work/ignore-writes"
+run 2 'the organization name KEPT_TOKEN is not shared as asked' "DELETE $kept/repositories/108" 'a repository that was not taken off'
 
 # --- The workflow and its token ------------------------------------------------------
 yq -o=json '.' "$root/.github/workflows/actions-secrets-apply.yaml" >"$work/workflow.json"
