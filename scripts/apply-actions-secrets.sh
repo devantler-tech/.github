@@ -145,12 +145,12 @@ reach() {
 mkdir "$work/source"
 # read_workflow <file> <names file> <calls file>: adds what it reads and the workflows it calls.
 read_workflow() {
-  # JSON keeps one of two equal keys, and an expression may be the key of several values. A merge key hides
-  # what it merges.
-  yq '([.. | select(tag == "!!map" and (keys | length) != (keys | unique | length))] | length) +
-    ([... | select(is_key and (tag == "!!merge" or . == "<<"))] | length)' "$1" 2>/dev/null | sort -u >"$work/ambiguous" ||
+  # JSON keeps one of two equal keys, a merge key hides what it merges, and a key that is an alias is equal to
+  # another one unseen.
+  yq '[... | select((kind == "map" and (keys | length) != (keys | unique | length)) or
+    (is_key and (kind != "scalar" or tag == "!!merge" or . == "<<")))] | length' "$1" 2>/dev/null | sort -u >"$work/ambiguous" ||
     abort 'a workflow could not be read'
-  [[ "$(<"$work/ambiguous")" == 0 ]] || abort 'a workflow has two equal keys or a merge key'
+  [[ "$(<"$work/ambiguous")" == 0 ]] || abort 'a workflow has a key that hides another one'
   yq -o=json -I=0 'explode(.)' "$1" >"$work/workflow.json" 2>/dev/null || abort 'a workflow could not be read'
   [[ -s "$work/workflow.json" ]] || abort 'a workflow could not be read'
   jq -r -f "$root/scripts/actions-secrets-reads.jq" "$work/workflow.json" >>"$2" 2>/dev/null || abort 'a workflow could not be read'

@@ -179,6 +179,7 @@ YAML
 for name in api tree called; do mv "$work/$name" "$work/$name.base"; done
 mv "$work/declared.yaml" "$work/declared.base"
 reset() {
+  local name
   rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main"
   for name in api tree called; do cp -R "$work/$name.base" "$work/$name"; done
   cp "$work/declared.base" "$work/declared.yaml"
@@ -291,7 +292,6 @@ x: "a ${{ github.ref }} b ${{ secrets.OLD_REPOSITORY }}"
 x: ${{ format('}}{0}', secrets.OLD_REPOSITORY) }}
 x: ${{ format('it''s {0}', secrets.OLD_REPOSITORY) }}
 x: [{y: ["${{ secrets.OLD_REPOSITORY }}"]}]
-${{ secrets.OLD_REPOSITORY }}: x
 if: secrets.OLD_REPOSITORY != ''
 post-if: secrets.OLD_REPOSITORY != ''
 FORMS
@@ -526,6 +526,8 @@ rm "$work/declared.yaml"
 stopped 'the declared file is not valid' 'no declared file'
 # One entry is written once, and in one place.
 for text in $'remove:\n  - <<: {level: organization}\n    name: X_X\n    confirmed: "2026-11-29"\n    why: Its last reader is gone.' \
+  $'remove:\n  - !foo {name: X_X, name: Y_Y, level: organization, confirmed: "2026-11-29", why: Its last reader is gone.}' \
+  $'remove:\n  - {&k name: X_X, *k : Y_Y, level: organization, confirmed: "2026-11-29", why: Its last reader is gone.}' \
   $'remove:\n  - name: X_X\n    name: Y_Y\n    level: organization\n    confirmed: "2026-11-29"\n    why: Its last reader is gone.'; do
   reset
   { sed '/^remove:/,$d' "$work/declared.yaml"; printf '%s\n' "$text"; } >"$work/changed.yaml"
@@ -598,12 +600,22 @@ for text in 'a: [' 'x: ${{ secrets.A' "x: \${{ 'a }}"; do
   workflow unifi "$text"
   stopped 'a workflow could not be read' "a workflow with $text"
 done
-for text in $'${{ insert }}: ${{ secrets }}\n${{ insert }}: ${{ fromJSON(inputs.more) }}' $'x: 1\ny: {z: "${{ secrets.OLD_REPOSITORY }}", z: 1}' \
+for text in 'env: !foo {a: "${{ secrets }}", a: b}' 'env: ! {a: "${{ secrets }}", a: b}' 'env: {&k a: "${{ secrets }}", *k : b}' \
+  'env: {&k a: "${{ secrets }}", &l a: b}' $'x: &m "<<"\nenv: {*m : "${{ secrets.OLD_REPOSITORY }}"}' 'env: {? [a, b] : "${{ secrets }}"}' \
+  $'${{ insert }}: ${{ secrets }}\n${{ insert }}: ${{ fromJSON(inputs.more) }}' $'x: 1\ny: {z: "${{ secrets.OLD_REPOSITORY }}", z: 1}' \
   $'a: &a {x: "${{ secrets.OLD_REPOSITORY }}"}\nb: {<<: *a}' $'b: {<<: {x: "${{ secrets.OLD_REPOSITORY }}"}, x: 1}' $'"<<": {x: "${{ secrets.OLD_REPOSITORY }}"}' $'x: 1\n---\ny: 1\ny: 2'; do
   removing "$old_repository"
   workflow unifi "$text"
-  stopped 'a workflow has two equal keys or a merge key' "a workflow with $text"
+  stopped 'a workflow has a key that hides another one' "a workflow with $text"
 done
+for text in '${{ insert }}: ${{ github }}' "x: {\"\${{ 'secrets' }}\": inherit}" "x: {\"\${{ 'if' }}\": secrets.OLD_REPOSITORY}" '"${{ secrets.OLD_REPOSITORY }}": x'; do
+  removing "$old_repository"
+  workflow unifi "$text"
+  stopped 'a workflow could not be read' "a workflow with the key of $text"
+done
+removing "$old_repository"
+workflow unifi "jobs: {a: {secrets: \"\${{ 'inherit' }}\"}}"
+refused "$every" 'a job that hands every secret on with an expression'
 removing "$old_repository"
 touch "$work/silent-decoder"
 stopped 'a workflow could not be read' 'a decoder that says nothing'
