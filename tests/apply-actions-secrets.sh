@@ -21,32 +21,60 @@ shift
 method=''
 silent=false
 path=''
+ref=''
+name=''
 while (($# > 0)); do
   case "$1" in
   --method) method="$2" && shift 2 ;;
-  --jq) [[ "$2" == .visibility ]] || exit 82; shift 2 ;;
+  --jq) [[ "$2" == .visibility || "$2" == .sha ]] || exit 82; shift 2 ;;
   --input) [[ "$2" == - ]] || exit 83; shift 2 ;;
+  -H) shift 2 ;;
+  -f) [[ "$2" != name=* ]] || name="${2#name=}"; shift 2 ;;
   --paginate | --slurp) shift ;;
   --silent) silent=true && shift ;;
-  *) path="${1%%\?*}" && shift ;;
+  *) path="${1%%\?*}" && ref="${1#*\?ref=}" && shift ;;
   esac
 done
 tilde='~'
 file="$FIXTURES/api/${path//\//$tilde}"
 refuse() { echo "gh: LEAKED_NAME ($1)" >&2; exit 1; }
 [[ ! -e "$file.fail" ]] || refuse 'HTTP 403'
-[[ "$method" == GET ]] || echo "$method $path" >>"$FIXTURES/writes"
-[[ "$method" == GET || ! -e "$FIXTURES/ignore-writes" ]] || exit 0
+if [[ "$path" != graphql && "$method" != GET ]]; then
+  echo "$method $path" >>"$FIXTURES/writes"
+  [[ ! -e "$FIXTURES/ignore-writes" ]] || exit 0
+fi
 case "$method $path" in
-'GET repos/'*/tarball)
-  repository="${path#repos/devantler-tech/}"
-  tree="$FIXTURES/tree/${repository%/tarball}"
-  [[ -e "$tree" ]] || refuse 'HTTP 404'
-  if [[ -f "$tree" ]]; then cat "$tree"; else tar -czf - -C "$tree" top; fi
+' graphql')
+  tree="$FIXTURES/tree/$name"
+  [[ ! -e "$tree.fail" ]] || refuse 'HTTP 502'
+  if [[ -e "$tree.answer" ]]; then cat "$tree.answer" && exit 0; fi
+  # entries <folder>: what GitHub answers for one folder of the default branch.
+  entries() {
+    [[ -d "$1" ]] || { echo null && return 0; }
+    local entry
+    for entry in "$1"/*; do
+      if [[ -f "$entry" ]]; then
+        jq -n --arg name "${entry##*/}" --rawfile text "$entry" '{name: $name, type: "blob", mode: 33188, object: {isBinary: false, isTruncated: false, text: $text}}'
+      else
+        jq -n --arg name "${entry##*/}" '{name: $name, type: "tree", mode: 16384, object: {}}'
+      fi
+    done | jq -s '{entries: .}'
+  }
+  id="$(jq --arg name "$name" '.[0].repositories[] | select(.name == $name) | .id' "$FIXTURES/api/installation~repositories")"
+  if [[ -e "$tree" ]]; then
+    jq -n --argjson id "$id" --argjson workflows "$(entries "$tree/.github/workflows")" --argjson configuration "$(entries "$tree/.github")" \
+      '{data: {repository: {databaseId: $id, isEmpty: false, defaultBranchRef: {target: {oid: "a"}}, workflows: $workflows, configuration: $configuration}}}'
+  else
+    jq -n --argjson id "$id" '{data: {repository: {databaseId: $id, isEmpty: true, defaultBranchRef: null, workflows: null, configuration: null}}}'
+  fi
   ;;
-'GET repos/'*/commits)
-  repository="${path#repos/devantler-tech/}"
-  [[ ! -e "$FIXTURES/tree/${repository%/commits}.empty" ]] || refuse 'HTTP 409'
+'GET repos/devantler-tech/.github/contents/.github/actions-secrets.yaml')
+  [[ "$ref" == main ]] || refuse 'HTTP 404'
+  if [[ -e "$FIXTURES/other-main" ]]; then echo 0; else git hash-object --no-filters "$ACTIONS_SECRETS_DECLARED"; fi
+  ;;
+'GET repos/'*/contents/*)
+  [[ -e "$FIXTURES/called/${path//\//$tilde}@$ref" ]] || refuse 'HTTP 404'
+  cat "$FIXTURES/called/${path//\//$tilde}@$ref"
   ;;
 'GET '*)
   [[ -e "$file" ]] || refuse 'HTTP 404'
@@ -65,7 +93,7 @@ case "$method $path" in
   jq -c . >"$FIXTURES/body"
   jq -e --arg method "$method" 'if $method == "PUT" then keys == ["selected_repository_ids"] else
     keys == ["selected_repository_ids", "visibility"] and .visibility == "selected" end' "$FIXTURES/body" >/dev/null || refuse 'HTTP 422'
-  echo "$(jq -c . "$FIXTURES/body")" >>"$FIXTURES/writes"
+  jq -c . "$FIXTURES/body" >>"$FIXTURES/writes"
   target="${file%~repositories}"
   jq '.visibility = "selected"' "$target" >"$target.new" && mv "$target.new" "$target"
   jq -s '.[0].selected_repository_ids as $ids | [.[1][0].repositories[] | select(.id | IN($ids[]))] |
@@ -77,7 +105,7 @@ STUB
 # A search that breaks must never look like a search that found nothing.
 cat >"$work/bin/grep" <<'STUB'
 #!/usr/bin/env bash
-[[ "$1" != -Eaiq || ! -e "$FIXTURES/broken-search" ]] || exit 2
+[[ "$1" != -Fxq || ! -e "$FIXTURES/broken-search" ]] || exit 2
 exec /usr/bin/grep "$@"
 STUB
 chmod +x "$work/bin/gh" "$work/bin/grep"
@@ -89,12 +117,17 @@ shares() {
   jq '[.[0].repositories[] | select(.name | IN($ARGS.positional[]))] | [{total_count: length, repositories: .}]' \
     "$work/api/installation~repositories" --args "${@:2}" | put "$1/repositories"
 }
-# workflow <repository> <text>: a workflow in that repository.
+# workflow <repository> <text>: a workflow on that repository's default branch.
 workflow() {
-  mkdir -p "$work/tree/$1/top/.github/workflows"
-  printf '%s\n' "$2" >"$work/tree/$1/top/.github/workflows/case.yaml"
+  mkdir -p "$work/tree/$1/.github/workflows"
+  printf '%s\n' "$2" >"$work/tree/$1/.github/workflows/case.yaml"
 }
-mkdir -p "$work/api" "$work/tree" "$work/manifests"
+# called <owner>/<repository> <workflow> <version> <text>: a workflow at a version that another one calls.
+called() {
+  local tilde='~' path="repos/$1/contents/.github/workflows/$2"
+  printf '%s\n' "$4" >"$work/called/${path//\//$tilde}@$3"
+}
+mkdir -p "$work/api" "$work/tree" "$work/called" "$work/manifests"
 printf '%s\n' "${repositories[@]}" | jq -R . | jq -s '[to_entries[] | {id: (.key + 100), name: .value, owner: {login: "devantler-tech"},
   archived: false, private: (.value == "fleet-gitops")}] + [{id: 99, name: "archived-fixture", owner: {login: "devantler-tech"},
   archived: true, private: false}] | [{total_count: length, repositories: .}]' | put installation/repositories
@@ -108,6 +141,7 @@ for path in repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY repos/deva
   repos/devantler-tech/unifi/actions/variables/OLD_VARIABLE repos/devantler-tech/khoist/environments/pre%20view/secrets/OLD_ENVIRONMENT; do
   echo '{"value": "LEAKED_VALUE"}' | put "$path"
 done
+jq -n '[{total_count: 2, environments: [{name: "pre view"}, {name: "pages"}]}]' | put repos/devantler-tech/khoist/environments
 echo '{"visibility": "selected"}' | put orgs/devantler-tech/actions/secrets/OLD_SHARED
 shares orgs/devantler-tech/actions/secrets/OLD_SHARED ksail cloudflare
 echo '{"visibility": "selected"}' | put orgs/devantler-tech/actions/secrets/KEPT_TOKEN
@@ -132,11 +166,11 @@ variables:
     replace: Enter the name of the account.
 remove: []
 YAML
-for name in api tree; do mv "$work/$name" "$work/$name.base"; done
+for name in api tree called; do mv "$work/$name" "$work/$name.base"; done
 mv "$work/declared.yaml" "$work/declared.base"
 reset() {
-  rm -rf "$work/api" "$work/tree" "$work/writes" "$work/ignore-writes" "$work/broken-search"
-  for name in api tree; do cp -R "$work/$name.base" "$work/$name"; done
+  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/other-main"
+  for name in api tree called; do cp -R "$work/$name.base" "$work/$name"; done
   cp "$work/declared.base" "$work/declared.yaml"
 }
 edit() { yq -i "$1" "$work/declared.yaml"; }
@@ -148,6 +182,12 @@ old_variable='"name": "OLD_VARIABLE", "level": "repository", "repository": "unif
 old_environment='"name": "OLD_ENVIRONMENT", "level": "environment", "store": "actions", "repository": "khoist", "environment": "pre view"'
 old_shared='"name": "OLD_SHARED", "level": "organization", "store": "actions"'
 settled() { edit 'del(.variables[0])'; } # nothing left to narrow
+# removing <fields>: a clean start with nothing to narrow and one name to remove.
+removing() {
+  reset
+  settled
+  remove "$1"
+}
 change() {
   jq "$2" "$(file_of "$1")" >"$work/change.json"
   mv "$work/change.json" "$(file_of "$1")"
@@ -166,24 +206,26 @@ run() {
 }
 refused() { run 1 "REFUSED, $1" '' "$2"; }
 stopped() { run 2 "$1" '' "$2"; }
+# deleted <path> <case>: one change, and it is that deletion.
+deleted() { run 0 '1 change(s) applied' "DELETE $1" "$2"; }
 
 # --- What it applies ---------------------------------------------------------------
+old=repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY
+old_flag=repos/devantler-tech/unifi/actions/variables/OLD_VARIABLE
 user=orgs/devantler-tech/actions/variables/KEPT_USER
 narrowed="PATCH $user;{\"visibility\":\"selected\",\"selected_repository_ids\":[105,107]}"
 reset
 settled
 run 0 '0 change(s) applied' '' 'nothing to do'
 while IFS='|' read -r fields path; do
-  reset
-  settled
-  remove "$fields"
-  run 0 '1 change(s) applied' "DELETE $path" "deletes $path"
+  removing "$fields"
+  deleted "$path" "deletes $path"
   [[ ! -e "$(file_of "$path")" ]] || fail "$path is still there"
   run 0 '0 change(s) applied' "DELETE $path" "leaves $path alone once it is gone"
 done <<CASES
-$old_repository|repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY
+$old_repository|$old
 $old_dependabot|repos/devantler-tech/unifi/dependabot/secrets/OLD_DEPENDABOT
-$old_variable|repos/devantler-tech/unifi/actions/variables/OLD_VARIABLE
+$old_variable|$old_flag
 $old_environment|repos/devantler-tech/khoist/environments/pre%20view/secrets/OLD_ENVIRONMENT
 $old_shared|orgs/devantler-tech/actions/secrets/OLD_SHARED
 CASES
@@ -208,151 +250,191 @@ reset
 settled
 rm "$(file_of orgs/devantler-tech/actions/secrets/KEPT_TOKEN)"
 run 0 '0 change(s) applied' '' 'a declared secret that does not exist'
-reset
-settled
-remove "$old_repository"
+removing "$old_repository"
 remove "$old_variable"
-run 0 '2 change(s) applied' 'DELETE repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY;DELETE repos/devantler-tech/unifi/actions/variables/OLD_VARIABLE' 'two removals'
-reset
-settled
-remove "$old_repository"
+run 0 '2 change(s) applied' "DELETE $old;DELETE $old_flag" 'two removals'
+removing "$old_repository"
 rm -rf "$work/tree/unifi"
-touch "$work/tree/unifi.empty"
-run 0 '1 change(s) applied' 'DELETE repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY' 'a repository without a commit reads nothing'
+deleted "$old" 'a repository without a commit reads nothing'
+removing "$old_repository"
+rm -rf "$work/tree/unifi/.github/workflows"
+deleted "$old" 'a repository without a workflow reads nothing'
 
 # --- What it refuses ---------------------------------------------------------------
+still='the repository name OLD_REPOSITORY is still read in unifi'
+some='the repository name OLD_REPOSITORY may be read in unifi, which reads names that only a run knows'
+every='the repository name OLD_REPOSITORY may be read through unifi, which hands every secret to another workflow'
 # A reader, in every form an expression can have.
 while IFS= read -r text; do
-  reset
-  settled
-  remove "$old_repository"
+  removing "$old_repository"
   remove "$old_variable"
   workflow unifi "$text"
-  refused 'the repository name OLD_REPOSITORY is still read in unifi' "a secret read as $text"
+  refused "$still" "a secret read as $text"
 done <<'FORMS'
-  TOKEN: ${{ secrets.OLD_REPOSITORY }}
-  TOKEN: ${{secrets.old_repository}}
-  TOKEN: ${{ Secrets . OLD_REPOSITORY }}
-  TOKEN: ${{ secrets['OLD_REPOSITORY'] }}
-  TOKEN: ${{ secrets[ 'OLD_REPOSITORY' ] }}
-  if: secrets.OLD_REPOSITORY != ''
-  # TOKEN: ${{ secrets.OLD_REPOSITORY }}
+x: ${{ secrets.OLD_REPOSITORY }}
+x: ${{secrets.old_repository}}
+x: ${{ Secrets . OLD_REPOSITORY }}
+x: ${{ secrets['OLD_REPOSITORY'] }}
+x: '${{ secrets[ ''old_repository'' ] }}'
+x: "${{ secrets.OLD\x5fREPOSITORY }}"
+x: "a ${{ github.ref }} b ${{ secrets.OLD_REPOSITORY }}"
+x: ${{ format('}}{0}', secrets.OLD_REPOSITORY) }}
+x: ${{ format('it''s {0}', secrets.OLD_REPOSITORY) }}
+x: [{y: ["${{ secrets.OLD_REPOSITORY }}"]}]
+${{ secrets.OLD_REPOSITORY }}: x
+if: secrets.OLD_REPOSITORY != ''
+post-if: secrets.OLD_REPOSITORY != ''
 FORMS
-reset
-settled
-remove "$old_repository"
-workflow unifi $'  TOKEN: ${{ github.ref == \'x\' && secrets\n    .OLD_REPOSITORY }}'
-refused 'the repository name OLD_REPOSITORY is still read in unifi' 'a secret read over two lines'
-reset
-settled
-remove "$old_variable"
-workflow unifi '  if: vars.OLD_VARIABLE'
+removing "$old_repository"
+workflow unifi $'x: |\n  # ${{ github.ref == \'x\' && secrets\n  .OLD_REPOSITORY }}'
+refused "$still" 'a secret read over two lines of a script, behind a comment sign'
+removing "$old_repository"
+workflow unifi $'x: &a\n  y: ${{ secrets.OLD_REPOSITORY }}\nz: *a'
+refused "$still" 'a secret read behind an anchor'
+removing "$old_repository"
+workflow unifi $'x: 1\n---\nx: ${{ secrets.OLD_REPOSITORY }}'
+refused "$still" 'a secret read in a second document'
+removing "$old_repository"
+printf '%s' 'x: ${{ secrets.OLD_REPOSITORY }}' >"$work/tree/unifi/.github/workflows/other.yml"
+refused "$still" 'a secret read in another workflow'
+removing "$old_variable"
+workflow unifi 'if: vars.OLD_VARIABLE'
 refused 'the repository name OLD_VARIABLE is still read in unifi' 'a variable that is still read'
-reset
-settled
-remove "$old_dependabot"
-mkdir -p "$work/tree/unifi/top/.github"
-printf '    password: ${{secrets.OLD_DEPENDABOT}}' >"$work/tree/unifi/top/.github/dependabot.yml"
-refused 'the repository name OLD_DEPENDABOT is still read in unifi' 'a name that Dependabot still reads'
-for path in action.yml actions/one/action.yaml .github/actions/one/action.yaml .github/workflows/other.yml; do
-  reset
-  settled
-  remove "$old_repository"
-  mkdir -p "$(dirname "$work/tree/unifi/top/$path")"
-  printf 'x: ${{ secrets.OLD_REPOSITORY }}' >"$work/tree/unifi/top/$path"
-  refused 'the repository name OLD_REPOSITORY is still read in unifi' "a reader at $path"
+for extension in yml yaml; do
+  removing "$old_dependabot"
+  printf '%s\n' 'registries: {a: {password: "${{secrets.OLD_DEPENDABOT}}"}}' >"$work/tree/unifi/.github/dependabot.$extension"
+  refused 'the repository name OLD_DEPENDABOT is still read in unifi' "a name that dependabot.$extension still reads"
 done
-reset
-settled
-remove "$old_repository"
-printf 'name: x' >"$work/tree/unifi/top/.github/workflows/a.yaml"
-printf '%s' '  y: ${{ secrets.OLD_REPOSITORY' >"$work/tree/unifi/top/.github/workflows/b.yaml"
-printf '%s' 'EVEN: longer' >"$work/tree/unifi/top/.github/workflows/c.yaml"
-refused 'the repository name OLD_REPOSITORY is still read in unifi' 'a reader in a file without a last newline'
-reset
-settled
-remove "$old_repository"
-printf '\377\376 \000 ${{ secrets.OLD_REPOSITORY }}' >"$work/tree/unifi/top/.github/workflows/a.yaml"
-refused 'the repository name OLD_REPOSITORY is still read in unifi' 'a reader in a file that is not text'
 # What is not a reader of it.
 while IFS= read -r text; do
-  reset
-  settled
-  remove "$old_repository"
+  removing "$old_repository"
   workflow unifi "$text"
-  run 0 '1 change(s) applied' 'DELETE repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY' "a file with $text"
+  deleted "$old" "a workflow with $text"
 done <<'FORMS'
-  TOKEN: ${{ secrets.OLD_REPOSITORY_2 }}
-  TOKEN: ${{ secrets.VERY_OLD_REPOSITORY }}
-  TOKEN: ${{ secrets.OLD_REPOSITORY-2 }}
-  TOKEN: ${{ my_secrets.OLD_REPOSITORY }}
-  TOKEN: ${{ vars.OLD_REPOSITORY }}
-  run: echo "$OLD_REPOSITORY"
-  # This needs no secrets, and a fork gets no repository secrets.
+x: ${{ secrets.OLD_REPOSITORY_2 }}
+x: ${{ secrets.VERY_OLD_REPOSITORY }}
+x: ${{ secrets.OLD_REPOSITORY-2 }}
+x: ${{ my_secrets.OLD_REPOSITORY }}
+x: ${{ inputs.secrets.OLD_REPOSITORY }}
+x: ${{ vars.OLD_REPOSITORY }}
+x: ${{ 'secrets.OLD_REPOSITORY' }}
+x: secrets.OLD_REPOSITORY
+x: no secrets, and nothing in (secrets) ${{ github.ref }}
+run: echo "$OLD_REPOSITORY"
+# x: ${{ secrets.OLD_REPOSITORY }}
 FORMS
-reset
-settled
-remove "$old_shared"
-workflow cloudflare '  x: ${{ secrets.OLD_SHARED }}'
+removing "$old_shared"
+workflow cloudflare 'x: ${{ secrets.OLD_SHARED }}'
 refused 'the organization name OLD_SHARED is still read in cloudflare' 'an organization name that one of its repositories reads'
-reset
-settled
-remove "$old_shared"
-workflow unifi '  x: ${{ secrets.OLD_SHARED }}'
-run 0 '1 change(s) applied' 'DELETE orgs/devantler-tech/actions/secrets/OLD_SHARED' 'an organization name that another repository has its own of'
+removing "$old_shared"
+workflow unifi 'x: ${{ secrets.OLD_SHARED }}'
+deleted orgs/devantler-tech/actions/secrets/OLD_SHARED 'an organization name that another repository has its own of'
 for visibility in all private; do
-  reset
-  settled
-  remove "$old_shared"
+  removing "$old_shared"
   change orgs/devantler-tech/actions/secrets/OLD_SHARED ".visibility = \"$visibility\""
-  workflow fleet-gitops '  x: ${{ secrets.OLD_SHARED }}'
+  workflow fleet-gitops 'x: ${{ secrets.OLD_SHARED }}'
   refused 'the organization name OLD_SHARED is still read in a private repository' "a private reader of a name shared with $visibility repositories"
 done
+removing "$old_repository"
+workflow .github 'x: ${{ secrets.OLD_REPOSITORY }}'
+refused 'the repository name OLD_REPOSITORY is still read in .github' 'a name that a workflow of this repository reads'
 reset
-settled
-remove "$old_repository"
-workflow .github '  x: ${{ secrets.OLD_REPOSITORY }}'
-refused 'the repository name OLD_REPOSITORY is still read in .github' 'a name that a shared workflow reads'
-reset
-workflow unifi '  x: ${{ vars.KEPT_USER }}'
+workflow unifi 'x: ${{ vars.KEPT_USER }}'
 refused 'the organization name KEPT_USER is still read in unifi' 'narrowing a name that a repository still reads'
 reset
-workflow ksail '  x: ${{ vars.KEPT_USER }}'
+workflow ksail 'x: ${{ vars.KEPT_USER }}'
 run 0 '1 change(s) applied' "$narrowed" 'narrowing a name that a kept repository reads'
 # A repository that can read a name without saying it.
 while IFS= read -r text; do
-  reset
-  settled
-  remove "$old_repository"
+  removing "$old_repository"
   workflow unifi "$text"
-  refused 'the repository name OLD_REPOSITORY may be read in unifi, which reads names that only a run knows' "a file with $text"
+  refused "$some" "a workflow with $text"
 done <<'FORMS'
-  x: ${{ toJSON(secrets) }}
-  x: ${{ tojson( secrets ) }}
-  x: ${{ secrets[matrix.name] }}
-  x: ${{ secrets[format('OLD_{0}', matrix.name)] }}
-  x: ${{ join(secrets.*, ',') }}
+x: ${{ toJSON(secrets) }}
+x: ${{ tojson( secrets ) }}
+x: ${{ secrets }}
+x: ${{ toJSON(secrets || github) }}
+x: ${{ (github.ref && secrets).OLD_REPOSITORY }}
+x: ${{ secrets[matrix.name] }}
+x: ${{ secrets[format('OLD_{0}', matrix.name)] }}
+x: ${{ secrets['OLD REPOSITORY'] }}
+x: ${{ join(secrets.*, ',') }}
+if: secrets
 FORMS
 while IFS= read -r text; do
-  reset
-  settled
-  remove "$old_repository"
+  removing "$old_repository"
   workflow unifi "$text"
-  refused 'the repository name OLD_REPOSITORY may be read through unifi, which hands every secret to another workflow' "a file with $text"
+  refused "$every" "a workflow with $text"
 done <<'FORMS'
-    secrets: inherit
-    "secrets": "inherit"
+secrets: inherit
+"secrets": "inherit"
+secrets: !!str inherit
+secrets: &a inherit
+jobs: {a: {secrets: ' Inherit '}}
 FORMS
-reset
-settled
-remove "$old_variable"
-workflow unifi '    secrets: inherit'
-run 0 '1 change(s) applied' 'DELETE repos/devantler-tech/unifi/actions/variables/OLD_VARIABLE' 'a variable is not inherited with the secrets'
+removing "$old_repository"
+workflow unifi $'secrets: >-\n  inherit'
+refused "$every" 'a workflow that hands every secret on in a folded text'
+removing "$old_variable"
+workflow unifi 'secrets: inherit'
+deleted "$old_flag" 'a variable is not inherited with the secrets'
+
+# A variable is read by the workflows that a workflow calls, at the version it calls.
+flag='the repository name OLD_VARIABLE is still read in unifi'
+calls() { workflow unifi "jobs: {a: {uses: \"$1\"}}"; }
+removing "$old_variable"
+calls devantler-tech/ksail/.github/workflows/shared.yaml@0123abc
+called devantler-tech/ksail shared.yaml 0123abc 'x: ${{ vars.OLD_VARIABLE }}'
+called devantler-tech/ksail shared.yaml main 'x: 1'
+refused "$flag" 'a variable read by the called version of a workflow'
+removing "$old_variable"
+calls devantler-tech/ksail/.github/workflows/shared.yaml@main
+called devantler-tech/ksail shared.yaml 0123abc 'x: ${{ vars.OLD_VARIABLE }}'
+called devantler-tech/ksail shared.yaml main 'x: 1'
+deleted "$old_flag" 'a variable that only an unused version reads'
+removing "$old_variable"
+calls outside/other/.github/workflows/shared.yml@v1
+called outside/other shared.yml v1 'x: ${{ toJSON(vars) }}'
+refused 'the repository name OLD_VARIABLE may be read in unifi, which reads names that only a run knows' 'a called workflow of another owner that takes every variable'
+removing "$old_variable"
+calls devantler-tech/ksail/.github/workflows/a.yaml@v10
+called devantler-tech/ksail a.yaml v10 'jobs: {a: {uses: ./.github/workflows/b.yaml}, b: {uses: devantler-tech/ksail/.github/workflows/a.yaml@v1}}'
+called devantler-tech/ksail a.yaml v1 'jobs: {a: {uses: $/.github/workflows/c.yaml}, b: {uses: devantler-tech/ksail/.github/workflows/a.yaml@v10}}'
+called devantler-tech/ksail b.yaml v10 'x: 1'
+called devantler-tech/ksail c.yaml v1 'x: ${{ vars.OLD_VARIABLE }}'
+refused "$flag" 'a variable read three calls away, in versions whose names begin alike'
+called devantler-tech/ksail c.yaml v1 'x: 1'
+deleted "$old_flag" 'the same calls without the reader, which call each other in a circle'
+removing "$old_variable"
+workflow .github 'jobs: {a: {uses: devantler-tech/ksail/.github/workflows/shared.yaml@main}}'
+called devantler-tech/ksail shared.yaml main 'x: ${{ vars.OLD_VARIABLE }}'
+refused 'the repository name OLD_VARIABLE is still read in .github' 'a variable read by a workflow that this repository calls'
+removing "$old_repository"
+calls devantler-tech/ksail/.github/workflows/shared.yaml@main
+deleted "$old" 'a called workflow has no secrets but those it is handed by name'
+for use in ./.github/workflows/case.yaml '$/.github/workflows/case.yaml'; do
+  removing "$old_variable"
+  calls "$use"
+  deleted "$old_flag" "a call of $use in the same repository"
+done
+removing "$old_variable"
+calls devantler-tech/ksail/.github/workflows/gone.yaml@main
+stopped 'a called workflow could not be read' 'a called workflow that cannot be read'
+for use in 'docker://image' 'devantler-tech/ksail/.github/workflows/shared.yaml' './other/workflow.yaml'; do
+  removing "$old_variable"
+  calls "$use"
+  stopped 'a workflow calls another one in an unknown way' "a call of $use"
+  removing "$old_variable"
+  calls devantler-tech/ksail/.github/workflows/shared.yaml@main
+  called devantler-tech/ksail shared.yaml main "jobs: {a: {uses: \"$use\"}}"
+  stopped 'a workflow calls another one in an unknown way' "a called workflow that calls $use"
+done
+
 # One refusal, and nothing at all changes.
 reset
 remove "$old_repository"
 remove "$old_shared"
-workflow ksail '  x: ${{ secrets.OLD_SHARED }}'
+workflow ksail 'x: ${{ secrets.OLD_SHARED }}'
 refused 'the organization name OLD_SHARED is still read in ksail' 'one refusal among several changes'
 grep -Fxq 'apply-actions-secrets: nothing was changed' "$work/out" || fail 'a refusal must say that nothing was changed'
 reset
@@ -388,11 +470,16 @@ shape() {
 prod='{"name": "SOPS_AGE_KEY", "level": "environment", "store": "actions", "repository": "platform", "environment": "prod", "confirmed": "2026-11-29", "why": "Its last reader is gone."}'
 shape ".remove[0] = $prod" "a name in the platform's production environment"
 shape ".remove[0] = ($prod | .environment = \"Prod\")" 'the production environment in another case'
+shape ".remove[0] = ($prod | .environment = \"prod \")" 'the production environment with a space at the end'
+shape ".remove[0] = ($prod | .environment = \" prod\")" 'the production environment with a space at the start'
+shape ".remove[0] = ($prod | .environment = null)" 'an environment that is null'
 shape ".remove[0] = ($prod | .repository = \"Platform\")" 'the platform in another case'
 shape ".remove[0] = ($prod | del(.store))" 'a variable in the production environment'
 shape '.remove[0].name = "KEPT_TOKEN" | .remove[0].level = "organization" | del(.remove[0].repository)' 'a name that is still declared'
+shape '.remove[0] = {"name": "KEPT_TOKEN\n", "level": "organization", "store": "actions", "confirmed": "2026-11-29", "why": "Its last reader is gone."}' 'a declared name with a line end'
 shape '.remove[0] = {"name": "KEPT_USER", "level": "organization", "confirmed": "2026-11-29", "why": "Its last reader is gone."}' 'a variable that is still declared'
 shape '.secrets[0] = {"name": "OLD_REPOSITORY", "level": "repository", "store": "actions", "repository": "unifi", "readers": ["unifi/.github/workflows/case.yaml"], "why": "It is still needed.", "replace": "Create a new one."} | .remove[0].repository = "UNIFI"' 'a declared name in another case'
+shape '.secrets[0] = {"name": "X_X", "level": "environment", "store": "actions", "repository": "unifi", "environment": "x ", "readers": ["unifi/.github/workflows/case.yaml"], "why": "It is still needed.", "replace": "Create a new one."}' 'a declared environment with a space at the end'
 shape 'del(.remove)' 'no list'
 shape '.remove = {}' 'a list that is not one'
 shape '.remove[0] = "OLD_REPOSITORY"' 'an entry that is a name only'
@@ -400,10 +487,12 @@ shape 'del(.remove[0].confirmed)' 'a removal that nobody confirmed'
 shape '.remove[0].confirmed = "yes"' 'a confirmation without a day'
 shape 'del(.remove[0].why)' 'a removal without a reason'
 shape '.remove[0].why = "x"' 'a removal with an empty reason'
+shape '.remove[0].why = "Its last reader\tis gone."' 'a character that cannot be seen'
 shape '.remove[0].store = "codespaces"' 'another store'
 shape '.remove[0].store = "variables"' 'the store of the variables'
 shape '.remove[0].level = "enterprise"' 'another level'
 shape 'del(.remove[0].repository)' 'a repository name without its repository'
+shape '.remove[0].repository = null' 'a repository that is null'
 shape '.remove[0].environment = "prod"' 'a repository name with an environment'
 shape '.remove[0].name = "old"' 'a lower-case name'
 shape '.remove[0].name = "OLD/../X"' 'a path as a name'
@@ -416,34 +505,72 @@ shape '.remove[0].value = "x"' 'a field that could hold a value'
 reset
 rm "$work/declared.yaml"
 stopped 'the declared file is not valid' 'no declared file'
-old=repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY
+# One place has one name, and one file says what to do.
+for name in Unifi unifi-old unfi archived-fixture; do
+  reset
+  remove "${old_repository/unifi/$name}"
+  stopped 'the declared file names a repository that has another name' "a removal from $name"
+done
+reset
+edit '.variables[0].repositories = ["KSail", "platform"] | .variables[0].readers[0] = "KSail/.github/workflows/case.yaml"'
+stopped 'the declared file names a repository that has another name' 'a shared name with a repository in another case'
+for name in 'Pre View' preview; do
+  removing "${old_environment/pre view/$name}"
+  stopped 'the declared file names an environment that has another name or does not exist' "a removal from the environment $name"
+done
+removing "$old_repository"
+touch "$work/other-main"
+stopped 'the declared file is not the one on main' 'a run that is started again after the file changed'
+# What cannot be read in full is never something that reads nothing.
 while IFS='|' read -r path reason; do
   reset
   remove "$old_repository"
-  touch "$(file_of "$path").fail"
+  remove "$old_environment"
+  case "$path" in
+  tree/*) touch "$work/$path.fail" ;;
+  *) touch "$(file_of "$path").fail" ;;
+  esac
   stopped "$reason" "an unreadable $path"
 done <<CASES
 installation/repositories|a list of repositories could not be read
+repos/devantler-tech/.github/contents/.github/actions-secrets.yaml|the file on main could not be read
+repos/devantler-tech/khoist/environments|a list of environments could not be read
 $old|a name could not be looked up
 $user|a name could not be looked up
 orgs/devantler-tech/actions/secrets/KEPT_TOKEN/repositories|a list of repositories could not be read
-repos/devantler-tech/unifi/tarball|a repository could not be read
-repos/devantler-tech/.github/tarball|a repository could not be read
+tree/unifi|a repository could not be read
+tree/.github|a repository could not be read
 CASES
-reset
-remove "$old_repository"
-rm -rf "$work/tree/unifi"
-touch "$(file_of repos/devantler-tech/unifi/commits).fail"
-stopped 'a repository could not be read' 'a repository that neither its files nor its commits show'
-reset
-remove "$old_repository"
-rm -rf "$work/tree/unifi"
-stopped 'a repository could not be read' 'a repository with commits and no archive'
-reset
-remove "$old_repository"
-rm -rf "$work/tree/unifi"
-echo 'not an archive' >"$work/tree/unifi"
-stopped 'a repository could not be read' 'an archive that cannot be opened'
+answer='{data: {repository: {databaseId: 108, isEmpty: false, defaultBranchRef: {target: {oid: "a"}}, configuration: {entries: []},
+  workflows: {entries: [{name: "a.yaml", type: "blob", mode: 33188, object: {isBinary: false, isTruncated: false, text: "a: 1"}}]}}}}'
+while IFS='@' read -r mutation case; do
+  removing "$old_repository"
+  jq -n "$answer | $mutation" >"$work/tree/unifi.answer"
+  stopped 'a repository could not be read' "$case"
+done <<'CASES'
+.data.repository = null@no repository
+.data.repository.databaseId = 107@another repository
+.data.repository.databaseId = 107 | .data.repository.isEmpty = true@another repository that is empty
+.data.repository.defaultBranchRef = null@a repository whose default branch is hidden
+.data.repository.isEmpty = null@a repository that does not say whether it is empty
+.data.repository.workflows.entries[0].object.isTruncated = true@a workflow that was cut short
+.data.repository.workflows.entries[0].object.isBinary = true@a workflow that is not text
+.data.repository.workflows.entries[0].object.text = null@a workflow without its text
+.data.repository.workflows.entries[0].type = "tree"@a folder with the name of a workflow
+.data.repository.workflows.entries[0].mode = 40960@a link in place of a workflow
+.data.repository.configuration.entries = [.data.repository.workflows.entries[0] | .name = "dependabot.yml" | .object.text = null]@a Dependabot configuration without its text
+CASES
+removing "$old_repository"
+jq -n "$answer" >"$work/tree/unifi.answer"
+deleted "$old" 'the same answer unchanged'
+removing "$old_repository"
+jq -n "$answer | .data.repository.workflows.entries[0].object.text = \"x: \${{ secrets.OLD_REPOSITORY }}\" | .data.repository.workflows.entries[0].mode = 33261" >"$work/tree/unifi.answer"
+refused "$still" 'a reader in a workflow that can be executed'
+for text in 'a: [' 'x: ${{ secrets.A' "x: \${{ 'a }}"; do
+  removing "$old_repository"
+  workflow unifi "$text"
+  stopped 'a workflow could not be read' "a workflow with $text"
+done
 for path in installation/repositories orgs/devantler-tech/actions/secrets/KEPT_TOKEN/repositories; do
   reset
   change "$path" '.[0].total_count += 1'
@@ -465,14 +592,11 @@ reset
 rm "$work/manifests/unifi.yaml"
 stopped 'the repository manifests do not declare enough repositories to check the list' 'too few repository manifests'
 printf '%s\n' 'kind: Repository' 'spec:' '  forProvider:' '    name: unifi' >"$work/manifests/unifi.yaml"
-reset
-remove "$old_repository"
+removing "$old_repository"
 touch "$work/broken-search"
 stopped 'a repository could not be searched' 'a search that breaks'
 # A change that did not happen is never reported as one.
-reset
-settled
-remove "$old_repository"
+removing "$old_repository"
 touch "$work/ignore-writes"
 run 2 'the repository name OLD_REPOSITORY is still there' "DELETE $old" 'a deletion that did nothing'
 reset

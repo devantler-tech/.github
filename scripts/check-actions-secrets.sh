@@ -82,6 +82,9 @@ ambiguous="$(yq '[.. | select((anchor != "") or (kind == "alias") or
   abort 'the declared file is not valid YAML'
 [[ "$ambiguous" == 0 ]] || abort 'the declared file uses anchors, aliases, merge keys or duplicate keys'
 yq -o=json -I=0 '.' "$declared" >"$work/file.json" 2>/dev/null || abort 'the declared file is not valid YAML'
+# A line end or another character that cannot be seen would make one name look like two.
+jq -e '[.. | (strings, (objects | keys_unsorted[]))] | all(.[]; explode | all(.[]; . >= 32 and . != 127))' "$work/file.json" >/dev/null 2>&1 ||
+  abort 'the declared file has a character that cannot be seen'
 # A variable is an entry without a store. From here on it has one of its own, so both kinds share every rule.
 jq -e 'keys == ["remove", "secrets", "variables"] and (.secrets | type == "array" and all(.[]; type == "object" and .store != "variables")) and
   (.variables | type == "array" and all(.[]; type == "object" and (has("store") | not)))' "$work/file.json" >/dev/null 2>&1 ||
@@ -95,8 +98,8 @@ jq -e '
     (.why | type == "string" and test("^[^\\s].{9,}")) and
     (.confirmed | type == "string" and test("^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")) and
     ((has("store") | not) or (.store | IN("actions", "dependabot"))) and
-    (.repository // "x" | type == "string" and test("^[A-Za-z0-9._-]+$") and . != "." and . != "..") and
-    (.environment // "x" | type == "string" and test("^[A-Za-z0-9._ -]+$")) and
+    ((has("repository") | not) or (.repository | type == "string" and test("^[A-Za-z0-9._-]+$") and . != "." and . != "..")) and
+    ((has("environment") | not) or (.environment | type == "string" and test("^[A-Za-z0-9._-]([A-Za-z0-9._ -]*[A-Za-z0-9._-])?$"))) and
     ((keys - ["store"]) as $keys | if .level == "organization" then $keys == ["confirmed", "level", "name", "why"]
     elif .level == "repository" then $keys == ["confirmed", "level", "name", "repository", "why"]
     elif .level == "environment" then
@@ -130,7 +133,7 @@ if ! jq -e --arg owner "$owner" '
     elif .level == "environment" then
       keys == ["environment", "level", "name", "readers", "replace", "repository", "store", "why"] and
       (.repository | repo) and .store != "dependabot" and
-      (.environment | type == "string" and test("^[A-Za-z0-9._ -]+$"))
+      (.environment | type == "string" and test("^[A-Za-z0-9._-]([A-Za-z0-9._ -]*[A-Za-z0-9._-])?$"))
     else false end;
   keys == ["secrets"] and (.secrets | type == "array" and length > 0 and all(.[]; entry) and
     (map([.level, .store, (.repository // ""), (.environment // ""), .name]) | (unique | length) == length)) and

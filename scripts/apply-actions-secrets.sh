@@ -12,8 +12,12 @@
 # It refuses
 #   - a file that check-actions-secrets.sh --validate refuses, such as one that removes a name it still
 #     declares, or one from the platform's production environment;
-#   - a name that a workflow or an action on a default branch may still read in a repository that would
-#     lose it, or a repository that hands every secret to another workflow (`secrets: inherit`);
+#   - a file that is not the one on main, or that names a repository or environment in another way than
+#     GitHub does: an old name, another case or a stray space can reach the same place;
+#   - a name that a workflow or the Dependabot configuration of a repository that would lose it reads, or
+#     may read: one that takes a whole context (toJSON(secrets), secrets[matrix.name]), or that hands every
+#     secret to another workflow (`secrets: inherit`). For a variable it follows the workflows that those
+#     call, at the version they call. Composite actions are not searched, because they can read neither;
 #   - narrowing a secret that GitHub shares by visibility, because that needs the value again;
 #   - more than five changes in one run.
 #
@@ -58,14 +62,19 @@ refuse() {
   echo "apply-actions-secrets: REFUSED, $*" >&2
   refusals=$((refusals + 1))
 }
-for tool in gh jq yq tar; do
+for tool in gh git jq yq; do
   command -v "$tool" >/dev/null || abort "required tool '$tool' not found"
 done
 [[ -n "${GH_TOKEN:-}" ]] || abort 'GH_TOKEN is required'
 
+# --- The declared file -------------------------------------------------------------
 ACTIONS_SECRETS_DECLARED="$declared" ACTIONS_SECRETS_OWNER="$owner" "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" --validate >/dev/null 2>&1 ||
   abort 'the declared file is not valid'
-yq -o=json -I=0 '.' "$declared" >"$work/file.json"
+yq -o=json -I=0 '.' "$declared" >"$work/file.json" 2>/dev/null || abort 'the declared file is not valid'
+# A run can be started again long after its commit, so only what main says now counts.
+current="$(gh api --method GET "repos/$owner/.github/contents/.github/actions-secrets.yaml?ref=main" --jq .sha 2>/dev/null)" ||
+  abort 'the file on main could not be read'
+[[ "$(git hash-object --no-filters "$declared")" == "$current" ]] || abort 'the declared file is not the one on main'
 
 # list <path> <array field> <file>: every page as one array, proven complete by the total of each page.
 list() {
@@ -73,7 +82,7 @@ list() {
     if length > 0 and all(.[]; (.total_count | type == "number") and (.[$field] | type == "array")) and
       ([.[][$field][]] | length) == .[0].total_count and ([.[][$field][] | .name] | (unique | length) == length)
     then [.[][$field][] | {id, name, private, archived, owner: .owner.login}] else false end' >"$3" 2>/dev/null ||
-    abort 'a list of repositories could not be read'
+    abort "a list of $2 could not be read"
 }
 list 'installation/repositories?per_page=100' repositories "$work/installed.json"
 jq -e --arg owner "$owner" 'length > 0 and all(.[]; .owner == $owner and (.id | type == "number") and
@@ -90,6 +99,10 @@ yq -N 'select(.kind == "Repository") | .spec.forProvider.name' "${manifests[@]}"
 jq -e -R -s --slurpfile live "$work/installed.json" 'split("\n") | map(select(. != "" and . != "null" and . != "---")) |
   length > 0 and (. - ($live[0] | map(.name)) | length) == 0' "$work/repositories" >/dev/null 2>&1 ||
   abort 'the list of repositories does not cover every declared repository'
+# GitHub also answers to a repository's former names and to any case.
+jq -e --slurpfile active "$work/active.json" '([.secrets[], .variables[], .remove[]] | map(.repository, .repositories[]?) |
+  map(select(. != null)) | unique) - ($active[0] | map(.name)) | length == 0' "$work/file.json" >/dev/null 2>&1 ||
+  abort 'the declared file names a repository that has another name'
 
 # holder <level> <store> <repository> <environment>: the path that holds the names. A variable is in the
 # store `variables`.
@@ -125,59 +138,133 @@ reach() {
   esac
 }
 
+# --- Who reads a name --------------------------------------------------------------
 mkdir "$work/source"
-# source_of <repository>: its workflows and actions on the default branch, as one line of text.
-source_of() {
-  local tree="$work/source/$1"
-  [[ ! -e "$tree.text" ]] || return 0
-  if ! gh api --method GET "repos/$owner/$1/tarball" >"$tree.tgz" 2>/dev/null; then
-    # A repository without a commit has no files. Anything else is a repository that cannot be read.
-    if gh api --method GET "repos/$owner/$1/commits?per_page=1" --silent 2>"$work/error" || ! grep -q 'HTTP 409' "$work/error"; then
-      abort 'a repository could not be read'
-    fi
-    : >"$tree.text"
-    return 0
-  fi
-  mkdir "$tree"
-  tar -xzf "$tree.tgz" -C "$tree" --strip-components 1 2>/dev/null || abort 'a repository could not be read'
-  find "$tree" -type f \( -path "$tree/.github/*.yml" -o -path "$tree/.github/*.yaml" -o -name action.yml -o -name action.yaml \) -print0 |
-    while IFS= read -r -d '' file; do
-      cat "$file" || exit 1
-      echo
-    done | tr '\n\000' '  ' >"$tree.text" || abort 'a repository could not be read'
+# read_workflow <file> <names file> <calls file>: adds what it reads and the workflows it calls.
+read_workflow() {
+  yq -o=json -I=0 'explode(.)' "$1" >"$work/workflow.json" 2>/dev/null || abort 'a workflow could not be read'
+  jq -r -f "$root/scripts/actions-secrets-reads.jq" "$work/workflow.json" >>"$2" 2>/dev/null || abort 'a workflow could not be read'
+  jq -r 'objects | .jobs | objects | .[] | objects | .uses | strings' "$work/workflow.json" >>"$3" 2>/dev/null ||
+    abort 'a workflow could not be read'
 }
-# finds <repository> <pattern>: whether its text matches. A search that fails is never a search without a match.
-finds() {
+# shellcheck disable=SC2016 # a GraphQL query
+files_query='query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { databaseId isEmpty
+  defaultBranchRef { target { oid } }
+  workflows: object(expression: "HEAD:.github/workflows") { ...files }
+  configuration: object(expression: "HEAD:.github") { ...files } } }
+  fragment files on Tree { entries { name type mode object { ... on Blob { isBinary isTruncated text } } } }'
+# source_of <repository> <id>: reads its workflows and Dependabot configuration on the default branch, once.
+source_of() {
+  local folder="$work/source/$2" count index=0
+  [[ ! -e "$folder" ]] || return 0
+  mkdir "$folder" "$folder/files"
+  : >"$folder/names"
+  : >"$folder/calls"
+  gh api graphql -f owner="$owner" -f name="$1" -f query="$files_query" 2>/dev/null |
+    jq -c -e --argjson id "$2" '.data.repository |
+      if .databaseId == $id and .isEmpty == true then []
+      elif .databaseId == $id and .isEmpty == false and (.defaultBranchRef.target.oid | type == "string") then
+        [(.workflows.entries // [] | .[] | select(.name | test("\\.ya?ml$"))),
+         (.configuration.entries // [] | .[] | select(.name | test("^dependabot\\.ya?ml$")))] |
+        if all(.[]; .type == "blob" and (.mode | IN(33188, 33261)) and .object.isBinary == false and
+          .object.isTruncated == false and (.object.text | type == "string")) then map(.object.text) else false end
+      else false end' >"$folder/texts.json" 2>/dev/null || abort 'a repository could not be read'
+  count="$(jq length "$folder/texts.json")"
+  while ((index < count)); do
+    jq -j --argjson index "$index" '.[$index]' "$folder/texts.json" >"$folder/files/$index"
+    read_workflow "$folder/files/$index" "$folder/names" "$folder/calls"
+    index=$((index + 1))
+  done
+}
+# calls_of <id>: adds what the workflows that a repository calls read, at the version it calls, and so on.
+calls_of() {
+  local folder="$work/source/$1" queue=() at=0 call other known repository path ref local_path
+  local remote='^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/(\.github/workflows/[A-Za-z0-9._-]+\.ya?ml)@([^[:space:]|]+)$'
+  local same='^(\.|\$)/(\.github/workflows/[A-Za-z0-9._-]+\.ya?ml)$'
+  [[ ! -e "$folder/called" ]] || return 0
+  : >"$folder/called"
+  while IFS= read -r call; do
+    if [[ "$call" =~ $remote ]]; then
+      queue+=("${BASH_REMATCH[1]}|${BASH_REMATCH[2]}|${BASH_REMATCH[3]}")
+    elif [[ ! "$call" =~ $same ]]; then
+      abort 'a workflow calls another one in an unknown way'
+    fi
+  done <"$folder/calls"
+  while ((at < ${#queue[@]})); do
+    call="${queue[$at]}"
+    at=$((at + 1))
+    # Each version of a workflow is read once, whoever calls it.
+    local_path="$work/source/call-$(printf '%s' "$call" | git hash-object --stdin)"
+    IFS='|' read -r repository path ref <<<"$call"
+    if [[ ! -e "$local_path" ]]; then
+      gh api --method GET "repos/$repository/contents/$path?ref=$(jq -rn --arg ref "$ref" '$ref | @uri')" \
+        -H 'Accept: application/vnd.github.raw+json' >"$local_path.yaml" 2>/dev/null || abort 'a called workflow could not be read'
+      : >"$local_path.names"
+      : >"$local_path.calls"
+      read_workflow "$local_path.yaml" "$local_path.names" "$local_path.calls"
+      : >"$local_path"
+    fi
+    cat "$local_path.names" >>"$folder/called"
+    while IFS= read -r call; do
+      if [[ "$call" =~ $remote ]]; then
+        call="${BASH_REMATCH[1]}|${BASH_REMATCH[2]}|${BASH_REMATCH[3]}"
+      elif [[ "$call" =~ $same ]]; then
+        call="$repository|${BASH_REMATCH[2]}|$ref"
+      else
+        abort 'a workflow calls another one in an unknown way'
+      fi
+      known=false
+      for other in "${queue[@]}"; do
+        [[ "$other" != "$call" ]] || known=true
+      done
+      [[ "$known" == true ]] || queue+=("$call")
+    done <"$local_path.calls"
+  done
+}
+# has <line> <file>...: whether one of the files has the line. A search that fails is never one without a match.
+has() {
   local status=0
-  grep -Eaiq "$2" "$work/source/$1.text" || status=$?
+  grep -Fxq -- "$1" "${@:2}" || status=$?
   ((status < 2)) || abort 'a repository could not be searched'
   return "$status"
 }
-# readers <label> <context> <name> <repositories, one a line>: refuses when one of them may still read the
-# name. This repository is always searched too, because its shared workflows run in the others. The log is
+# readers <label> <context> <name> <file of repositories, one a line>: refuses when one of them may read the
+# name. This repository is always searched too, because rulesets run its workflows in the others. The log is
 # public, so it never says which private repository reads a name.
 readers() {
-  local repository shown context="$2" start="(^|[^a-z0-9_-])$2[[:space:]]*" quote="[\"']"
+  local repository id shown files
+  printf '%s\n' .github | sort -u - "$4" >"$work/searched" || abort 'a list of repositories could not be read'
   while IFS= read -r repository; do
-    source_of "$repository"
-    shown="$(jq -r --arg name "$repository" 'if any(.[]; .name == $name and (.private | not)) then $name else "a private repository" end' "$work/active.json")"
-    if finds "$repository" "${start}(\\.|\\[[[:space:]]*${quote})[[:space:]]*$3([^a-z0-9_-]|\$)"; then
+    id="$(jq -e --arg name "$repository" '.[] | select(.name == $name) | .id' "$work/installed.json")" || abort 'a repository is not listed'
+    shown="$(jq -r --arg name "$repository" 'if any(.[]; .name == $name and (.private | not)) then $name else "a private repository" end' "$work/installed.json")"
+    source_of "$repository" "$id"
+    files=("$work/source/$id/names")
+    if [[ "$2" == vars ]]; then
+      calls_of "$id"
+      files+=("$work/source/$id/called")
+    fi
+    if has "$2 $3" "${files[@]}"; then
       refuse "$1 is still read in $shown"
-    elif finds "$repository" "${start}(\\[[[:space:]]*[^\"'[:space:]]|\\.[[:space:]]*\\*)|\\([[:space:]]*${context}[[:space:]]*\\)"; then
+    elif has "$2 *" "${files[@]}"; then
       refuse "$1 may be read in $shown, which reads names that only a run knows"
-    elif [[ "$context" == secrets ]] && finds "$repository" "secrets${quote}?[[:space:]]*:[[:space:]]*${quote}?inherit"; then
+    elif [[ "$2" == secrets ]] && has inherit "${files[@]}"; then
       refuse "$1 may be read through $shown, which hands every secret to another workflow"
     fi
-  done < <(printf '%s\n' "$4" .github | sed '/^$/d' | sort -u)
+  done <"$work/searched"
 }
 
-# --- Look at everything -----------------------------------------------------------
+# --- Look at everything --------------------------------------------------------------
 : >"$work/plan"
 changes=0
 jq -r '.remove[] | [.level, .store // "variables", .repository // "", .environment // "", .name] | join("|")' \
   "$work/file.json" >"$work/remove"
 while IFS='|' read -r level store repository environment name; do
   label="the $level name $name"
+  if [[ "$level" == environment ]]; then
+    list "repos/$owner/$repository/environments?per_page=100" environments "$work/environments.json"
+    jq -e --arg name "$environment" 'any(.[]; .name == $name)' "$work/environments.json" >/dev/null ||
+      abort 'the declared file names an environment that has another name or does not exist'
+  fi
   path="$(holder "$level" "$store" "$repository" "$environment")/$name"
   if ! exists "$path"; then
     echo "apply-actions-secrets: $label is already gone"
@@ -186,12 +273,13 @@ while IFS='|' read -r level store repository environment name; do
   changes=$((changes + 1))
   context=secrets
   [[ "$store" != variables ]] || context=vars
-  losing="$repository"
   if [[ "$level" == organization ]]; then
     reach "$path" "$work/reached.json"
-    losing="$(jq -r '.[].name' "$work/reached.json")"
+    jq -r '.[].name' "$work/reached.json" >"$work/losing"
+  else
+    printf '%s\n' "$repository" >"$work/losing"
   fi
-  readers "$label" "$context" "$name" "$losing"
+  readers "$label" "$context" "$name" "$work/losing"
   echo "delete|$path|$label" >>"$work/plan"
 done <"$work/remove"
 
@@ -204,8 +292,8 @@ while IFS= read -r entry; do
   path="$(holder organization "$store" '' '')/$name"
   exists "$path" || continue
   reach "$path" "$work/reached.json"
-  losing="$(jq -r --argjson entry "$entry" 'map(.name) - $entry.repositories | .[]' "$work/reached.json")"
-  [[ -n "$losing" ]] || continue
+  jq -r --argjson entry "$entry" 'map(.name) - $entry.repositories | .[]' "$work/reached.json" >"$work/losing"
+  [[ -s "$work/losing" ]] || continue
   changes=$((changes + 1))
   keep="$(jq -c --argjson entry "$entry" '[.[] | select(.name | IN($entry.repositories[])) | .id] | sort' "$work/reached.json")"
   if [[ "$keep" == '[]' ]]; then
@@ -215,7 +303,7 @@ while IFS= read -r entry; do
   fi
   context=secrets
   [[ "$store" != variables ]] || context=vars
-  readers "$label" "$context" "$name" "$losing"
+  readers "$label" "$context" "$name" "$work/losing"
   echo "narrow|$path|$label|$visibility|$keep" >>"$work/plan"
 done <"$work/organization"
 
