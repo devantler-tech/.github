@@ -11,8 +11,9 @@ fail() { printf 'release inspection: %s\n' "$1" >&2; exit 1; }
 [[ -f "$workflow" ]] || fail 'read-only workflow is missing'
 # Collect, keyed by identity, every broker trust policy in $1 that could admit the workflow ref $3:
 # one whose name or content matches $2, one whose job_workflow_ref (anchored, as the broker matches
-# it) admits $3, or one with no job_workflow_ref at all. The broker reads <identity>.sts.yaml for any
-# identity, dot-prefixed ones included.
+# it) admits $3, or one with no job_workflow_ref at all. A policy whose one issuer is the platform
+# cluster is judged by its name and content alone, since that issuer never signs a workflow token. The
+# broker reads <identity>.sts.yaml for any identity, dot-prefixed ones included.
 collect_policies() {
   local policy found=()
   shopt -s nullglob dotglob
@@ -22,7 +23,8 @@ collect_policies() {
   for policy in "${found[@]}"; do
     yq -o=json -I=0 '.' "$policy" | jq -c --arg identity "$(basename "$policy" .sts.yaml)" '{($identity): .}'
   done | jq -s --arg names "$2" --arg ref "$3" '
-    def admits: (.claim_pattern.job_workflow_ref // null) as $p | $p == null or ($ref | test("^(?:" + $p + ")$"));
+    def cluster: .issuer == "https://oidc.platform.devantler.tech" and (has("issuer_pattern") | not);
+    def admits: (cluster | not) and ((.claim_pattern.job_workflow_ref // null) as $p | $p == null or ($ref | test("^(?:" + $p + ")$")));
     add | with_entries(select((.key + (.value | tostring) | test($names)) or (.value | admits)))'
 }
 policy_names='inspect-release-recovery|release-recovery-inspect'
@@ -42,7 +44,19 @@ YAML
 sed 's#inspect-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/generic.sts.yaml"
 sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/unpinned.sts.yaml"
 sed 's#inspect-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/other.sts.yaml"
-[[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-inspect","generic","unpinned"]' ]] ||
+# A policy for the cluster's own tokens cannot admit a workflow. It counts once its name or content
+# matches, its issuer is spelled in any other way, or it also takes an issuer pattern.
+cat > "$work/chainguard-control/cluster.sts.yaml" <<'YAML'
+issuer: https://oidc.platform.devantler.tech
+subject: system:serviceaccount:example:example
+permissions:
+  contents: read
+YAML
+sed 's#:example$#:release-recovery-inspect#' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-named.sts.yaml"
+sed 's#^issuer: .*#&/#' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-slash.sts.yaml"
+{ cat "$work/chainguard-control/cluster.sts.yaml"; echo 'issuer_pattern: .*'; } > "$work/chainguard-control/cluster-pattern.sts.yaml"
+sed '/^issuer:/d' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-none.sts.yaml"
+[[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-inspect","cluster-named","cluster-none","cluster-pattern","cluster-slash","generic","unpinned"]' ]] ||
   fail 'the trust policy collector misses a policy that could admit the inspector'
 yq -o=json '.' "$workflow" > "$work/workflow.json"
 yq -o=json '.' "$ci" > "$work/ci.json"
