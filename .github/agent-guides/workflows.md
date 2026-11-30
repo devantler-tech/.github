@@ -54,6 +54,9 @@ Publication safety fixtures run in the independent always-on `test-publish-contr
 alongside catalogue guards. Both jobs feed the required reducer; publication coverage retains
 the contents-read ceiling and synthetic credentials.
 
+The Go disk measurement, cleanup and temporary-storage contracts run in the always-on
+`test-go-storage-contracts` job: they were half of the coverage parity job's time (#1051).
+
 The queue observer reads jobs for the current run attempt with complete pagination.
 It retries HTTP 5xx failures at most twice, after 2 and 4 seconds, replacing failed
 output each time. Successful reads must have consistent page totals, unique job
