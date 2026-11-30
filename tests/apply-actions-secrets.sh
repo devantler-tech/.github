@@ -86,7 +86,13 @@ case "$method $path" in
   [[ -e "$file" ]] || refuse 'HTTP 404'
   if [[ "$silent" == false ]]; then
     case "$(jq -r type "$file")" in
-    object) jq -r .visibility "$file" ;;
+    object)
+      jq -r .visibility "$file"
+      # Somebody narrows the name once the run has looked at it.
+      if [[ -e "$FIXTURES/narrowed-meanwhile" ]]; then
+        jq '.visibility = "selected"' "$file" >"$file.new" && mv "$file.new" "$file"
+      fi
+      ;;
     *) cat "$file" ;;
     esac
   fi
@@ -96,6 +102,8 @@ case "$method $path" in
   jq -e --argjson id "$id" 'any(.[].repositories[]; .id == $id)' "${file%~*}" >/dev/null || refuse 'HTTP 404'
   jq --argjson id "$id" '[.[].repositories[] | select(.id != $id)] | [{total_count: length, repositories: .}]' "${file%~*}" >"$file.new"
   mv "$file.new" "${file%~*}"
+  # The file changes on main after the first repository was taken off.
+  if [[ -e "$FIXTURES/moving-after-write" ]]; then touch "$FIXTURES/other-main"; fi
   ;;
 'DELETE '*)
   [[ -e "$file" ]] || refuse 'HTTP 404'
@@ -187,7 +195,7 @@ for name in api tree called; do mv "$work/$name" "$work/$name.base"; done
 mv "$work/declared.yaml" "$work/declared.base"
 reset() {
   local name
-  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main" "$work/moving-main"
+  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main" "$work/moving-main" "$work/moving-after-write" "$work/narrowed-meanwhile"
   for name in api tree called; do cp -R "$work/$name.base" "$work/$name"; done
   cp "$work/declared.base" "$work/declared.yaml"
 }
@@ -666,6 +674,14 @@ printf '%s\n' 'kind: Repository' 'spec:' '  forProvider:' '    name: unifi' >"$w
 removing "$old_repository"
 touch "$work/broken-search"
 stopped 'a repository could not be searched' 'a search that breaks'
+reset
+settled
+shares "$kept" cloudflare ksail unifi platform
+touch "$work/moving-after-write"
+run 2 'the declared file is not the one on main' "DELETE $kept/repositories/101" 'a file that changes on main between two repositories'
+reset
+touch "$work/narrowed-meanwhile"
+stopped 'the organization name KEPT_USER changed while the run looked' 'a name that somebody narrows meanwhile'
 # A change that did not happen is never reported as one.
 removing "$old_repository"
 touch "$work/ignore-writes"

@@ -346,9 +346,12 @@ while IFS='|' read -r action path label from keep lose; do
     if [[ "$from" == selected ]]; then
       # One repository at a time: a list written back could share the name again with one taken off meanwhile.
       for id in $lose; do
+        is_current
         gh api --method DELETE "$path/repositories/$id" --silent 2>/dev/null || abort "$label could not be narrowed"
       done
     else
+      # Writing the list can only take away while the name is still shared as widely as the run saw it.
+      [[ "$(gh api --method GET "$path" --jq .visibility 2>/dev/null)" == "$from" ]] || abort "$label changed while the run looked"
       jq -n --argjson ids "$keep" '{visibility: "selected", selected_repository_ids: $ids}' |
         gh api --method PATCH "$path" --input - --silent 2>/dev/null || abort "$label could not be narrowed"
     fi
