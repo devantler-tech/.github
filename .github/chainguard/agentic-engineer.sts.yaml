@@ -4,17 +4,17 @@
 # 0020, devantler-tech/platform#6606). Only the lane's token refresher, proven by
 # a service-account token of the platform cluster, may exchange. The token is for
 # the agents' egress gateway, which puts it on their requests.
-# It holds the permissions the lane's own App held, in every repository: to write
-# contents, workflow files, Actions, issues, pull requests, merge queues, projects
-# and security advisories, and to read checks, alerts and members. It names no App,
-# so the broker mints from either botantler App. Unlike the lane's own App, both
-# may also create release tags (ADR 0020, decision 4).
+# In every repository it may write contents, workflow files, issues, pull requests,
+# merge queues, projects and security advisories, and read checks, workflow runs,
+# alerts and members: what the lane's own App held, but for starting workflows. It
+# names no App, so the broker mints from either botantler App. Unlike the lane's own
+# App, both may also create release tags (ADR 0020, decision 4).
 # check-github-broker-policies.yaml lists this policy in full and judges a pull
 # request by the list on main, so change that list first.
 issuer: https://oidc.platform.devantler.tech
 subject: system:serviceaccount:kagent-credentials:github-token-refresher
 permissions:
-  actions: write
+  actions: read
   checks: read
   contents: write
   issues: write
