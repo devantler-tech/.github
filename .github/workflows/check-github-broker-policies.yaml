@@ -116,7 +116,7 @@ jobs:
               "issuer": "https://oidc.platform.devantler.tech",
               "subject": "system:serviceaccount:kagent-credentials:github-token-refresher",
               "permissions": {
-                "actions": "write", "checks": "read", "contents": "write", "issues": "write", "members": "read",
+                "actions": "read", "checks": "read", "contents": "write", "issues": "write", "members": "read",
                 "merge_queues": "write", "metadata": "read", "organization_projects": "write", "pull_requests": "write",
                 "repository_advisories": "write", "secret_scanning_alerts": "read", "security_events": "read",
                 "statuses": "read", "vulnerability_alerts": "read", "workflows": "write"
