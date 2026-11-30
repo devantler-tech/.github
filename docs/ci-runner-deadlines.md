@@ -20,7 +20,7 @@ GitHub does not support `timeout-minutes` on [jobs that call reusable workflows]
 
 The required guard also inventories every local YAML workflow with a `workflow_call` trigger. Each runner must have a positive literal integer limit of at most 60 minutes. Unknown trigger shapes, an empty inventory, symbolic links and malformed jobs fail the observation. This checks the local implementation; it cannot establish what an older immutable remote revision executes.
 
-The following limits replace the six-hour default. Existing deadcode (15 minutes), govulncheck (60 minutes, including its separate step timeout/retry contract), and release-recovery fixture (10 minutes) remain unchanged. Generated read-only Go and TODO fixtures inherit the canonical source limits through their generators.
+The following limits replace the six-hour default. The deadcode limit is 30 minutes. Existing govulncheck (60 minutes, including its separate step timeout/retry contract), and release-recovery fixture (10 minutes) remain unchanged. Generated read-only Go and TODO fixtures inherit the canonical source limits through their generators.
 
 | Workflow | Runner jobs and limits in minutes | Evidence and remaining uncertainty |
 |---|---|---|
@@ -38,6 +38,8 @@ Two dedicated steps in the existing required catalogue guard job run the direct-
 ### Real Go consumer baseline
 
 [KSail run 40771882877, attempt 1](https://github.com/devantler-tech/ksail/actions/runs/40771882877), at `4f121c41ed28c160a53ede1ecd1542900d0e9694`, completed lint analysis with zero findings in 835.031 seconds. The [lint job](https://github.com/devantler-tech/ksail/actions/runs/40771882877/job/123111310520) then exceeded a 15-minute execution limit during final processing. On [KSail run 45124589876](https://github.com/devantler-tech/ksail/actions/runs/45124589876), a cold-cache analysis after a Kubernetes and Helm library update was still running when a 20-minute limit ended the job; the same analysis completed locally with zero findings in about ten minutes on ten cores. The limit is 40 minutes to cover setup, a cold-cache analysis on a four-core hosted runner, and cleanup (#976). This single observation motivates bounded headroom; it does not establish a cold-cache guarantee or a speed improvement. Shared-source validation, immutable consumer adoption and a successful consumer job remain separate evidence under [#793](https://github.com/devantler-tech/.github/issues/793).
+
+The dead-code job executed for 825 seconds on [KSail run 46351750212](https://github.com/devantler-tech/ksail/actions/runs/46351750212) and 653 seconds on [run 46486742762](https://github.com/devantler-tech/ksail/actions/runs/46486742762). On [run 46496338359](https://github.com/devantler-tech/ksail/actions/runs/46496338359), after a dependency update, module downloads took 70 seconds and the analysis was still running after 780 seconds when a 15-minute limit cancelled the job. The limit is 30 minutes.
 
 [KSail run 40244883356, attempt 1](https://github.com/devantler-tech/ksail/actions/runs/40244883356), at `f6c1f9b84ba198f59c4eac8972f01f0cce473bc8`, completed all twelve jobs successfully in 1,525 seconds. The test job executed for 1,062 seconds and coverage for 1,505 seconds; their main test commands consumed 848 and 1,337 seconds respectively. Queue delays for those jobs were small. Fifteen-minute runner limits would terminate work that previously succeeded, so this boundedness change retains enough execution time while the separate performance work addresses the measured compute bottleneck.
 
