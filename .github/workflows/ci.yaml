@@ -5095,6 +5095,24 @@ jobs:
       - name: 🧪 Test repository coverage check
         run: bash tests/repository-coverage.sh
 
+  test-declared-names:
+    timeout-minutes: 5
+    name: 🔑 Test Actions secrets
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: 📑 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       # The live comparison runs on a schedule (actions-secrets-check.yaml); this pins its logic
       # against an offline stand-in for the API, so it stays PR-safe.
       - name: 🧪 Test Actions secrets check
@@ -5202,6 +5220,7 @@ jobs:
       - test-run-dotnet-tests-gate-lockstep
       - test-run-dotnet-tests-coverage-inline-lockstep
       - validate-manifests
+      - test-declared-names
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -5317,6 +5336,7 @@ jobs:
             ${{ needs.test-run-dotnet-tests-gate-lockstep.result }}
             ${{ needs.test-run-dotnet-tests-coverage-inline-lockstep.result }}
             ${{ needs.validate-manifests.result }}
+            ${{ needs.test-declared-names.result }}
         run: |
           set -Eeuo pipefail
           set -f
