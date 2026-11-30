@@ -15,4 +15,4 @@ spec:
     enforcement: active
   providerConfigRef:
     kind: ProviderConfig
-    name: default
+    name: brokered

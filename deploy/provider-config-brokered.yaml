@@ -1,0 +1,17 @@
+# The same provider with a token from the GitHub token broker instead of the App's
+# key (devantler-tech/monorepo ADR 0020, devantler-tech/platform#6606). The platform
+# keeps the Secret's token fresh; no key is in it. Two resources try it first:
+# organization-rulesets/block-force-pushes.yaml, which only reads, and
+# labels/aws.yaml. Once they have been seen to work for longer than a token lives,
+# provider-config.yaml takes this Secret and this object goes.
+apiVersion: github.m.upbound.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: brokered
+spec:
+  credentials:
+    source: Secret
+    secretRef:
+      namespace: github-config
+      name: brokered-github-credentials
+      key: credentials
