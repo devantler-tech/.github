@@ -35,7 +35,7 @@ consumer_relative_calls="$(
 # its blob id recorded below (#484: naming the commit instead made every release bump fail until
 # someone copied the commit Dependabot had already chosen, which reviewed nothing).
 signed_fixes_path='.github/workflows/apply-signed-fixes.yaml'
-reviewed_blob='64ccbd0de75c1ee7368b06f54e8b39c5fb72992b'
+reviewed_blob='349de3b268c6af7bdd8b98360eec3e6e3d49d6a3'
 source_remote='https://github.com/devantler-tech/.github.git'
 # Each reference is read JSON-encoded: command substitution drops trailing newlines, so a plain
 # read would accept text after the commit.
