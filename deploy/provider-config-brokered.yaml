@@ -1,9 +1,5 @@
-# The same provider with a token from the GitHub token broker instead of the App's
-# key (devantler-tech/monorepo ADR 0020, devantler-tech/platform#6606). The platform
-# keeps the Secret's token fresh; no key is in it. Two resources try it first:
-# organization-rulesets/block-force-pushes.yaml, which only reads, and
-# labels/aws.yaml. Once they have been seen to work for longer than a token lives,
-# provider-config.yaml takes this Secret and this object goes.
+# The config two resources tried the broker's token through (devantler-tech/platform#6606).
+# Nothing uses it any more. It can only be removed once no ProviderConfigUsage names it.
 apiVersion: github.m.upbound.io/v1beta1
 kind: ProviderConfig
 metadata:

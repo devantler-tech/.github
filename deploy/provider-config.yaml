@@ -1,8 +1,12 @@
 # Namespaced ProviderConfig (Crossplane v2): authenticates provider-upjet-github
-# against the devantler-tech org as a GitHub App. Tenant-owned (applied by the
-# github-config app's ServiceAccount). It is referenced by the namespaced
-# Repository/… managed resources in this same namespace. The credentials Secret
-# is materialized by external-secret.yaml from OpenBao.
+# against the devantler-tech org with a token from the GitHub token broker
+# (devantler-tech/monorepo ADR 0020). Tenant-owned (applied by the github-config
+# app's ServiceAccount). It is referenced by the namespaced Repository/… managed
+# resources in this same namespace. The platform keeps the token in the credentials
+# Secret fresh (devantler-tech/platform, k8s/providers/hetzner/github-tokens/).
+#
+# The provider caches a client by this object's name for 30 minutes, and does not
+# notice a change of this spec before that.
 #
 # The resource's own namespace is omitted on purpose — the platform tenant
 # Kustomization injects it via targetNamespace (= github-config). But
@@ -18,5 +22,5 @@ spec:
     source: Secret
     secretRef:
       namespace: github-config
-      name: github-app-credentials
+      name: brokered-github-credentials
       key: credentials
