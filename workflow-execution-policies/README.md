@@ -56,7 +56,7 @@ Allowed actors come from `scripts/workflow-execution-actors.sh --org devantler-t
 |---|---|---|
 | devantler | 26203420 / User | Starts manual runs, and pushes when merging directly. |
 | github-merge-queue[bot] | 118344674 / Bot | Pushes from the merge queue. A scheduled run is attributed to whoever last changed its schedule, which in queue-gated repositories is the merge queue. |
-| botantler-1[bot] | 185060876 / Bot | Pushes that land release and sync pull requests. |
+| botantler-1[bot] and botantler-2[bot] | 185060876 and 296234498 / Bot | Pushes that land release and sync pull requests. The token broker mints from either App, so a policy allows both or neither ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). |
 | github-actions[bot] | 41898282 / Bot | Platform only: one platform workflow starts another. |
 | dependabot[bot] | 49699333 / Bot | **Not allowed.** Seen only on workflows excluded below. GitHub exempts its own built-in Dependabot runs. |
 
