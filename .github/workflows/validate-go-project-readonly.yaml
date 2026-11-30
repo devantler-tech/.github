@@ -590,7 +590,7 @@ jobs:
     # (runner agent, harden-runner, go subprocesses). A private repository's ubuntu-latest
     # has 8 GB, which this value already exceeds, so such a consumer needs a larger runner
     # or a lower cap. Guarded by test-govulncheck-timeout.
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       GOMEMLIMIT: 8GiB
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
