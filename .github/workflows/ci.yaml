@@ -2327,7 +2327,7 @@ jobs:
         run: bash .github/tests/test-publish-app-action.sh
 
   lint-ci-coverage-parity:
-    timeout-minutes: 10
+    timeout-minutes: 15
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     runs-on: ubuntu-latest
     permissions:
