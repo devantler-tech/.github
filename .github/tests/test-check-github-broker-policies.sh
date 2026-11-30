@@ -275,10 +275,21 @@ readonly agents=system:serviceaccount:kagent-credentials:github-token-refresher
 readonly agents_grant=$'  actions: write\n  checks: read\n  contents: write\n  issues: write\n  members: read\n  merge_queues: write\n  metadata: read\n  organization_projects: write\n  pull_requests: write\n  repository_advisories: write\n  secret_scanning_alerts: read\n  security_events: read\n  statuses: read\n  vulnerability_alerts: read\n  workflows: write'
 readonly crossplane=system:serviceaccount:github-config:github-token-refresher
 readonly crossplane_grant=$'  administration: write\n  contents: read\n  issues: write\n  members: write\n  metadata: read\n  organization_administration: write\n  repository_custom_properties: write'
+readonly claude=system:serviceaccount:claude-credentials:github-token-refresher
+readonly claude_grant=$'  contents: read\n  issues: read\n  metadata: read' claude_repository=$'repositories:\n  - monorepo'
 readonly not_reviewed='is not exactly the reviewed policy of a platform workload'
 dotgithub_expect() { repository=devantler-tech/.github identity="$1" expect "$2" "$3" "$4" "$5"; }
 dotgithub_expect agentic-engineer 0 '1 broker trust policies' "the agents' reviewed policy" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect crossplane-github 0 '1 broker trust policies' "Crossplane's reviewed policy" "$(workload "$crossplane" "$crossplane_grant")"
+dotgithub_expect claude-engineer 0 '1 broker trust policies' "the Claude lane's reviewed policy" "$(workload "$claude" "$claude_grant" "$claude_repository")"
+dotgithub_expect claude-engineer 1 "$not_reviewed" "the Claude lane's token for every repository" "$(workload "$claude" "$claude_grant")"
+dotgithub_expect claude-engineer 1 "$not_reviewed" "the Claude lane's token for one repository more" "$(workload "$claude" "$claude_grant" "$claude_repository"$'\n  - platform')"
+dotgithub_expect claude-engineer 1 "$not_reviewed" "the Claude lane's token for another repository" "$(workload "$claude" "$claude_grant" $'repositories:\n  - platform')"
+dotgithub_expect claude-engineer 1 "$not_reviewed" "a write for the Claude lane" "$(workload "$claude" "${claude_grant/contents: read/contents: write}" "$claude_repository")"
+dotgithub_expect claude-engineer 1 "$not_reviewed" "the agents' policy under the Claude lane's identity" "$(workload "$agents" "$agents_grant")"
+dotgithub_expect claude-engineer 1 "$not_reviewed" "the agents' refresher for the Claude lane's token" "$(workload "$agents" "$claude_grant" "$claude_repository")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" "the Claude lane's refresher for the agents' token" "$(workload "$claude" "$agents_grant")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" "the Claude lane's policy under the agents' identity" "$(workload "$claude" "$claude_grant" "$claude_repository")"
 identity=agentic-engineer expect 1 "$not_reviewed" "the agents' policy in another repository" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect case 1 "$not_reviewed" 'a reviewed policy under an unlisted identity' "$(workload "$agents" "$agents_grant")"
 dotgithub_expect .agentic-engineer 1 "$not_reviewed" 'a reviewed policy under a dotted identity' "$(workload "$agents" "$agents_grant")"
