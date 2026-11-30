@@ -19,4 +19,4 @@ spec:
     label: []
   providerConfigRef:
     kind: ProviderConfig
-    name: default
+    name: brokered
