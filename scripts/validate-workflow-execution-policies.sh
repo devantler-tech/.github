@@ -16,6 +16,8 @@
 #     active needs maintainer approval, given by adding the file name to that list)
 #   - has no rules, or a rule type the API does not define
 #   - names an actor without an integer id, or with a type the API does not define
+#   - allows one botantler App but not the other: the token broker mints from either, so what one
+#     may start the other must be able to start too (devantler-tech/monorepo ADR 0020)
 #   - allows an event the API does not define
 #   - allows pull_request_target or workflow_run without an "exception" object that names the
 #     workflow paths it covers (non-empty strings) and a "threat_model" explaining why they are
@@ -84,7 +86,10 @@ for f in "${files[@]}"; do
                   then "restrict_actions_actors needs a non-empty allowed_actors array" else empty end ),
                 ( .parameters.allowed_actors[]?
                   | ( if (.id | type) != "number" or (.id | floor) != .id then "actor id \(.id | tojson) is not an integer" else empty end ),
-                    ( if (.type | IN($actor_types[])) | not then "actor type \(.type | tojson) is not defined by the API" else empty end ) )
+                    ( if (.type | IN($actor_types[])) | not then "actor type \(.type | tojson) is not defined by the API" else empty end ) ),
+                ( [ .parameters.allowed_actors[]? | select(.type == "Bot") | .id ]
+                  | if (index(185060876) == null) != (index(296234498) == null)
+                    then "botantler-1 (185060876) and botantler-2 (296234498) are interchangeable: allow both or neither" else empty end )
               elif .type == "restrict_action_events" then
                 ( if (.parameters.allowed_events | type) != "array" or (.parameters.allowed_events | length) == 0
                   then "restrict_action_events needs a non-empty allowed_events array" else empty end ),

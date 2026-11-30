@@ -68,6 +68,13 @@ expect string-actor-id 1 '.rules[1].parameters.allowed_actors[0].id = "26203420"
 expect fractional-actor-id 1 '.rules[1].parameters.allowed_actors[0].id = 1.5' 'is not an integer'
 expect unknown-actor-type 1 '.rules[1].parameters.allowed_actors[0].type = "Login"' 'actor type "Login"'
 expect empty-actors 1 '.rules[1].parameters.allowed_actors = []' 'needs a non-empty allowed_actors'
+expect both-botantlers 0 '.rules[1].parameters.allowed_actors += [{"id": 185060876, "type": "Bot"}, {"id": 296234498, "type": "Bot"}]'
+expect only-botantler-1 1 '.rules[1].parameters.allowed_actors += [{"id": 185060876, "type": "Bot"}]' 'are interchangeable'
+expect only-botantler-2 1 '.rules[1].parameters.allowed_actors += [{"id": 296234498, "type": "Bot"}]' 'are interchangeable'
+expect botantler-2-as-a-user 1 '.rules[1].parameters.allowed_actors += [{"id": 185060876, "type": "Bot"}, {"id": 296234498, "type": "User"}]' \
+  'are interchangeable'
+expect each-in-its-own-rule 1 '.rules += [.rules[1]] | .rules[1].parameters.allowed_actors += [{"id": 185060876, "type": "Bot"}]
+  | .rules[2].parameters.allowed_actors += [{"id": 296234498, "type": "Bot"}]' 'are interchangeable'
 expect pull-request-target 1 '.rules[0].parameters.allowed_events += ["pull_request_target"]' \
   'allows pull_request_target without an exception'
 expect workflow-run 1 '.rules[0].parameters.allowed_events += ["workflow_run"]' \
