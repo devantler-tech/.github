@@ -4,7 +4,7 @@ name: 🔐 Check GitHub Token Broker Policies
 # <identity>.sts.yaml, devantler-tech/monorepo ADR 0020) must admit only
 # reviewed callers and leave the App to the broker. An organization ruleset
 # requires this workflow on every repository's default branch
-# (deploy/organization-rulesets/require-github-broker-policies.yaml). The rules
+# (deploy/organization-rulesets/require-workflows-github-broker-policies.yaml). The rules
 # live in this file, read from this repository's main branch, so the pull
 # request under review cannot change them; its files are only data.
 

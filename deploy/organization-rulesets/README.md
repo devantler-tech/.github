@@ -14,7 +14,8 @@ Reconciled by the platform `github-config` tenant like the rest of `deploy/`.
   `status.atProvider` and **never writes, reverts, or deletes**. This is pure GitOps
   *visibility*, with zero behaviour change (the same flow `repositories/` and `teams/`
   used). The [signing rule](#signing-rule-record) and five fully adopted
-  workflow rules use only Observe and Update.
+  workflow rules use only Observe and Update. The broker policy rule, adopted by its ID after
+  Crossplane had created it, also keeps Create and LateInitialize.
   The signing rule keeps its identity and enforces in stages; the workflow rules use the maintained catalogue. `Delete` is
   omitted everywhere, so a CR/Flux prune can never delete a real ruleset.
 - **external-name = the numeric ruleset id**, for both Kinds — `OrganizationRuleset`
@@ -49,7 +50,7 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 | `require-world-at-ruin-trusted-regressions.yaml` | **Require workflow - World at Ruin trusted regressions** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
 | `require-monorepo-ci-aggregate-contract.yaml` | **Require workflow - Monorepo CI aggregate contract** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
 | `require-repository-pr-admission.yaml` | **Require workflow - Repository PR admission** | Managed (Create) — target monorepo, this catalogue and World at Ruin; trusted shared source runs each product-owned base-revision action, with a repository-bound executed result required for each |
-| `require-github-broker-policies.yaml` | **Require workflow - GitHub token broker policies** (net-new) | Managed (Create) — every repository's default branch must pass `check-github-broker-policies.yaml`: each token broker trust policy pins its callers and the App its access needs; organization admin bypass only, no repository opt-out |
+| `require-workflows-github-broker-policies.yaml` | **Require workflow - GitHub token broker policies** (net-new, adopted by its ID) | Managed (Create) — every repository's default branch must pass `check-github-broker-policies.yaml`: each token broker trust policy pins its callers and names no App; organization admin bypass only, no repository opt-out |
 | `require-dotgithub-deploy-guards.yaml` | **Require workflow - .github deploy guards** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
 | `require-go-template-validation.yaml` | **Require workflow - Go template validation** (retired) | Managed (Create) — disabled after native repository validation proof; retain identity, selectors and non-deleting lifecycle |
 | `require-dotnet-template-tests.yaml` | **Require workflow - .NET template tests** (retired) | Managed (Create) — disabled with one inert rule (no required workflow; the provider requires a rules block) after native repository validation proof; retain identity, selectors and non-deleting lifecycle |
@@ -343,7 +344,7 @@ organization Apps, and App tokens are to come from a hosted token service with i
 
 ### GitHub token broker policies
 
-[`require-github-broker-policies.yaml`](require-github-broker-policies.yaml) makes every pull
+[`require-workflows-github-broker-policies.yaml`](require-workflows-github-broker-policies.yaml) makes every pull
 request to every default branch pass the [broker policy check](../../.github/workflows/check-github-broker-policies.yaml)
 ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md), #1001).
 The check reads each `.github/chainguard/*.sts.yaml` and refuses a policy that:

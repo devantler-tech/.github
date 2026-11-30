@@ -27,11 +27,16 @@ check_rules() {
   local observed
   observed="$(yq -o=json -I=0 '.' "$1" | jq -s '[.[] | select(.kind == "OrganizationRuleset")]')" || { fail 'unreadable render'; return 1; }
   jq -e --argjson expected "$expected" '
-    [.[] | select(.metadata.name == "require-github-broker-policies")]
+    # One object, however another might claim the ruleset: by its ID, its display name or the object name.
+    [.[] | select(.metadata.annotations["crossplane.io/external-name"] == "28047878"
+      or .spec.forProvider.name == $expected.forProvider.name
+      or .metadata.name == "require-workflows-github-broker-policies")]
     | length == 1
       and .[0].apiVersion == "enterprise.github.m.upbound.io/v1alpha1"
       and .[0].spec == $expected
-      and ((.[0].metadata.annotations // {}) | has("crossplane.io/external-name") | not)
+      and .[0].metadata.name == "require-workflows-github-broker-policies"
+      and .[0].metadata.annotations == {"crossplane.io/external-name": "28047878"}
+      and (.[0].metadata | keys) == ["annotations", "name"]
   ' <<<"$observed" >/dev/null || { fail 'unexpected broker policy ruleset'; return 1; }
 }
 check_ci() {
@@ -47,7 +52,7 @@ check_ci "$root/.github/workflows/ci.yaml"
 [[ -f "$root/.github/workflows/check-github-broker-policies.yaml" ]] || { fail 'the required workflow is missing'; exit 1; }
 
 # Every way the ruleset could stop covering a repository, or cover it less, fails.
-selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-github-broker-policies")'
+selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-workflows-github-broker-policies")'
 mutations=(
   '.spec.managementPolicies += ["Delete"]'
   '.spec.managementPolicies = ["Observe"]'
@@ -68,6 +73,11 @@ mutations=(
   '.spec.forProvider.rules[0].requiredWorkflows[0].doNotEnforceOnCreate = false'
   'del(.spec.forProvider.rules[0].requiredWorkflows)'
   '.metadata.annotations."crossplane.io/external-name" = "1"'
+  'del(.metadata.annotations)'
+  '.metadata.annotations."crossplane.io/paused" = "true"'
+  '.metadata.labels."kustomize.toolkit.fluxcd.io/reconcile" = "disabled"'
+  '.metadata.namespace = "elsewhere"'
+  '.metadata.name = "require-github-broker-policies"'
   '.spec.providerConfigRef.name = "another-provider"'
 )
 for change in "${mutations[@]}"; do
@@ -75,7 +85,21 @@ for change in "${mutations[@]}"; do
   if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then fail "accepted mutation ${change}"; exit 1; fi
   grep -qF 'unexpected broker policy ruleset' "$work/diagnostic"
 done
-# A duplicate would leave two identities managing one policy.
-{ cat "$work/render.yaml"; printf -- '---\n'; yq "${selector}" "$work/render.yaml"; } >"$work/bad.yaml"
-if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then fail 'accepted a duplicate ruleset'; exit 1; fi
-printf 'github-broker-policies-ruleset: %d mutations refused\n' "${#mutations[@]}"
+# A second object would leave two identities managing one policy, whichever way it claims the ruleset.
+other='.metadata.name = "another" | .spec.forProvider.name = "Another" | .spec.forProvider.enforcement = "disabled" | .spec.managementPolicies = ["*"]'
+seconds=(
+  '.'
+  "${other}"
+  "${other} | del(.metadata.annotations) | .metadata.name = \"require-workflows-github-broker-policies\""
+  "${other} | del(.metadata.annotations) | .spec.forProvider.name = \"Require workflow - GitHub token broker policies\""
+  "${other} | .apiVersion = \"enterprise.github.upbound.io/v1alpha1\""
+)
+for second in "${seconds[@]}"; do
+  { cat "$work/render.yaml"; printf -- '---\n'; yq "${selector} | ${second}" "$work/render.yaml"; } >"$work/bad.yaml"
+  if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then fail "accepted a second ruleset ${second}"; exit 1; fi
+  grep -qF 'unexpected broker policy ruleset' "$work/diagnostic"
+done
+# Control: a second object that claims another ruleset is fine.
+{ cat "$work/render.yaml"; printf -- '---\n'; yq "${selector} | ${other} | .metadata.annotations.\"crossplane.io/external-name\" = \"1\"" "$work/render.yaml"; } >"$work/good.yaml"
+check_rules "$work/good.yaml" || { fail 'refused an unrelated ruleset'; exit 1; }
+printf 'github-broker-policies-ruleset: %d mutations and %d second objects refused\n' "${#mutations[@]}" "${#seconds[@]}"

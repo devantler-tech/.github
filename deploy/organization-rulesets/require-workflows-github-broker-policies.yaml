@@ -1,13 +1,17 @@
 # Every repository's GitHub token broker trust policies must admit only reviewed
-# callers and pin the App their access needs (devantler-tech/monorepo ADR 0020,
-# #1001). The required workflow holds the rules; this ruleset makes every pull
-# request to every default branch pass it, with no repository opt-out. The
-# organization admin bypass matches the other required-workflow rules. Net-new,
-# non-deleting.
+# callers (devantler-tech/monorepo ADR 0020, #1001). The required workflow holds
+# the rules; this ruleset makes every pull request to every default branch pass it,
+# with no repository opt-out. The organization admin bypass matches the other
+# required-workflow rules. Non-deleting. Crossplane created it on 2026-11-25 for an
+# object that Flux pruned and created again without the ruleset's ID; this object
+# adopts it by that ID. Should the ruleset ever be deleted and created again, the ID
+# here must follow.
 apiVersion: enterprise.github.m.upbound.io/v1alpha1
 kind: OrganizationRuleset
 metadata:
-  name: require-github-broker-policies
+  name: require-workflows-github-broker-policies
+  annotations:
+    crossplane.io/external-name: "28047878" # numeric ruleset id
 spec:
   managementPolicies:
     - Observe
