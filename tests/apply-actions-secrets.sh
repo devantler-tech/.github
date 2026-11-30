@@ -20,7 +20,6 @@ set -euo pipefail
 shift
 method=''
 silent=false
-input=false
 path=''
 ref=''
 name=''
@@ -28,7 +27,6 @@ while (($# > 0)); do
   case "$1" in
   --method) method="$2" && shift 2 ;;
   --jq) [[ "$2" == .visibility || "$2" == .sha ]] || exit 82; shift 2 ;;
-  --input) [[ "$2" == - ]] && input=true || exit 83; shift 2 ;;
   -H) shift 2 ;;
   -f) [[ "$2" != name=* ]] || name="${2#name=}"; shift 2 ;;
   --paginate | --slurp) shift ;;
@@ -42,10 +40,7 @@ refuse() { echo "gh: LEAKED_NAME ($1)" >&2; exit 1; }
 [[ ! -e "$file.fail" ]] || refuse 'HTTP 403'
 if [[ "$path" != graphql && "$method" != GET ]]; then
   echo "$method $path" >>"$FIXTURES/writes"
-  if [[ -e "$FIXTURES/ignore-writes" ]]; then
-    [[ "$input" == false ]] || cat >/dev/null
-    exit 0
-  fi
+  [[ ! -e "$FIXTURES/ignore-writes" ]] || exit 0
 fi
 case "$method $path" in
 ' graphql')
@@ -86,13 +81,7 @@ case "$method $path" in
   [[ -e "$file" ]] || refuse 'HTTP 404'
   if [[ "$silent" == false ]]; then
     case "$(jq -r type "$file")" in
-    object)
-      jq -r .visibility "$file"
-      # Somebody narrows the name once the run has looked at it.
-      if [[ -e "$FIXTURES/narrowed-meanwhile" ]]; then
-        jq '.visibility = "selected"' "$file" >"$file.new" && mv "$file.new" "$file"
-      fi
-      ;;
+    object) jq -r .visibility "$file" ;;
     *) cat "$file" ;;
     esac
   fi
@@ -108,15 +97,6 @@ case "$method $path" in
 'DELETE '*)
   [[ -e "$file" ]] || refuse 'HTTP 404'
   rm "$file"
-  ;;
-'PATCH orgs/'*)
-  jq -c . >"$FIXTURES/body"
-  jq -e 'keys == ["selected_repository_ids", "visibility"] and .visibility == "selected"' "$FIXTURES/body" >/dev/null || refuse 'HTTP 422'
-  jq -c . "$FIXTURES/body" >>"$FIXTURES/writes"
-  target="$file"
-  jq '.visibility = "selected"' "$target" >"$target.new" && mv "$target.new" "$target"
-  jq -s '.[0].selected_repository_ids as $ids | [.[1][0].repositories[] | select(.id | IN($ids[]))] |
-    [{total_count: length, repositories: .}]' "$FIXTURES/body" "$FIXTURES/api/installation~repositories" >"$target~repositories"
   ;;
 *) exit 84 ;;
 esac
@@ -171,8 +151,8 @@ echo '{"visibility": "selected"}' | put orgs/devantler-tech/actions/secrets/OLD_
 shares orgs/devantler-tech/actions/secrets/OLD_SHARED ksail cloudflare
 echo '{"visibility": "selected"}' | put orgs/devantler-tech/actions/secrets/KEPT_TOKEN
 shares orgs/devantler-tech/actions/secrets/KEPT_TOKEN ksail platform
-echo '{"visibility": "all", "value": "LEAKED_VALUE"}' | put orgs/devantler-tech/actions/variables/KEPT_USER
-shares orgs/devantler-tech/actions/variables/KEPT_USER
+echo '{"visibility": "selected", "value": "LEAKED_VALUE"}' | put orgs/devantler-tech/actions/variables/KEPT_USER
+shares orgs/devantler-tech/actions/variables/KEPT_USER ksail platform unifi
 cat >"$work/declared.yaml" <<'YAML'
 secrets:
   - name: KEPT_TOKEN
@@ -195,7 +175,7 @@ for name in api tree called; do mv "$work/$name" "$work/$name.base"; done
 mv "$work/declared.yaml" "$work/declared.base"
 reset() {
   local name
-  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main" "$work/moving-main" "$work/moving-after-write" "$work/narrowed-meanwhile"
+  rm -rf "$work/api" "$work/tree" "$work/called" "$work/writes" "$work/ignore-writes" "$work/broken-search" "$work/silent-decoder" "$work/other-main" "$work/moving-main" "$work/moving-after-write"
   for name in api tree called; do cp -R "$work/$name.base" "$work/$name"; done
   cp "$work/declared.base" "$work/declared.yaml"
 }
@@ -240,7 +220,7 @@ old=repos/devantler-tech/unifi/actions/secrets/OLD_REPOSITORY
 old_flag=repos/devantler-tech/unifi/actions/variables/OLD_VARIABLE
 user=orgs/devantler-tech/actions/variables/KEPT_USER
 kept=orgs/devantler-tech/actions/secrets/KEPT_TOKEN
-narrowed="PATCH $user;{\"visibility\":\"selected\",\"selected_repository_ids\":[105,107]}"
+narrowed="DELETE $user/repositories/108"
 reset
 settled
 run 0 '0 change(s) applied' '' 'nothing to do'
@@ -257,12 +237,8 @@ $old_environment|repos/devantler-tech/khoist/environments/pre%20view/secrets/OLD
 $old_shared|orgs/devantler-tech/actions/secrets/OLD_SHARED
 CASES
 reset
-run 0 'narrowed the organization name KEPT_USER' "$narrowed" 'narrows a variable that every repository sees'
+run 0 'narrowed the organization name KEPT_USER' "$narrowed" 'narrows a variable'
 run 0 '0 change(s) applied' "$narrowed" 'leaves a narrowed variable alone'
-reset
-change "$user" '.visibility = "selected"'
-shares "$user" ksail platform unifi
-run 0 '1 change(s) applied' "DELETE $user/repositories/108" 'narrows a selected variable'
 reset
 settled
 shares orgs/devantler-tech/actions/secrets/KEPT_TOKEN ksail platform unifi
@@ -485,7 +461,12 @@ grep -Fxq 'apply-actions-secrets: nothing was changed' "$work/out" || fail 'a re
 reset
 settled
 change orgs/devantler-tech/actions/secrets/KEPT_TOKEN '.visibility = "all"'
-refused 'the organization name KEPT_TOKEN is shared by visibility, and narrowing a secret needs its value again' 'a secret shared with all repositories'
+refused 'the organization name KEPT_TOKEN is shared by visibility: share it with selected repositories first' 'a secret shared with all repositories'
+reset
+change "$user" '.visibility = "all"'
+refused 'the organization name KEPT_USER is shared by visibility: share it with selected repositories first' 'a variable shared with all repositories'
+reset
+settled
 change orgs/devantler-tech/actions/secrets/KEPT_TOKEN '.visibility = "private"'
 refused 'the organization name KEPT_TOKEN would reach no repository at all' 'a secret shared with private repositories'
 reset
@@ -679,21 +660,24 @@ settled
 shares "$kept" cloudflare ksail unifi platform
 touch "$work/moving-after-write"
 run 2 'the declared file is not the one on main' "DELETE $kept/repositories/101" 'a file that changes on main between two repositories'
-reset
-touch "$work/narrowed-meanwhile"
-stopped 'the organization name KEPT_USER changed while the run looked' 'a name that somebody narrows meanwhile'
 # A change that did not happen is never reported as one.
 removing "$old_repository"
 touch "$work/ignore-writes"
 run 2 'the repository name OLD_REPOSITORY is still there' "DELETE $old" 'a deletion that did nothing'
 reset
 touch "$work/ignore-writes"
-run 2 'the organization name KEPT_USER is not shared as asked' "PATCH $user" 'a narrowing that did nothing'
+run 2 'the organization name KEPT_USER is not shared as asked' "$narrowed" 'a narrowing that did nothing'
 reset
 settled
 shares "$kept" ksail platform unifi
 touch "$work/ignore-writes"
 run 2 'the organization name KEPT_TOKEN is not shared as asked' "DELETE $kept/repositories/108" 'a repository that was not taken off'
+
+# Deletions are all it writes: every request names its verb, and the one that does not is a query.
+requests="$(grep -oE 'gh api (--method [A-Z]+|[a-z]+|"[^ ]*)' "$root/scripts/apply-actions-secrets.sh" | sort -u | paste -sd ';' -)"
+[[ "$requests" == 'gh api --method DELETE;gh api --method GET;gh api graphql' ]] || fail "the script sends other requests: $requests"
+if grep -nE -- '--input|mutation' "$root/scripts/apply-actions-secrets.sh"; then fail 'the script sends something it writes'; fi
+cases=$((cases + 1))
 
 # --- The workflow and its token ------------------------------------------------------
 yq -o=json '.' "$root/.github/workflows/actions-secrets-apply.yaml" >"$work/workflow.json"

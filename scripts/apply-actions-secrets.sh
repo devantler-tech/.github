@@ -6,9 +6,10 @@
 #   1. it deletes each name the file lists under `remove`;
 #   2. it takes an organization secret or variable away from every repository its entry does not list.
 #
-# It never creates or changes a value, never shares a name with one more repository, and acts on no name
-# that the file does not list. GitHub never returns a secret's value; a variable's value comes with its name
-# and is dropped unread. It looks at everything first: one refusal and nothing changes.
+# Deletions are all it writes, so it can neither create or change a value nor share a name with one more
+# repository. It acts on no name that the file does not list. GitHub never returns a secret's value; a
+# variable's value comes with its name and is dropped unread. It looks at everything first: one refusal and
+# nothing changes.
 #
 # It refuses
 #   - a file that check-actions-secrets.sh --validate refuses, such as one that removes a name it still
@@ -20,7 +21,7 @@
 #     secret to another workflow (`secrets: inherit`). For a variable, and for a name in an environment, it
 #     follows the workflows that those call, at the version they call: a called workflow reads those without
 #     being handed them. Composite actions are not searched, because they can read neither;
-#   - narrowing a secret that GitHub shares by visibility, because that needs the value again;
+#   - narrowing a name that GitHub shares by visibility: that takes writing a list, which could also share it;
 #   - more than five changes in one run.
 #
 # It cannot see a reader on another branch, one that asks GitHub's API for a name, or one that lands while it
@@ -314,14 +315,14 @@ while IFS= read -r entry; do
   keep="$(jq -c --argjson entry "$entry" '[.[] | select(.name | IN($entry.repositories[])) | .id] | sort' "$work/reached.json")"
   if [[ "$keep" == '[]' ]]; then
     refuse "$label would reach no repository at all"
-  elif [[ "$visibility" != selected && "$store" != variables ]]; then
-    refuse "$label is shared by visibility, and narrowing a secret needs its value again"
+  elif [[ "$visibility" != selected ]]; then
+    refuse "$label is shared by visibility: share it with selected repositories first"
   fi
   context=secrets
   [[ "$store" != variables ]] || context=vars
   readers "$label" "$context" "$name" "$work/losing" organization
   lose="$(jq -r --argjson entry "$entry" 'map(select(.name | IN($entry.repositories[]) | not) | .id) | join(" ")' "$work/reached.json")"
-  echo "narrow|$path|$label|$visibility|$keep|$lose" >>"$work/plan"
+  echo "narrow|$path|$label|$keep|$lose" >>"$work/plan"
 done <"$work/organization"
 
 if ((changes > limit)); then
@@ -334,7 +335,7 @@ if ((refusals > 0)); then
 fi
 
 # --- Apply, and read each change back ----------------------------------------------
-while IFS='|' read -r action path label from keep lose; do
+while IFS='|' read -r action path label keep lose; do
   is_current
   case "$action" in
   delete)
@@ -343,18 +344,11 @@ while IFS='|' read -r action path label from keep lose; do
     echo "apply-actions-secrets: deleted $label"
     ;;
   narrow)
-    if [[ "$from" == selected ]]; then
-      # One repository at a time: a list written back could share the name again with one taken off meanwhile.
-      for id in $lose; do
-        is_current
-        gh api --method DELETE "$path/repositories/$id" --silent 2>/dev/null || abort "$label could not be narrowed"
-      done
-    else
-      # Writing the list can only take away while the name is still shared as widely as the run saw it.
-      [[ "$(gh api --method GET "$path" --jq .visibility 2>/dev/null)" == "$from" ]] || abort "$label changed while the run looked"
-      jq -n --argjson ids "$keep" '{visibility: "selected", selected_repository_ids: $ids}' |
-        gh api --method PATCH "$path" --input - --silent 2>/dev/null || abort "$label could not be narrowed"
-    fi
+    # One repository at a time: a list written back could share the name again with one taken off meanwhile.
+    for id in $lose; do
+      is_current
+      gh api --method DELETE "$path/repositories/$id" --silent 2>/dev/null || abort "$label could not be narrowed"
+    done
     reach "$path" "$work/reached.json"
     if [[ "$visibility" != selected ]] || ! jq -e --argjson keep "$keep" '(map(.id) - $keep | length) == 0' "$work/reached.json" >/dev/null; then
       abort "$label is not shared as asked"
