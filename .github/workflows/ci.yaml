@@ -2297,6 +2297,33 @@ jobs:
         shell: bash
         run: bash .github/tests/test-workflow-readme-parity.sh
 
+  # Their own job, so the coverage parity job stays well inside its limit (#1051).
+  test-go-storage-contracts:
+    timeout-minutes: 15
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: 📑 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check opt-in Go disk observations and failure controls
+        run: bash .github/tests/test-go-disk-measurement.sh
+
+      - name: Check capacity-based Go disk cleanup and failure controls
+        run: bash .github/tests/test-go-disk-cleanup.sh
+
+      - name: Check Go temporary storage routing and failure controls
+        run: bash .github/tests/test-go-temp-route.sh
+
   test-publish-contracts:
     timeout-minutes: 10
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
@@ -2536,15 +2563,6 @@ jobs:
       - name: Check independent PostgreSQL service and identity bindings
         shell: bash
         run: bash .github/tests/test-go-postgresql-wiring.sh
-
-      - name: Check opt-in Go disk observations and failure controls
-        run: bash .github/tests/test-go-disk-measurement.sh
-
-      - name: Check capacity-based Go disk cleanup and failure controls
-        run: bash .github/tests/test-go-disk-cleanup.sh
-
-      - name: Check Go temporary storage routing and failure controls
-        run: bash .github/tests/test-go-temp-route.sh
 
       - name: Reject unbounded catalogue runner jobs
         shell: bash
@@ -5168,6 +5186,7 @@ jobs:
       - lint-readme-parity
       - lint-shell-pipelines
       - lint-ci-coverage-parity
+      - test-go-storage-contracts
       - test-publish-contracts
       - test-zizmor
       - test-dependency-review-workflow
@@ -5284,6 +5303,7 @@ jobs:
             ${{ needs.lint-readme-parity.result }}
             ${{ needs.lint-shell-pipelines.result }}
             ${{ needs.lint-ci-coverage-parity.result }}
+            ${{ needs.test-go-storage-contracts.result }}
             ${{ needs.test-publish-contracts.result }}
             ${{ needs.test-zizmor.result }}
             ${{ needs.test-dependency-review-workflow.result }}

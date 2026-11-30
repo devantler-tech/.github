@@ -106,6 +106,7 @@ The portfolio's whole-PR fifteen-minute objective remains [#654](https://github.
 | `lint-readme-parity` | 3 | 23 | 5 |
 | `test-publish-contracts` | 3 | 156 | 10 |
 | `lint-ci-coverage-parity` | 3 | 308 | 10 |
+| `test-go-storage-contracts` | 0 | unmeasured (split from `lint-ci-coverage-parity`, #1051) | 15 |
 | `test-go-cache-native-observer` | 3 | 30 | 5 (retained) |
 | `test-run-dotnet-tests-workflow` | 9 | 60 | 5 |
 | `test-run-dotnet-tests-workflow-authenticated` | 6 | 68 | 5 |
