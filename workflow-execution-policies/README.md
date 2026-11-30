@@ -57,6 +57,7 @@ Allowed actors come from `scripts/workflow-execution-actors.sh --org devantler-t
 | devantler | 26203420 / User | Starts manual runs, and pushes when merging directly. |
 | github-merge-queue[bot] | 118344674 / Bot | Pushes from the merge queue. A scheduled run is attributed to whoever last changed its schedule, which in queue-gated repositories is the merge queue. |
 | botantler-1[bot] | 185060876 / Bot | Pushes that land release and sync pull requests. |
+| botantler-2[bot] | 296234498 / Bot | Same pushes as botantler-1, which the token broker uses interchangeably with it since 2026-11-25. Admitted in the active KHoist and World at Ruin policies only. |
 | github-actions[bot] | 41898282 / Bot | Platform only: one platform workflow starts another. |
 | dependabot[bot] | 49699333 / Bot | **Not allowed.** Seen only on workflows excluded below. GitHub exempts its own built-in Dependabot runs. |
 
