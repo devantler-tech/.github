@@ -15,7 +15,6 @@ resources:
   # docs/github-management.md.
   - external-secret.yaml
   - provider-config.yaml
-  - provider-config-brokered.yaml
   - repositories/
   # Archived repositories, outside the shared merge-policy patch (see its kustomization).
   - archived-repositories/
