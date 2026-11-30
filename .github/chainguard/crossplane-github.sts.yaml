@@ -1,0 +1,22 @@
+---
+# Organization trust policy for Crossplane's GitHub provider, which keeps this
+# organization's repositories, labels, teams, rulesets, properties and Actions
+# permissions as deploy/ declares them, served by the GitHub token broker
+# (devantler-tech/monorepo ADR 0020, devantler-tech/platform#6606). Only its token
+# refresher, proven by a service-account token of the platform cluster, may
+# exchange. It holds the permissions Crossplane's own App held, in every
+# repository: to administer repositories, the organization, its members and its
+# teams, to write issues (for labels) and repository properties, and to read
+# contents. It names no App, so the broker mints from either botantler App.
+# check-github-broker-policies.yaml lists this policy in full and judges a pull
+# request by the list on main, so change that list first.
+issuer: https://oidc.platform.devantler.tech
+subject: system:serviceaccount:github-config:github-token-refresher
+permissions:
+  administration: write
+  contents: read
+  issues: write
+  members: write
+  metadata: read
+  organization_administration: write
+  repository_custom_properties: write
