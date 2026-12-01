@@ -96,21 +96,29 @@ GitHub-as-code programme in three phases:
 
 ## Credentials & refresh behavior
 
-The provider authenticates as a GitHub App whose credentials are **not** stored
-here: [`external-secret.yaml`](external-secret.yaml) is an
-[External Secrets](https://external-secrets.io) `ExternalSecret` that syncs them
-from the platform cluster's OpenBao `SecretStore` into the `github-app-credentials`
-Secret consumed by [`provider-config.yaml`](provider-config.yaml), re-reading the
-source every `refreshInterval: 1h`. Two operational consequences:
+The provider authenticates with a GitHub App installation token from the
+[token broker](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md).
+Neither the provider nor what fetches the token holds an App key: a refresher in the
+platform cluster proves who it is with its service-account token, gets a one-hour token
+under [`crossplane-github.sts.yaml`](../.github/chainguard/crossplane-github.sts.yaml)
+every five minutes, and writes it to the `brokered-github-credentials` Secret that
+[`provider-config.yaml`](provider-config.yaml) names. The refresher is the platform's
+([`github-tokens`](https://github.com/devantler-tech/platform/tree/main/k8s/providers/hetzner/github-tokens)),
+and so are the Secret and the right to write it
+([`github-config-token`](https://github.com/devantler-tech/platform/tree/main/k8s/providers/hetzner/apps/github-config-token)).
+Three operational consequences:
 
-- **A credential rotated in OpenBao propagates within the hour** — no manifest
-  change or redeploy needed.
-- **OpenBao being unreachable does not break reconciliation immediately**: the
-  ExternalSecret's `Ready` condition goes `False` (typically with reason
-  `SecretSyncedError`) but the last-synced Secret stays in place, so Crossplane
-  keeps reconciling on cached credentials until a refresh succeeds (or the
-  credentials themselves expire). A `Ready=False` refresh error alone is
-  therefore a degraded-refresh signal, not an outage of the github-config tenant.
+- **What the provider may do is that policy.** `check-github-broker-policies.yaml` lists
+  it in full, and both botantler Apps must hold every permission in it: the broker picks
+  either, and GitHub refuses a token with a permission the App does not hold.
+- **The provider keeps a client for up to 30 minutes** after it read the Secret, by the
+  ProviderConfig's name. A change of the ProviderConfig takes up to that long to take
+  effect.
+- **A broker that gives no token does not break reconciliation immediately.** The last
+  token stays in the Secret, and the refresher's pod turns unready 25 minutes after it
+  was written. Once the token has expired, the managed resources report
+  `Synced=False` and nothing is written. After a new one arrives, that can last up to
+  30 minutes more, until the provider builds a new client.
 
 ## Authoring changes
 
@@ -136,7 +144,7 @@ credential-boundary regressions; this is not its full matrix. For checkout and s
 
 See the platform repo's
 [`docs/github-management.md`](https://github.com/devantler-tech/platform/blob/main/docs/github-management.md)
-for the architecture, the GitHub App credential setup, and the **Observe-first**
+for the architecture, the credentials, and the **Observe-first**
 adoption flow for bringing an existing repository under management without any
 risk of recreating or deleting it.
 

@@ -28,7 +28,7 @@ tenant**, which verifies the signature and then has Flux + Crossplane **reconcil
 to match these manifests — including reverting out-of-band changes made in the GitHub UI or via
 `gh api`**. See platform's
 [`docs/github-management.md`](https://github.com/devantler-tech/platform/blob/main/docs/github-management.md)
-for the architecture, the GitHub App credential setup, and the Observe-first adoption flow.
+for the architecture, the credentials, and the Observe-first adoption flow.
 
 ## Golden rules (repo-specific)
 
@@ -103,8 +103,7 @@ for the architecture, the GitHub App credential setup, and the Observe-first ado
 | `deploy/labels/<repo>.yaml` | one `IssueLabels` per repo; canonical taxonomy in `labels/kustomization.yaml` |
 | `deploy/repository-permissions/<repo>.yaml` | one `RepositoryPermissions` per active (non-archived) repo; requires actions pinned to a full commit SHA |
 | `deploy/repository-properties/` | generated explicit values for each active repository; source and ownership in `custom-properties/` |
-| `deploy/provider-config.yaml` | the provider-upjet-github `ProviderConfig` (App credentials) |
-| `deploy/external-secret.yaml` | the `ExternalSecret` sourcing the GitHub App credentials |
+| `deploy/provider-config.yaml` | the provider-upjet-github `ProviderConfig` (a token from the GitHub token broker) |
 | `deploy/kustomization.yaml` | top-level kustomization wiring the above + the shared repo-settings patch |
 
 ## Maintenance
