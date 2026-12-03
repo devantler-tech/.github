@@ -25,7 +25,13 @@ collect_policies() {
   for policy in "${found[@]}"; do
     yq -o=json -I=0 '.' "$policy" | jq -c --arg identity "$(basename "$policy" .sts.yaml)" '{($identity): .}'
   done | jq -s --arg names "$2" --arg ref "$3" '
-    def cluster: .issuer == "https://oidc.platform.devantler.tech" and (keys - ["repositories"]) == ["issuer","permissions","subject"];
+    def cluster:
+      .issuer == "https://oidc.platform.devantler.tech" and
+      (keys as $fields | [
+        ["issuer","permissions","subject"],
+        ["issuer","permissions","repositories","subject"],
+        ["issuer","permissions","repository_ids","subject"]
+      ] | any(.[]; . == $fields));
     def admits: (cluster | not) and ((.claim_pattern.job_workflow_ref // null) as $p | $p == null or ($ref | test("^(?:" + $p + ")$")));
     add | with_entries(select((.key + (.value | tostring) | test($names)) or (.value | admits)))'
 }
@@ -62,8 +68,11 @@ sed 's#^issuer: .*#&/#' "$work/chainguard-control/cluster.sts.yaml" > "$work/cha
 sed '/^issuer:/d' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-none.sts.yaml"
 { cat "$work/chainguard-control/cluster.sts.yaml"; printf 'repositories:\n  - example\n'; } > "$work/chainguard-control/cluster-repositories.sts.yaml"
 { cat "$work/chainguard-control/cluster.sts.yaml"; printf 'Repositories:\n  - example\n'; } > "$work/chainguard-control/cluster-spelled.sts.yaml"
-[[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-extra","cluster-case","cluster-named","cluster-none","cluster-pattern","cluster-slash","cluster-spelled","generic","unpinned"]' ]] ||
-  fail 'the trust policy collector misses a policy that could admit the publisher'
+{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'repository_ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-repository-ids.sts.yaml"
+{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'Repository_Ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-repository-ids-spelled.sts.yaml"
+{ cat "$work/chainguard-control/cluster-repositories.sts.yaml"; printf 'repository_ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-two-selectors.sts.yaml"
+[[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-extra","cluster-case","cluster-named","cluster-none","cluster-pattern","cluster-repository-ids-spelled","cluster-slash","cluster-spelled","cluster-two-selectors","generic","unpinned"]' ]] ||
+  fail 'the trust policy collector misclassified a policy for the publisher'
 yq -o=json '.' "$workflow" > "$work/workflow.json"
 yq -o=json '.' "$ci" > "$work/ci.json"
 fixture="$root/.github/workflows/release-recovery-offline-fixture.yaml"
