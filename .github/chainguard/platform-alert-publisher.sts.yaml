@@ -1,0 +1,9 @@
+---
+# The Platform alert publisher gets a short-lived token for issue delivery.
+issuer: https://oidc.platform.devantler.tech
+subject: system:serviceaccount:observability:github-token-refresher
+repository_ids:
+  - 494599576
+permissions:
+  issues: write
+  metadata: read
