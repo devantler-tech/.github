@@ -135,6 +135,12 @@ jobs:
               "subject": "system:serviceaccount:claude-credentials:github-token-refresher",
               "repositories": ["monorepo"],
               "permissions": {"contents": "read", "issues": "read", "metadata": "read"}
+            },
+            "platform-alert-publisher": {
+              "issuer": "https://oidc.platform.devantler.tech",
+              "subject": "system:serviceaccount:observability:github-token-refresher",
+              "repository_ids": [494599576],
+              "permissions": {"issues": "write", "metadata": "read"}
             }
           }'
           # The broker decodes a policy through JSON with Go's case-insensitive
