@@ -34,6 +34,11 @@ esac
 [[ "${PREBUILT_PUBLIC_DIGEST:-}" =~ ^[0-9a-f]{64}$ ]] || fail 'require the public artifact digest'
 [[ "${PREBUILT_CI_RUN_ID:-}" =~ ^[1-9][0-9]{0,14}$ && "${PREBUILT_CI_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]{0,5}$ ]] || fail 'require bounded positive original CI run and attempt'
 [[ -n "${GITHUB_OUTPUT:-}" ]] || fail 'missing workflow output file'
+release_version="${WEBAPP_RELEASE_VERSION:-}"
+if [[ -n "$release_version" ]]; then
+  [[ "$release_version" =~ ^(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})$ &&
+     "${GITHUB_REF:-}" == "refs/tags/v$release_version" ]] || fail 'WebApp version must match the stable release tag'
+fi
 path="${DEPLOY_PATH#./}"
 [[ -n "$path" && "$path" != /* && "$path" != */ && "$path" != *//* ]] || fail 'require a relative deployment directory'
 # The WebApp manifest is named relative to the deployment directory; empty keeps webapp.yaml.
@@ -75,6 +80,13 @@ jq -se --arg name "$APP_NAME" '
   ($apps[0] | .metadata.name == $name and .metadata.namespace == $name and
     .spec.name == $name and (.spec.image | type) == "string" and (.spec.image | length) > 0)
 ' "$work/documents.json" > /dev/null || fail 'require exactly one matching WebApp name, namespace and image'
+if [[ -n "$release_version" ]]; then
+  jq -se '
+    [.[] | select(.apiVersion == "kro.run/v1alpha1" and .kind == "WebApp") |
+      (.spec.args // []) | type == "array" and all(.[];
+        type == "string" and (test("^-+release-version(=|$)") | not))] == [true]
+  ' "$work/documents.json" > /dev/null || fail 'invalid or duplicate WebApp release arguments'
+fi
 image="ghcr.io/$(printf '%s' "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
 ref="$image@$PREBUILT_IMAGE_DIGEST"
 identity="https://github.com/$REPOSITORY/.github/workflows/ci.yaml@refs/heads/main"
@@ -186,12 +198,18 @@ jq -es --arg identity "$identity" --arg image "$image" --arg digest "${PREBUILT_
 ' "$work/attestation.json" > /dev/null || fail 'signed provenance does not bind the exact source, build and public artifact'
 # A newer rerun must not silently replace the completed attempt during verification.
 read_run "$run_url"
-PREBUILT_IMAGE="$ref" yq -i '
-  (select(.apiVersion == "kro.run/v1alpha1" and .kind == "WebApp") | .spec.image) = strenv(PREBUILT_IMAGE)
+PREBUILT_IMAGE="$ref" WEBAPP_RELEASE_VERSION="$release_version" yq -i '
+  with(select(.apiVersion == "kro.run/v1alpha1" and .kind == "WebApp");
+    .spec.image = strenv(PREBUILT_IMAGE) |
+    with(select(strenv(WEBAPP_RELEASE_VERSION) != "");
+      .spec.args = ((.spec.args // []) + ["--release-version", strenv(WEBAPP_RELEASE_VERSION)])))
 ' "$file" || fail 'cannot pin the verified image'
 yq -o=json -I=0 '.' "$file" > "$work/pinned.json" || fail 'cannot read back pinned manifests'
-jq -s --arg image "$ref" '
-  map(if .apiVersion == "kro.run/v1alpha1" and .kind == "WebApp" then .spec.image = $image else . end)
+jq -s --arg image "$ref" --arg version "$release_version" '
+  map(if .apiVersion == "kro.run/v1alpha1" and .kind == "WebApp" then
+    .spec.image = $image |
+    if $version != "" then .spec.args = ((.spec.args // []) + ["--release-version",$version]) else . end
+  else . end)
 ' "$work/documents.json" > "$work/expected.json"
 jq -s '.' "$work/pinned.json" > "$work/actual.json"
 cmp -s "$work/expected.json" "$work/actual.json" || fail 'pin readback changed other manifest data'

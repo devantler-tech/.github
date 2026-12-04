@@ -30,6 +30,13 @@ check_inputs() {
       ;;
     *) fail 'prebuilt-ci-auth-mode must be anonymous or job-token' ;;
   esac
+  case "${PREBUILT_WEBAPP_RELEASE_VERSION-false}" in
+    false) ;;
+    true)
+      [[ "$MODE" == prebuilt-webapp ]] || fail 'prebuilt-webapp-release-version applies only to prebuilt-webapp mode'
+      ;;
+    *) fail 'prebuilt-webapp-release-version must be true or false' ;;
+  esac
   [[ -n "${GITHUB_OUTPUT:-}" ]] || fail 'missing step output file'
   [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]{0,19}$ && "${GITHUB_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]{0,5}$ ]] ||
     fail 'require a numeric workflow run ID and attempt'
@@ -70,6 +77,9 @@ check_release_tag() {
   semver="^v${num}\.${num}\.${num}(-${pre}(\.${pre})*)?$"
   [[ "$tag" =~ $semver ]] || fail 'the release tag must be a complete semantic version vMAJOR.MINOR.PATCH[-PRERELEASE]'
   version="${tag#v}"
+  if [[ "${PREBUILT_WEBAPP_RELEASE_VERSION-false}" == true && "$version" == *-* ]]; then
+    fail 'prebuilt WebApp release arguments require a stable release tag'
+  fi
   numbers=".${version%%-*}."
   case "$version" in *-*) numbers="${numbers}${version#*-}." ;; esac
   too_long='\.[0-9]{16,}\.'

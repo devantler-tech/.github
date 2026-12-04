@@ -187,6 +187,42 @@ yq -o=json -I=0 '.' "$work/deploy/webapp.yaml" | jq -s -e --arg image "ghcr.io/d
 grep -qx "digest=$image_digest" "$work/output" || fail 'missing verified image output'
 grep -qx "public-digest=$public_digest" "$work/output" || fail 'missing verified public digest output'
 
+reset_fixture
+invoke none WEBAPP_RELEASE_VERSION=3.53.1 GITHUB_REF=refs/tags/v3.53.1 > "$work/log" 2>&1 ||
+  fail 'a verified stable release could not stamp its WebApp version'
+yq -o=json -I=0 '.' "$work/deploy/webapp.yaml" | jq -s -e --arg image "ghcr.io/devantler-tech/app@$image_digest" '
+  . == [
+    {apiVersion:"v1",kind:"ConfigMap",metadata:{name:"unrelated"},data:{literal:"keep me"}},
+    {apiVersion:"kro.run/v1alpha1",kind:"WebApp",metadata:{name:"app",namespace:"app"},
+      spec:{name:"app",image:$image,host:"example.invalid",args:["--release-version","3.53.1"]}}
+  ]' > /dev/null || fail 'verified release did not stamp exactly one WebApp argument'
+
+reset_fixture
+if invoke none WEBAPP_RELEASE_VERSION=3.53.1 GITHUB_REF=refs/tags/v3.53.0 > "$work/log" 2>&1; then
+  fail 'a version different from the tagged release was admitted'
+fi
+cmp -s "$work/before.yaml" "$work/deploy/webapp.yaml" && [[ ! -s "$work/reads" && ! -s "$work/output" ]] ||
+  fail 'invalid release context changed manifests or started evidence reads'
+
+reset_fixture
+yq -i '(select(.kind == "WebApp") | .spec.args) = ["--serve"]' "$work/deploy/webapp.yaml"
+invoke none WEBAPP_RELEASE_VERSION=3.53.1 GITHUB_REF=refs/tags/v3.53.1 > "$work/log" 2>&1 ||
+  fail 'a WebApp with existing args could not be stamped'
+yq -o=json -I=0 'select(.kind == "WebApp") | .spec.args' "$work/deploy/webapp.yaml" |
+  jq -e '. == ["--serve","--release-version","3.53.1"]' > /dev/null ||
+  fail 'release stamping replaced existing WebApp arguments'
+
+for argument in --release-version --release-version=3.53.0 -release-version; do
+  reset_fixture
+  ARGUMENT="$argument" yq -i '(select(.kind == "WebApp") | .spec.args) = [strenv(ARGUMENT)]' "$work/deploy/webapp.yaml"
+  cp "$work/deploy/webapp.yaml" "$work/before.yaml"
+  if invoke none WEBAPP_RELEASE_VERSION=3.53.1 GITHUB_REF=refs/tags/v3.53.1 > "$work/log" 2>&1; then
+    fail 'an existing release argument was admitted'
+  fi
+  cmp -s "$work/before.yaml" "$work/deploy/webapp.yaml" && [[ ! -s "$work/reads" && ! -s "$work/output" ]] ||
+    fail 'duplicate release argument changed manifests or started evidence reads'
+done
+
 # A real long stateless-shaped credential remains opaque and private throughout
 # all three reads, bounded retries, signature checks and final failure cleanup.
 fixture_token="ghs_123456_$(printf '%0600d' 0).opaque-fixture.signature-fixture"
