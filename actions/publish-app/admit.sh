@@ -260,8 +260,13 @@ if [[ "$MODE" != manifests ]]; then
   image="ghcr.io/$oci"
   staging_image="$image:staging-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 fi
+webapp_release_version=''
+if [[ "${PREBUILT_WEBAPP_RELEASE_VERSION-false}" == true ]]; then
+  webapp_release_version="$version"
+fi
 {
   printf 'version=%s\n' "$version"
+  printf 'webapp-release-version=%s\n' "$webapp_release_version"
   printf 'image=%s\n' "$image"
   printf 'staging-image=%s\n' "$staging_image"
   printf 'artifact=%s\n' "ghcr.io/$oci/manifests"

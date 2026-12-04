@@ -115,7 +115,7 @@ runs:
         PREBUILT_CI_RUN_ATTEMPT: ${{ inputs.prebuilt-ci-run-attempt }}
         PREBUILT_CI_AUTH_MODE: ${{ inputs.prebuilt-ci-auth-mode }}
         PREBUILT_CI_READ_TOKEN: ${{ inputs.prebuilt-ci-auth-mode == 'job-token' && github.token || '' }}
-        WEBAPP_RELEASE_VERSION: ${{ inputs.prebuilt-webapp-release-version == 'true' && steps.admit.outputs.version || '' }}
+        WEBAPP_RELEASE_VERSION: ${{ steps.admit.outputs.webapp-release-version }}
       run: REPOSITORY="$GITHUB_REPOSITORY" SOURCE_SHA="$GITHUB_SHA" bash "$GITHUB_ACTION_PATH/../../.github/scripts/prepare-prebuilt-webapp.sh"
 
     - name: 🔒 Refuse an occupied release version
