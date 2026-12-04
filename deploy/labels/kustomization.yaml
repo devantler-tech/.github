@@ -48,7 +48,6 @@ resources:
   - fleet-gitops.yaml
   - world-at-ruin.yaml
   # Observe-first adoption; existing labels remain read-only (#556).
-  - client-orders.yaml
 # Canonical org-wide label taxonomy, appended to EVERY IssueLabels (single source
 # of truth — was actions/.github/labels.yaml). Retained names and colours are
 # unchanged; repository-specific automation labels remain in their own resources.

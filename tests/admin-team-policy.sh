@@ -28,24 +28,6 @@ require_fixed_count() {
     fail "expected $expected exact matches for '$value', got $actual"
 }
 
-require_count 1 '^  name: admins$' "$production_render"
-require_count 1 '^  name: admins-devantler$' "$production_render"
-require_count 25 '^  name: admins-' "$production_render"
-require_count 24 '^    permission: admin$' "$production_render"
-require_count 25 '^      name: admins$' "$production_render"
-
-grant_files=("$repo_root"/deploy/team-repositories/grant-admins-on-*.yaml)
-policy_files=(
-  "$repo_root/deploy/teams/admins.yaml"
-  "$repo_root/deploy/team-memberships/add-devantler-to-admins.yaml"
-  "${grant_files[@]}"
-)
-[[ "${#grant_files[@]}" == 24 ]] ||
-  fail "expected 24 Admins grants, got ${#grant_files[@]}"
-[[ "${#policy_files[@]}" == 26 ]] ||
-  fail "expected 26 Admins policy files, got ${#policy_files[@]}"
-cat "${policy_files[@]}" >"$policy_source"
-
 repositories=(
   .github
   agent-plugins
@@ -56,7 +38,6 @@ repositories=(
   ascoachingogvaner
   aws
   business-site
-  client-orders
   fleet-gitops
   application-template
   homebrew-tap
@@ -72,6 +53,23 @@ repositories=(
   cloudflare
   khoist
 )
+
+grant_count="${#repositories[@]}"
+require_count 1 '^  name: admins$' "$production_render"
+require_count 1 '^  name: admins-devantler$' "$production_render"
+require_count "$((grant_count + 1))" '^  name: admins-' "$production_render"
+require_count "$grant_count" '^    permission: admin$' "$production_render"
+require_count "$((grant_count + 1))" '^      name: admins$' "$production_render"
+
+grant_files=("$repo_root"/deploy/team-repositories/grant-admins-on-*.yaml)
+policy_files=(
+  "$repo_root/deploy/teams/admins.yaml"
+  "$repo_root/deploy/team-memberships/add-devantler-to-admins.yaml"
+  "${grant_files[@]}"
+)
+[[ "${#grant_files[@]}" == "$grant_count" ]] ||
+  fail "expected $grant_count Admins grants, got ${#grant_files[@]}"
+cat "${policy_files[@]}" >"$policy_source"
 
 for repository in "${repositories[@]}"; do
   require_fixed_count 1 "    repository: ${repository}" "$policy_source"

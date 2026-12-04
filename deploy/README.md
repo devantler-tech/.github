@@ -153,20 +153,9 @@ risk of recreating or deleting it.
 Issue [#95](https://github.com/devantler-tech/.github/issues/95) and PR
 [#96](https://github.com/devantler-tech/.github/pull/96) defined and validated
 the separate `Admins` team, its explicit maintainer membership, and its
-repository grants in both disabled and enabled states. Issue
-[#102](https://github.com/devantler-tech/.github/issues/102) activates that
-policy; it covers the 25 active portfolio repositories, including
-`kyverno-policies`, `world-at-ruin`, `cloudflare` and `data-product-controller`.
-Retired repositories are not part of the active policy.
-
-`client-orders` enforces the shared repository settings with `Observe` and
-`Update`, preserving its private visibility and enabled Issues. Its existing
-description, homepage and security configuration remain externally owned:
-public-safe `initProvider` seeds make the provider ignore changes to those
-fields. `Create`, `Delete` and `LateInitialize` are forbidden, so the seeds
-cannot initialize a replacement repository or copy private values into the
-configuration. Labels remain Observe-only; team ownership and Actions SHA
-pinning follow the existing organization policies.
+repository grants in both disabled and enabled states. The policy covers the
+active repositories listed in the [Admins policy test](../tests/admin-team-policy.sh).
+Issue [#102](https://github.com/devantler-tech/.github/issues/102) records its activation.
 
 An archive stays outside the active shared merge-policy patch, in
 `archived-repositories/`, and becomes Observe-only once archived. That directory's

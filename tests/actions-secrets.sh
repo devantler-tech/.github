@@ -71,7 +71,7 @@ reset() {
   cp "$work/declared.base" "$work/declared.yaml"
 }
 base() {
-  jq -Rn '[inputs | {name: ., owner: {login: "devantler-tech"}, archived: false, private: (. == "fleet-gitops" or . == "client-orders")}] +
+  jq -Rn '[inputs | {name: ., owner: {login: "devantler-tech"}, archived: false, private: (. == "fleet-gitops")}] +
     [{name: "archived-fixture", owner: {login: "devantler-tech"}, archived: true, private: false}] |
     [{total_count: length, repositories: .[0:5]}, {total_count: length, repositories: .[5:]}]' "$work/names" | put installation/repositories
   while IFS= read -r name; do

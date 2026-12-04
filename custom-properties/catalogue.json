@@ -57,7 +57,6 @@
     "aws": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "bookkeeper": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "business-site": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "client-orders": {"type": "Metadata", "auto_merge": false, "scan_actions": true, "always_validate_go": false},
     "cloudflare": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "fleet-gitops": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "guard-installed-skill-edits-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},

@@ -63,11 +63,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   v0.20.0 embeds terraform-provider-github v6.13.0, whose fix for
   [upstream #2077](https://github.com/integrations/terraform-provider-github/issues/2077) omits the
   unchanged field when another setting needs an update. Active repositories can therefore use
-  `Update` while keeping the enforced live value explicit. The adopted private `client-orders`
-  repository uses only `Observe`/`Update`: recreation is forbidden, privacy and Issues are explicit,
-  and init-only public-safe seeds preserve its externally owned description, homepage and security
-  settings. Never add those fields to `forProvider`, enable `Create` or `LateInitialize`, or copy
-  private metadata into this repository. The `platform` and `ksail` Repository
+  `Update` while keeping the enforced live value explicit. The `platform` and `ksail` Repository
   resources host workflow-built Pages sites that the GitHub App cannot write, so each declares the
   deprecated `pages` field exactly as GitHub reports it. Declaring the whole list replaces stale
   provider state and leaves no Pages diff for an update to send (issue #232). KHoist's newly
