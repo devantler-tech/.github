@@ -424,66 +424,6 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: client-orders-type
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "client-orders"
-    propertyName: Type
-    propertyType: single_select
-    propertyValue: ["Metadata"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: client-orders-enableautomerge
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "client-orders"
-    propertyName: EnableAutoMerge
-    propertyType: true_false
-    propertyValue: ["false"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: client-orders-scangithubactions
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "client-orders"
-    propertyName: ScanGitHubActions
-    propertyType: true_false
-    propertyValue: ["true"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: client-orders-alwaysvalidategoproject
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "client-orders"
-    propertyName: AlwaysValidateGoProject
-    propertyType: true_false
-    propertyValue: ["false"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
   name: cloudflare-type
 spec:
   managementPolicies: [Observe, Create, Update]
