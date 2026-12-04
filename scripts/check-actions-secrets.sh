@@ -293,17 +293,22 @@ for store in ${organization_stores[@]+"${organization_stores[@]}"}; do
 done
 
 # --- Compare ------------------------------------------------------------------------
-jq -c '.secrets[] | {level, store, repository: (.repository // ""), environment: (.environment // ""), name}' \
-  "$work/declared.json" | sort -u >"$work/declared.keys"
+compared="$work/declared.json"
+if [[ "$incomplete" == true ]]; then
+  compared="$work/compared.json"
+  jq 'del(.secrets[] | select(.level == "organization" and .store == "dependabot"))' \
+    "$work/declared.json" >"$compared"
+fi
+jq -cS '.secrets[] | {level, store, repository: (.repository // ""), environment: (.environment // ""), name}' \
+  "$compared" | sort -u >"$work/declared.keys"
 jq -cS . "$work/live.jsonl" | sort -u >"$work/live.keys"
-jq -cS . "$work/declared.keys" | sort -u >"$work/declared.sorted"
-comm -13 "$work/declared.sorted" "$work/live.keys" >"$work/undeclared"
-comm -23 "$work/declared.sorted" "$work/live.keys" >"$work/missing"
+comm -13 "$work/declared.keys" "$work/live.keys" >"$work/undeclared"
+comm -23 "$work/declared.keys" "$work/live.keys" >"$work/missing"
 
 : >"$work/unread"
 jq -c '.secrets[] | .name as $name | (if .store == "variables" then "vars" else "secrets" end) as $context |
   (.environment // "") as $environment | .readers[] | {name: $name, reader: ., environment: $environment, context: $context}' \
-  "$work/declared.json" >"$work/readers.jsonl"
+  "$compared" >"$work/readers.jsonl"
 while IFS= read -r item; do
   name="$(jq -r .name <<<"$item")"
   context="$(jq -r .context <<<"$item")"
@@ -350,7 +355,7 @@ done <"$work/readers.jsonl"
 : >"$work/shared"
 touch "$work/sharing.jsonl"
 jq -c '.secrets[] | select(.level == "organization") | {store, name, repositories: (.repositories | sort)}' \
-  "$work/declared.json" >"$work/declared-sharing.jsonl"
+  "$compared" >"$work/declared-sharing.jsonl"
 while IFS= read -r item; do
   jq -e -s --argjson want "$item" 'map(select(.store == $want.store and .name == $want.name)) |
     length == 0 or .[0].repositories == $want.repositories' "$work/sharing.jsonl" >/dev/null ||
@@ -369,12 +374,12 @@ done
 live_count="$(wc -l <"$work/live.keys" | tr -d ' ')"
 active_count="$(wc -l <"$work/active" | tr -d ' ')"
 finished=1
-if ((total > 0)); then
-  echo "actions-secrets: $total finding(s): $live_count live and $declared_count declared secrets and variables in $active_count active repositories" >&2
-  exit 1
-fi
 if [[ "$incomplete" == true ]]; then
   echo 'actions-secrets: UNKNOWN, the organization Dependabot secrets were not compared' >&2
   exit 2
+fi
+if ((total > 0)); then
+  echo "actions-secrets: $total finding(s): $live_count live and $declared_count declared secrets and variables in $active_count active repositories" >&2
+  exit 1
 fi
 echo "actions-secrets: all $live_count secrets and variables in $active_count active repositories are declared, exist and are read"
