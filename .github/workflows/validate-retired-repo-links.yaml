@@ -57,7 +57,13 @@ jobs:
           fixture=$(mktemp -d "$RUNNER_TEMP/retired-links.XXXXXX")
           mkdir "$fixture/.github"
           cp "$ROOT/README.md" "$ROOT/AGENTS.md" "$fixture/"
-          cp "$ROOT/.github/retired-repo-links.json" "$fixture/.github/"
+          # Keep the caller's repository and exception rules while limiting
+          # the disposable scan to the two files it actually exercises.
+          jq -e 'if (.paths | index(".") != null or
+              (index("README.md") != null and index("AGENTS.md") != null))
+            then .paths = ["README.md", "AGENTS.md"]
+            else error("the caller scan must cover README.md and AGENTS.md")
+            end' "$ROOT/.github/retired-repo-links.json" > "$fixture/.github/retired-repo-links.json"
           printf '\n[Retired catalogue](https://github.com/devantler-tech/reusable-workflows)\n' >> "$fixture/README.md"
           printf 'root=%s\n' "$fixture" >> "$GITHUB_OUTPUT"
 
