@@ -57,6 +57,11 @@ on:
         type: boolean
         default: true
         description: "Run the Go test suite on every default-branch invocation, rather than only when the diff touched a Go file. `go` answers 'did a Go source file change', which is narrower than 'could the suite's verdict have changed': a Go test may read a non-Go file as its subject, so a commit touching only those files skips the suite while breaking it, and the default branch keeps reporting green. On by default, so a consumer inherits the corrected coverage without knowing this input exists; the default branch then reports whatever the suite actually says, which may be red. Set it to false only to accept a default branch whose green does not mean the suite ran (devantler-tech/ksail#6373)."
+      compare-platform-testkube:
+        required: false
+        type: boolean
+        default: false
+        description: "Compare Platform's Go and race coverage suites in Testkube on the same revision as the native jobs. Available only for Platform's root Go module. Rollout: devantler-tech/.github#1087."
 # Invocation-aware concurrency: two invocations that differ in any way are different
 # logical invocations and must not cancel each other. Only reruns of the SAME invocation
 # supersede. Two discriminators are needed, for two separate collisions both seen live:
@@ -83,7 +88,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 0 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 0 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}-${{ inputs.compare-platform-testkube }}"
   cancel-in-progress: true
 permissions: {}
 jobs:
@@ -105,6 +110,7 @@ jobs:
       lintable: ${{ steps.filter.outputs.lintable }}
       module-directory: ${{ steps.module-directory.outputs.module-directory }}
       test-parallelism: ${{ steps.module-directory.outputs.test-parallelism }}
+      platform-testkube: ${{ inputs.compare-platform-testkube && github.repository == 'devantler-tech/platform' }}
       disk-observation: ${{ steps.disk-observation.outputs.enabled || 'false' }}
       fixture-enabled: ${{ steps.fixture.outputs.enabled || 'false' }}
       fixture-owner: ${{ steps.fixture.outputs.owner }}
@@ -221,13 +227,13 @@ jobs:
               - '.secretlintrc.*'
               - '.gitleaksignore'
       - name: Reserve module helper checkout path
-        if: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ inputs.compare-platform-testkube || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         shell: bash
         run: |
           [[ ! -e "$GITHUB_WORKSPACE/.devantler-tech-go-module" && ! -L "$GITHUB_WORKSPACE/.devantler-tech-go-module" ]]
       - name: Checkout immutable module resolver
         id: module-helper
-        if: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ inputs.compare-platform-testkube || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
@@ -246,7 +252,7 @@ jobs:
           TEST_PARALLELISM_OPT_IN: ${{ inputs.enable-test-parallelism || false }}
           TEST_PARALLELISM_INPUT: ${{ inputs.test-parallelism }}
           DIRECT_REQUIRED_RUN: ${{ toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
-          RESOLVE_REQUIRED: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+          RESOLVE_REQUIRED: ${{ inputs.compare-platform-testkube || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
           set -euo pipefail
           [[ "$RESOLVE_REQUIRED" == true || "$RESOLVE_REQUIRED" == false ]]
@@ -1301,6 +1307,7 @@ jobs:
     if: |
       (
         needs.changes.outputs.go == 'true'
+        || needs.changes.outputs.platform-testkube == 'true'
         || (
           (inputs.test-default-branch == true || inputs.test-default-branch == 'true')
           && needs.changes.outputs.go != ''
@@ -1662,9 +1669,9 @@ jobs:
     defaults:
       run:
         working-directory: ${{ needs.changes.outputs.module-directory }}
-    # Run when Go files change.
+    # A comparison explicitly requests the native baseline on the same revision.
     if: |
-      needs.changes.outputs.go == 'true'
+      needs.changes.outputs.go == 'true' || needs.changes.outputs.platform-testkube == 'true'
     permissions:
       contents: read
       # Required by upload-coverage to post coverage to GitHub Code Quality. The CALLING workflow
@@ -1973,3 +1980,75 @@ jobs:
           file: ${{ needs.changes.outputs.module-directory }}/coverage.cobertura.xml
           language: Go
           label: code-coverage/go
+      - name: Bind the native coverage reports to the tested revision
+        if: ${{ needs.changes.outputs.platform-testkube == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision="$(git rev-parse --verify HEAD)"
+          test "$revision" = "$GITHUB_SHA"
+          test "$(head -n 1 coverage.txt)" = 'mode: atomic'
+          test -s coverage.cobertura.xml
+          reports="$RUNNER_TEMP/native-go-coverage"
+          mkdir -p "$reports"
+          printf '%s\n' "$revision" > "$reports/revision.txt"
+          cp coverage.txt coverage.cobertura.xml "$reports"
+      - name: Retain the native coverage reports for comparison
+        if: ${{ needs.changes.outputs.platform-testkube == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-go-coverage-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-go-coverage/
+          if-no-files-found: error
+          retention-days: 7
+  compare-platform-testkube:
+    name: Compare Platform Go in Testkube (${{ matrix.mode }})
+    needs: [changes]
+    if: ${{ inputs.compare-platform-testkube }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [regressions, race-coverage]
+    steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - name: Verify the comparison scope
+        shell: bash
+        env:
+          MODULE_DIRECTORY: ${{ needs.changes.outputs.module-directory }}
+          FIXTURE_MODE: ${{ needs.changes.outputs.fixture-enabled }}
+          TEST_PARALLELISM: ${{ needs.changes.outputs.test-parallelism }}
+        run: |
+          test "$GITHUB_REPOSITORY" = devantler-tech/platform
+          test "$MODULE_DIRECTORY" = .
+          test "$FIXTURE_MODE" = false
+          test "$TEST_PARALLELISM" = 8
+      - name: Check out the tested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Platform Go tests in Testkube
+        id: testkube
+        uses: devantler-tech/platform/tests/testkube/actions/run-go-suite@7b301a4ae1b5b4d21971a2dd58b64419806038af
+        with:
+          mode: ${{ matrix.mode }}
+      - name: Verify the report is available to GitHub Actions
+        if: ${{ matrix.mode == 'race-coverage' }}
+        shell: bash
+        env:
+          COVERAGE_FILE: ${{ steps.testkube.outputs.coverage-file }}
+        run: test -s "$COVERAGE_FILE"
+      - name: Retain Testkube reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: platform-testkube-${{ matrix.mode }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/testkube-results/
+          if-no-files-found: error
+          retention-days: 7

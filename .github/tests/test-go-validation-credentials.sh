@@ -52,6 +52,18 @@ for (const j of callers) {
 assert.equal(w.on.workflow_call.secrets, undefined, 'read-only entrypoint accepts a secret');
 assert.equal(w.on.pull_request, undefined, 'read-only entrypoint must not become an org-required direct run');
 assert.equal(w.on.workflow_call.inputs['apply-signed-fixes'].default, false);
+const compare = production.jobs['compare-platform-testkube'];
+assert.equal(production.on.workflow_call.inputs['compare-platform-testkube'].default, false);
+assert.equal(w.on.workflow_call.inputs['compare-platform-testkube'].default, false);
+assert.equal(compare.if, '${{ inputs.compare-platform-testkube }}');
+assert.deepEqual(compare.permissions, {contents: 'read'});
+assert.deepEqual(compare.strategy.matrix.mode, ['regressions', 'race-coverage']);
+assert.match(compare.steps.find(s => s.id === 'testkube').uses,
+  /^devantler-tech\/platform\/tests\/testkube\/actions\/run-go-suite@[0-9a-f]{40}$/);
+assert.equal(compare.steps.find(s => s.uses?.startsWith('actions/checkout@')).with['persist-credentials'], false);
+for (const job of callers) {
+  assert.notEqual(job.with['compare-platform-testkube'], true, 'default fixture activated the Platform comparison');
+}
 assert.notEqual(w.concurrency.group, production.concurrency.group, 'entrypoints must not cancel one another');
 assert.deepEqual(w.permissions, {});
 const safe = w.jobs.lint;
