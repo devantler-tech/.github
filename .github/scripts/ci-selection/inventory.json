@@ -43,6 +43,7 @@
     "test-create-issues-from-todos": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
     "test-upsert-issue": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
     "test-dependency-review": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && startsWith(github.event_name, 'pull_request') && needs.select-ci-tests.outputs.catalogue == 'true' }}", "needs": "select-ci-tests"},
+    "test-retired-link-consumer-workflow": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
     "test-enable-auto-merge-on-pr": {"if": "github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && startsWith(github.event_name, 'pull_request') && (\n  github.event.pull_request.user.login == 'dependabot[bot]' ||\n  github.event.pull_request.user.login == 'renovate[bot]' ||\n  github.event.pull_request.user.login == 'botantler[bot]' ||\n  github.event.pull_request.user.login == 'devantler'\n)"},
     "test-zizmor": {"if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
     "test-run-dotnet-tests-workflow-authenticated": {"if": "${{\n  github.event_name != 'merge_group' &&\n  !startsWith(github.event.head_commit.message, 'chore(main): release ') &&\n  github.event_name == 'pull_request' &&\n  github.event.pull_request.head.repo.full_name == github.repository &&\n  github.event.pull_request.user.login == 'devantler'\n}}"}
@@ -52,6 +53,7 @@
     "test-triage-stale-issues-workflow": ["actions/triage-stale-issues/"],
     "test-validate-retired-repo-links": ["actions/validate-retired-repo-links/"],
     "test-validate-retired-repo-links-disabled": ["actions/validate-retired-repo-links/"],
+    "test-retired-link-consumer-workflow": ["actions/validate-retired-repo-links/"],
     "test-validate-shell-pipelines": ["actions/validate-shell-pipelines/"],
     "test-validate-shell-pipelines-scope": ["actions/validate-shell-pipelines/"],
     "test-validate-naming": ["actions/validate-naming/"],

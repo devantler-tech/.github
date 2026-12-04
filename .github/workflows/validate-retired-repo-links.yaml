@@ -1,0 +1,130 @@
+name: Validate retired repository links
+
+on:
+  workflow_call:
+    inputs:
+      catalogue-fixture:
+        description: Run against the catalogue's built-in CI fixture.
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  retired-repo-links:
+    name: Retired repository links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout consumer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve scan scope
+        id: scope
+        shell: bash
+        env:
+          CATALOGUE_FIXTURE: ${{ inputs.catalogue-fixture }}
+          CALLER: ${{ github.repository }}
+        run: |
+          root="$GITHUB_WORKSPACE"
+          if [[ "$CATALOGUE_FIXTURE" == true ]]; then
+            test "$CALLER" = devantler-tech/.github
+            root="$root/.github/fixtures/retired-link-consumer"
+          fi
+          printf 'root=%s\n' "$root" >> "$GITHUB_OUTPUT"
+
+      - name: Validate active links
+        id: links
+        uses: $/actions/validate-retired-repo-links
+        with:
+          working-directory: ${{ steps.scope.outputs.root }}
+
+      - name: Prepare disposable link defect
+        id: fixture
+        shell: bash
+        env:
+          ROOT: ${{ steps.scope.outputs.root }}
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/retired-links.XXXXXX")
+          mkdir "$fixture/.github"
+          cp "$ROOT/README.md" "$ROOT/AGENTS.md" "$fixture/"
+          cp "$ROOT/.github/retired-repo-links.json" "$fixture/.github/"
+          printf '\n[Retired catalogue](https://github.com/devantler-tech/reusable-workflows)\n' >> "$fixture/README.md"
+          printf 'root=%s\n' "$fixture" >> "$GITHUB_OUTPUT"
+
+      - name: Reject the retired README link
+        id: retired
+        continue-on-error: true
+        uses: $/actions/validate-retired-repo-links
+        with:
+          working-directory: ${{ steps.fixture.outputs.root }}
+
+      - name: Reject missing configuration in the disposable fixture
+        id: missing
+        continue-on-error: true
+        uses: $/actions/validate-retired-repo-links
+        with:
+          working-directory: ${{ steps.fixture.outputs.root }}
+          config-file: .github/missing-retired-repo-links.json
+
+      - name: Require complete validation and both refusal outcomes
+        if: ${{ always() }}
+        shell: bash
+        env:
+          VALIDATED: ${{ steps.links.outputs.validated }}
+          SOURCE: ${{ steps.links.outputs.source-directory }}
+          RETIRED_OUTCOME: ${{ steps.retired.outcome }}
+          RETIRED_VALIDATED: ${{ steps.retired.outputs.validated }}
+          RETIRED_SOURCE: ${{ steps.retired.outputs.source-directory }}
+          MISSING_OUTCOME: ${{ steps.missing.outcome }}
+          MISSING_VALIDATED: ${{ steps.missing.outputs.validated }}
+          MISSING_SOURCE: ${{ steps.missing.outputs.source-directory }}
+        run: |
+          test "$VALIDATED" = true
+          test -n "$SOURCE"
+          test "$RETIRED_OUTCOME" = failure
+          test -z "$RETIRED_VALIDATED"
+          test -z "$RETIRED_SOURCE"
+          test "$MISSING_OUTCOME" = failure
+          test -z "$MISSING_VALIDATED"
+          test -z "$MISSING_SOURCE"
+
+      - name: Verify exact exit codes and diagnostics
+        shell: bash
+        env:
+          SOURCE: ${{ steps.links.outputs.source-directory }}
+          ROOT: ${{ steps.scope.outputs.root }}
+          FIXTURE: ${{ steps.fixture.outputs.root }}
+          GOFLAGS: ""
+          GOTOOLCHAIN: local
+          GOWORK: "off"
+        run: |
+          validator="$RUNNER_TEMP/retired-repo-links"
+          log="$RUNNER_TEMP/retired-link-diagnostic.log"
+          go -C "$SOURCE" build -mod=readonly -trimpath -o "$validator" .
+
+          cp "$ROOT/README.md" "$FIXTURE/README.md"
+          for file in README.md AGENTS.md; do
+            printf '\n[Retired catalogue](https://github.com/devantler-tech/reusable-workflows)\n' >> "$FIXTURE/$file"
+            result=0
+            "$validator" --root "$FIXTURE" --config .github/retired-repo-links.json > "$log" 2>&1 || result=$?
+            cat "$log"
+            test "$result" -eq 1
+            grep -E "^${file//./\\.}:[0-9]+: link targets retired repository devantler-tech/reusable-workflows$" "$log"
+            cp "$ROOT/$file" "$FIXTURE/$file"
+          done
+
+          result=0
+          "$validator" --root "$FIXTURE" --config .github/missing-retired-repo-links.json > "$log" 2>&1 || result=$?
+          cat "$log"
+          test "$result" -eq 2
+          grep -F 'Invalid configuration: cannot inspect' "$log"
