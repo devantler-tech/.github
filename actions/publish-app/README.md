@@ -67,11 +67,16 @@ version check gives curl its login and bearer token in private config files.
 | `prebuilt-ci-run-id` | `prebuilt-webapp` mode only: the successful public main-push CI run ID | In `prebuilt-webapp` mode | `""` |
 | `prebuilt-ci-run-attempt` | `prebuilt-webapp` mode only: that run's successful, still current attempt | In `prebuilt-webapp` mode | `""` |
 | `prebuilt-ci-auth-mode` | Authentication for GitHub Actions evidence reads. `job-token` is available in `prebuilt-webapp` mode | No | `anonymous` |
+| `prebuilt-webapp-release-version` | Append `--release-version` and the admitted stable version to the verified prebuilt WebApp's arguments | No | `"false"` |
 | `github-token` | Token for the default-branch fetch, registry reads and GHCR writes | No | `${{ github.token }}` |
 
 `deploy-path` and `app-manifest` must be plain names joined by `/` (letters, digits, `.`, `_`
 and `-`; no leading `/`, no empty, `.`, `..` or hidden component, no line break), and no
 directory on the way, nor the manifest itself, may be a link. A refused value is not echoed.
+Keep the tagged deployment files pristine before calling the action. With
+`prebuilt-webapp-release-version: "true"`, the verified WebApp receives the
+argument after the original image checks. A source `--release-version` argument
+or a prerelease tag is refused.
 
 ## Outputs
 

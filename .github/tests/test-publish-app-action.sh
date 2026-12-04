@@ -809,6 +809,8 @@ case_inputs "$action_dir" "$dns" app-name=App || fail 'accepted an invalid app-n
 case_inputs "$action_dir" "$dns" 'app-name=a$(id)' || fail 'accepted an unsafe app-name'
 case_inputs "$action_dir" 'missing registry credentials' github-token= || fail 'accepted an empty github-token'
 case_inputs "$action_dir" 'oci-name applies only to manifests mode' oci-name=devantler-tech/app || fail 'accepted oci-name for an app'
+case_inputs "$action_dir" 'prebuilt-webapp-release-version applies only to prebuilt-webapp mode' prebuilt-webapp-release-version=true ||
+  fail 'accepted version stamping for a new build'
 case_inputs "$action_dir" 'prebuilt-* inputs apply only to prebuilt-webapp mode' prebuilt-ci-run-id=321 ||
   fail 'accepted prebuilt evidence in deployment mode'
 case_inputs "$action_dir" 'manifests mode takes no app-name' mode=manifests || fail 'accepted app-name in manifests mode'
@@ -1054,6 +1056,7 @@ case_prebuilt() {
   setup_case "$released"
   for setting in "${prebuilt_ok[@]}"; do set_input "${setting%%=*}" "${setting#*=}"; done
   [[ -z "${2:-}" ]] || set_input prebuilt-ci-auth-mode "$2"
+  [[ -z "${3:-}" ]] || set_input prebuilt-webapp-release-version "$3"
   published "$1" 1.2.3 latest || return 1
   if [[ "${2:-}" == job-token ]]; then
     # The verifier reads the run and attempt, then confirms the current attempt again.
@@ -1070,11 +1073,15 @@ case_prebuilt() {
   grep -qE "^cosign sign .*-a devantler.public-digest=$public_digest .* $image@$image_digest$" "$calls" || return 1
   grep -qF -- '-a devantler.image-producer=https://github.com/devantler-tech/app/.github/workflows/ci.yaml@refs/heads/main ' "$calls" || return 1
   [[ "$(yq 'select(.kind == "WebApp") | .spec.image' "$ws/deploy/webapp.yaml")" == "$image@$image_digest" ]] || return 1
+  if [[ "${3:-}" == true ]]; then
+    [[ "$(yq -o=json -I=0 'select(.kind == "WebApp") | .spec.args' "$ws/deploy/webapp.yaml")" == '["--release-version","1.2.3"]' ]] || return 1
+  fi
   [[ "$(yq '.spec.template.spec.containers[0].image' "$ws/deploy/deployment.yaml")" == "$image:placeholder" ]] || return 1
   [[ "$(action_output image-digest)" == "$image_digest" ]]
 }
 case_prebuilt "$action_dir" || fail "prebuilt-webapp publication changed: $(cat "$calls") $(cat "$log")"
 echo 'ok   prebuilt-webapp mode verifies the main-CI image, pins the WebApp and re-signs it as the caller'
+case_prebuilt "$action_dir" '' true || fail "prebuilt-webapp did not bind the admitted version: $(cat "$calls") $(cat "$log")"
 case_prebuilt "$action_dir" job-token || fail "prebuilt-webapp failed to authenticate all CI evidence reads: $(cat "$log")"
 [[ "$(yq -o=json '.runs.steps' "$action_dir/action.yaml" |
   jq -c '[.[] | select(.env.PREBUILT_CI_READ_TOKEN != null) | .id]')" == '["prebuilt"]' ]] ||
