@@ -48,6 +48,8 @@ out-of-band changes made in the GitHub UI.
   importability matrix and the push/tag/Actions-policy analysis.
 - `repository-rulesets/` — one `RepositoryRuleset` per file (`<verb>-on-<repo>.yaml`),
   each a repo-scoped rule adopted Observe-first.
+- `environments/` — repository deployment environments and their branch policies.
+  The `fleet-production` environment in `fleet-gitops` admits only the `main` branch.
 - `repository-permissions/` — one `RepositoryPermissions` per active (non-archived) managed repo enforcing
   **Require actions to be pinned to a full-length commit SHA**
   (`sha_pinning_required`). The policy is asserted once via a shared patch in
