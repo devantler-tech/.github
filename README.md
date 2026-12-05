@@ -361,7 +361,7 @@ The release is published with a GitHub App token from the GitHub token broker ([
 
 Npm alignment runs unconditionally. Release runs read requirements from the consumer's `packageManager` field and npm entries under `devEngines.packageManager` after checkout. An exact stable `packageManager` version is installed exactly; integrity-suffixed descriptors fail explicitly because this workflow cannot verify their digest. Otherwise, blocking `devEngines` entries must describe complete npm majors (`11`, `11.x`, `^11.0.0`, or `>=11.0.0 <12.0.0`). Arrays are alternatives: versionless npm entries satisfy the contract, and when no entry matches the final alternative's `onFail` controls the result. Without an exact npm `packageManager` requirement, `warn` and `ignore` keep the current npm; `error` and `download` align to a supported complete-major alternative or fail. Compatible declarations resolve to the exact `packageManager` version, consumers with neither an exact npm `packageManager` requirement nor a blocking npm `devEngines` version keep the bundled npm, and explicit nulls, unknown properties, malformed, contradictory, prerelease, or otherwise unenforceable contracts fail explicitly.
 
-When adopting this breaking release, remove the retired `align-npm-with-consumer-contract` argument. Previously published revisions of this canonical catalogue retain their existing APIs and behavior. The former `devantler-tech/actions` catalogue has been deleted; its old APIs are not available adoption targets. Historical migration context remains in [#392](https://github.com/devantler-tech/.github/issues/392).
+Before updating an existing caller, remove the retired `align-npm-with-consumer-contract` and `protected-release` inputs. Previously published revisions retain their original interfaces. The release API now lives in this catalogue after [the old catalogue retirement](https://github.com/devantler-tech/.github/issues/392).
 
 Release runs for one repository and ref run one at a time, in the order they were queued, and waiting runs are kept (up to GitHub's limit of 100) rather than cancelled. Two merges that land close together therefore produce two sequential release runs instead of racing for the same version. Callers need no `concurrency` block of their own.
 
@@ -397,13 +397,7 @@ jobs:
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Warn about missing explicit breaking-header handling in supported JSON configurations |
 | `dry-run`                    | Input (boolean) | `false` | No       | Run semantic-release in dry-run mode (no tags or publishes)               |
 | `offline-test`               | Input (boolean) | `false` | No       | Run secret-free catalogue release-decision fixtures; requires dry-run     |
-| `protected-release`          | Input (boolean) | `false` | No       | Retired ([#933](https://github.com/devantler-tech/.github/issues/933)) with its dedicated release App; `true` fails the run |
 | `block-egress`               | Input (boolean) | `false` | No       | Refuse every outbound host from the release job except `github.com`, `api.github.com`, `registry.npmjs.org` and the GitHub token broker (`sts.platform.devantler.tech`), the hosts it needs ([#912](https://github.com/devantler-tech/.github/issues/912)). GitHub's own OIDC endpoint stays reachable in block mode |
-
-The protected mode and its dedicated release App were retired in
-[#933](https://github.com/devantler-tech/.github/issues/933); its input stays declared so
-older callers still parse, and `protected-release: true` fails the run instead of skipping the
-release.
 
 </details>
 
@@ -435,7 +429,6 @@ production file. Consumers use `create-release.yaml`.
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Preserved production input |
 | `dry-run`                    | Input (boolean) | `false` | No       | CI callers set it with `offline-test` |
 | `offline-test`               | Input (boolean) | `false` | No       | CI callers set it to run the credential-free fixtures |
-| `protected-release`          | Input (boolean) | `false` | No       | Preserved production input; `true` fails the run |
 | `block-egress`               | Input (boolean) | `false` | No       | Preserved production input; the egress probe exercises both states |
 
 </details>
