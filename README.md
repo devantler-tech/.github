@@ -814,7 +814,7 @@ an empty project and every source path excluded. All three grant only
 |-------------------|-----------------|---------|----------|-------------|
 | `dry-run`         | Input (boolean) | `false` | No       | Catalogue callers explicitly enable offline execution |
 | `ignore`          | Input (string)  | `""`    | No       | Repository-relative path expression forwarded to the wrapper |
-| `optional-project-auth` | Input (boolean) | `true` | No | Production default; the no-project evaluation also sets it explicitly |
+| `optional-project-auth` | Input (boolean) | `true` | No | Production default; the no-project evaluation leaves it unset |
 | `project` | Input (string) | `organization/devantler-tech/5` | No | Preserved project selection; the no-project evaluation sets it empty |
 
 Generate it with `bash .github/scripts/generate-todo-readonly.sh`. The complete production

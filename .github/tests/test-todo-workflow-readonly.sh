@@ -59,7 +59,7 @@ guard_no_project() {
     .jobs["test-scan-for-todo-comments-no-project"] as $job |
     $job.uses == "$/.github/workflows/scan-for-todo-comments-readonly.yaml" and
     $job.permissions == {contents:"read"} and $job.secrets == null and $job.env == null and
-    $job.with == {"dry-run":false,"optional-project-auth":true,project:"",ignore:".*"} and
+    $job.with == {"dry-run":false,project:"",ignore:".*"} and
     $job.if == "${{ github.event_name != '\''merge_group'\'' && !startsWith(github.event.head_commit.message, '\''chore(main): release '\'') }}" and
     $job.needs == null and ($job["continue-on-error"] // false) == false and
     (.jobs["ci-required-checks"].needs | index("test-scan-for-todo-comments-no-project")) != null and

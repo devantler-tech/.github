@@ -3291,7 +3291,7 @@ jobs:
       contents: read
     with:
       dry-run: false
-      optional-project-auth: true
+      # Exercise the reusable workflow's default authentication path.
       project: ""
       # Exercise the production wrapper without authorizing or requesting issue writes.
       ignore: ".*"
