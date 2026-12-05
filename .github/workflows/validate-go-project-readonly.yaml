@@ -2035,7 +2035,7 @@ jobs:
           persist-credentials: false
       - name: Run Platform Go tests in Testkube
         id: testkube
-        uses: devantler-tech/platform/tests/testkube/actions/run-go-suite@7b301a4ae1b5b4d21971a2dd58b64419806038af
+        uses: devantler-tech/platform/tests/testkube/actions/run-go-suite@00a90f81dc928cd5b46301a2a827ceaf65c35094
         with:
           mode: ${{ matrix.mode }}
       - name: Verify the report is available to GitHub Actions
