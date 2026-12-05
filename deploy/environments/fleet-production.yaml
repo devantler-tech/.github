@@ -1,0 +1,39 @@
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Environment
+metadata:
+  name: fleet-production
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repositoryRef:
+      name: fleet-gitops
+    environment: fleet-production
+    deploymentBranchPolicy:
+      - customBranchPolicies: true
+        protectedBranches: false
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: EnvironmentDeploymentPolicy
+metadata:
+  name: fleet-production-main
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repositoryRef:
+      name: fleet-gitops
+    # The reference resolves a composite ID. The API requires the environment name.
+    environment: fleet-production
+    branchPattern: main
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

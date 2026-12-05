@@ -97,6 +97,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
 | `deploy/team-memberships/` | one explicit user-to-team membership per file |
 | `deploy/team-repositories/` | one team-to-repository permission grant per file |
 | `deploy/labels/<repo>.yaml` | one `IssueLabels` per repo; canonical taxonomy in `labels/kustomization.yaml` |
+| `deploy/environments/` | repository deployment environments and their branch policies |
 | `deploy/repository-permissions/<repo>.yaml` | one `RepositoryPermissions` per active (non-archived) repo; requires actions pinned to a full commit SHA |
 | `deploy/repository-properties/` | generated explicit values for each active repository; source and ownership in `custom-properties/` |
 | `deploy/provider-config.yaml` | the provider-upjet-github `ProviderConfig` (a token from the GitHub token broker) |
