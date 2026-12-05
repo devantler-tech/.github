@@ -506,8 +506,27 @@ locally 1 '"name":"STRAGGLER"' 'a local run by an owner names an organization De
 local_base
 touch "$(path_of orgs/devantler-tech/dependabot/secrets).fail"
 locally 2 'UNKNOWN, the organization Dependabot secrets were not compared' 'a local run without an owner never reports a match'
+
+local_base
+edit '.secrets += [{"name": "ORG_REGISTRY_TOKEN", "level": "organization", "store": "dependabot",
+  "repositories": ["ksail"], "one_repository": "This fixture has one intended repository.",
+  "readers": ["ksail/.github/dependabot.yaml"],
+  "why": "Dependabot reads another registry.", "replace": "Create a replacement token."}]'
+printf '%s\n' 'registries:' '  one:' "    password: \${{secrets.REGISTRY_TOKEN}}" \
+  '  two:' "    password: \${{secrets.ORG_REGISTRY_TOKEN}}" |
+  put repos/devantler-tech/ksail/contents/.github/dependabot.yaml
+locally 1 '"name":"ORG_REGISTRY_TOKEN"' 'a completed comparison reports a genuinely missing organization Dependabot secret'
+touch "$(path_of orgs/devantler-tech/dependabot/secrets).fail"
+locally 2 'actions-secrets: missing 0' 'a denied store cannot make its declarations missing'
+grep -qF 'UNKNOWN, the organization Dependabot secrets were not compared' "$work/out" ||
+  fail 'a denied store did not leave inventory incomplete'
+if grep -qF ORG_REGISTRY_TOKEN "$work/out"; then fail 'a denied store leaked an unverified finding'; fi
+listing secrets | put repos/devantler-tech/cloudflare/actions/secrets
+locally 2 'actions-secrets: missing 1' 'a denied store does not hide a missing secret in a readable store'
+grep -qF '"name":"DNS_TOKEN"' "$work/out" || fail 'the verified missing name was omitted'
+if grep -qF ORG_REGISTRY_TOKEN "$work/out"; then fail 'a denied store leaked an unverified finding'; fi
 listing secrets STRAGGLER | put repos/devantler-tech/platform/actions/secrets
-locally 1 '"name":"STRAGGLER"' 'a local run without an owner still reports what it found'
+locally 2 '"name":"STRAGGLER"' 'a partial local run still reports an undeclared name it can see'
 
 # The declared file has exactly the reviewed shape.
 shape() {
