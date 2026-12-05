@@ -37,6 +37,7 @@ reviewed_test() {
     tests/organization-settings-boundary.sh|tests/declarative-coverage.sh|tests/declarative-coverage-fail-closed.sh|\
     tests/repository-update-policy.sh|tests/release-contract.sh|tests/deploy-deletions.sh|\
     tests/world-at-ruin-regression-ruleset.sh|tests/platform-merge-queue-ruleset.sh|tests/ci-aggregate-ruleset.sh|\
+    tests/release-tag-creation-ruleset.sh|\
     tests/deploy-guards-ruleset.sh|tests/signing-rule-retirement.sh|tests/workflow-execution-inventory.sh|\
     tests/workflow-execution-actors.sh|tests/workflow-execution-policies.sh|tests/apply-workflow-execution-policies.sh|\
     tests/repository-drift.sh|tests/repository-coverage.sh) return 0 ;;
