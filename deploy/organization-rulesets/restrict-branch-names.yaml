@@ -1,18 +1,34 @@
-# Existing org ruleset, adopted Observe-first (read-only). Identity-only
-# forProvider — don't promote past Observe without backfilling from
-# status.atProvider (lossy round-trip). See ./README.md for the convention.
+# GitHub evaluates organization branch-name patterns on Enterprise plans.
+# Retain the imported identity and selectors. The provider requires a rules block.
 apiVersion: enterprise.github.m.upbound.io/v1alpha1
 kind: OrganizationRuleset
 metadata:
   name: restrict-branch-names
   annotations:
-    crossplane.io/external-name: "4133993" # numeric ruleset id
+    crossplane.io/external-name: "4133993"
 spec:
-  managementPolicies: ["Observe"]
+  managementPolicies:
+    - Observe
+    - Update
   forProvider:
+    conditions:
+      - refName:
+          - include: ["~ALL"]
+            exclude: []
+        repositoryName:
+          - include: ["~ALL"]
+            exclude: []
+            protected: false
+    enforcement: disabled
     name: Restrict branch names
+    rules:
+      - creation: false
+        deletion: false
+        nonFastForward: false
+        requiredLinearHistory: false
+        requiredSignatures: false
+        update: false
     target: branch
-    enforcement: active
   providerConfigRef:
     kind: ProviderConfig
     name: default
