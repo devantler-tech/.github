@@ -105,15 +105,6 @@ active_count="$(printf '%s\n' "$active_repositories" | grep -c . || true)"
 [[ "$active_count" -ge 10 ]] ||
   fail "active Repository set collapsed to $active_count entries"
 
-# ksail and platform host GitHub Pages sites built by workflows. They were
-# adopted while LateInitialize copied the provider's deprecated `pages` field
-# into desired state, including a `source` the provider omits for workflow
-# builds (and, for platform, an empty cname). That permanent diff made every
-# update call the Pages API, which the GitHub App deliberately cannot write
-# (#232). Declaring `pages` exactly as GitHub reports it replaces the stale list
-# as a whole (the CRD gives it no list type, so server-side apply treats it as
-# atomic), so the provider sees no Pages change and never calls that API.
-#
 # An active repository is managed with Observe/Create/Update, including while it is
 # renamed. Dropping Create does not stop a lookup that misses from creating a new empty
 # repository: crossplane-runtime v2.1.0 stops early on a missing resource only under
@@ -123,8 +114,8 @@ active_count="$(printf '%s\n' "$active_repositories" | grep -c . || true)"
 # name is declared, before the rename lands, and equally with or without Create.
 active_policies="Create,Observe,Update"
 
-# With `pages` matching GitHub exactly, an update carries no Pages change, so both
-# are managed with Observe/Create/Update like every other active repository.
+# Mirror KSail's Pages settings exactly so the provider never calls the Pages
+# write API through a GitHub App with read-only Pages access (#232).
 declare_pages() {
   local name="$1" want_cname="$2" want_homepage="${3:-}" owner="${4:-forProvider}"
   local got
@@ -156,16 +147,30 @@ declare_pages() {
     fail "$name Pages must declare buildType: workflow, as GitHub reports it: $got"
   [[ "$(yq -N '.pages[0] | has("source")' <<<"$got")" == "false" ]] ||
     fail "$name Pages must not declare a source; the provider omits it for workflow builds: $got"
-  if [[ -n "$want_cname" ]]; then
-    [[ "$(yq -N '.pages[0].cname' <<<"$got")" == "$want_cname" ]] ||
-      fail "$name Pages must declare cname: $want_cname, as GitHub reports it: $got"
-  else
-    [[ "$(yq -N '.pages[0] | has("cname")' <<<"$got")" == "false" ]] ||
-      fail "$name Pages must not declare a cname; GitHub reports none: $got"
-  fi
+  [[ "$(yq -N '.pages[0].cname' <<<"$got")" == "$want_cname" ]] ||
+    fail "$name Pages must declare cname: $want_cname, as GitHub reports it: $got"
 }
 declare_pages ksail ksail.devantler.tech
-declare_pages platform ""
+
+# A fresh managed-resource identity adopts the existing Platform repository
+# without seeding or reusing the retired Pages state (#638).
+platform_settings="$(
+  yq -N -o=json -I=0 '
+    select(.kind == "Repository" and
+      (.spec.forProvider.name == "platform" or .metadata.annotations["crossplane.io/external-name"] == "platform")) |
+    [
+      .metadata.name,
+      .metadata.annotations["crossplane.io/external-name"],
+      .spec.forProvider.name,
+      (.spec.managementPolicies | sort | join(",")),
+      (.spec.forProvider | has("pages")),
+      (.spec.initProvider | has("pages"))
+    ] | select(length > 0)
+  ' "$render"
+)"
+[[ "$platform_settings" == '["platform-settings","platform","platform","Create,Observe,Update",false,false]' ]] ||
+  fail "Platform must adopt the existing repository exactly once without Pages settings"
+
 # A first Pages site has no observed provider block to adopt (#614). Enforcing
 # it would retry an unsupported Pages PUT. Keep its seed explicit and audit it.
 declare_pages data-product-controller khoist.devantler.tech https://khoist.devantler.tech/ initProvider

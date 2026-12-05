@@ -1,7 +1,7 @@
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: Repository
 metadata:
-  name: platform
+  name: platform-settings
   annotations:
     # Binds this resource to the EXISTING devantler-tech/platform repository
     # (owner comes from the ProviderConfig credentials).
@@ -14,11 +14,6 @@ spec:
     archived: false
     description: "DevantlerTech Platform - including deployment artifacts for running the platform in CI/CD and in Talos Omni."
     homepageUrl: "http://platform.devantler.tech/"
-    # Mirror the existing workflow-mode setting pending its retirement (#638).
-    # This keeps the provider from sending a Pages update through the GitHub App,
-    # whose Pages access is read-only (#232).
-    pages:
-      - buildType: workflow
     topics: ["infrastructure"]
   providerConfigRef:
     kind: ProviderConfig

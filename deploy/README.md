@@ -14,10 +14,9 @@ reconcile the live GitHub org to match these manifests — including reverting
 out-of-band changes made in the GitHub UI.
 
 - `repositories/` — one `Repository` per managed repo.
-- `repositories/platform.yaml` tracks Platform's workflow-mode Pages setting
-  pending retirement. `repositories/ksail.yaml` tracks the setting for KSail's
-  documentation site. The managed GitHub App has read-only Pages access, so
-  these declarations mirror GitHub's reported fields
+- `repositories/ksail.yaml` tracks the Pages settings for KSail's documentation
+  site. The managed GitHub App has read-only Pages access, so this declaration
+  mirrors GitHub's reported fields
   ([#232](https://github.com/devantler-tech/.github/issues/232)).
 - `archived-repositories/` — one `Repository` per archived (or archival-bound)
   repo, outside the shared merge-policy patch; see the archive lifecycle below.
