@@ -39,9 +39,10 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 
 | Files | Rulesets | Policy |
 |---|---|---|
-| 8 `OrganizationRuleset` files | the imported org rulesets below except the seven managed imports in this table | Observe (read-only import) |
+| 7 `OrganizationRuleset` files | the imported org rulesets without a managed policy in this table | Observe (read-only import) |
 | `require-signed-commits.yaml` | **Require signed commits** (existing, staged) | Observe + Update — enforce on agent branches in monorepo (#929); never create or delete |
 | `restrict-branch-names.yaml` | **Restrict branch names** (retired) | Observe + Update — disabled with one inert rule after GitHub branch-creation evaluations omitted the Enterprise-only name pattern on Team |
+| `restrict-commit-metadata.yaml` | **Restrict commit metadata** (retired) | Observe + Update — disabled with one inert rule because default-branch evaluations on Team omit the Enterprise-only message pattern |
 | `require-workflows-go.yaml` | **Require workflows to pass before merging for Go** (existing, adopted) | Observe + Update — preserve the complete observed policy and require the maintained Go workflow; never create or delete |
 | `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`, excluding detected Go repositories; never delete |
 | 3 `require-workflows-*.yaml` imports | **DependencyReview**, **EnableAutoMerge** and **ScanGitHubActions** | Observe + Update — preserve the observed policy and maintained source; never create or delete |
