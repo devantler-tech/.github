@@ -79,15 +79,15 @@ jobs_predicate() {
     ([.[].jobs[]] | length) == .[0].total_count and
     ([.[].jobs[].id] | length == (unique | length)) and
     ([.[].jobs[] | select(.name | startswith($prefix)) | .name |= ltrimstr($prefix)] as $fixture |
+      ($fixture | map(.name) | sort) as $observed |
+      ($observed - $disabled) == ($names | sort) and
+      ($observed | length == (unique | length)) and
       all($fixture[]; (.id | positive) and .run_id == $run and .run_attempt == $attempt and .head_sha == $head and
         (if (.name | IN($disabled[])) then
            .steps == [] and ((.status == "completed" and .conclusion == "skipped") or ($lag and lagging))
          else (final or ($lag and lagging)) and (.steps | type == "array") and
            ([.steps[].name] | length == (unique | length))
-         end)) and
-      ($fixture | map(.name) | sort) as $observed |
-      ($observed - $disabled) == ($names | sort) and
-      ($observed | length == (unique | length)))
+         end)))
   ' "$jobs" >/dev/null 2>&1
 }
 # validate_jobs — Require final successful fixture jobs and diagnose any strict-validation failure.
