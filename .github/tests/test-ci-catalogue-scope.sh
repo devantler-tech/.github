@@ -17,8 +17,10 @@ new_repo() {
   git -C "${current}" config user.email 'fixture@example.invalid'
   printf 'base\n' >"${current}/deploy/example.yaml"
   printf 'base\n' >"${current}/tests/platform-merge-queue-ruleset.sh"
+  printf 'base\n' >"${current}/tests/release-tag-creation-ruleset.sh"
   printf 'base\n' >"${current}/actions/example/action.yaml"
-  git -C "${current}" add -- deploy/example.yaml tests/platform-merge-queue-ruleset.sh actions/example/action.yaml
+  git -C "${current}" add -- deploy/example.yaml tests/platform-merge-queue-ruleset.sh \
+    tests/release-tag-creation-ruleset.sh actions/example/action.yaml
   git -C "${current}" -c commit.gpgsign=false commit -qm 'test: fixture base'
   base="$(git -C "${current}" rev-parse HEAD)"
 }
@@ -38,6 +40,12 @@ new_repo deployment
 printf 'changed\n' >"${current}/deploy/example.yaml"
 printf 'changed\n' >"${current}/tests/platform-merge-queue-ruleset.sh"
 git -C "${current}" add -- deploy/example.yaml tests/platform-merge-queue-ruleset.sh
+commit_change
+assert_scope false
+
+new_repo release_tag_test
+printf 'changed\n' >"${current}/tests/release-tag-creation-ruleset.sh"
+git -C "${current}" add -- tests/release-tag-creation-ruleset.sh
 commit_change
 assert_scope false
 
@@ -141,6 +149,9 @@ actual="$(cd "${current}" && REAL_GIT="${real_git}" PATH="${fixture}/bin:${PATH}
 [[ "${actual}" == catalogue=true ]] || fail 'truncated diff narrowed the catalogue'
 
 ci="${repo_root}/.github/workflows/ci.yaml"
+[[ "$(yq '[.jobs."validate-manifests".steps[] |
+  select(.run == "bash tests/release-tag-creation-ruleset.sh" and (has("if") | not))] | length' "${ci}")" == 1 ]] ||
+  fail 'manifest validation must always run the release tag ruleset test'
 selector="$(yq -r '.jobs."select-ci-tests".steps[]? | select(.name == "Classify exact PR scope") | .run' "${ci}")"
 [[ -n "${selector}" ]] || fail 'trusted classification step is absent'
 checkout="$(yq -o=json -I=0 '.jobs."select-ci-tests".steps' "${ci}" | jq '[.[] | select((.uses // "") | startswith("actions/checkout@"))] | if length == 2 then .[0] else error("expected trusted-base and candidate checkouts") end')"
