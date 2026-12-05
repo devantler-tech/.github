@@ -27,7 +27,7 @@ guard() {
     if ($wf.on.workflow_call.inputs | has("exclude-vendored"))
     then error("retired vendor input must remain absent")
     elif $wf.on.workflow_call.inputs["optional-project-auth"].type != "boolean" or
-      $wf.on.workflow_call.inputs["optional-project-auth"].default != false or
+      $wf.on.workflow_call.inputs["optional-project-auth"].default != true or
       $wf.on.workflow_call.inputs.project.type != "string" or
       $wf.on.workflow_call.inputs.project.default != "organization/devantler-tech/5"
     then error("production project choices must preserve their existing defaults")
@@ -116,7 +116,7 @@ required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true
 optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
 another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
 empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
-optional project default activated	.workflow.on.workflow_call.inputs["optional-project-auth"].default=true	existing defaults
+optional project default deactivated	.workflow.on.workflow_call.inputs["optional-project-auth"].default=false	existing defaults
 optional project wrong type	.workflow.on.workflow_call.inputs["optional-project-auth"].type="string"	existing defaults
 project default changed	.workflow.on.workflow_call.inputs.project.default=""	existing defaults
 production optional forwarding missing	.workflow.jobs.todos.steps |= map(if .with.project then del(.with["optional-project-auth"]) else . end)	production gate

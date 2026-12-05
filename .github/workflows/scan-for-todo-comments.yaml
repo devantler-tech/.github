@@ -14,12 +14,12 @@ on:
         default: ""
         type: string
       optional-project-auth:
-        description: "Opt in to optional project integration; existing callers keep their behavior"
+        description: "Get a project token only when a project is configured; false retains unconditional authentication"
         required: false
-        default: false
+        default: true
         type: boolean
       project:
-        description: "Project selection; set empty with optional-project-auth to omit project integration"
+        description: "Project selection; set empty to omit project integration"
         required: false
         default: "organization/devantler-tech/5"
         type: string

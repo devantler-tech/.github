@@ -6,11 +6,11 @@ Scan code for TODO comments and automatically create corresponding GitHub issues
 
 | Name                    | Description                                                                           | Required | Default   |
 | ----------------------- | ------------------------------------------------------------------------------------- | -------- | --------- |
-| `optional-project-auth` | Opt in to getting a project token only when a project is configured                   | ❌       | `"false"` |
+| `optional-project-auth` | Get a project token only when a project is configured                                 | ❌       | `"true"` |
 | `project`               | GitHub Project to add issues to                                                       | ❌       | -         |
 | `ignore`                | Regular expression matching repository-relative paths to ignore                       | ❌       | `""`      |
 
-By default the action gets a project token, preserving existing callers' project integration. With `optional-project-auth: 'true'`, it gets one only for a configured project. Without a project, this opt-in skips the token and needs no OIDC grant. The broker admits only the shared `scan-for-todo-comments.yaml` workflow on a devantler-tech repository's `main`, so the action called from anywhere else gets no project token.
+The action gets a project token when a project is configured. Without a project, the default path skips the token and needs no OIDC grant. `optional-project-auth: 'false'` retains unconditional authentication during the rollout. The broker admits only the shared `scan-for-todo-comments.yaml` workflow on a devantler-tech repository's `main`, so the action called from anywhere else gets no project token.
 
 ## What counts as a TODO
 
@@ -34,8 +34,6 @@ The containing job needs `contents: read` and `issues: write`.
 steps:
   - name: Create issues from TODOs
     uses: devantler-tech/.github/actions/create-issues-from-todos@<full-commit-sha> # vX.Y.Z
-    with:
-      optional-project-auth: "true"
 ```
 
 ### With project integration

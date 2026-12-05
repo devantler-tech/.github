@@ -12,7 +12,7 @@ case "${1:-}" in
     # Never rewrite a production action in a runner cache or workspace.
     ;;
   app-token)
-    [[ "${OPTIONAL_PROJECT_AUTH:-}" == false && "${PROJECT:-}" == organization/devantler-tech/5 ]] ||
+    [[ "${OPTIONAL_PROJECT_AUTH:-}" == true && "${PROJECT:-}" == organization/devantler-tech/5 ]] ||
       fail 'production defaults did not reach the selected App-token step'
     # The production step gets its project token from the GitHub token broker,
     # under the to-do scanner's trust policy, and passes nothing else: no App key.
@@ -24,17 +24,17 @@ case "${1:-}" in
     jq -n --arg flag "$OPTIONAL_PROJECT_AUTH" --arg project "$PROJECT" \
       '{flag:$flag,project:$project,token:"offline-project-token"}' >"$fixture/app-token.json"
     printf 'token=offline-project-token\n' >>"${GITHUB_OUTPUT:?}"
-    echo 'PASS: native default-off routing selected the offline App-token dependency'
+    echo 'PASS: native default routing selected the offline App-token dependency'
     ;;
   verify)
     case "${TODO_FIXTURE_SKIP_TOKEN:?}" in
       false)
-        [[ "${TODO_FIXTURE_OUTCOME:-}" == success ]] || fail 'default-off production invocation failed'
-        jq -e '. == {flag:"false",project:"organization/devantler-tech/5",token:"offline-project-token"}' \
+        [[ "${TODO_FIXTURE_OUTCOME:-}" == success ]] || fail 'default production invocation failed'
+        jq -e '. == {flag:"true",project:"organization/devantler-tech/5",token:"offline-project-token"}' \
           "$fixture/app-token.json" >/dev/null || fail 'App-token dependency did not execute with production defaults'
         [[ ! -e "$fixture/credential-mismatch" ]] || fail 'unexpected credential forwarding mismatch'
         bash "$root/.github/tests/todo-action-smoke.sh" verify-once
-        echo 'PASS: native default-off production path preserves project and token forwarding'
+        echo 'PASS: native default production path preserves project and token forwarding'
         ;;
       true)
         [[ "${TODO_FIXTURE_OUTCOME:-}" == failure && ! -e "$fixture/app-token.json" ]] ||

@@ -3,9 +3,9 @@ description: Create GitHub issues from TODO comments in code
 author: devantler-tech
 inputs:
   optional-project-auth:
-    description: Opt in to getting a project token only for configured project integration
+    description: Get a project token only when a project is configured; false retains unconditional authentication
     required: false
-    default: 'false'
+    default: 'true'
   project:
     description: GitHub Project to add issues to
     required: false
