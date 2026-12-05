@@ -34,8 +34,7 @@ resources:
   # settings had been copied into forProvider (#115).
   - dot-github.yaml
   - monorepo.yaml
-  # These two also host workflow-built GitHub Pages sites, so each declares
-  # `pages` exactly as GitHub reports it (#232).
+  # Platform and KSail mirror their existing workflow-mode Pages settings (#232).
   - platform.yaml
   - ksail.yaml
   # Observe-only (read-only mirror; Crossplane writes nothing). They are listed

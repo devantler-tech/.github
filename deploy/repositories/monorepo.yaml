@@ -7,10 +7,6 @@ metadata:
     # (owner comes from the ProviderConfig credentials).
     crossplane.io/external-name: monorepo
 spec:
-  # Adopted with Observe + LateInitialize, which copied the live settings into
-  # forProvider (#115). This repository hosts a workflow-built Pages site, but
-  # provider state carries no `pages` field, so an update sends no Pages change
-  # (compare ksail.yaml, #232).
   managementPolicies: ["Observe", "Create", "Update"]
   forProvider:
     name: monorepo
