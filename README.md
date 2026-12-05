@@ -397,7 +397,7 @@ jobs:
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Warn about missing explicit breaking-header handling in supported JSON configurations |
 | `dry-run`                    | Input (boolean) | `false` | No       | Run semantic-release in dry-run mode (no tags or publishes)               |
 | `offline-test`               | Input (boolean) | `false` | No       | Run secret-free catalogue release-decision fixtures; requires dry-run     |
-| `block-egress`               | Input (boolean) | `false` | No       | Refuse every outbound host from the release job except `github.com`, `api.github.com`, `registry.npmjs.org` and the GitHub token broker (`sts.platform.devantler.tech`), the hosts it needs ([#912](https://github.com/devantler-tech/.github/issues/912)). GitHub's own OIDC endpoint stays reachable in block mode |
+| `block-egress`               | Input (boolean) | `true`  | No       | Block outbound hosts outside the measured release allow-list. Set `false` to audit traffic during the [rollout](https://github.com/devantler-tech/.github/issues/914). GitHub's OIDC endpoint stays reachable in block mode |
 
 </details>
 
@@ -429,7 +429,7 @@ production file. Consumers use `create-release.yaml`.
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Preserved production input |
 | `dry-run`                    | Input (boolean) | `false` | No       | CI callers set it with `offline-test` |
 | `offline-test`               | Input (boolean) | `false` | No       | CI callers set it to run the credential-free fixtures |
-| `block-egress`               | Input (boolean) | `false` | No       | Preserved production input; the egress probe exercises both states |
+| `block-egress`               | Input (boolean) | `true`  | No       | The probe exercises the block default and explicit audit mode |
 
 </details>
 

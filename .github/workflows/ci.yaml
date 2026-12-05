@@ -3169,7 +3169,7 @@ jobs:
     with:
       disable-issue-side-effects: true
       warn-missing-breaking-bang: true
-      block-egress: true
+      block-egress: false
       dry-run: true
       offline-test: true
 
