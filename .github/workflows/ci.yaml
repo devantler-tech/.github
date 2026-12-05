@@ -522,12 +522,11 @@ jobs:
         with:
           persist-credentials: false
 
-      # Dry run against a stable, long-lived package so the test exercises the
-      # action's wiring without ever deleting anything.
+      # Use a maintained public package to exercise the action's read-only dry run.
       - name: 🧪 Run cleanup-ghcr-packages (dry run)
         uses: $/actions/cleanup-ghcr-packages
         with:
-          package: pandoc-plus
+          package: provider-upjet-unifi
           dry-run: "true"
 
   # ── create-issues-from-todos ────────────────────────────────
