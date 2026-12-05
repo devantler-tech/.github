@@ -43,6 +43,17 @@ reject_jobs() {
   if check pr >"$scratch/out" 2>"$scratch/error"; then fail "unsafe native evidence accepted: $1"; fi
   [[ ! -s "$scratch/out" ]] || fail 'failure published a positive verdict'
 }
+# GitHub reports a single unexpanded matrix row when the Platform opt-in is off.
+disabled_platform_row='map(.total_count += 1) | .[1].jobs += [
+  .[0].jobs[0] | .id = 200 | .conclusion = "skipped" |
+  .name = "[Test] Validate Go Project - Isolated PostgreSQL / Compare Platform Go in Testkube (${{ matrix.mode }})"
+]'
+jq "$disabled_platform_row" "$scratch/good-jobs.json" >"$scratch/jobs.json"
+check pr >"$scratch/out" 2>"$scratch/error" || fail "disabled Platform matrix rejected: $(cat "$scratch/error")"
+reject_jobs "$disabled_platform_row | .[1].jobs[-1].conclusion = \"success\""
+reject_jobs "$disabled_platform_row | .[1].jobs[-1].run_attempt = 1"
+reject_jobs "$disabled_platform_row | .[1].jobs[-1].steps = [{name:\"unexpected step\"}]"
+reject_jobs "$disabled_platform_row | map(.total_count += 1) | .[1].jobs += [.[1].jobs[-1] | .id = 201]"
 reject_jobs '.[1].jobs[1].steps[1].conclusion = "success"'
 reject_jobs '.[0].jobs[1].steps[0].conclusion = "skipped"'
 reject_jobs '.[1].jobs |= .[1:]'
