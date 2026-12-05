@@ -24,9 +24,9 @@ on:
         default: false
         type: boolean
       block-egress:
-        description: "Refuse every outbound host except the release jobs' measured allow-list (opt-in)"
+        description: "Refuse outbound hosts outside the release allow-list. Set false to audit instead."
         required: false
-        default: false
+        default: true
         type: boolean
 permissions: {}
 jobs:
@@ -47,9 +47,9 @@ jobs:
       - name: "\U0001F6E1️ Harden runner"
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
-          # Opt-in block mode (#912) refuses every host not listed here. The list is this job's
-          # measured egress (#628): checkout and tags, the release API, npm for semantic-release, and the
-          # GitHub token broker for the release token. Audit mode records traffic and ignores the list.
+          # Releases block unlisted hosts by default (#914). The list covers checkout,
+          # tags, the release API, npm, and the GitHub token broker. Callers can
+          # explicitly select audit mode during the rollout.
           egress-policy: ${{ inputs.block-egress && 'block' || 'audit' }}
           allowed-endpoints: >-
             api.github.com:443 github.com:443 registry.npmjs.org:443 sts.platform.devantler.tech:443

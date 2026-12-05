@@ -439,14 +439,13 @@ if (
   exit 1
 fi
 
-# Opt-in egress blocking (#912). The release job selects block mode only through block-egress and
-# keeps one measured allow-list (#628); the credential-free offline fixture job keeps plain audit.
-# The CI fixtures exercise the default and the opted-in input state.
+# The release job blocks unlisted egress by default and supports an explicit audit override.
+# The credential-free offline fixture job runs in audit mode independently of this input.
 check_block_egress() {
   local wf="$1" ci_file="$2" policy endpoints probe_run refusal
   local expected_policy="\${{ inputs.block-egress && 'block' || 'audit' }}"
   local expected_endpoints='api.github.com:443 github.com:443 registry.npmjs.org:443 sts.platform.devantler.tech:443'
-  [[ "$(yq -r '.on.workflow_call.inputs."block-egress" | [.type, .default] | join(" ")' "$wf")" == "boolean false" ]] ||
+  [[ "$(yq -r '.on.workflow_call.inputs."block-egress" | [.type, .default] | join(" ")' "$wf")" == "boolean true" ]] ||
     return 1
   policy="$(yq -r '.jobs.release.steps[0].with."egress-policy" // ""' "$wf")"
   endpoints="$(yq -r '.jobs.release.steps[0].with."allowed-endpoints" // ""' "$wf")"
@@ -507,13 +506,13 @@ EOF_REFUSAL
   )"
   [[ "$probe_run" == *"for host in $hosts; do"* && "$probe_run" == *"if [[ \"\$BLOCK_EGRESS\" == true ]]; then"* &&
     "$probe_run" == *"$refusal"* && "$probe_run" == *"  probe example.com || {"* ]] || return 1
-  [[ "$(yq -r '.jobs."test-create-release".with."block-egress" // "unset"' "$ci_file")" == "unset" ]] || return 1
-  [[ "$(yq -r '.jobs."test-create-release-no-issue-side-effects".with."block-egress" // "unset"' "$ci_file")" == "true" ]] ||
+  [[ "$(yq -r '.jobs."test-create-release".with | has("block-egress")' "$ci_file")" == "false" ]] || return 1
+  [[ "$(yq -o=json -I=0 '.jobs."test-create-release-no-issue-side-effects".with."block-egress"' "$ci_file")" == "false" ]] ||
     return 1
 }
 
 if ! check_block_egress "$workflow" "$ci"; then
-  echo "create-release must block egress only when opted in, with one measured allow-list in both release jobs" >&2
+  echo "create-release must block egress by default and exercise the explicit audit override" >&2
   exit 1
 fi
 
@@ -568,9 +567,10 @@ while IFS='|' read -r label target expression; do
   fi
 done <<'EOF_CONTROLS'
 block mode unconditional|workflow|.jobs.release.steps[0].with."egress-policy" = "block"
-input defaults to on|workflow|.on.workflow_call.inputs."block-egress".default = true
+input defaults to audit|workflow|.on.workflow_call.inputs."block-egress".default = false
 offline fixture job blocks too|workflow|.jobs["offline-test"].steps[0].with."egress-policy" = "block"
-opted-in CI state removed|ci|del(.jobs["test-create-release-no-issue-side-effects"].with."block-egress")
+explicit audit state removed|ci|del(.jobs["test-create-release-no-issue-side-effects"].with."block-egress")
+default CI case sets the input explicitly|ci|.jobs["test-create-release"].with."block-egress" = true
 probe allow-list drifts from the release jobs|workflow|.jobs["egress-probe"].steps[0].with."allowed-endpoints" += " example.com:443"
 probe drops the audit-mode reachability control|workflow|.jobs["egress-probe"].if = "inputs.offline-test && inputs.block-egress"
 probe ignores the input|workflow|del(.jobs["egress-probe"].steps[1].env)
@@ -582,4 +582,4 @@ probe failure tolerated|workflow|.jobs["egress-probe"]."continue-on-error" = tru
 EOF_CONTROLS
 
 echo "semantic-release issue side effects are opt-in disabled at least privilege"
-echo "release egress blocking is opt-in, probed in both states by an executed job and rejects twelve regressions"
+echo "release egress blocks by default, both modes are probed, and thirteen regressions are rejected"
