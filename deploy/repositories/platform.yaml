@@ -14,10 +14,9 @@ spec:
     archived: false
     description: "DevantlerTech Platform - including deployment artifacts for running the platform in CI/CD and in Talos Omni."
     homepageUrl: "http://platform.devantler.tech/"
-    # Declared exactly as GitHub reports this workflow-built site, with no
-    # `source` or `cname` (GitHub reports neither). The GitHub App cannot write
-    # Pages, so any difference here would retry a Pages update forever;
-    # declaring the whole list replaces stale provider state (#232).
+    # Mirror the existing workflow-mode setting pending its retirement (#638).
+    # This keeps the provider from sending a Pages update through the GitHub App,
+    # whose Pages access is read-only (#232).
     pages:
       - buildType: workflow
     topics: ["infrastructure"]
