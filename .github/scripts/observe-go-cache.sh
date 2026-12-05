@@ -6,7 +6,7 @@ prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
 # The nine fixture jobs the observer requires, shared by the check and its diagnostic.
 fixture_names='["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan"]'
 # Actions records the disabled matrix as one skipped job with its literal name.
-disabled_platform_jobs='["Compare Platform Go in Testkube (${{ matrix.mode }})"]'
+disabled_platform_jobs='["Platform Go in Testkube (${{ matrix.mode }})","📊 Publish Platform Go coverage"]'
 # fail — Stop without a positive cache verdict when evidence or usage is invalid.
 fail() { printf 'native-go-cache: %s\n' "$*" >&2; exit 2; }
 # diagnose_jobs — Report only sanitized identity, completion and step-count diagnostics for rejected jobs.

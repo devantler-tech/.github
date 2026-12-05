@@ -548,7 +548,7 @@ jobs:
       - name: Refuse to run the interface copy
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   platform-testkube:
-    name: "${{ inputs.compare-platform-testkube && 'Compare' || 'Run' }} Platform Go in Testkube (${{ matrix.mode }})"
+    name: "Platform Go in Testkube (${{ matrix.mode }})"
     needs: [changes]
     if: ${{ inputs.compare-platform-testkube || inputs.run-platform-testkube }}
     runs-on: ubuntu-24.04

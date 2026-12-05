@@ -52,17 +52,33 @@ for (const j of callers) {
 assert.equal(w.on.workflow_call.secrets, undefined, 'read-only entrypoint accepts a secret');
 assert.equal(w.on.pull_request, undefined, 'read-only entrypoint must not become an org-required direct run');
 assert.equal(w.on.workflow_call.inputs['apply-signed-fixes'].default, false);
-const compare = production.jobs['compare-platform-testkube'];
-assert.equal(production.on.workflow_call.inputs['compare-platform-testkube'].default, false);
-assert.equal(w.on.workflow_call.inputs['compare-platform-testkube'].default, false);
-assert.equal(compare.if, '${{ inputs.compare-platform-testkube }}');
-assert.deepEqual(compare.permissions, {contents: 'read'});
-assert.deepEqual(compare.strategy.matrix.mode, ['regressions', 'race-coverage']);
-assert.match(compare.steps.find(s => s.id === 'testkube').uses,
+const testkube = production.jobs['platform-testkube'];
+const publisherId = 'publish-platform-testkube-coverage';
+const publisher = production.jobs[publisherId];
+for (const workflow of [production, w]) {
+  for (const input of ['compare-platform-testkube', 'run-platform-testkube']) {
+    assert.equal(workflow.on.workflow_call.inputs[input].type, 'boolean');
+    assert.equal(workflow.on.workflow_call.inputs[input].default, false);
+  }
+  assert.match(workflow.jobs.test.if, /^!inputs\.run-platform-testkube && \(/);
+  assert.match(workflow.jobs.coverage.if, /^!inputs\.run-platform-testkube && \(/);
+}
+assert.equal(testkube.if, '${{ inputs.compare-platform-testkube || inputs.run-platform-testkube }}');
+assert.deepEqual(testkube.permissions, {contents: 'read'});
+assert.deepEqual(testkube.strategy.matrix.mode, ['regressions', 'race-coverage']);
+assert.match(testkube.steps.find(s => s.id === 'testkube').uses,
   /^devantler-tech\/platform\/tests\/testkube\/actions\/run-go-suite@[0-9a-f]{40}$/);
-assert.equal(compare.steps.find(s => s.uses?.startsWith('actions/checkout@')).with['persist-credentials'], false);
+assert.equal(testkube.steps.find(s => s.uses?.startsWith('actions/checkout@')).with['persist-credentials'], false);
+assert.deepEqual(publisher.permissions, {contents: 'read', 'code-quality': 'write'});
+assert.deepEqual(publisher.needs, ['platform-testkube']);
+assert.equal(publisher.if, '${{ inputs.run-platform-testkube }}');
+assert.equal(publisher.steps.some(s => s.uses?.startsWith('actions/checkout@')), false);
+assert.equal(publisher.steps.find(s => s.uses?.startsWith('actions/download-artifact@')).with.name,
+  'platform-testkube-race-coverage-required');
+assert.match(publisher.steps.find(s => s.name === 'Verify the coverage revision').run, /revision\.txt.*GITHUB_SHA/);
 for (const job of callers) {
   assert.notEqual(job.with['compare-platform-testkube'], true, 'default fixture activated the Platform comparison');
+  assert.notEqual(job.with['run-platform-testkube'], true, 'default fixture activated the Platform cutover');
 }
 assert.notEqual(w.concurrency.group, production.concurrency.group, 'entrypoints must not cancel one another');
 assert.deepEqual(w.permissions, {});
@@ -86,7 +102,7 @@ const scalars = value => typeof value === 'string' ? [value] :
 for (const [id, job] of Object.entries(w.jobs)) {
   assert.equal(job.permissions?.contents, 'read', `${id}: contents is not read-only`);
   for (const [scope, grant] of Object.entries(job.permissions)) {
-    assert.ok(grant !== 'write' || (id === 'coverage' && scope === 'code-quality'), `${id}: unsafe write ${scope}`);
+    assert.ok(grant !== 'write' || (['coverage', publisherId].includes(id) && scope === 'code-quality'), `${id}: unsafe write ${scope}`);
   }
   for (const scalar of scalars([w.env, job])) {
     assert.doesNotMatch(scalar, /secrets\s*[.\[]|github\s*(?:\.token|\[\s*["']token)|toJSON\s*\(\s*(?:secrets|github)/i, `${id}: forwarded secret or reporter token`);

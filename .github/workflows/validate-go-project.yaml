@@ -2249,7 +2249,7 @@ jobs:
           retention-days: 7
 
   platform-testkube:
-    name: "${{ inputs.compare-platform-testkube && 'Compare' || 'Run' }} Platform Go in Testkube (${{ matrix.mode }})"
+    name: "Platform Go in Testkube (${{ matrix.mode }})"
     needs: [changes]
     if: ${{ inputs.compare-platform-testkube || inputs.run-platform-testkube }}
     runs-on: ubuntu-24.04
