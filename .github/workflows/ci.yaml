@@ -167,6 +167,15 @@ jobs:
           test "$result" -eq 1
           grep -F 'docs/history.md:3: link targets retired repository example/retired' "$RUNNER_TEMP/retired-links.log"
 
+  test-retired-link-consumer-workflow:
+    name: "[Test] Retired repository link consumer"
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    permissions:
+      contents: read
+    uses: $/.github/workflows/validate-retired-repo-links.yaml
+    with:
+      catalogue-fixture: true
+
   test-validate-retired-repo-links-disabled:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -5147,6 +5156,7 @@ jobs:
       - select-ci-tests
       - test-validate-naming
       - test-validate-retired-repo-links
+      - test-retired-link-consumer-workflow
       - test-validate-retired-repo-links-disabled
       - test-validate-shell-pipelines
       - test-validate-shell-pipelines-scope
@@ -5264,6 +5274,7 @@ jobs:
             ${{ needs.select-ci-tests.result }}
             ${{ needs.test-validate-naming.result }}
             ${{ needs.test-validate-retired-repo-links.result }}
+            ${{ needs.test-retired-link-consumer-workflow.result }}
             ${{ needs.test-validate-retired-repo-links-disabled.result }}
             ${{ needs.test-validate-shell-pipelines.result }}
             ${{ needs.test-validate-shell-pipelines-scope.result }}

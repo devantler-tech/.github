@@ -145,6 +145,7 @@ interface is not a reason to centralize a single-product pipeline.
 | [Template sync](#workflow-template-sync) | Open updates from an upstream template | [template-sync.yaml](.github/workflows/template-sync.yaml) |
 | [Triage stale issues](#workflow-triage-stale-issues) | Apply the shared 90-day reminder and 30-day closure policy | [triage-stale-issues.yaml](.github/workflows/triage-stale-issues.yaml) |
 | [Validate Go project](#workflow-validate-go) | Validate Go modules; also an organization PR gate | [validate-go-project.yaml](.github/workflows/validate-go-project.yaml) |
+| [Validate retired repository links](#workflow-validate-retired-repo-links) | Check consumer documentation and exercise the validator's refusal cases | [validate-retired-repo-links.yaml](.github/workflows/validate-retired-repo-links.yaml) |
 
 </details>
 
@@ -1227,6 +1228,39 @@ use `validate-go-project.yaml`.
 | `measure-disk-usage` | Input (boolean) | `false` | No | Preserved production input |
 | `manual-workflow-fixes` | Input (boolean) | `false` | No | Preserved production input |
 | `test-default-branch` | Input (boolean) | `true` | No | Preserved production input |
+
+</details>
+
+<a name="workflow-validate-retired-repo-links"></a>
+
+### Validate retired repository links
+
+<details>
+<summary>Purpose, interface and usage</summary>
+
+[.github/workflows/validate-retired-repo-links.yaml](.github/workflows/validate-retired-repo-links.yaml)
+checks the caller's documentation using its `.github/retired-repo-links.json`.
+It also verifies that the validator rejects retired links in `README.md` and
+`AGENTS.md` and refuses missing configuration. The refusal checks use disposable
+copies. Use this job when the caller's existing checks cover those files and
+reject links to the retired `devantler-tech/reusable-workflows` repository.
+
+```yaml
+jobs:
+  retired-repo-links:
+    permissions:
+      contents: read
+    uses: devantler-tech/.github/.github/workflows/validate-retired-repo-links.yaml@<full-commit-sha> # vX.Y.Z
+```
+
+Keep the caller's aggregate check dependent on its existing job ID. The
+workflow takes no secrets.
+
+#### Inputs
+
+| Key | Type | Default | Required | Description |
+|-----|------|---------|----------|-------------|
+| `catalogue-fixture` | Input (boolean) | `false` | No | Select the built-in fixture for catalogue CI. Other repositories must use the default. |
 
 </details>
 
