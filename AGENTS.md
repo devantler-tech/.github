@@ -64,9 +64,10 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   [upstream #2077](https://github.com/integrations/terraform-provider-github/issues/2077) omits the
   unchanged field when another setting needs an update. Active repositories can therefore use
   `Update` while keeping the enforced live value explicit. The `platform` and `ksail` Repository
-  resources host workflow-built Pages sites that the GitHub App cannot write, so each declares the
-  deprecated `pages` field exactly as GitHub reports it. Declaring the whole list replaces stale
-  provider state and leaves no Pages diff for an update to send (issue #232). KHoist's newly
+  resources declare workflow-mode Pages settings. KSail publishes its documentation, and Platform's
+  setting is tracked pending retirement. The managed GitHub App has read-only Pages access, so
+  each declares the deprecated `pages` field exactly as GitHub reports it. Declaring the whole list
+  replaces stale provider state and leaves no Pages diff for an update to send (issue #232). KHoist's newly
   bootstrapped site has no observed Pages block, so an enforced declaration instead retries a
   forbidden Pages PUT. Keep only its Pages bootstrap expectation in `initProvider.pages`, retain
   the homepage and repository settings in `forProvider`, and verify the Pages expectation through
