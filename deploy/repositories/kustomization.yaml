@@ -34,12 +34,12 @@ resources:
   # settings had been copied into forProvider (#115).
   - dot-github.yaml
   - monorepo.yaml
-  - platform.yaml
   # KSail mirrors its existing workflow-mode Pages settings (#232).
   - ksail.yaml
   # Observe-only (read-only mirror; Crossplane writes nothing). They are listed
   # apart because of their management policy, not their visibility. Promoting
   # them to Observe/Create/Update remains a separate decision for each resource.
+  - platform.yaml
   - world-at-ruin.yaml
   - ascoachingogvaner.yaml
   - wedding-app.yaml

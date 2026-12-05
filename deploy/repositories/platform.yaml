@@ -7,14 +7,27 @@ metadata:
     # (owner comes from the ProviderConfig credentials).
     crossplane.io/external-name: platform
 spec:
-  managementPolicies: ["Observe", "Create", "Update"]
+  # Verify the fresh binding and its observed settings before enabling writes.
+  managementPolicies: ["Observe"]
   forProvider:
     name: platform
     visibility: public
     archived: false
     description: "DevantlerTech Platform - including deployment artifacts for running the platform in CI/CD and in Talos Omni."
+    hasIssues: true
+    hasProjects: true
     homepageUrl: "http://platform.devantler.tech/"
+    mergeCommitMessage: PR_TITLE
+    mergeCommitTitle: MERGE_MESSAGE
+    securityAndAnalysis:
+      - secretScanning:
+          - status: enabled
+        secretScanningPushProtection:
+          - status: enabled
+    squashMergeCommitMessage: COMMIT_MESSAGES
+    squashMergeCommitTitle: COMMIT_OR_PR_TITLE
     topics: ["infrastructure"]
+    vulnerabilityAlerts: true
   providerConfigRef:
     kind: ProviderConfig
     name: default

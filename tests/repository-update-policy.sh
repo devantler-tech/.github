@@ -154,6 +154,7 @@ declare_pages ksail ksail.devantler.tech
 
 # A fresh managed-resource identity adopts the existing Platform repository
 # without seeding or reusing the retired Pages state (#638).
+# Enable writes only after the replacement has observed the live settings.
 platform_settings="$(
   yq -N -o=json -I=0 '
     select(.kind == "Repository" and
@@ -164,12 +165,14 @@ platform_settings="$(
       .spec.forProvider.name,
       (.spec.managementPolicies | sort | join(",")),
       (.spec.forProvider | has("pages")),
-      (.spec.initProvider | has("pages"))
+      (.spec.initProvider | has("pages")),
+      .spec.forProvider.hasIssues,
+      .spec.forProvider.hasProjects
     ] | select(length > 0)
   ' "$render"
 )"
-[[ "$platform_settings" == '["platform-settings","platform","platform","Create,Observe,Update",false,false]' ]] ||
-  fail "Platform must adopt the existing repository exactly once without Pages settings"
+[[ "$platform_settings" == '["platform-settings","platform","platform","Observe",false,false,true,true]' ]] ||
+  fail "Platform must adopt the existing repository in Observe-only mode without Pages and retain Issues and Projects"
 
 # A first Pages site has no observed provider block to adopt (#614). Enforcing
 # it would retry an unsupported Pages PUT. Keep its seed explicit and audit it.
