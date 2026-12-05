@@ -48,6 +48,14 @@ jobs:
         with:
           working-directory: ${{ steps.scope.outputs.root }}
 
+      - name: Reject missing configuration in the clean documentation root
+        id: missing
+        continue-on-error: true
+        uses: $/actions/validate-retired-repo-links
+        with:
+          working-directory: ${{ steps.scope.outputs.root }}
+          config-file: .github/missing-retired-repo-links.json
+
       - name: Prepare disposable link defect
         id: fixture
         shell: bash
@@ -73,14 +81,6 @@ jobs:
         uses: $/actions/validate-retired-repo-links
         with:
           working-directory: ${{ steps.fixture.outputs.root }}
-
-      - name: Reject missing configuration in the disposable fixture
-        id: missing
-        continue-on-error: true
-        uses: $/actions/validate-retired-repo-links
-        with:
-          working-directory: ${{ steps.fixture.outputs.root }}
-          config-file: .github/missing-retired-repo-links.json
 
       - name: Require complete validation and both refusal outcomes
         if: ${{ always() }}
@@ -130,7 +130,7 @@ jobs:
           done
 
           result=0
-          "$validator" --root "$FIXTURE" --config .github/missing-retired-repo-links.json > "$log" 2>&1 || result=$?
+          "$validator" --root "$ROOT" --config .github/missing-retired-repo-links.json > "$log" 2>&1 || result=$?
           cat "$log"
           test "$result" -eq 2
           grep -F 'Invalid configuration: cannot inspect' "$log"
