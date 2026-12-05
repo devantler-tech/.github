@@ -1240,10 +1240,11 @@ use `validate-go-project.yaml`.
 
 [.github/workflows/validate-retired-repo-links.yaml](.github/workflows/validate-retired-repo-links.yaml)
 checks the caller's documentation using its `.github/retired-repo-links.json`.
-It also verifies that the validator rejects retired links in `README.md` and
-`AGENTS.md` and refuses missing configuration. The refusal checks use disposable
-copies. Use this job when the caller's existing checks cover those files and
-reject links to the retired `devantler-tech/reusable-workflows` repository.
+It verifies that the validator rejects retired links in disposable copies of
+`README.md` and `AGENTS.md`. The missing-configuration check uses the same
+clean documentation root as the normal scan. Use this job when the caller's
+existing checks cover those files and reject links to the retired
+`devantler-tech/reusable-workflows` repository.
 
 ```yaml
 jobs:

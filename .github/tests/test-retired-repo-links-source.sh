@@ -5,6 +5,18 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 module="$root/actions/validate-retired-repo-links"
+
+# A missing-config rejection must be independent of the seeded link defect.
+if ! yq -o=json '.' "$root/.github/workflows/validate-retired-repo-links.yaml" |
+  jq -e '
+    [.jobs["retired-repo-links"].steps[] | select(.id == "links" or .id == "missing")
+      | .with["working-directory"]] ==
+      ["${{ steps.scope.outputs.root }}", "${{ steps.scope.outputs.root }}"]
+  ' >/dev/null; then
+  echo 'TEST FAIL -- missing configuration must be checked against the clean documentation root' >&2
+  exit 1
+fi
+
 yq -o=json '.' "$module/action.yaml" >"$scratch/action.json"
 jq -er '.runs.steps[] | select(.id == "validate") | .run' "$scratch/action.json" >"$scratch/run.sh"
 
