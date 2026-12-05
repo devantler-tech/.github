@@ -166,13 +166,15 @@ platform_settings="$(
       (.spec.managementPolicies | sort | join(",")),
       (.spec.forProvider | has("pages")),
       (.spec.initProvider | has("pages")),
+      (.spec.forProvider | has("securityAndAnalysis")),
+      (.spec.forProvider | has("vulnerabilityAlerts")),
       .spec.forProvider.hasIssues,
       .spec.forProvider.hasProjects
     ] | select(length > 0)
   ' "$render"
 )"
-[[ "$platform_settings" == '["platform-settings","platform","platform","Observe",false,false,true,true]' ]] ||
-  fail "Platform must adopt the existing repository in Observe-only mode without Pages and retain Issues and Projects"
+[[ "$platform_settings" == '["platform-settings","platform","platform","Observe",false,false,false,false,true,true]' ]] ||
+  fail "Platform must adopt the existing repository in Observe-only mode with settings the drift reader supports"
 
 # A first Pages site has no observed provider block to adopt (#614). Enforcing
 # it would retry an unsupported Pages PUT. Keep its seed explicit and audit it.

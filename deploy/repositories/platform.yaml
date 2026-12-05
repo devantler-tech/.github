@@ -19,15 +19,9 @@ spec:
     homepageUrl: "http://platform.devantler.tech/"
     mergeCommitMessage: PR_TITLE
     mergeCommitTitle: MERGE_MESSAGE
-    securityAndAnalysis:
-      - secretScanning:
-          - status: enabled
-        secretScanningPushProtection:
-          - status: enabled
     squashMergeCommitMessage: COMMIT_MESSAGES
     squashMergeCommitTitle: COMMIT_OR_PR_TITLE
     topics: ["infrastructure"]
-    vulnerabilityAlerts: true
   providerConfigRef:
     kind: ProviderConfig
     name: default
