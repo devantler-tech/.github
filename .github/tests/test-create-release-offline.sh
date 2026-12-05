@@ -28,18 +28,11 @@ guard() {
     then error("offline-test must be default-off")
     elif $w.on.workflow_call | has("secrets")
     then error("the workflow must declare no secrets at all")
-    elif $w.jobs.release.if != "!inputs.offline-test && !inputs.protected-release"
+    elif $w.jobs.release.if != "!inputs.offline-test"
     then error("offline-test must exclude the production release job")
-    elif $w.jobs["release-protected"] != null or
-      $w.on.workflow_call.inputs["protected-release"].type != "boolean" or
-      $w.on.workflow_call.inputs["protected-release"].default != false or
-      ($w.jobs["refuse-protected-release"] as $r |
-        $r.if != "inputs.protected-release" or $r.needs != null or
-        ($r["continue-on-error"] // false) != false or
-        ([$r.steps[] | select(.run != null)] as $runs | ($runs | length) != 1 or
-          ($runs[0].if // null) != null or ($runs[0]["continue-on-error"] // false) != false or
-          $runs[0].shell != "bash" or ($runs[0].run | test("\nexit 1\n?$") | not)))
-    then error("the retired protected-release mode must fail its caller, never release")
+    elif ($w.on.workflow_call.inputs | has("protected-release")) or
+      ($w.jobs | has("release-protected") or has("refuse-protected-release"))
+    then error("the retired protected-release input and jobs must stay absent")
     elif $j.if != "inputs.offline-test" or $j.needs != null or
       ($j["continue-on-error"] // false) != false
     then error("offline-test must execute independently")
@@ -110,15 +103,9 @@ empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secret
 changed default	.workflow.on.workflow_call.inputs["offline-test"].default=true	default-off
 consumer preview changed	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
 production execution	.workflow.jobs.release.if=null	exclude the production
-retired mode runs the release	.workflow.jobs.release.if="!inputs.offline-test"	exclude the production
-retired mode releases again	.workflow.jobs["release-protected"]=.workflow.jobs.release	never release
-retired mode defaults on	.workflow.on.workflow_call.inputs["protected-release"].default=true	never release
-refusal skipped	.workflow.jobs["refuse-protected-release"].if="false"	never release
-refusal waits on another job	.workflow.jobs["refuse-protected-release"].needs="release"	never release
-refusal tolerated	.workflow.jobs["refuse-protected-release"]["continue-on-error"]=true	never release
-refusal step tolerated	.workflow.jobs["refuse-protected-release"].steps |= map(if .run != null then .["continue-on-error"]=true else . end)	never release
-refusal succeeds	.workflow.jobs["refuse-protected-release"].steps |= map(if .run != null then .run="echo retired\n" else . end)	never release
-refusal removed	del(.workflow.jobs["refuse-protected-release"])	never release
+retired input restored	.workflow.on.workflow_call.inputs["protected-release"]={type:"boolean",default:false}	must stay absent
+retired release job restored	.workflow.jobs["release-protected"]=.workflow.jobs.release	must stay absent
+retired refusal job restored	.workflow.jobs["refuse-protected-release"]={name:"Release"}	must stay absent
 skipped fixture	.workflow.jobs["offline-test"].if="false"	execute independently
 fixture prerequisite	.workflow.jobs["offline-test"].needs="release"	execute independently
 ignored failure	.workflow.jobs["offline-test"]["continue-on-error"]=true	execute independently

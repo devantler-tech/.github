@@ -23,11 +23,6 @@ on:
         required: false
         default: false
         type: boolean
-      protected-release:
-        description: "Retired (#933): the dedicated release App is gone. Must be false; true fails the run."
-        required: false
-        default: false
-        type: boolean
       block-egress:
         description: "Refuse every outbound host except the release jobs' measured allow-list (opt-in)"
         required: false
@@ -36,7 +31,7 @@ on:
 permissions: {}
 jobs:
   release:
-    if: "!inputs.offline-test && !inputs.protected-release"
+    if: "!inputs.offline-test"
     name: Release
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -337,29 +332,7 @@ jobs:
           npx semantic-release@25.0.9 ${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }} ${{ inputs.dry-run && '--dry-run' || '' }}
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-          # Environment protection runs before any job step or environment secret is available.
-    # Common publishing steps stay in parity through the offline boundary regressions.
-    # Only this path adds protected-source admission and environment-only credentials.
-
     permissions: {}
-  # The protected-release mode and its dedicated release App were retired (#933): releases mint
-  # their token with the organization App. The input stays declared so a caller still passing it
-  # parses, and this job fails that caller loudly instead of silently skipping its release.
-  refuse-protected-release:
-    if: inputs.protected-release
-    name: Release
-    timeout-minutes: 5
-    runs-on: ubuntu-latest
-    steps:
-      - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-      - name: Refuse the retired protected-release mode
-        shell: bash
-        run: |
-          echo "::error::protected-release was retired with its dedicated release App (devantler-tech/.github#933). Remove the input: the release token comes from the GitHub token broker."
-          exit 1
   offline-test:
     name: Offline release decisions
     if: inputs.offline-test
