@@ -24,10 +24,22 @@ organization="$(jq -cn --argjson lifecycle "$lifecycle" --argjson refs "$refs" -
   },
   providerConfigRef: $provider
 }')"
+protection="$(jq -cn --argjson provider "$provider" '{
+  managementPolicies: ["Observe", "Create", "Update"],
+  forProvider: {
+    name: "Protect release tags", target: "tag", enforcement: "active",
+    conditions: [{
+      refName: [{include: ["~ALL"], exclude: []}],
+      repositoryName: [{include: ["~ALL"], exclude: []}]
+    }],
+    rules: [{deletion: true, nonFastForward: true}]
+  },
+  providerConfigRef: $provider
+}')"
 check_rules() {
   local observed
   observed="$(yq -o=json -I=0 '.' "$1" | jq -s '[.[] | select(.kind == "OrganizationRuleset")]')" || { fail 'unreadable render'; return 1; }
-  jq -e --argjson organization "$organization" '
+  jq -e --argjson organization "$organization" --argjson protection "$protection" '
     def one($name): [.[] | select(.metadata.name == $name)];
     def created($name; $spec):
       one($name) | length == 1
@@ -38,9 +50,7 @@ check_rules() {
     # Only this ruleset may restrict tag creation, so no other bypass list applies to it.
     and ([.[] | select(.spec.forProvider.target == "tag" and any(.spec.forProvider.rules[]?; .creation == true))
           | .metadata.name] == ["restrict-release-tag-creation"])
-    and (one("protect-release-tags") | length == 1
-      and (.[0].spec.forProvider | (.bypassActors // []) == [] and .target == "tag"
-        and (.rules | length == 1 and (.[0] | .deletion == true and .nonFastForward == true and (has("creation") | not)))))
+    and created("protect-release-tags"; $protection)
   ' <<< "$observed" >/dev/null || { fail 'unexpected release tag policy'; return 1; }
 }
 check_ci() {
@@ -86,6 +96,8 @@ mutations=(
   "${organization_selector}|.metadata.annotations.\"crossplane.io/external-name\" = \"18136026\""
   "${organization_selector}|.apiVersion = \"repo.github.m.upbound.io/v1alpha1\""
   "${organization_selector}|.spec.providerConfigRef.name = \"another-provider\""
+  "${protect_selector}|.spec.managementPolicies += [\"LateInitialize\"]"
+  "${protect_selector}|.spec.forProvider.rules[0].tagNamePattern = [{\"operator\":\"prefix\",\"pattern\":\"v\"}]"
   "${protect_selector}|.spec.forProvider.bypassActors = [{\"actorType\":\"Integration\",\"actorId\":1025824,\"bypassMode\":\"always\"}]"
   "${protect_selector}|.spec.forProvider.bypassActors = [{\"actorType\":\"OrganizationAdmin\",\"bypassMode\":\"always\"}]"
   "${protect_selector}|.spec.forProvider.rules[0].creation = true"

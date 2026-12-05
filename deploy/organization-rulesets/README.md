@@ -45,7 +45,7 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 | `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`, excluding detected Go repositories; never delete |
 | 3 `require-workflows-*.yaml` imports | **DependencyReview**, **EnableAutoMerge** and **ScanGitHubActions** | Observe + Update — preserve the observed policy and maintained source; never create or delete |
 | `require-workflows-dotnet.yaml` | language-selected **.NET** (retired) | Observe + Update — disabled with one inert rule (no required workflow; the provider requires a rules block) after a complete effective-policy census found no consumers; retain identity and selectors, never create or delete |
-| `protect-release-tags.yaml` | **Protect release tags** (net-new) | Managed (Create) — block tag delete + force-move + require `v<semver>`; no bypass actors |
+| `protect-release-tags.yaml` | **Protect release tags** | Managed (Create) — reconcile the declared protection against tag deletion and force moves for every actor |
 | `restrict-release-tag-creation.yaml` | **Restrict release tag creation** (net-new) | Managed (Create) — only the release Apps and organization admins create `v*` tags, in every repository |
 | `require-world-at-ruin-trusted-regressions.yaml` | **Require workflow - World at Ruin trusted regressions** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
 | `require-monorepo-ci-aggregate-contract.yaml` | **Require workflow - Monorepo CI aggregate contract** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
@@ -285,10 +285,9 @@ gates; a team audit cannot clear the latter two.
 - **Push rulesets** — retain the non-adoption decision above. Any future eligible
   private/internal proposal remains issue-driven in [#69](https://github.com/devantler-tech/.github/issues/69);
   schema support alone neither creates a policy nor proves its live coverage.
-- **Tag rulesets** — none existed; **added** here (`protect-release-tags.yaml`). Makes
-  release tags immutable (block delete + force-move) and well-formed (`v<semver>`). See
-  that file's header for the team-vs-enterprise tier caveat on the name-pattern rule and
-  its fallback.
+- **Tag rulesets** — `protect-release-tags.yaml` blocks deletion and force moves across
+  the organization. GitHub evaluates organization tag-name patterns on Enterprise plans.
+  [GitHub ruleset metadata restrictions](https://docs.github.com/en/enterprise-cloud@latest/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#metadata-restrictions)
 - **Release tag creation** — see [below](#release-tag-creation).
 - **Required-workflow source pins** — v0.20.0 exposes the source repository, path and a
   branch/tag `ref`, but not GitHub's immutable workflow `sha` selector. The World at Ruin
