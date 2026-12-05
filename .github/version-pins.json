@@ -19,7 +19,7 @@
     },
     {
       "kind": "action",
-      "pin": "devantler-tech/platform/tests/testkube/actions/run-go-suite@00a90f81dc928cd5b46301a2a827ceaf65c35094",
+      "pin": "devantler-tech/platform/tests/testkube/actions/run-go-suite@7bb3c23fa49948503434c9e2dd1131c1ea9d7118",
       "files": [
         ".github/workflows/validate-go-project-readonly.yaml",
         ".github/workflows/validate-go-project.yaml"
