@@ -18,6 +18,15 @@
       "refresh": "Dependabot does not read workflow-templates/. Keep it equal to the checkout pin Dependabot moves in .github/workflows; new repositories then track it themselves."
     },
     {
+      "kind": "action",
+      "pin": "devantler-tech/platform/tests/testkube/actions/run-go-suite@00a90f81dc928cd5b46301a2a827ceaf65c35094",
+      "files": [
+        ".github/workflows/validate-go-project-readonly.yaml",
+        ".github/workflows/validate-go-project.yaml"
+      ],
+      "refresh": "Pin the Platform Testkube action to a reviewed signed Platform commit. Re-run the Platform Go and race coverage suites and regenerate the read-only projection when updating the pin."
+    },
+    {
       "kind": "image",
       "pin": "ghcr.io/alstr/todo-to-issue-action:v5.1.15@sha256:a1794cab7e7a0306d6f74dd5249734f2c0b49e47d7549c6cdca4421bced67c9d",
       "files": [

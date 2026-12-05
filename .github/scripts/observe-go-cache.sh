@@ -5,6 +5,8 @@ export LC_ALL=C
 prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
 # The nine fixture jobs the observer requires, shared by the check and its diagnostic.
 fixture_names='["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan"]'
+# Actions records the disabled matrix as one skipped job with its literal name.
+disabled_platform_jobs='["Compare Platform Go in Testkube (${{ matrix.mode }})"]'
 # fail — Stop without a positive cache verdict when evidence or usage is invalid.
 fail() { printf 'native-go-cache: %s\n' "$*" >&2; exit 2; }
 # diagnose_jobs — Report only sanitized identity, completion and step-count diagnostics for rejected jobs.
@@ -67,7 +69,7 @@ diagnose_restore() {
 # invariant stays exact.
 # jobs_predicate — Validate complete current-attempt fixture jobs; optionally admit only bounded status lag.
 jobs_predicate() {
-  jq -e --argjson lag "$1" --argjson run "$run" --argjson attempt "$attempt" --arg head "$head" --arg prefix "$prefix" --argjson names "$fixture_names" '
+  jq -e --argjson lag "$1" --argjson run "$run" --argjson attempt "$attempt" --arg head "$head" --arg prefix "$prefix" --argjson names "$fixture_names" --argjson disabled "$disabled_platform_jobs" '
     def positive: type == "number" and . > 0 and floor == .;
     def final: .status == "completed" and .conclusion == "success";
     def lagging: (.status | IN("queued", "in_progress")) and .conclusion == null;
@@ -76,13 +78,16 @@ jobs_predicate() {
     ([.[].total_count] | unique | length == 1) and
     ([.[].jobs[]] | length) == .[0].total_count and
     ([.[].jobs[].id] | length == (unique | length)) and
-    ([.[].jobs[] | select(.name | startswith($prefix))] as $fixture |
-      ($fixture | length == 9) and
-      ($fixture | map(.name | ltrimstr($prefix)) | sort) ==
-        ($names | sort) and
+    ([.[].jobs[] | select(.name | startswith($prefix)) | .name |= ltrimstr($prefix)] as $fixture |
       all($fixture[]; (.id | positive) and .run_id == $run and .run_attempt == $attempt and .head_sha == $head and
-        (final or ($lag and lagging)) and (.steps | type == "array") and
-        ([.steps[].name] | length == (unique | length))))
+        (if (.name | IN($disabled[])) then
+           .steps == [] and ((.status == "completed" and .conclusion == "skipped") or ($lag and lagging))
+         else (final or ($lag and lagging)) and (.steps | type == "array") and
+           ([.steps[].name] | length == (unique | length))
+         end)) and
+      ($fixture | map(.name) | sort) as $observed |
+      ($observed - $disabled) == ($names | sort) and
+      ($observed | length == (unique | length)))
   ' "$jobs" >/dev/null 2>&1
 }
 # validate_jobs — Require final successful fixture jobs and diagnose any strict-validation failure.
@@ -109,7 +114,7 @@ restore_metadata_pending() {
          elif $name == ($prefix + $names[6]) then ["Save Go compilation cache"]
          else [] end)
       end;
-    [.[].jobs[] | select(.name | startswith($prefix)) |
+    [.[].jobs[] | select((.name | startswith($prefix)) and .conclusion == "success") |
       . as $job | .steps as $steps | required(.name) as $required |
       {missing:any($required[]; . as $wanted | all($steps[]; .name != $wanted)),
        valid:(all($steps[]; type == "object" and (.name | type == "string")) and
@@ -222,7 +227,7 @@ check() {
       test_id="$id"; test_restore="$section"
       module_save="$(jq -r --argjson id "$id" '[.[].jobs[] | select(.id == $id) | .steps[] | select(.name == "Save Go module cache" and .status == "completed")] | if length == 1 then .[0].conclusion else "missing" end' "$jobs")"
     fi
-  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .name != ($prefix + "🔍 Detect Changes")) | [.id,.name] | @tsv' "$jobs")
+  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .conclusion == "success" and .name != ($prefix + "🔍 Detect Changes")) | [.id,.name] | @tsv' "$jobs")
   [[ -n "$test_id" ]] || fail 'missing Test writer'
   jq -e --arg prefix "$prefix" --arg mode "$mode" '
     [.[].jobs[] | select(.name | startswith($prefix)) |
@@ -299,7 +304,7 @@ observe() {
   fi
   while IFS= read -r id; do
     gh api "${log_args[@]}" "repos/devantler-tech/.github/actions/jobs/$id/logs" >"$scratch/logs/$id.log" || fail 'Go job log read failed'
-  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .name != ($prefix + "🔍 Detect Changes")) | .id' "$jobs")
+  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .conclusion == "success" and .name != ($prefix + "🔍 Detect Changes")) | .id' "$jobs")
   printf '[]\n' >"$scratch/caches.json"
   if [[ "$mode" == main ]]; then
     [[ "$key" =~ ^go-mod-v1-Linux-X64-tests/go-postgresql-fixture-[a-f0-9]{64}$ ]] || fail 'invalid trusted fixture cache key'
