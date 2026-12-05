@@ -9,12 +9,12 @@ Reconciled by the platform `github-config` tenant like the rest of `deploy/`.
 
 ## How adoption works
 
-- **Observe-first (read-only).** The nine Observe-only org imports are bound with
+- **Observe-first (read-only).** The eight Observe-only org imports are bound with
   `managementPolicies: ["Observe"]` — Crossplane mirrors live GitHub state into
   `status.atProvider` and **never writes, reverts, or deletes**. This is pure GitOps
   *visibility*, with zero behaviour change (the same flow `repositories/` and `teams/`
-  used). The [signing rule](#signing-rule-record) and five fully adopted
-  workflow rules use only Observe and Update. The broker policy rule, adopted by its ID after
+  used). The [signing rule](#signing-rule-record), the retired branch-name rule, and
+  five fully adopted workflow rules use only Observe and Update. The broker policy rule, adopted by its ID after
   Crossplane had created it, also keeps Create and LateInitialize.
   The signing rule keeps its identity and enforces in stages; the workflow rules use the maintained catalogue. `Delete` is
   omitted everywhere, so a CR/Flux prune can never delete a real ruleset.
@@ -39,8 +39,9 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 
 | Files | Rulesets | Policy |
 |---|---|---|
-| 9 `OrganizationRuleset` files | the imported org rulesets below except the six managed imports in this table | Observe (read-only import) |
+| 8 `OrganizationRuleset` files | the imported org rulesets below except the seven managed imports in this table | Observe (read-only import) |
 | `require-signed-commits.yaml` | **Require signed commits** (existing, staged) | Observe + Update — enforce on agent branches in monorepo (#929); never create or delete |
+| `restrict-branch-names.yaml` | **Restrict branch names** (retired) | Observe + Update — disabled with one inert rule after GitHub branch-creation evaluations omitted the Enterprise-only name pattern on Team |
 | `require-workflows-go.yaml` | **Require workflows to pass before merging for Go** (existing, adopted) | Observe + Update — preserve the complete observed policy and require the maintained Go workflow; never create or delete |
 | `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`, excluding detected Go repositories; never delete |
 | 3 `require-workflows-*.yaml` imports | **DependencyReview**, **EnableAutoMerge** and **ScanGitHubActions** | Observe + Update — preserve the observed policy and maintained source; never create or delete |
