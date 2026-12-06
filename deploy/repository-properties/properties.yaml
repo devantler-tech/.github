@@ -1024,6 +1024,66 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
+  name: provider-umami-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-umami"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Library"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-umami-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-umami"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-umami-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-umami"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-umami-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-umami"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
   name: provider-upjet-unifi-type
 spec:
   managementPolicies: [Observe, Create, Update]

@@ -1,0 +1,24 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: provider-umami
+  annotations:
+    # A new repository, not an adoption: the provider creates it from this manifest.
+    crossplane.io/external-name: provider-umami
+spec:
+  # Same policy as every other managed repository: without Delete, Crossplane can
+  # never delete the real repository.
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Start with a README on main; the provider's code lands by pull request.
+    autoInit: true
+  forProvider:
+    name: provider-umami
+    visibility: public
+    archived: false
+    description: "Crossplane provider for Umami analytics, written in Go. Manage Umami teams, websites, users and team members as Kubernetes resources."
+    hasIssues: true
+    topics: ["crossplane", "crossplane-provider", "kubernetes", "umami"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

@@ -32,6 +32,7 @@ resources:
   - platform.yaml
   - ksail.yaml
   - agent-plugins.yaml
+  - provider-umami.yaml
   - provider-upjet-unifi.yaml
   - unifi.yaml
   - aws.yaml
