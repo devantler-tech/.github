@@ -274,7 +274,7 @@ workload() { printf '%s\n' '---' "issuer: ${workload_issuer:-$platform_issuer}" 
 readonly agents=system:serviceaccount:kagent-credentials:github-token-refresher
 readonly agents_grant=$'  actions: write\n  checks: read\n  contents: write\n  issues: write\n  members: read\n  merge_queues: write\n  metadata: read\n  organization_projects: write\n  pull_requests: write\n  repository_advisories: write\n  secret_scanning_alerts: read\n  security_events: read\n  statuses: read\n  vulnerability_alerts: read\n  workflows: write'
 readonly crossplane=system:serviceaccount:github-config:github-token-refresher
-readonly crossplane_grant=$'  administration: write\n  contents: read\n  issues: write\n  members: write\n  metadata: read\n  organization_administration: write\n  repository_custom_properties: write'
+readonly crossplane_grant=$'  actions_variables: write\n  administration: write\n  contents: read\n  issues: write\n  members: write\n  metadata: read\n  organization_actions_variables: write\n  organization_administration: write\n  repository_custom_properties: write'
 readonly claude=system:serviceaccount:claude-credentials:github-token-refresher
 readonly claude_grant=$'  contents: read\n  issues: read\n  metadata: read' claude_repository=$'repositories:\n  - monorepo'
 readonly not_reviewed='is not exactly the reviewed policy of a platform workload'
