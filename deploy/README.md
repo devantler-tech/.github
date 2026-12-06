@@ -55,6 +55,11 @@ out-of-band changes made in the GitHub UI.
   `tests/declarative-coverage.sh` fails when one is missing. Local `./` and
   self-repository `$/` references stay allowed; reusable workflows can still be
   referenced by tag.
+- `actions-variables/` — one `ActionsVariable` or `OrganizationActionsVariable` per
+  Actions variable, holding its value and, at organization level, the repositories
+  it is shared with. `.github/actions-secrets.yaml` still names each one with its
+  readers (monorepo ADR 0021), and `tests/actions-secrets.sh` fails when the two
+  disagree. Delete is left out: the names file's `remove` list deletes a variable.
 
 ## Skills source retirement
 

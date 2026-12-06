@@ -100,6 +100,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
 | `deploy/environments/` | repository deployment environments and their branch policies |
 | `deploy/repository-permissions/<repo>.yaml` | one `RepositoryPermissions` per active (non-archived) repo; requires actions pinned to a full commit SHA |
 | `deploy/repository-properties/` | generated explicit values for each active repository; source and ownership in `custom-properties/` |
+| `deploy/actions-variables/` | the value and sharing of each Actions variable named in `.github/actions-secrets.yaml` |
 | `deploy/provider-config.yaml` | the provider-upjet-github `ProviderConfig` (a token from the GitHub token broker) |
 | `deploy/kustomization.yaml` | top-level kustomization wiring the above + the shared repo-settings patch |
 
@@ -223,7 +224,8 @@ Repo-specific watch-list for the daily engineer:
 - **Actions secrets and variables.** Every stored Actions or Dependabot secret and Actions variable in
   the organization is declared in
   [`.github/actions-secrets.yaml`](.github/actions-secrets.yaml) (monorepo ADR 0021): create, move or
-  remove one only with a change there. `actions-secrets-check.yaml` runs
+  remove one only with a change there. A variable's value and sharing are Crossplane resources in
+  `deploy/actions-variables/`, kept in step with that file by `tests/actions-secrets.sh`. `actions-secrets-check.yaml` runs
   [`scripts/check-actions-secrets.sh`](scripts/check-actions-secrets.sh) daily at 05:41 UTC, after a
   change to the file and on `workflow_dispatch`. It fails on one that is undeclared, missing, no
   longer read, or shared with other repositories than listed. It compares names only and changes
