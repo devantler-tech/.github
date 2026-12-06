@@ -1084,66 +1084,6 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: provider-upjet-zitadel-type
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "provider-upjet-zitadel"
-    propertyName: Type
-    propertyType: single_select
-    propertyValue: ["Library"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: provider-upjet-zitadel-enableautomerge
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "provider-upjet-zitadel"
-    propertyName: EnableAutoMerge
-    propertyType: true_false
-    propertyValue: ["true"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: provider-upjet-zitadel-scangithubactions
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "provider-upjet-zitadel"
-    propertyName: ScanGitHubActions
-    propertyType: true_false
-    propertyValue: ["true"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: provider-upjet-zitadel-alwaysvalidategoproject
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "provider-upjet-zitadel"
-    propertyName: AlwaysValidateGoProject
-    propertyType: true_false
-    propertyValue: ["false"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
   name: setup-agent-skills-action-type
 spec:
   managementPolicies: [Observe, Create, Update]
@@ -1434,66 +1374,6 @@ spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
     repository: "world-at-ruin"
-    propertyName: AlwaysValidateGoProject
-    propertyType: true_false
-    propertyValue: ["false"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: zitadel-type
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "zitadel"
-    propertyName: Type
-    propertyType: single_select
-    propertyValue: ["Infrastructure"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: zitadel-enableautomerge
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "zitadel"
-    propertyName: EnableAutoMerge
-    propertyType: true_false
-    propertyValue: ["true"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: zitadel-scangithubactions
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "zitadel"
-    propertyName: ScanGitHubActions
-    propertyType: true_false
-    propertyValue: ["true"]
-  providerConfigRef:
-    kind: ProviderConfig
-    name: default
----
-apiVersion: repo.github.m.upbound.io/v1alpha1
-kind: RepositoryCustomProperty
-metadata:
-  name: zitadel-alwaysvalidategoproject
-spec:
-  managementPolicies: [Observe, Create, Update]
-  forProvider:
-    repository: "zitadel"
     propertyName: AlwaysValidateGoProject
     propertyType: true_false
     propertyValue: ["false"]

@@ -1,0 +1,44 @@
+# devantler-tech/zitadel retires unused, the day it was created (2026-12-06): ZITADEL
+# runs inside the platform, so its sign-in configuration lives in devantler-tech/platform
+# beside ZITADEL itself, with no tenant repository (devantler-tech/monorepo#5328).
+#
+# One-time archive update, see kustomization.yaml. The provider computes the update from
+# this declaration alone and sends every omitted setting as its default, so each setting
+# below is declared at its live value (read 2026-12-06) and the only change is
+# `archived: true`. Once GitHub reports the repository archived, a follow-up returns this
+# resource to Observe-only.
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: zitadel
+  annotations:
+    crossplane.io/external-name: zitadel
+spec:
+  managementPolicies: ["Observe", "Update"]
+  forProvider:
+    name: zitadel
+    archived: true
+    description: "Declarative configuration of the platform's ZITADEL customer sign-in, as Crossplane managed resources reconciled by provider-upjet-zitadel. A platform tenant."
+    homepageUrl: ""
+    topics: ["crossplane", "gitops", "platform-tenant", "zitadel"]
+    visibility: public
+    isTemplate: false
+    hasIssues: true
+    hasProjects: false
+    hasWiki: false
+    hasDiscussions: false
+    hasDownloads: false
+    allowMergeCommit: false
+    allowSquashMerge: true
+    allowRebaseMerge: false
+    allowAutoMerge: true
+    allowUpdateBranch: true
+    deleteBranchOnMerge: true
+    squashMergeCommitTitle: COMMIT_OR_PR_TITLE
+    squashMergeCommitMessage: COMMIT_MESSAGES
+    mergeCommitTitle: MERGE_MESSAGE
+    mergeCommitMessage: PR_TITLE
+    webCommitSignoffRequired: true
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

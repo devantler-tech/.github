@@ -47,13 +47,11 @@ repositories=(
   platform
   platform-template
   provider-upjet-unifi
-  provider-upjet-zitadel
   unifi
   wedding-app
   world-at-ruin
   cloudflare
   khoist
-  zitadel
 )
 
 grant_count="${#repositories[@]}"
@@ -83,6 +81,8 @@ require_count 0 '^    repository: maintenance$' "$policy_source"
 require_count 0 '^    repository: actions$' "$policy_source"
 require_count 0 '^    repository: go-template$' "$policy_source"
 require_count 0 '^    repository: dotnet-template$' "$policy_source"
+require_count 0 '^    repository: zitadel$' "$policy_source"
+require_count 0 '^    repository: provider-upjet-zitadel$' "$policy_source"
 
 if grep -Eq '^[[:space:]]*managementPolicies:.*Delete|crossplane.io/external-name' \
   "${policy_files[@]}"; then
