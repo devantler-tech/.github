@@ -1,0 +1,24 @@
+# The Docker Hub account ksail's workflows sign in as, beside the organization
+# secret DOCKERHUB_TOKEN. The workflows skip Docker Hub when it is empty, as it
+# is in a fork. Shared with ksail only: the provider takes repository IDs, and
+# 737584922 is devantler-tech/ksail.
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: OrganizationActionsVariable
+metadata:
+  name: dockerhub-username
+  annotations:
+    crossplane.io/external-name: DOCKERHUB_USERNAME
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    variableName: DOCKERHUB_USERNAME
+    value: devantler
+    visibility: selected
+    selectedRepositoryIds:
+      - 737584922
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

@@ -641,4 +641,59 @@ yq -o=json '.' "$root/.github/chainguard/actions-secrets-check.sts.yaml" | jq -e
     organization_actions_variables:"read",organization_dependabot_secrets:"read",organization_secrets:"read",
     secrets:"read"}}' >/dev/null ||
   fail 'the trust policy must stay exactly the reviewed unscoped read-only grant'
+
+# Every variable in the names file has exactly one Crossplane resource in deploy/actions-variables/ that
+# holds its value at the same level and place, and every resource there has its entry. The daily check
+# proves the live sharing; this proves the two declarations never drift apart.
+variables="$root/deploy/actions-variables"
+yq -o=json '.resources' "$variables/kustomization.yaml" | jq -e --args '(. | sort) == ($ARGS.positional | sort)' \
+  $(cd "$variables" && ls -- *.yaml | grep -vx kustomization.yaml) >/dev/null ||
+  fail 'deploy/actions-variables/kustomization.yaml must list exactly the files beside it'
+yq -o=json '.variables' "$root/.github/actions-secrets.yaml" >"$work/vcensus.json"
+for file in $(yq -r '.resources[]' "$variables/kustomization.yaml"); do yq -o=json '.' "$variables/$file"; done |
+  jq -s '.' >"$work/vresources.json"
+# The provider shares an organization variable by repository ID and the names file by name, so this is the
+# ID of each repository one is shared with: `gh api repos/devantler-tech/<name> --jq .id` reads it. One that
+# is missing here fails the parity check. The daily check compares the live sharing with the names file.
+repository_ids='{"ksail":737584922}'
+variables_match() {
+  jq -e --slurpfile resources "$2" --argjson ids "$repository_ids" '
+    def place: if .level == "organization" then
+        ["organization", .name, (.repositories | map($ids[ascii_downcase] // "no ID for \(.)") | sort)]
+      elif .level == "repository" then ["repository", .name, (.repository | ascii_downcase)]
+      else ["unsupported", .name] end;
+    def held: .spec.forProvider as $p |
+      if .kind == "OrganizationActionsVariable" and $p.visibility == "selected" then
+        ["organization", $p.variableName, ($p.selectedRepositoryIds | sort)]
+      elif .kind == "ActionsVariable" then ["repository", $p.variableName, ($p.repository | ascii_downcase)]
+      else ["unsupported", $p.variableName] end;
+    def adopted: .metadata.annotations["crossplane.io/external-name"] ==
+      (if .kind == "ActionsVariable" then "\(.spec.forProvider.repository):\(.spec.forProvider.variableName)"
+       else .spec.forProvider.variableName end);
+    ($resources[0] | all(.[]; adopted and (.spec.managementPolicies | index("Delete") | not) and
+      (.spec.forProvider.value | type == "string"))) and
+    (map(place) | sort) == ($resources[0] | map(held) | sort) and
+    (map(place) | all(.[]; .[0] != "unsupported"))' "$1" >/dev/null 2>&1
+}
+variables_match "$work/vcensus.json" "$work/vresources.json" ||
+  fail 'every declared variable needs exactly one matching resource in deploy/actions-variables/, and back'
+while IFS=$'\t' read -r name side mutation; do
+  cp "$work/vcensus.json" "$work/vcensus-mutated.json"
+  cp "$work/vresources.json" "$work/vresources-mutated.json"
+  jq "$mutation" "$work/v$side.json" >"$work/v$side-mutated.json.tmp" && mv "$work/v$side-mutated.json.tmp" "$work/v$side-mutated.json"
+  if variables_match "$work/vcensus-mutated.json" "$work/vresources-mutated.json"; then fail "variable parity accepted $name"; fi
+  cases=$((cases + 1))
+done <<'CASES'
+a declared variable without a resource	resources	.[1:]
+a resource without a declared variable	census	.[1:]
+another name	resources	.[0].spec.forProvider.variableName = "OTHER"
+another repository	resources	(.[] | select(.kind == "ActionsVariable") | .spec.forProvider.repository) = "platform"
+one more shared repository	resources	(.[] | select(.kind == "OrganizationActionsVariable") | .spec.forProvider.selectedRepositoryIds) += [1]
+another shared repository	resources	(.[] | select(.kind == "OrganizationActionsVariable") | .spec.forProvider.selectedRepositoryIds) = [1]
+a shared repository without an ID	census	(.[] | select(.level == "organization") | .repositories) = ["platform"]
+every repository	resources	(.[] | select(.kind == "OrganizationActionsVariable") | .spec.forProvider.visibility) = "all"
+a deleting resource	resources	.[0].spec.managementPolicies += ["Delete"]
+another live variable adopted	resources	.[0].metadata.annotations["crossplane.io/external-name"] = "OTHER"
+an environment variable	census	.[0].level = "environment"
+CASES
 echo "actions-secrets: $cases cases passed"
