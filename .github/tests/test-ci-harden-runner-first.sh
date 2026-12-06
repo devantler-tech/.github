@@ -49,14 +49,22 @@ for job in "${jobs[@]}"; do
     JOB_ID="$job" yq -r '.jobs[strenv(JOB_ID)].steps[0].with."egress-policy" // ""' "$workflow"
   )"
 
+  expected_policy=audit
+  if [ "$job" = test-create-release-egress ]; then
+    expected_policy='${{ matrix.policy }}'
+    matrix="$(JOB_ID="$job" yq -o=json -I=0 '.jobs[strenv(JOB_ID)].strategy.matrix' "$workflow")"
+    [ "$matrix" = '{"policy":["block","audit"]}' ] ||
+      fail "$job must exercise exactly block and audit"
+  fi
+
   if [[ ! "$first_uses" =~ ^step-security/harden-runner@[0-9a-f]{40}$ ]] ||
-    [[ "$egress_policy" != audit ]]; then
+    [[ "$egress_policy" != "$expected_policy" ]]; then
     missing+=("$job")
   fi
 done
 
 if [ "${#missing[@]}" -gt 0 ]; then
-  printf 'ci harden-runner first-step guard: %d of %d eligible step-bearing jobs do not start with SHA-pinned harden-runner in audit mode:\n' "${#missing[@]}" "${#jobs[@]}" >&2
+  printf 'ci harden-runner first-step guard: %d of %d eligible step-bearing jobs do not start with SHA-pinned harden-runner under the required policy:\n' "${#missing[@]}" "${#jobs[@]}" >&2
   printf '  %s\n' "${missing[@]}" >&2
   exit 1
 fi

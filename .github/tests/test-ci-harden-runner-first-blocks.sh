@@ -58,4 +58,34 @@ assert_blocked "$tmp_dir/missing.yaml" "ci-required-checks must exist as an inli
 assert_blocked "$tmp_dir/reusable.yaml" "ci-required-checks must not call a reusable workflow"
 assert_blocked "$tmp_dir/scalar-steps.yaml" "ci-required-checks must define inline steps as a sequence"
 
-printf 'ci harden-runner negative guard: all invalid exemption shapes were blocked\n'
+cat >"$tmp_dir/probe.yaml" <<'YAML'
+jobs:
+  ci-required-checks:
+    steps:
+      - run: echo ok
+  test:
+    steps:
+      - uses: step-security/harden-runner@05e31511f85b41b11d1cf0ef85d0992719546e2c
+        with:
+          egress-policy: audit
+  test-create-release-egress:
+    strategy:
+      matrix:
+        policy: [block, audit]
+    steps:
+      - uses: step-security/harden-runner@05e31511f85b41b11d1cf0ef85d0992719546e2c
+        with:
+          egress-policy: ${{ matrix.policy }}
+YAML
+
+bash "$guard" "$tmp_dir/probe.yaml"
+yq '.jobs.test.steps[0].with."egress-policy" = "block"' "$tmp_dir/probe.yaml" >"$tmp_dir/ordinary-block.yaml"
+assert_blocked "$tmp_dir/ordinary-block.yaml" "do not start with SHA-pinned harden-runner under the required policy"
+yq '.jobs."test-create-release-egress".steps[0].uses = "step-security/harden-runner@v2"' "$tmp_dir/probe.yaml" >"$tmp_dir/unpinned.yaml"
+assert_blocked "$tmp_dir/unpinned.yaml" "do not start with SHA-pinned harden-runner under the required policy"
+yq '.jobs."test-create-release-egress".strategy.matrix.policy = ["audit"]' "$tmp_dir/probe.yaml" >"$tmp_dir/audit-only.yaml"
+assert_blocked "$tmp_dir/audit-only.yaml" "test-create-release-egress must exercise exactly block and audit"
+yq '.jobs."test-create-release-egress".steps[0].with."egress-policy" = "audit"' "$tmp_dir/probe.yaml" >"$tmp_dir/hardcoded.yaml"
+assert_blocked "$tmp_dir/hardcoded.yaml" "do not start with SHA-pinned harden-runner under the required policy"
+
+printf 'ci harden-runner negative guard: invalid exemptions and runner policies were blocked\n'
