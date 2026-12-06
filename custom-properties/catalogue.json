@@ -68,10 +68,12 @@
     "platform": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": true},
     "platform-template": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "provider-upjet-unifi": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
+    "provider-upjet-zitadel": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "setup-agent-skills-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "unifi": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "update-agent-skills-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "wedding-app": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "world-at-ruin": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false}
+    "world-at-ruin": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
+    "zitadel": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false}
   }
 }
