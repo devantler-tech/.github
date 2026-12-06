@@ -39,8 +39,6 @@ resources:
   - aws.yaml
   - kyverno-policies.yaml
   - provider-upjet-unifi.yaml
-  - provider-upjet-zitadel.yaml
-  - zitadel.yaml
   - cloudflare.yaml
   - data-product-controller.yaml
   - business-site.yaml
