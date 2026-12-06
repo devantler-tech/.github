@@ -152,9 +152,8 @@ declare_pages() {
 }
 declare_pages ksail ksail.devantler.tech
 
-# A fresh managed-resource identity adopts the existing Platform repository
-# without seeding or reusing the retired Pages state (#638).
-# Enable writes only after the replacement has observed the live settings.
+# Platform manages the existing GitHub repository through its adopted identity.
+# Pages stays absent and GitHub owns both security fields.
 platform_settings="$(
   yq -N -o=json -I=0 '
     select(.kind == "Repository" and
@@ -173,8 +172,8 @@ platform_settings="$(
     ] | select(length > 0)
   ' "$render"
 )"
-[[ "$platform_settings" == '["platform-settings","platform","platform","Observe",false,false,false,false,true,true]' ]] ||
-  fail "Platform must adopt the existing repository in Observe-only mode with settings the drift reader supports"
+[[ "$platform_settings" == "[\"platform-settings\",\"platform\",\"platform\",\"$active_policies\",false,false,false,false,true,true]" ]] ||
+  fail "Platform must manage the adopted repository with Pages retired and security settings owned by GitHub"
 
 # A first Pages site has no observed provider block to adopt (#614). Enforcing
 # it would retry an unsupported Pages PUT. Keep its seed explicit and audit it.
