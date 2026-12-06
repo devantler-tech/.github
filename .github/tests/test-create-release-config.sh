@@ -439,34 +439,38 @@ if (
   exit 1
 fi
 
-# The release job blocks unlisted egress by default and supports an explicit audit override.
-# The credential-free offline fixture job runs in audit mode independently of this input.
+# The release job always blocks unlisted egress. CI exercises both policies
+# with the same runner action and allow-list as the release.
 check_block_egress() {
-  local wf="$1" ci_file="$2" policy endpoints probe_run refusal
-  local expected_policy="\${{ inputs.block-egress && 'block' || 'audit' }}"
+  local wf="$1" ci_file="$2" policy endpoints probe_run refusal probe
+  probe='.jobs."test-create-release-egress"'
   local expected_endpoints='api.github.com:443 github.com:443 registry.npmjs.org:443 sts.platform.devantler.tech:443'
-  [[ "$(yq -r '.on.workflow_call.inputs."block-egress" | [.type, .default] | join(" ")' "$wf")" == "boolean true" ]] ||
+  [[ "$(yq -r '.on.workflow_call.inputs | has("block-egress")' "$wf")" == "false" ]] ||
     return 1
   policy="$(yq -r '.jobs.release.steps[0].with."egress-policy" // ""' "$wf")"
   endpoints="$(yq -r '.jobs.release.steps[0].with."allowed-endpoints" // ""' "$wf")"
-  [[ "$policy" == "$expected_policy" && "$endpoints" == "$expected_endpoints" ]] || return 1
+  [[ "$policy" == "block" && "$endpoints" == "$expected_endpoints" ]] || return 1
   [[ "$(yq -o=json -I=0 '.jobs."offline-test".steps[0].with' "$wf")" == '{"egress-policy":"audit"}' ]] || return 1
-  # The fixture-mode probe executes both states: the release job's exact hardening step, a fatal
-  # check of every listed host, a refused connection to an unlisted one in block mode and the same
-  # host reached in audit mode, so the refusal is attributable to the policy, and no credentials.
-  # Every listed host is probed except the GitHub token broker, which only the release job contacts.
-  local hardening='.steps[0] | {"uses": .uses, "with": .with}' hosts="${expected_endpoints//:443/}"
+  # Only the release job contacts the GitHub token broker.
+  local hardening='.steps[0] | [.uses, .with."allowed-endpoints"]' hosts="${expected_endpoints//:443/}"
   hosts="${hosts% sts.platform.devantler.tech}"
-  [[ "$(yq -o=json -I=0 ".jobs.\"egress-probe\" | $hardening" "$wf")" == \
+  [[ "$(yq -o=json -I=0 "$probe | $hardening" "$ci_file")" == \
     "$(yq -o=json -I=0 ".jobs.release | $hardening" "$wf")" ]] || return 1
-  [[ "$(yq -r '.jobs."egress-probe".if // ""' "$wf")" == "inputs.offline-test" ]] || return 1
-  [[ "$(yq -o=json -I=0 '.jobs."egress-probe".steps[1].env' "$wf")" == \
-    "{\"BLOCK_EGRESS\":\"\${{ inputs.block-egress }}\"}" ]] || return 1
-  [[ "$(yq -o=json -I=0 '.jobs."egress-probe" | [.permissions, (."continue-on-error" // false), (.steps | length)]' "$wf")" == \
+  [[ "$(yq -o=json -I=0 "$probe.strategy" "$ci_file")" == \
+    '{"fail-fast":false,"matrix":{"policy":["block","audit"]}}' ]] || return 1
+  [[ "$(yq -r "$probe.steps[0].with.\"egress-policy\"" "$ci_file")" == '${{ matrix.policy }}' ]] || return 1
+  [[ "$(yq -o=json -I=0 "$probe.steps[1].env" "$ci_file")" == \
+    "{\"BLOCK_EGRESS\":\"\${{ matrix.policy == 'block' }}\"}" ]] || return 1
+  [[ "$(yq -r "$probe.if" "$ci_file")" == "$(yq -r '.jobs."test-create-release".if' "$ci_file")" ]] || return 1
+  [[ "$(yq -e '.jobs."ci-required-checks".needs[] | select(. == "test-create-release-egress")' "$ci_file")" == \
+    "test-create-release-egress" ]] || return 1
+  [[ "$(yq -r '.jobs."ci-required-checks".steps[].env.JOB_RESULTS // ""' "$ci_file")" == \
+    *'${{ needs.test-create-release-egress.result }}'* ]] || return 1
+  [[ "$(yq -o=json -I=0 "$probe | [.permissions, (.\"continue-on-error\" // false), (.steps | length)]" "$ci_file")" == \
     '[{},false,2]' ]] || return 1
-  [[ "$(yq -o=json -I=0 '.jobs."egress-probe".steps[1] | [(.if // "none"), (."continue-on-error" // false)]' "$wf")" == \
-    '["none",false]' ]] || return 1
-  probe_run="$(yq -r '.jobs."egress-probe".steps[1].run' "$wf")"
+  [[ "$(yq -o=json -I=0 "$probe.steps | map([(.if // \"none\"), (.\"continue-on-error\" // false)])" "$ci_file")" == \
+    '[["none",false],["none",false]]' ]] || return 1
+  probe_run="$(yq -r "$probe.steps[1].run" "$ci_file")"
   # A refusal or timeout still needs a fresh matching denial from harden-runner.
   refusal="$(
     cat <<'EOF_REFUSAL'
@@ -506,18 +510,15 @@ EOF_REFUSAL
   )"
   [[ "$probe_run" == *"for host in $hosts; do"* && "$probe_run" == *"if [[ \"\$BLOCK_EGRESS\" == true ]]; then"* &&
     "$probe_run" == *"$refusal"* && "$probe_run" == *"  probe example.com || {"* ]] || return 1
-  [[ "$(yq -r '.jobs."test-create-release".with | has("block-egress")' "$ci_file")" == "false" ]] || return 1
-  [[ "$(yq -o=json -I=0 '.jobs."test-create-release-no-issue-side-effects".with."block-egress"' "$ci_file")" == "false" ]] ||
-    return 1
 }
 
 if ! check_block_egress "$workflow" "$ci"; then
-  echo "create-release must block egress by default and exercise the explicit audit override" >&2
+  echo "create-release must block egress, and required CI must exercise both policies" >&2
   exit 1
 fi
 
-# Execute the workflow step with the two inputs supplied by the runner under test control.
-probe_run="$(yq -r '.jobs."egress-probe".steps[1].run' "$workflow")"
+# Exercise the block leg of the probe with controlled curl results and runner logs.
+probe_run="$(yq -r '.jobs."test-create-release-egress".steps[1].run' "$ci")"
 probe_run="${probe_run/\/home\/agent\/agent.log/\$PROBE_LOG}"
 cat >"$tmp_dir/bin/curl" <<'EOF_PROBE_CURL'
 #!/usr/bin/env bash
@@ -566,20 +567,21 @@ while IFS='|' read -r label target expression; do
     exit 1
   fi
 done <<'EOF_CONTROLS'
-block mode unconditional|workflow|.jobs.release.steps[0].with."egress-policy" = "block"
-input defaults to audit|workflow|.on.workflow_call.inputs."block-egress".default = false
+release audits unlisted egress|workflow|.jobs.release.steps[0].with."egress-policy" = "audit"
+retired input returns|workflow|.on.workflow_call.inputs."block-egress".default = true
 offline fixture job blocks too|workflow|.jobs["offline-test"].steps[0].with."egress-policy" = "block"
-explicit audit state removed|ci|del(.jobs["test-create-release-no-issue-side-effects"].with."block-egress")
-default CI case sets the input explicitly|ci|.jobs["test-create-release"].with."block-egress" = true
-probe allow-list drifts from the release jobs|workflow|.jobs["egress-probe"].steps[0].with."allowed-endpoints" += " example.com:443"
-probe drops the audit-mode reachability control|workflow|.jobs["egress-probe"].if = "inputs.offline-test && inputs.block-egress"
-probe ignores the input|workflow|del(.jobs["egress-probe"].steps[1].env)
-probe audit mode tolerates an unreachable host|workflow|.jobs["egress-probe"].steps[1].run |= sub("  probe example.com [|][|] [{]"; "  true || {")
-probe treats any failure as a refusal|workflow|.jobs["egress-probe"].steps[1].run |= sub("    7[|]28[)] ;;"; "    *) ;;")
-probe skips the denial record|workflow|.jobs["egress-probe"].steps[1].run |= sub("  denied=false"; "  denied=true")
-probe skips a listed host|workflow|.jobs["egress-probe"].steps[1].run |= sub(" registry.npmjs.org; do"; "; do")
-probe failure tolerated|workflow|.jobs["egress-probe"]."continue-on-error" = true
+probe drops audit mode|ci|.jobs["test-create-release-egress"].strategy.matrix.policy = ["block"]
+probe hardening ignores the matrix|ci|.jobs["test-create-release-egress"].steps[0].with."egress-policy" = "audit"
+probe allow-list drifts from the release job|ci|.jobs["test-create-release-egress"].steps[0].with."allowed-endpoints" += " example.com:443"
+probe is skipped|ci|.jobs["test-create-release-egress"].if = "false"
+probe result omitted from required CI|ci|(.jobs["ci-required-checks"].steps[].env.JOB_RESULTS | select(. != null)) |= sub("needs.test-create-release-egress.result"; "needs.other.result")
+probe script ignores the matrix|ci|del(.jobs["test-create-release-egress"].steps[1].env)
+probe audit mode tolerates an unreachable host|ci|.jobs["test-create-release-egress"].steps[1].run |= sub("  probe example.com [|][|] [{]"; "  true || {")
+probe treats any failure as a refusal|ci|.jobs["test-create-release-egress"].steps[1].run |= sub("    7[|]28[)] ;;"; "    *) ;;")
+probe skips the denial record|ci|.jobs["test-create-release-egress"].steps[1].run |= sub("  denied=false"; "  denied=true")
+probe skips a listed host|ci|.jobs["test-create-release-egress"].steps[1].run |= sub(" registry.npmjs.org; do"; "; do")
+probe failure tolerated|ci|.jobs["test-create-release-egress"]."continue-on-error" = true
 EOF_CONTROLS
 
 echo "semantic-release issue side effects are opt-in disabled at least privilege"
-echo "release egress blocks by default, both modes are probed, and thirteen regressions are rejected"
+echo "release egress blocks, required CI probes both modes, and regressions are rejected"

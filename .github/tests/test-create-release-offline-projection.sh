@@ -58,7 +58,7 @@ done <<'CASES'
 projection	.jobs.release.permissions["id-token"]="write"	must hold no id-token grant anywhere
 projection	.jobs["offline-test"].permissions["id-token"]="write"	changed production behaviour
 projection	.jobs["offline-test"].steps += [{name:"extra", run:"echo unexpected"}]	changed production behaviour
-projection	del(.jobs["egress-probe"])	changed production behaviour
+projection	del(.jobs["offline-test"])	changed production behaviour
 projection	.permissions["id-token"]="write"	changed production behaviour
 production	.jobs.release.permissions.contents="write"	must ask for id-token: write and nothing else
 production	del(.jobs.release.permissions)	must ask for id-token: write and nothing else

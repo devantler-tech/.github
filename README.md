@@ -397,7 +397,8 @@ jobs:
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Warn about missing explicit breaking-header handling in supported JSON configurations |
 | `dry-run`                    | Input (boolean) | `false` | No       | Run semantic-release in dry-run mode (no tags or publishes)               |
 | `offline-test`               | Input (boolean) | `false` | No       | Run secret-free catalogue release-decision fixtures; requires dry-run     |
-| `block-egress`               | Input (boolean) | `true`  | No       | Block outbound hosts outside the measured release allow-list. Set `false` to audit traffic during the [rollout](https://github.com/devantler-tech/.github/issues/914). GitHub's OIDC endpoint stays reachable in block mode |
+
+The release job blocks outbound hosts outside its allow-list.
 
 </details>
 
@@ -416,10 +417,10 @@ with its display name changed and the release job's permissions emptied. So it a
 
 Pull-request CI may not grant an OIDC token (`test-ci-idtoken-boundary.sh`). GitHub also refuses a
 call whose caller grants less than a called job asks for, even when that job never runs. So the two
-CI release jobs call this projection with `offline-test: true`, and it runs production's offline
-and egress-probe jobs unchanged. `test-create-release-offline-projection.sh` compares it with
-production independently. It rejects a restored grant, changed jobs, and any CI call of the
-production file. Consumers use `create-release.yaml`.
+CI release jobs call this projection with `offline-test: true` to run the release-decision
+fixtures. `test-create-release-offline-projection.sh` rejects a restored grant, changed jobs,
+and any CI call of the production file. A separate CI job checks the release allow-list in block
+mode and tests reachability in audit mode. Consumers use `create-release.yaml`.
 
 #### Inputs
 
@@ -429,7 +430,6 @@ production file. Consumers use `create-release.yaml`.
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Preserved production input |
 | `dry-run`                    | Input (boolean) | `false` | No       | CI callers set it with `offline-test` |
 | `offline-test`               | Input (boolean) | `false` | No       | CI callers set it to run the credential-free fixtures |
-| `block-egress`               | Input (boolean) | `true`  | No       | The probe exercises the block default and explicit audit mode |
 
 </details>
 
