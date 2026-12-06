@@ -47,11 +47,13 @@ repositories=(
   platform
   platform-template
   provider-upjet-unifi
+  provider-upjet-zitadel
   unifi
   wedding-app
   world-at-ruin
   cloudflare
   khoist
+  zitadel
 )
 
 grant_count="${#repositories[@]}"

@@ -20,6 +20,8 @@ resources:
   - agent-plugins.yaml
   - provider-upjet-unifi.yaml
   - unifi.yaml
+  - provider-upjet-zitadel.yaml
+  - zitadel.yaml
   - aws.yaml
   - kyverno-policies.yaml
   - platform-tenant-template.yaml

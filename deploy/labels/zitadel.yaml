@@ -1,0 +1,21 @@
+# Issue labels for devantler-tech/zitadel. The shared patch in kustomization.yaml
+# appends the canonical org taxonomy; add this repository's own dependency labels
+# here once Dependabot or Renovate applies them. See ../README.md.
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: IssueLabels
+metadata:
+  name: zitadel
+  annotations:
+    crossplane.io/external-name: zitadel
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  forProvider:
+    repository: zitadel
+    label:
+      - name: dependencies
+        color: "0366d6"
+      - name: github_actions
+        color: "000000"
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

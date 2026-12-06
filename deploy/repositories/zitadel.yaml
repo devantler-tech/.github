@@ -1,0 +1,25 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: zitadel
+  annotations:
+    crossplane.io/external-name: zitadel
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Start from the application template; `scripts/scaffold.sh manifests` then makes
+    # it a platform tenant that publishes only Crossplane managed resources.
+    template:
+      - owner: devantler-tech
+        repository: application-template
+        includeAllBranches: false
+  forProvider:
+    name: zitadel
+    visibility: public
+    archived: false
+    description: "Declarative configuration of the platform's ZITADEL customer sign-in, as Crossplane managed resources reconciled by provider-upjet-zitadel. A platform tenant."
+    hasIssues: true
+    topics: ["crossplane", "gitops", "platform-tenant", "zitadel"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

@@ -23,6 +23,9 @@ spec:
     hasIssues: true
     # Matches live state and keeps Projects disabled declaratively.
     hasProjects: false
+    # Lets new tenants be created from this repository through a Repository
+    # manifest whose initProvider.template names it (application-template#211).
+    isTemplate: true
     description: "Template for new devantler-tech applications — a Go, .NET, SvelteKit or own stack, optionally a platform tenant, kept current via template-sync."
   providerConfigRef:
     kind: ProviderConfig

@@ -17,8 +17,8 @@ spec:
     - Update
   forProvider:
     name: unifi
-    description: "Declarative configuration of my UniFi network (OpenTofu + filipowm/unifi), reconciled by tofu-controller as a platform tenant"
-    topics: ["flux", "gitops", "iac", "opentofu", "terraform", "tofu-controller", "ubiquiti", "unifi"]
+    description: "Declarative configuration of my UniFi network, as Crossplane managed resources reconciled by provider-upjet-unifi. A platform tenant."
+    topics: ["crossplane", "flux", "gitops", "iac", "platform-tenant", "ubiquiti", "unifi"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
