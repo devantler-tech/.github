@@ -234,7 +234,8 @@ Repo-specific watch-list for the daily engineer:
   *Scheduled Actions secrets check is failing on main*, and the next passing run closes it. To remove a
   name the maintainer has confirmed, list it under `remove`: `actions-secrets-apply.yaml` deletes it,
   and takes an organization name away from repositories its entry does not list. Read the header of
-  [`scripts/apply-actions-secrets.sh`](scripts/apply-actions-secrets.sh) for what it refuses.
+  [`scripts/apply-actions-secrets.sh`](scripts/apply-actions-secrets.sh) for what it refuses. A
+  variable first loses `Create` in its `deploy/actions-variables/` resource, in a release of its own.
 - **Declared settings that never landed.** `repository-drift-check.yaml` runs
   [`scripts/check-repository-drift.sh`](scripts/check-repository-drift.sh) and fails when a
   `forProvider` field disagrees with the live repository. Cluster state cannot answer this alone: a

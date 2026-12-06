@@ -9,6 +9,12 @@
 # Delete is left out: removing a file leaves the variable in place, and the
 # `remove` list in the names file deletes it (actions-secrets-apply.yaml).
 #
+# Remove a variable in two releases, or the resource that is still deployed creates
+# it again as soon as it is deleted:
+#   1. take `Create` out of its managementPolicies, and wait until the platform runs
+#      that release;
+#   2. delete its file and move its entry in the names file to `remove`.
+#
 # Needs the `actionsvariables` and `organizationactionsvariables` resource
 # definitions active in the platform (devantler-tech/platform#7316).
 apiVersion: kustomize.config.k8s.io/v1beta1

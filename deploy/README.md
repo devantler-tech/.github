@@ -60,6 +60,9 @@ out-of-band changes made in the GitHub UI.
   it is shared with. `.github/actions-secrets.yaml` still names each one with its
   readers (monorepo ADR 0021), and `tests/actions-secrets.sh` fails when the two
   disagree. Delete is left out: the names file's `remove` list deletes a variable.
+  Take `Create` out of the resource's policy in a release before that, or the
+  resource still deployed creates the variable again; the directory's
+  `kustomization.yaml` gives both steps.
 
 ## Skills source retirement
 

@@ -652,14 +652,19 @@ yq -o=json '.resources' "$variables/kustomization.yaml" | jq -e --args '(. | sor
 yq -o=json '.variables' "$root/.github/actions-secrets.yaml" >"$work/vcensus.json"
 for file in $(yq -r '.resources[]' "$variables/kustomization.yaml"); do yq -o=json '.' "$variables/$file"; done |
   jq -s '.' >"$work/vresources.json"
+# The provider shares an organization variable by repository ID and the names file by name, so this is the
+# ID of each repository one is shared with: `gh api repos/devantler-tech/<name> --jq .id` reads it. One that
+# is missing here fails the parity check. The daily check compares the live sharing with the names file.
+repository_ids='{"ksail":737584922}'
 variables_match() {
-  jq -e --slurpfile resources "$2" '
-    def place: if .level == "organization" then ["organization", .name, (.repositories | length)]
+  jq -e --slurpfile resources "$2" --argjson ids "$repository_ids" '
+    def place: if .level == "organization" then
+        ["organization", .name, (.repositories | map($ids[ascii_downcase] // "no ID for \(.)") | sort)]
       elif .level == "repository" then ["repository", .name, (.repository | ascii_downcase)]
       else ["unsupported", .name] end;
     def held: .spec.forProvider as $p |
       if .kind == "OrganizationActionsVariable" and $p.visibility == "selected" then
-        ["organization", $p.variableName, ($p.selectedRepositoryIds | length)]
+        ["organization", $p.variableName, ($p.selectedRepositoryIds | sort)]
       elif .kind == "ActionsVariable" then ["repository", $p.variableName, ($p.repository | ascii_downcase)]
       else ["unsupported", $p.variableName] end;
     def adopted: .metadata.annotations["crossplane.io/external-name"] ==
@@ -684,6 +689,8 @@ a resource without a declared variable	census	.[1:]
 another name	resources	.[0].spec.forProvider.variableName = "OTHER"
 another repository	resources	(.[] | select(.kind == "ActionsVariable") | .spec.forProvider.repository) = "platform"
 one more shared repository	resources	(.[] | select(.kind == "OrganizationActionsVariable") | .spec.forProvider.selectedRepositoryIds) += [1]
+another shared repository	resources	(.[] | select(.kind == "OrganizationActionsVariable") | .spec.forProvider.selectedRepositoryIds) = [1]
+a shared repository without an ID	census	(.[] | select(.level == "organization") | .repositories) = ["platform"]
 every repository	resources	(.[] | select(.kind == "OrganizationActionsVariable") | .spec.forProvider.visibility) = "all"
 a deleting resource	resources	.[0].spec.managementPolicies += ["Delete"]
 another live variable adopted	resources	.[0].metadata.annotations["crossplane.io/external-name"] = "OTHER"
