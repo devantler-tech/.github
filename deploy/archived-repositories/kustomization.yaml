@@ -25,6 +25,6 @@ resources:
   # Retired by ADR 0018 (devantler-tech/monorepo#5062): archived, phase 3 (Observe-only).
   - go-template.yaml
   - dotnet-template.yaml
-  # Retired unused on creation day (devantler-tech/monorepo#5328): phase 2, archive update.
+  # Retired unused on creation day (devantler-tech/monorepo#5328): archived, phase 3 (Observe-only).
   - provider-upjet-zitadel.yaml
   - zitadel.yaml
