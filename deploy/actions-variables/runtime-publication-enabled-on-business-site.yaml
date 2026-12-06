@@ -1,0 +1,21 @@
+# business-site's switch for publishing its runtime: release-runtime.yaml and
+# publish-runtime.yaml publish only while it is "true". Turn publication off by
+# changing the value here.
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: ActionsVariable
+metadata:
+  name: runtime-publication-enabled-on-business-site
+  annotations:
+    crossplane.io/external-name: business-site:RUNTIME_PUBLICATION_ENABLED
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repository: business-site
+    variableName: RUNTIME_PUBLICATION_ENABLED
+    value: "true"
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

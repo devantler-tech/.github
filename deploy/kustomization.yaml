@@ -27,3 +27,6 @@ resources:
   - repository-permissions/
   # Explicit values; requires platform#5389's CRD activation and scoped Role.
   - repository-properties/
+  # Values and sharing of the org's Actions variables; requires platform#7316's
+  # activation of the two variable kinds.
+  - actions-variables/
