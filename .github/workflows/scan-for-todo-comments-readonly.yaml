@@ -13,11 +13,6 @@ on:
         required: false
         default: ""
         type: string
-      optional-project-auth:
-        description: "Get a project token only when a project is configured; false retains unconditional authentication"
-        required: false
-        default: true
-        type: boolean
       project:
         description: "Project selection; set empty to omit project integration"
         required: false
@@ -61,7 +56,6 @@ jobs:
         uses: $/actions/create-issues-from-todos
         with:
           ignore: ${{ inputs.ignore }}
-          optional-project-auth: "true"
       # The composite checkout cleans this directory. Restore the exact workflow
       # commit for the verifier and for the runner to reload composite post steps.
       - name: "\U0001F4E5 Restore devantler-tech/.github for post-cleanup"
@@ -108,7 +102,6 @@ jobs:
         with:
           project: ${{ inputs.project }}
           ignore: ${{ inputs.ignore }}
-          optional-project-auth: ${{ inputs.optional-project-auth }}
       # The sibling composite runs its own actions/checkout, whose git clean deletes this
       # untracked self-checkout mid-job. That is intended (it hides the actions sources from
       # the to-do scan above), but the runner re-reads the composite's action.yaml from disk to
