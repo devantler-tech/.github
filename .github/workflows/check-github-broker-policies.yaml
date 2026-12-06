@@ -126,7 +126,8 @@ jobs:
               "issuer": "https://oidc.platform.devantler.tech",
               "subject": "system:serviceaccount:github-config:github-token-refresher",
               "permissions": {
-                "administration": "write", "contents": "read", "issues": "write", "members": "write", "metadata": "read",
+                "actions_variables": "write", "administration": "write", "contents": "read", "issues": "write",
+                "members": "write", "metadata": "read", "organization_actions_variables": "write",
                 "organization_administration": "write", "repository_custom_properties": "write"
               }
             },
