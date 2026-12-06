@@ -3169,7 +3169,6 @@ jobs:
     with:
       disable-issue-side-effects: true
       warn-missing-breaking-bang: true
-      block-egress: false
       dry-run: true
       offline-test: true
 
@@ -3186,6 +3185,90 @@ jobs:
     name: "[Test] Publish Release Recovery - Disabled"
     uses: $/.github/workflows/release-recovery-offline-fixture.yaml
     permissions: {}
+
+  test-create-release-egress:
+    name: "[Test] Release Egress - ${{ matrix.policy }}"
+    # The audit leg proves the unlisted host is reachable from a runner. The block leg
+    # then needs harden-runner's denial for its own attempt. Neither leg needs credentials.
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        policy: [block, audit]
+    steps:
+      - name: 🛡️ Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          # test-create-release-config.sh keeps this list aligned with the release job.
+          egress-policy: ${{ matrix.policy }}
+          allowed-endpoints: >-
+            api.github.com:443
+            github.com:443
+            registry.npmjs.org:443
+            sts.platform.devantler.tech:443
+
+      - name: 🧪 Reach listed hosts and check an unlisted one
+        shell: bash
+        env:
+          BLOCK_EGRESS: ${{ matrix.policy == 'block' }}
+        run: |
+          probe() {
+            env -i PATH="$PATH" curl --disable --silent --show-error --output /dev/null \
+              --proto '=https' --connect-timeout 10 --max-time 20 "https://$1/"
+          }
+          # The GitHub token broker is listed but never probed here: only the release job
+          # contacts it, and probing it would make pull-request CI depend on the platform.
+          for host in api.github.com github.com registry.npmjs.org; do
+            probe "$host" || {
+              echo "::error::the egress policy refused listed host $host" >&2
+              exit 1
+            }
+          done
+          if [[ "$BLOCK_EGRESS" == true ]]; then
+            # A blocked connection can be refused (exit 7) or time out (exit 28).
+            # Either result needs a fresh denial for example.com from harden-runner.
+            agent_log=/home/agent/agent.log
+            [[ -r "$agent_log" ]] || {
+              echo "::error::harden-runner's agent log $agent_log is unreadable, so a refusal cannot be attributed to the policy" >&2
+              exit 1
+            }
+            before=$(wc -l <"$agent_log")
+            status=0
+            probe example.com || status=$?
+            case "$status" in
+              0)
+                echo '::error::block mode reached unlisted host example.com' >&2
+                exit 1
+                ;;
+              7|28) ;;
+              *)
+                echo "::error::the example.com probe failed with unexpected curl exit $status" >&2
+                exit 1
+                ;;
+            esac
+            denied=false
+            for _ in 1 2 3 4 5; do
+              if tail -n "+$((before + 1))" "$agent_log" | grep -F 'domain not allowed: example.com.' >/dev/null; then
+                denied=true
+                break
+              fi
+              sleep 1
+            done
+            [[ "$denied" == true ]] || {
+              echo '::error::harden-runner recorded no denial of example.com for this failed connection' >&2
+              exit 1
+            }
+            echo 'Block mode reached every listed host, and harden-runner denied the connection to example.com.'
+          else
+            probe example.com || {
+              echo '::error::audit mode could not reach example.com, so a block-mode refusal would prove nothing' >&2
+              exit 1
+            }
+            echo 'Audit mode reached every listed host and example.com.'
+          fi
 
   test-create-release-config:
     timeout-minutes: 10
@@ -5216,6 +5299,7 @@ jobs:
       - test-enable-auto-merge-pentad-gate
       - test-create-release
       - test-create-release-config
+      - test-create-release-egress
       - test-create-release-no-issue-side-effects
       - test-publish-release-recovery
       - test-publish-release-recovery-disabled
@@ -5334,6 +5418,7 @@ jobs:
             ${{ needs.test-enable-auto-merge-pentad-gate.result }}
             ${{ needs.test-create-release.result }}
             ${{ needs.test-create-release-config.result }}
+            ${{ needs.test-create-release-egress.result }}
             ${{ needs.test-create-release-no-issue-side-effects.result }}
             ${{ needs.test-publish-release-recovery.result }}
             ${{ needs.test-publish-release-recovery-disabled.result }}
