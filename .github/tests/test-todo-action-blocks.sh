@@ -23,7 +23,7 @@ while IFS=$'\t' read -r label mutation diagnostic; do
   echo "PASS: rejects $label"
 done <<'CASES'
 unconditional project token	.runs.steps |= map(if .id == "app-token" then .if=null else . end)	the project token must come from the broker step alone
-default-on project authentication	.inputs["optional-project-auth"].default="true"	the project token must come from the broker step alone
+default-off project authentication	.inputs["optional-project-auth"].default="false"	the project token must come from the broker step alone
 another broker identity	.runs.steps |= map(if .id == "app-token" then .with.identity="template-sync" else . end)	the project token must come from the broker step alone
 restored App key	.runs.steps |= map(if .id == "app-token" then .with["private-key"]="${{ secrets.APP_PRIVATE_KEY }}" else . end)	the project token must come from the broker step alone
 App-key token action restored	.runs.steps |= map(if .id == "app-token" then .uses="actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510" else . end)	the project token must come from the broker step alone

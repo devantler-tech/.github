@@ -14,7 +14,7 @@ condition="\${{ inputs.optional-project-auth != 'true' || inputs.project != '' }
 # credential at all and nothing validates one.
 jq -e --arg condition "$condition" '
   (.inputs | has("app-private-key") or has("client-id") or has("app-id") | not) and
-  .inputs["optional-project-auth"].default == "false" and
+  .inputs["optional-project-auth"].default == "true" and
   ([.runs.steps[] | select(.id == "app-token")] | length == 1 and
     all(.if == $condition and (.uses | test("^octo-sts/action@[0-9a-f]{40}$")) and
       .with == {domain:"sts.platform.devantler.tech", scope:"devantler-tech", identity:"scan-for-todo-comments"})) and
@@ -123,9 +123,10 @@ run_case transient-recovery '' '' '' '' 2 3 0 false
 run_case terminal-failure '' '' '' '' -1 3 73 false
 run_case preserved-helper-after-checkout '' '' '' '' 2 3 0 true
 run_case default-auth '' '' '' '' 0 1 0 false '' default
-run_case default-auth-project organization/offline/1 '' '' '' 0 1 0 false '' false
+run_case default-auth-project organization/offline/1 '' '' '' 0 1 0 false '' default
+run_case legacy-auth-without-project '' '' '' '' 0 1 0 false '' false
 run_case vendor-filter-default '' '' '' '' 0 1 0 false '' true '^(vendor|third_party)/'
 run_case vendor-filter-explicit-none '' '' '' '' 0 1 0 false '^$' true '^$'
 run_case vendor-filter-custom '' '' '' '' 0 1 0 false '^generated/' true '^generated/'
 TODO_RUN_FAILURES=1 run_case scanner-fails-once '' '' '' '' 0 1 73 false ''
-echo 'PASS: 11 offline to-do wrapper scenarios preserve flag states, overrides, broker token forwarding and failures'
+echo 'PASS: 12 offline to-do wrapper scenarios preserve flag states, overrides, broker token forwarding and failures'

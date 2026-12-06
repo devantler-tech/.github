@@ -8,7 +8,7 @@ ci="${3:-$root/.github/workflows/ci.yaml}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
-[[ -f "$fixture" ]] || fail 'native default-off production fixture is missing'
+[[ -f "$fixture" ]] || fail 'native production defaults fixture is missing'
 [[ -f "$root/.github/actions/test-todo-default-fixture/action.yaml" ]] || fail 'immutable offline action fixture is missing'
 yq -o=json '.' "$production" >"$work/source.json"
 yq -o=json '.' "$fixture" >"$work/fixture.json"
@@ -18,7 +18,7 @@ guard() {
     .permissions == {} and (.jobs | keys == ["todos"]) and
     .jobs.todos.permissions == {contents:"read"} and
     (.jobs.todos["continue-on-error"] // false) == false and
-    .on.workflow_call.inputs["optional-project-auth"].default == false and
+    .on.workflow_call.inputs["optional-project-auth"].default == true and
     .on.workflow_call.inputs.project.default == "organization/devantler-tech/5" and
     .on.workflow_call.inputs["fixture-skip-app-token"].default == false and
     ([.jobs.todos.steps[] | select(.id == "fixture-scan")] | length == 1 and all(
@@ -59,7 +59,7 @@ guard() {
     $ci.jobs["test-scan-for-todo-comments-default-control"].with == {"fixture-skip-app-token":true}
   ' "$2" >/dev/null
 }
-guard "$work/fixture.json" "$work/ci.json" || fail 'default-off replay lost its native routing or read-only boundary'
+guard "$work/fixture.json" "$work/ci.json" || fail 'production defaults replay lost its native routing or read-only boundary'
 # The two fixture steps and invocation bookkeeping are the only behavioral edits.
 jq -S 'del(.name, .jobs["dry-run"], .jobs.todos.permissions.issues, .jobs.todos.permissions["id-token"])' "$work/source.json" >"$work/expected.json"
 jq -S '
@@ -75,7 +75,7 @@ for mutation in \
   '.jobs.todos.permissions.issues="write"' \
   '.jobs.todos["continue-on-error"]=true' \
   '.jobs.todos.steps |= map(if .id=="fixture-scan" then .with.project="" else . end)' \
-  '.on.workflow_call.inputs["optional-project-auth"].default=true' \
+  '.on.workflow_call.inputs["optional-project-auth"].default=false' \
   '.jobs.todos.steps |= map(if .name=="Verify native default-path replay" then .["continue-on-error"]=true else . end)' \
   '.jobs.todos.steps |= map(if .name=="Verify native default-path replay" then .if="false" else . end)' \
   '.jobs.todos.steps |= map(if .name=="Prepare default-path offline dependencies" then .env.EXTRA="\u0024{{ secrets.APP_PRIVATE_KEY }}" else . end)' \
@@ -104,7 +104,7 @@ cmp -s "$work/generated.json" "$work/checked.json" || fail 'canonical default fi
 export RUNNER_TEMP="$work/runtime" TODO_FIXTURE_SKIP_TOKEN=false TODO_FIXTURE_OUTCOME=success
 runtime="$RUNNER_TEMP/todo-action-smoke"
 mkdir -p "$runtime"
-printf '{"flag":"false","project":"organization/devantler-tech/5","token":"offline-project-token"}\n' >"$runtime/app-token.json"
+printf '{"flag":"true","project":"organization/devantler-tech/5","token":"offline-project-token"}\n' >"$runtime/app-token.json"
 printf '{"case":"default"}\n' >"$runtime/expected.json"
 cp "$runtime/expected.json" "$runtime/calls.jsonl"
 printf 'offline-image\n' >"$runtime/pulls.jsonl"
