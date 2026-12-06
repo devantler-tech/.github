@@ -761,7 +761,6 @@ jobs:
 |-------------------|-----------------|---------|----------|------------------------------------------------------------|
 | `dry-run`         | Input (boolean) | `false` | No       | Exercise the action wrapper offline without creating issues |
 | `ignore`          | Input (string)  | `""`    | No       | Regular expression matching repository-relative paths to ignore |
-| `optional-project-auth` | Input (boolean) | `true` | No | Get a project token only for a configured project |
 | `project` | Input (string) | `organization/devantler-tech/5` | No | Project selection; set empty to omit integration |
 
 The organization project token comes from the GitHub token broker
@@ -783,9 +782,8 @@ The calling job still needs the static `issues: write` ceiling because GitHub va
 production job even when it is skipped. Production uses the workflow token for issues and the
 broker token for the organization project.
 
-Set `project: ""` to omit project integration. Configured projects still require
-their existing authorization. Set `optional-project-auth: false` to retain
-unconditional authentication during the rollout. Flag retirement is tracked in #340.
+Set `project: ""` to omit project integration and skip the GitHub token broker.
+Configured projects require the existing project authorization.
 
 Root `vendor/` and `third_party/` are ignored by default when no custom `ignore`
 is supplied. Nested and similarly named paths remain eligible. A nonempty custom
@@ -814,7 +812,6 @@ an empty project and every source path excluded. All three grant only
 |-------------------|-----------------|---------|----------|-------------|
 | `dry-run`         | Input (boolean) | `false` | No       | Catalogue callers explicitly enable offline execution |
 | `ignore`          | Input (string)  | `""`    | No       | Repository-relative path expression forwarded to the wrapper |
-| `optional-project-auth` | Input (boolean) | `true` | No | Production default; the no-project evaluation leaves it unset |
 | `project` | Input (string) | `organization/devantler-tech/5` | No | Preserved project selection; the no-project evaluation sets it empty |
 
 Generate it with `bash .github/scripts/generate-todo-readonly.sh`. The complete production
@@ -849,7 +846,6 @@ This is wrapper coverage, not live token generation or project-adoption proof.
 | --- | --- | --- | --- | --- |
 | `dry-run` | Input | `false` | No | Retained production default; the fixture executes the production branch |
 | `ignore` | Input | `""` | No | Forwarded scanner exclusion pattern |
-| `optional-project-auth` | Input | `true` | No | Production default, omitted by the positive caller |
 | `project` | Input | `organization/devantler-tech/5` | No | Retained project default, checked by the offline dependency |
 | `fixture-skip-app-token` | Input | `false` | No | Fixture-only deliberate fault proving missing token output is rejected |
 

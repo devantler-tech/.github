@@ -20,7 +20,7 @@ jq '
     if .id == "app-token" then
       .env = {BROKER_ACTION:.uses, BROKER_DOMAIN:.with.domain, BROKER_SCOPE:.with.scope,
         BROKER_IDENTITY:.with.identity, BROKER_INPUTS:(.with | keys | join(",")),
-        OPTIONAL_PROJECT_AUTH:"${{ inputs.optional-project-auth }}", PROJECT:"${{ inputs.project }}",
+        PROJECT:"${{ inputs.project }}",
         ACTION_SCRIPT:"${{ github.action_path }}/../../../.github/tests/todo-production-default-fixture.sh"} |
       .if = ("${{ (" + (.if | ltrimstr("${{ ") | rtrimstr(" }}")) +
         ") && inputs.fixture-skip-app-token != \u0027true\u0027 }}") |

@@ -18,14 +18,15 @@ guard() {
     .permissions == {} and (.jobs | keys == ["todos"]) and
     .jobs.todos.permissions == {contents:"read"} and
     (.jobs.todos["continue-on-error"] // false) == false and
-    .on.workflow_call.inputs["optional-project-auth"].default == true and
+    (.on.workflow_call.inputs | keys == ["dry-run","fixture-skip-app-token","ignore","project"]) and
     .on.workflow_call.inputs.project.default == "organization/devantler-tech/5" and
     .on.workflow_call.inputs["fixture-skip-app-token"].default == false and
     ([.jobs.todos.steps[] | select(.id == "fixture-scan")] | length == 1 and all(
       .uses == "$/.github/actions/test-todo-default-fixture" and
       .with["fixture-skip-app-token"] == "${{ inputs.fixture-skip-app-token }}" and
       .with.project == "${{ inputs.project }}" and
-      .with["optional-project-auth"] == "${{ inputs.optional-project-auth }}" and
+      .with.ignore == "${{ inputs.ignore }}" and
+      (.with | keys == ["fixture-skip-app-token","ignore","project"]) and
       .["continue-on-error"] == true)) and
     ([.jobs.todos.steps[] | select(.name == "Prepare default-path offline dependencies")] | length == 1 and all(
       .env.TODO_EXPECTED_PROJECT == "organization/devantler-tech/5" and
@@ -75,7 +76,7 @@ for mutation in \
   '.jobs.todos.permissions.issues="write"' \
   '.jobs.todos["continue-on-error"]=true' \
   '.jobs.todos.steps |= map(if .id=="fixture-scan" then .with.project="" else . end)' \
-  '.on.workflow_call.inputs["optional-project-auth"].default=false' \
+  '.on.workflow_call.inputs["optional-project-auth"]={type:"boolean",default:true}' \
   '.jobs.todos.steps |= map(if .name=="Verify native default-path replay" then .["continue-on-error"]=true else . end)' \
   '.jobs.todos.steps |= map(if .name=="Verify native default-path replay" then .if="false" else . end)' \
   '.jobs.todos.steps |= map(if .name=="Prepare default-path offline dependencies" then .env.EXTRA="\u0024{{ secrets.APP_PRIVATE_KEY }}" else . end)' \
@@ -104,7 +105,7 @@ cmp -s "$work/generated.json" "$work/checked.json" || fail 'canonical default fi
 export RUNNER_TEMP="$work/runtime" TODO_FIXTURE_SKIP_TOKEN=false TODO_FIXTURE_OUTCOME=success
 runtime="$RUNNER_TEMP/todo-action-smoke"
 mkdir -p "$runtime"
-printf '{"flag":"true","project":"organization/devantler-tech/5","token":"offline-project-token"}\n' >"$runtime/app-token.json"
+printf '{"project":"organization/devantler-tech/5","token":"offline-project-token"}\n' >"$runtime/app-token.json"
 printf '{"case":"default"}\n' >"$runtime/expected.json"
 cp "$runtime/expected.json" "$runtime/calls.jsonl"
 printf 'offline-image\n' >"$runtime/pulls.jsonl"

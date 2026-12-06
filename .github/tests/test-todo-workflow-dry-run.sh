@@ -26,8 +26,7 @@ guard() {
     .workflow as $wf | .ci as $ci | $wf.jobs["dry-run"] as $job |
     if ($wf.on.workflow_call.inputs | has("exclude-vendored"))
     then error("retired vendor input must remain absent")
-    elif $wf.on.workflow_call.inputs["optional-project-auth"].type != "boolean" or
-      $wf.on.workflow_call.inputs["optional-project-auth"].default != true or
+    elif ($wf.on.workflow_call.inputs | keys) != ["dry-run","ignore","project"] or
       $wf.on.workflow_call.inputs.project.type != "string" or
       $wf.on.workflow_call.inputs.project.default != "organization/devantler-tech/5"
     then error("production project choices must preserve their existing defaults")
@@ -38,8 +37,7 @@ guard() {
     elif $wf.permissions != {} or $wf.jobs.todos.if != "${{ !inputs.dry-run }}" or
       $wf.jobs.todos.permissions != {contents:"read",issues:"write","id-token":"write"} or
       ([$wf.jobs.todos.steps[] | select(.uses == "$/actions/create-issues-from-todos") | .with] !=
-        [{project:"${{ inputs.project }}",ignore:"${{ inputs.ignore }}",
-          "optional-project-auth":"${{ inputs.optional-project-auth }}"}])
+        [{project:"${{ inputs.project }}",ignore:"${{ inputs.ignore }}"}])
     then error("production gate, permissions and project authentication must remain intact")
     elif $job == null or $job.if != "${{ inputs.dry-run }}" or
       ($job["continue-on-error"] // false) != false or $job.needs != null
@@ -57,7 +55,7 @@ guard() {
     then error("action and fixture must resolve at this workflow commit")
     elif ([$job.steps[]|select(.uses == "$/actions/create-issues-from-todos")] |
       length != 1 or any((runnable|not) or
-        .with != {ignore:"${{ inputs.ignore }}","optional-project-auth":"true"}))
+        .with != {ignore:"${{ inputs.ignore }}"}))
     then error("actual offline action must execute with unchanged ignore and no project")
     elif (["prepare","verify-once"] | all(. as $mode |
       [$job.steps[]|select(command == "bash .devantler-tech-actions/.github/tests/todo-action-smoke.sh "+$mode)] |
@@ -116,11 +114,10 @@ required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true
 optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
 another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
 empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
-optional project default deactivated	.workflow.on.workflow_call.inputs["optional-project-auth"].default=false	existing defaults
-optional project wrong type	.workflow.on.workflow_call.inputs["optional-project-auth"].type="string"	existing defaults
+retired authentication input	.workflow.on.workflow_call.inputs["optional-project-auth"]={type:"boolean",default:true}	existing defaults
 project default changed	.workflow.on.workflow_call.inputs.project.default=""	existing defaults
-production optional forwarding missing	.workflow.jobs.todos.steps |= map(if .with.project then del(.with["optional-project-auth"]) else . end)	production gate
-production optional forwarding constant	.workflow.jobs.todos.steps |= map(if .with.project then .with["optional-project-auth"]="false" else . end)	production gate
+production ignore forwarding missing	.workflow.jobs.todos.steps |= map(if .with.project then del(.with.ignore) else . end)	production gate
+production retired authentication input	.workflow.jobs.todos.steps |= map(if .with.project then .with["optional-project-auth"]="false" else . end)	production gate
 production project forwarding constant	.workflow.jobs.todos.steps |= map(if .with.project then .with.project="organization/devantler-tech/5" else . end)	production gate
 default live activation	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
 production gate bypass	.workflow.jobs.todos.if=null	production gate
@@ -141,7 +138,7 @@ missing action	.workflow.jobs["dry-run"].steps |= map(select(.uses != "$/actions
 skipped action	.workflow.jobs["dry-run"].steps |= map(if .uses == "$/actions/create-issues-from-todos" then .if="false" else . end)	actual offline action
 ignored action failure	.workflow.jobs["dry-run"].steps |= map(if .uses == "$/actions/create-issues-from-todos" then .["continue-on-error"]=true else . end)	actual offline action
 lost ignore forwarding	.workflow.jobs["dry-run"].steps |= map(if .uses == "$/actions/create-issues-from-todos" then .with.ignore="" else . end)	actual offline action
-lost optional auth	.workflow.jobs["dry-run"].steps |= map(if .uses == "$/actions/create-issues-from-todos" then del(.with["optional-project-auth"]) else . end)	actual offline action
+retired offline authentication input	.workflow.jobs["dry-run"].steps |= map(if .uses == "$/actions/create-issues-from-todos" then .with["optional-project-auth"]="true" else . end)	actual offline action
 live project	.workflow.jobs["dry-run"].steps |= map(if .uses == "$/actions/create-issues-from-todos" then .with.project="organization/devantler-tech/5" else . end)	actual offline action
 skipped prepare	.workflow.jobs["dry-run"].steps |= map(if (.run // "" | endswith(" prepare")) then .if="false" else . end)	exact-one verification
 printed verdict	.workflow.jobs["dry-run"].steps |= map(if (.run // "" | endswith(" verify-once")) then .run="echo verified" else . end)	exact-one verification

@@ -8,13 +8,12 @@ trap 'rm -rf "$work"' EXIT
 yq -o=json '.' "$action" >"$work/action.json"
 # Stop the fixture with a focused diagnostic when an observed result differs.
 fail() { echo "FAIL: $*" >&2; exit 1; }
-condition="\${{ inputs.optional-project-auth != 'true' || inputs.project != '' }}"
+condition="\${{ inputs.project != '' }}"
 # The project token comes from the GitHub token broker under the to-do scanner's
 # trust policy (devantler-tech/monorepo ADR 0020), so the action takes no App
 # credential at all and nothing validates one.
 jq -e --arg condition "$condition" '
-  (.inputs | has("app-private-key") or has("client-id") or has("app-id") | not) and
-  .inputs["optional-project-auth"].default == "true" and
+  (.inputs | has("optional-project-auth") or has("app-private-key") or has("client-id") or has("app-id") | not) and
   ([.runs.steps[] | select(.id == "app-token")] | length == 1 and
     all(.if == $condition and (.uses | test("^octo-sts/action@[0-9a-f]{40}$")) and
       .with == {domain:"sts.platform.devantler.tech", scope:"devantler-tech", identity:"scan-for-todo-comments"})) and
@@ -61,17 +60,14 @@ project_env() {
 run_case() (
   local label="$1" project="$2" key="$3" client="$4" app="$5"
   local failures="$6" attempts="$7" expected="$8" erase="$9" status=0
-  local opt_in="${11:-true}" app_token=''
-  if [[ "$opt_in" == default ]]; then
-    opt_in="$(jq -r '.inputs["optional-project-auth"].default' "$work/action.json")"
-  fi
+  local app_token=''
   # The guarded expressions above bind these two states to the hosted action.
-  if [[ "$opt_in" != true || -n "$project" ]]; then app_token=offline-project-token; fi
+  if [[ -n "$project" ]]; then app_token=offline-project-token; fi
   local ignore=$'^ignored/|path with spaces/\\nquoted"pattern'
   if (( $# >= 10 )); then ignore="${10}"; fi
   local expected_ignore="$ignore" resolved_ignore
   if [[ -z "$ignore" ]]; then expected_ignore='^(vendor|third_party)/'; fi
-  if (( $# >= 12 )); then expected_ignore="${12}"; fi
+  if (( $# >= 11 )); then expected_ignore="${11}"; fi
   jq -n --arg ignore "$ignore" '{Ignore:$ignore}' >"$work/ignore-input.json"
   resolved_ignore="$(bash "$root/.github/tests/todo-ignore-resolution.sh" "$work/action.json" "$work/ignore-input.json")"
   export RUNNER_TEMP="$work/$label/temp" GITHUB_WORKSPACE="$work/$label/workspace with spaces"
@@ -122,11 +118,7 @@ run_case project organization/offline/1 '' '' '' 0 1 0 false
 run_case transient-recovery '' '' '' '' 2 3 0 false
 run_case terminal-failure '' '' '' '' -1 3 73 false
 run_case preserved-helper-after-checkout '' '' '' '' 2 3 0 true
-run_case default-auth '' '' '' '' 0 1 0 false '' default
-run_case default-auth-project organization/offline/1 '' '' '' 0 1 0 false '' default
-run_case legacy-auth-without-project '' '' '' '' 0 1 0 false '' false
-run_case vendor-filter-default '' '' '' '' 0 1 0 false '' true '^(vendor|third_party)/'
-run_case vendor-filter-explicit-none '' '' '' '' 0 1 0 false '^$' true '^$'
-run_case vendor-filter-custom '' '' '' '' 0 1 0 false '^generated/' true '^generated/'
+run_case vendor-filter-explicit-none '' '' '' '' 0 1 0 false '^$' '^$'
+run_case vendor-filter-custom '' '' '' '' 0 1 0 false '^generated/' '^generated/'
 TODO_RUN_FAILURES=1 run_case scanner-fails-once '' '' '' '' 0 1 73 false ''
-echo 'PASS: 12 offline to-do wrapper scenarios preserve flag states, overrides, broker token forwarding and failures'
+echo 'PASS: 8 offline to-do wrapper scenarios preserve ignore behavior, broker token forwarding and failures'

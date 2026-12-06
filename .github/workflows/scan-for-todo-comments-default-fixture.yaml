@@ -16,12 +16,6 @@
           "default": "",
           "type": "string"
         },
-        "optional-project-auth": {
-          "description": "Get a project token only when a project is configured; false retains unconditional authentication",
-          "required": false,
-          "default": true,
-          "type": "boolean"
-        },
         "project": {
           "description": "Project selection; set empty to omit project integration",
           "required": false,
@@ -92,7 +86,6 @@
           "with": {
             "project": "${{ inputs.project }}",
             "ignore": "${{ inputs.ignore }}",
-            "optional-project-auth": "${{ inputs.optional-project-auth }}",
             "fixture-skip-app-token": "${{ inputs.fixture-skip-app-token }}"
           },
           "id": "fixture-scan",

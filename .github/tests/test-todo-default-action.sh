@@ -26,7 +26,7 @@ guard() {
         BROKER_ACTION:$p.runs.steps[$t].uses, BROKER_DOMAIN:"sts.platform.devantler.tech",
         BROKER_SCOPE:"devantler-tech", BROKER_IDENTITY:"scan-for-todo-comments",
         BROKER_INPUTS:"domain,identity,scope",
-        OPTIONAL_PROJECT_AUTH:"${{ inputs.optional-project-auth }}", PROJECT:"${{ inputs.project }}",
+        PROJECT:"${{ inputs.project }}",
         ACTION_SCRIPT:"${{ github.action_path }}/../../../.github/tests/todo-production-default-fixture.sh"} and
       $f.runs.steps[$t].if == ("${{ (" +
         ($p.runs.steps[$t].if | ltrimstr("${{ ") | rtrimstr(" }}")) +
@@ -79,7 +79,7 @@ cmp "$root/.scripts/retry.sh" "$work/compiler-runtime/devantler-actions-retry.sh
 # Run the wrapper's actual dependency body; never fabricate its execution receipt.
 jq -er '.runs.steps[] | select(.id=="app-token") | .run' "$work/fixture.json" >"$work/token.sh"
 export RUNNER_TEMP="$work/runtime" GITHUB_OUTPUT="$work/outputs"
-export OPTIONAL_PROJECT_AUTH=true PROJECT=organization/devantler-tech/5
+export PROJECT=organization/devantler-tech/5
 BROKER_ACTION="$(jq -er '.runs.steps[] | select(.id=="app-token") | .env.BROKER_ACTION' "$work/fixture.json")"
 export BROKER_ACTION BROKER_DOMAIN=sts.platform.devantler.tech BROKER_SCOPE=devantler-tech
 export BROKER_IDENTITY=scan-for-todo-comments BROKER_INPUTS=domain,identity,scope
@@ -87,10 +87,10 @@ export ACTION_SCRIPT="$root/.github/tests/todo-production-default-fixture.sh"
 mkdir -p "$RUNNER_TEMP/todo-action-smoke"
 bash "$work/token.sh"
 grep -Fxq 'token=offline-project-token' "$GITHUB_OUTPUT"
-jq -e '. == {flag:"true",project:"organization/devantler-tech/5",token:"offline-project-token"}' \
+jq -e '. == {project:"organization/devantler-tech/5",token:"offline-project-token"}' \
   "$RUNNER_TEMP/todo-action-smoke/app-token.json" >/dev/null
 if bash "$work/token.sh" >"$work/repeated.log" 2>&1; then fail 'duplicate token execution was accepted'; fi
-for field in PROJECT OPTIONAL_PROJECT_AUTH BROKER_ACTION BROKER_DOMAIN BROKER_SCOPE BROKER_IDENTITY BROKER_INPUTS; do
+for field in PROJECT BROKER_ACTION BROKER_DOMAIN BROKER_SCOPE BROKER_IDENTITY BROKER_INPUTS; do
   rm -f "$RUNNER_TEMP/todo-action-smoke/app-token.json"
   : >"$GITHUB_OUTPUT"
   if env "$field=fictional-invalid-value" bash "$work/token.sh" >"$work/refusal.log" 2>&1; then

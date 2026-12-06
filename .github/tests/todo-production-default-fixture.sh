@@ -12,7 +12,7 @@ case "${1:-}" in
     # Never rewrite a production action in a runner cache or workspace.
     ;;
   app-token)
-    [[ "${OPTIONAL_PROJECT_AUTH:-}" == true && "${PROJECT:-}" == organization/devantler-tech/5 ]] ||
+    [[ "${PROJECT:-}" == organization/devantler-tech/5 ]] ||
       fail 'production defaults did not reach the selected App-token step'
     # The production step gets its project token from the GitHub token broker,
     # under the to-do scanner's trust policy, and passes nothing else: no App key.
@@ -21,8 +21,8 @@ case "${1:-}" in
       "${BROKER_IDENTITY:-}" == scan-for-todo-comments ]] || fail 'App-token dependency inputs changed'
     [[ "${BROKER_INPUTS:-}" == domain,identity,scope ]] || fail 'the broker step takes inputs beyond domain, scope and identity'
     [[ ! -e "$fixture/app-token.json" ]] || fail 'App-token dependency ran more than once'
-    jq -n --arg flag "$OPTIONAL_PROJECT_AUTH" --arg project "$PROJECT" \
-      '{flag:$flag,project:$project,token:"offline-project-token"}' >"$fixture/app-token.json"
+    jq -n --arg project "$PROJECT" \
+      '{project:$project,token:"offline-project-token"}' >"$fixture/app-token.json"
     printf 'token=offline-project-token\n' >>"${GITHUB_OUTPUT:?}"
     echo 'PASS: native default routing selected the offline App-token dependency'
     ;;
@@ -30,7 +30,7 @@ case "${1:-}" in
     case "${TODO_FIXTURE_SKIP_TOKEN:?}" in
       false)
         [[ "${TODO_FIXTURE_OUTCOME:-}" == success ]] || fail 'default production invocation failed'
-        jq -e '. == {flag:"true",project:"organization/devantler-tech/5",token:"offline-project-token"}' \
+        jq -e '. == {project:"organization/devantler-tech/5",token:"offline-project-token"}' \
           "$fixture/app-token.json" >/dev/null || fail 'App-token dependency did not execute with production defaults'
         [[ ! -e "$fixture/credential-mismatch" ]] || fail 'unexpected credential forwarding mismatch'
         bash "$root/.github/tests/todo-action-smoke.sh" verify-once
