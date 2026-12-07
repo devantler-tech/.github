@@ -67,6 +67,7 @@
     "monorepo": {"type": "Metadata", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "platform": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": true},
     "platform-template": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
+    "provider-healthchecks": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "provider-umami": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "provider-upjet-unifi": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "setup-agent-skills-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},

@@ -46,6 +46,7 @@ repositories=(
   monorepo
   platform
   platform-template
+  provider-healthchecks
   provider-umami
   provider-upjet-unifi
   unifi
