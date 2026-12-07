@@ -131,12 +131,6 @@ jobs:
                 "organization_administration": "write", "repository_custom_properties": "write"
               }
             },
-            "claude-engineer": {
-              "issuer": "https://oidc.platform.devantler.tech",
-              "subject": "system:serviceaccount:claude-credentials:github-token-refresher",
-              "repositories": ["monorepo"],
-              "permissions": {"contents": "read", "issues": "read", "metadata": "read"}
-            },
             "platform-alert-publisher": {
               "issuer": "https://oidc.platform.devantler.tech",
               "subject": "system:serviceaccount:observability:github-token-refresher",
