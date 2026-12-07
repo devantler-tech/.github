@@ -604,6 +604,66 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
+  name: healthchecks-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Infrastructure"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: healthchecks-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: healthchecks-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: healthchecks-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
   name: homebrew-tap-type
 spec:
   managementPolicies: [Observe, Create, Update]

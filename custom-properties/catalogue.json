@@ -60,6 +60,7 @@
     "cloudflare": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "fleet-gitops": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "guard-installed-skill-edits-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
+    "healthchecks": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "homebrew-tap": {"type": "Marketplace", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "khoist": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
     "ksail": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},

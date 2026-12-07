@@ -38,6 +38,7 @@ resources:
   - monorepo.yaml
   - aws.yaml
   - kyverno-policies.yaml
+  - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-umami.yaml
   - provider-upjet-unifi.yaml
