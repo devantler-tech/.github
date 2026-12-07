@@ -18,6 +18,7 @@ resources:
   # applies to all Repository resources in this kustomization, while each file
   # retains its own lifecycle policy.
   - agent-plugins.yaml
+  - provider-healthchecks.yaml
   - provider-umami.yaml
   - provider-upjet-unifi.yaml
   - unifi.yaml
