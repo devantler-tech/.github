@@ -1,0 +1,28 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: anthropic
+  annotations:
+    # A new repository, not an adoption: the provider creates it from this manifest.
+    crossplane.io/external-name: anthropic
+spec:
+  # Same policy as every other managed repository: without Delete, Crossplane can
+  # never delete the real repository.
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Start from the application template, like every platform tenant; the
+    # Anthropic resources land by pull request.
+    template:
+      - owner: devantler-tech
+        repository: application-template
+        includeAllBranches: false
+  forProvider:
+    name: anthropic
+    visibility: public
+    archived: false
+    description: "Declarative configuration of my Anthropic organization (workspaces, service accounts and workload identity federation), as Crossplane managed resources reconciled by provider-anthropic. A platform tenant."
+    hasIssues: true
+    topics: ["anthropic", "crossplane", "flux", "gitops", "iac", "platform-tenant"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

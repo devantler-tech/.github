@@ -38,6 +38,8 @@ resources:
   - monorepo.yaml
   - aws.yaml
   - kyverno-policies.yaml
+  - anthropic.yaml
+  - provider-anthropic.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-umami.yaml
