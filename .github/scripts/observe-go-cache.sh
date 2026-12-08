@@ -92,8 +92,9 @@ validate_jobs() {
     fail 'incomplete, stale or unsuccessful current-attempt jobs'
   }
 }
-# Eligibility for another read, never a cache verdict. Only absent required rows
-# may hydrate; a present contradictory result still reaches the strict checker
+# Eligibility for another read, never a cache verdict. Only absent required rows,
+# or watched rows still unfinished (not completed and no conclusion yet), may
+# hydrate; a present contradictory result still reaches the strict checker
 # immediately. The caller has already bound the complete inventory and every job.
 # restore_metadata_pending — Detect missing eligible restore metadata without accepting contradictory evidence.
 restore_metadata_pending() {
@@ -101,6 +102,7 @@ restore_metadata_pending() {
     def prepare: "Prepare the vulnerability scanner";
     def scan: "🛡️ Scan for known vulnerabilities";
     def retry: scan + " (retry after timeout)";
+    def unfinished: .status != "completed" and .conclusion == null;
     def required($name):
       if $name == ($prefix + $names[0]) then []
       elif $name == ($prefix + $names[8]) then [prepare, scan]
@@ -111,11 +113,13 @@ restore_metadata_pending() {
       end;
     [.[].jobs[] | select(.name | startswith($prefix)) |
       . as $job | .steps as $steps | required(.name) as $required |
-      {missing:any($required[]; . as $wanted | all($steps[]; .name != $wanted)),
+      [$steps[] | select((.name | IN($required[])) or
+        (.name == retry and $job.name == ($prefix + $names[8])) or
+        (.name | startswith("Save Go")))] as $watched |
+      {missing:(any($required[]; . as $wanted | all($steps[]; .name != $wanted)) or
+         any($watched[]; unfinished)),
        valid:(all($steps[]; type == "object" and (.name | type == "string")) and
-         all($steps[] | select((.name | IN($required[])) or
-           (.name == retry and $job.name == ($prefix + $names[8])) or
-           (.name | startswith("Save Go")));
+         all($watched[] | select(unfinished | not);
            .status == "completed" and
            (if .name == scan and .conclusion == "failure" then
               any($steps[]; .name == retry and .status == "completed" and .conclusion == "success")
