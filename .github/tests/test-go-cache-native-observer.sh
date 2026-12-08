@@ -299,13 +299,20 @@ jq '.[1].jobs[4].steps = []' "$scratch/jobs.json" >"$scratch/empty-scanner-jobs.
 jq '.[1].jobs[4].steps |= map(select(.name != "Prepare the vulnerability scanner"))' "$scratch/jobs.json" >"$scratch/missing-scanner-prepare.json"
 jq '.[1].jobs[1].steps |= map(select(.name != "Save Go module cache"))' "$scratch/jobs.json" >"$scratch/missing-save-jobs.json"
 jq 'map(.jobs |= map(.steps = [{name:"Set up job",status:"completed",conclusion:"success"}]))' "$scratch/jobs.json" >"$scratch/partial-steps-jobs.json"
+# A step row can also arrive before its final state: the job is completed and
+# successful while the API still shows its restore or save step unfinished
+# (status in_progress, or one the diagnostics call unrecognized, and no
+# conclusion yet). That is the same lag, not a contradiction.
+jq '.[1].jobs[1].steps |= map(if .name == "Restore Go module cache" then .status = "in_progress" | .conclusion = null else . end)' "$scratch/jobs.json" >"$scratch/lagging-restore-step-jobs.json"
+jq '.[1].jobs[1].steps |= map(if .name == "Restore Go module cache" then .status = "pending" | .conclusion = null else . end)' "$scratch/jobs.json" >"$scratch/pending-restore-step-jobs.json"
+jq '.[1].jobs[1].steps |= map(if .name == "Save Go module cache" then .status = "in_progress" | .conclusion = null else . end)' "$scratch/jobs.json" >"$scratch/lagging-save-step-jobs.json"
 cp "$scratch/run.json" "$scratch/collector-main-run.json"
 for collector_mode in main pr; do
   if [[ "$collector_mode" == pr ]]; then
     jq '.event = "pull_request"' "$scratch/collector-main-run.json" >"$scratch/run.json"
     export GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/37/merge
   fi
-  for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-scanner-prepare.json missing-save-jobs.json partial-steps-jobs.json; do
+  for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-scanner-prepare.json missing-save-jobs.json partial-steps-jobs.json lagging-restore-step-jobs.json pending-restore-step-jobs.json lagging-save-step-jobs.json; do
     : >"$scratch/calls"
     PATH="$scratch/bin:$PATH" LAG_READS=2 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error" ||
       fail "collector rejected completed jobs whose step metadata later arrived ($collector_mode, $evidence): $(cat "$scratch/error")"
@@ -316,7 +323,7 @@ for collector_mode in main pr; do
 done
 cp "$scratch/collector-main-run.json" "$scratch/run.json"
 export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main
-for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-save-jobs.json; do
+for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-save-jobs.json lagging-restore-step-jobs.json pending-restore-step-jobs.json; do
   : >"$scratch/calls"
   if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then
     fail "persistent missing step evidence passed ($evidence)"
@@ -330,7 +337,9 @@ done
 jq '.[0].jobs[1].head_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"' "$scratch/empty-steps-jobs.json" >"$scratch/empty-stale-jobs.json"
 jq '.[0].jobs[1].conclusion = "failure"' "$scratch/empty-steps-jobs.json" >"$scratch/empty-failed-jobs.json"
 jq '.[0].jobs[1].steps = [{name:"Restore Go module cache",status:"completed",conclusion:"failure"}]' "$scratch/empty-steps-jobs.json" >"$scratch/empty-bad-restore-jobs.json"
-for evidence in empty-stale-jobs.json empty-failed-jobs.json empty-bad-restore-jobs.json; do
+# An unfinished status with a conclusion already set is contradictory, not lag.
+jq '.[0].jobs[1].steps = [{name:"Restore Go module cache",status:"in_progress",conclusion:"failure"}]' "$scratch/empty-steps-jobs.json" >"$scratch/unfinished-concluded-restore-jobs.json"
+for evidence in empty-stale-jobs.json empty-failed-jobs.json empty-bad-restore-jobs.json unfinished-concluded-restore-jobs.json; do
   : >"$scratch/calls"
   if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then
     fail "contradictory evidence passed during hydration ($evidence)"
