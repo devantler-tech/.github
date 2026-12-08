@@ -32,6 +32,8 @@ resources:
   - platform.yaml
   - ksail.yaml
   - agent-plugins.yaml
+  - anthropic.yaml
+  - provider-anthropic.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-umami.yaml

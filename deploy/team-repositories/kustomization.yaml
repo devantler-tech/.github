@@ -21,6 +21,8 @@ resources:
   - grant-maintainers-on-platform-template.yaml
   - grant-maintainers-on-unifi.yaml
   - grant-maintainers-on-homebrew-tap.yaml
+  - grant-maintainers-on-anthropic.yaml
+  - grant-maintainers-on-provider-anthropic.yaml
   - grant-maintainers-on-healthchecks.yaml
   - grant-maintainers-on-provider-healthchecks.yaml
   - grant-maintainers-on-provider-umami.yaml
@@ -49,6 +51,8 @@ resources:
   - grant-admins-on-monorepo.yaml
   - grant-admins-on-platform.yaml
   - grant-admins-on-platform-template.yaml
+  - grant-admins-on-anthropic.yaml
+  - grant-admins-on-provider-anthropic.yaml
   - grant-admins-on-healthchecks.yaml
   - grant-admins-on-provider-healthchecks.yaml
   - grant-admins-on-provider-umami.yaml

@@ -46,6 +46,8 @@ repositories=(
   monorepo
   platform
   platform-template
+  anthropic
+  provider-anthropic
   healthchecks
   provider-healthchecks
   provider-umami
