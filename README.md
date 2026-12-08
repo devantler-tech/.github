@@ -24,7 +24,7 @@ Workflow ownership follows three rules:
   workflow, with local actions for smaller steps and repository rulesets for required checks.
 
 Single-product publication jobs belong in their consuming repositories, not this shared catalogue.
-The .NET package publisher retired with the archived `dotnet-template`.
+The .NET package publisher retired with the deleted `dotnet-template`.
 
 ## Shared automation catalogue
 

@@ -18,13 +18,12 @@
 #      remove it from the pending list. An archived repository rejects settings
 #      updates, and a provider field exposed later could otherwise retry an update
 #      GitHub can never apply.
+#   4. To delete an archived repository, withdraw its mirror here first, in a released
+#      change, then delete the repository itself. Removing a mirror never deletes it.
 # Delete is omitted everywhere, so a Flux prune can never delete a real repository.
+#
+# No repository is archived now: go-template, dotnet-template, provider-upjet-zitadel and
+# zitadel were withdrawn here and then deleted on 2026-12-08.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources:
-  # Retired by ADR 0018 (devantler-tech/monorepo#5062): archived, phase 3 (Observe-only).
-  - go-template.yaml
-  - dotnet-template.yaml
-  # Retired unused on creation day (devantler-tech/monorepo#5328): archived, phase 3 (Observe-only).
-  - provider-upjet-zitadel.yaml
-  - zitadel.yaml
+resources: []
