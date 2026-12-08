@@ -46,7 +46,7 @@ for policies in '["Observe","Update"]' '["Observe","LateInitialize"]' \
   fixture "$policies"
   check "$work/case.yaml" 1 'archived Repository resources must be Observe-only'
 done
-check "$work/current.yaml" 0 'the current render has no archived repository left to retire'
+check "$work/current.yaml" 0 'the current render passes the archived-repository guard'
 # No repository is being archived, so the fixture loop above already refuses an archived
 # resource that keeps Update. A future archive lists its repository in the guard and adds
 # cases for its single update: exact policies, its own identity, and every defaultable
