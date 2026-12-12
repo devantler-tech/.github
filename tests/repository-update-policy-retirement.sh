@@ -50,7 +50,6 @@ check "$work/current.yaml" 0 'the current render passes the archived-repository 
 # No repository is being archived, so the fixture loop above already refuses an archived
 # resource that keeps Update. A future archive lists its repository in the guard and adds
 # cases for its single update: exact policies, its own identity, and every defaultable
-# setting declared (see the git history of this file for the go-template and
-# dotnet-template archive).
+# setting declared. Earlier archive cases are available in this file's Git history.
 POLICY_TEST_RENDER_FAIL=true check "$work/active.yaml" 1 'kubectl kustomize deploy/ failed'
 printf 'PASS: retirement preserves archived-policy refusals and render failure handling\n'
