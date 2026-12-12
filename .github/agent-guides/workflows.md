@@ -223,12 +223,10 @@ After cleanup, build, test and coverage route only the go command's work directo
 (`GOTMPDIR`) to `RUNNER_TEMP` on the runner disk, because some images mount the system
 temporary directory as a small tmpfs (#838). The tests' `TMPDIR` is unchanged; unknown
 capacity still routes. Keep `test-go-temp-route.sh` passing.
-The default-off, reviewed-main `measure-go-disk.yaml` evaluation uses a pinned public
-KSail baseline with read-only authority. It compares unconditional cleanup and an experimental
-64 GiB policy in four cold build/race jobs, retaining small structured receipts independently
-of truncated logs. Unknown or mismatched evidence fails admission. The
-[evaluation procedure](../../docs/go-disk-evaluation.md) separates capacity evidence from a
-matched fixture-CI timing comparison. Production budgets and broader rollout remain in #527.
+The [completed Go disk evaluation](../../docs/go-disk-evaluation.md) records the
+results from the pinned KSail build and race coverage runs and explains how to
+compare full CI graphs. Use the shared Go workflows' measurements for current
+consumer and runner combinations.
 
 Every `.github/tests/test-*.sh` is a test entrypoint and must have an explicit invocation in a
 `ci.yaml` step's `run:` block. Put `bash .github/tests/test-name.sh` (or the executable path) in a

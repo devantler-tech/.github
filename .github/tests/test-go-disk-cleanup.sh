@@ -97,28 +97,4 @@ for enabled in false true; do
   [[ -s "$scratch/storage-error" ]] || fail 'cleanup receipt storage failure was silent'
  done
 done
-# Native large-consumer observations must run from reviewed main without write authority.
-trial="$root/.github/workflows/measure-go-disk.yaml"
-yq -o=json '.' "$trial" | jq -e '
-  .on.workflow_dispatch.inputs.enabled.default == false and
-  .jobs.measure.if == "${{ github.ref == '\''refs/heads/main'\'' && inputs.enabled == true }}" and
-  .permissions == {} and .jobs.measure.permissions == {contents:"read"} and
-  .jobs.measure.strategy.matrix.phase == ["build","coverage"] and
-  .jobs.measure.strategy.matrix.policy == [{name:"reclaim",budget:0},{name:"capacity",budget:64}] and
-  ([.jobs.measure.steps[]|select(.name == "🧹 Free disk space")|.env.MINIMUM_FREE_DISK_GIB] == ["${{ matrix.policy.budget }}"]) and
-  ([.jobs.measure.steps[]|select(.name == "🧹 Free disk space")|.env.GO_DISK_CLEANUP_RECEIPT_FILE] == ["${{ runner.temp }}/go-disk-receipts/decision.json"]) and
-  ([.jobs.measure.steps[]|select(.name == "🧹 Free disk space")|.env.GO_DISK_RECEIPT_FILE] == ["${{ runner.temp }}/go-disk-receipts/cleanup.json"]) and
-  ([.jobs.measure.steps[]|select(.name == "Measure the actual consumer command")|.env.GO_DISK_RECEIPT_FILE] == ["${{ runner.temp }}/go-disk-receipts/command.json"]) and
-  ([.jobs.measure.steps[]|select((.uses//"")|startswith("actions/upload-artifact@"))] |
-    length == 1 and .[0].if == "${{ !cancelled() }}" and
-    .[0].with.path == "${{ runner.temp }}/go-disk-receipts/" and
-    .[0].with.name == "go-disk-${{ matrix.phase }}-${{ matrix.policy.name }}" and
-    .[0].with."if-no-files-found" == "error") and
-  ([.jobs.measure.steps[]|select((.uses//"")|startswith("actions/checkout@"))|.with."persist-credentials"] == [false,false]) and
-  ([.jobs.measure.steps[]|select(.with.repository == "devantler-tech/ksail")|.with.ref]|length) == 1' >/dev/null || fail 'unsafe large-consumer measurement boundary'
-for job in build test coverage; do
-  JOB_ID="$job" yq -r '.jobs[strenv(JOB_ID)].steps[] | select(.name == "🧹 Free disk space") | .run' "$workflow" > "$scratch/production-cleanup"
-  yq -r '.jobs.measure.steps[] | select(.name == "🧹 Free disk space") | .run' "$trial" > "$scratch/trial-cleanup"
-  diff -u "$scratch/production-cleanup" "$scratch/trial-cleanup" || fail "native evaluation does not exercise production $job cleanup"
-done
 printf 'Go disk cleanup: capacity, default, timeout, failure and invalid-input controls passed\n'

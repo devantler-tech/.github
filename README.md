@@ -1107,15 +1107,11 @@ The tiny CI fixtures request a 32 GiB budget; other fixture scenarios retain unc
 cleanup. This budget is deliberately conservative for the small module and is not a
 production default. Choose a consumer budget only after measuring its build and race
 coverage, including cache restoration. Cleanup receipts report capacity before the
-decision, its outcome and capacity afterwards; an unreadable observation never permits
-a bypass. The default-off `Measure Go disk capacity` workflow runs only on reviewed
-main and compares unconditional cleanup with a 64 GiB experimental budget for a pinned
-KSail build and race coverage on four separate cold runners. Small receipt artifacts retain
-the actual cleanup decision, sampled headroom, source/run/attempt, toolchain and runner image,
-including partial evidence when a command fails. Incomplete observations fail the evaluation.
-See the [evaluation procedure](docs/go-disk-evaluation.md) for the budget calculation and
-matched-workload comparison. It changes no KSail workflow or production setting.
-Broader rollout remains in #527.
+decision, its outcome and capacity afterwards. Unreadable capacity triggers
+cleanup. The [completed Go disk evaluation](docs/go-disk-evaluation.md) records
+the four cold KSail build and race coverage runs and the 64 GiB trial budget.
+Measure current consumers through the shared Go workflows before choosing
+their budgets.
 
 Pass `measure-disk-usage: true` to collect disk headroom before and after runner
 cleanup and while the original Go commands run. Cleanup records use the phases
