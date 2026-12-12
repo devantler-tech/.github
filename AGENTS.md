@@ -139,15 +139,10 @@ and positive/refusal evidence remain separate delivery gates.
 
 The adopted dependency-review, auto-merge, workflow-scanning and language-selected
 .NET rules permit only Observe and Update after complete native observation (#674).
-Run `bash tests/legacy-workflow-observation.sh` after changing these or the two
-template workflow rules: it binds all six complete policies to their captured
-native state, permitting only the maintained source, required provider encodings,
-disabled Go-template enforcement after native proof (#698), and disabled .NET
-policies with one inert rule and no workflow association after the complete
-effective-consumer census (#703).
-Keep both replacement repository rules active, default-branch-only,
-without bypasses and bound to their exact GitHub Actions checks. The Go aggregate and all
-three distinct .NET platform checks were proven with positive and intentional-failure controls.
+Run `bash tests/legacy-workflow-observation.sh` after changing these rules. It binds
+all four rules to their captured native state and permits the maintained workflow
+source, required provider encodings, and the language-selected .NET rule's disabled
+state with one inert rule after the effective-consumer census (#703).
 Native application and ordinary consumer execution remain separate gates under #237.
 
 **Validate before every PR** (the sole required check, `CI - Required Checks`, gates on this):

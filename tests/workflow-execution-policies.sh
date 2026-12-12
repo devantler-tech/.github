@@ -166,7 +166,7 @@ expect_file() {
     grep -qF -- "$fragment" <<<"$out" || fail "$name: output lacks '$fragment': $out"
   fi
 }
-approved=restrict-deploy-starters-go-template.json
+approved=restrict-deploy-starters-world-at-ruin.json
 expect_file approved-active "$approved" 0 '.enforcement = "active"'
 expect_file approved-disabled "$approved" 0 '.'
 expect_file approved-evaluate "$approved" 1 '.enforcement = "evaluate"' 'evaluate needs GitHub Enterprise Cloud'

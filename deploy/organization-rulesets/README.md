@@ -54,8 +54,6 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 | `require-repository-pr-admission.yaml` | **Require workflow - Repository PR admission** | Managed (Create) — target monorepo, this catalogue and World at Ruin; trusted shared source runs each product-owned base-revision action, with a repository-bound executed result required for each |
 | `require-workflows-github-broker-policies.yaml` | **Require workflow - GitHub token broker policies** (net-new, adopted by its ID) | Managed (Create) — every repository's default branch must pass `check-github-broker-policies.yaml`: each token broker trust policy pins its callers and names no App; organization admin bypass only, no repository opt-out |
 | `require-dotgithub-deploy-guards.yaml` | **Require workflow - .github deploy guards** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
-| `require-go-template-validation.yaml` | **Require workflow - Go template validation** (retired) | Managed (Create) — disabled after native repository validation proof; retain identity, selectors and non-deleting lifecycle |
-| `require-dotnet-template-tests.yaml` | **Require workflow - .NET template tests** (retired) | Managed (Create) — disabled with one inert rule (no required workflow; the provider requires a rules block) after native repository validation proof; retain identity, selectors and non-deleting lifecycle |
 | `require-metadata-code-scanning-results.yaml` | **Require code scanning results - Metadata** (net-new) | Managed (Create) — centrally require CodeQL with both finding thresholds at all on `.github` and `monorepo`; no bypass actors |
 | (in `../repository-rulesets/`) `require-merge-queue-on-platform.yaml` | `platform` "Require merge queue" | Observe + Update (managed import, full ruleset backfilled) |
 
@@ -67,12 +65,11 @@ Require workflows (EnableAutoMerge) · Require workflows (ScanGitHubActions) · 
 
 ### Legacy required-workflow source migration
 
-The four imported rules and two template-specific rules were observed completely
+The four imported rules were observed completely
 before this source migration. Their original default-branch selectors, repository
 selectors, bypasses and creation behavior remain unchanged. Required workflows move
 from the legacy catalogue to repository `933213756`, preserving each path and
-`refs/heads/main`. The imports permit only Observe and Update; the two existing
-managed template rules retain their previous lifecycle authority.
+`refs/heads/main`. The imports permit only Observe and Update.
 
 The complete pre-migration snapshots are integrity-bound in
 `tests/fixtures/legacy-workflow-rulesets-observed.jsonl`. They are native policy
@@ -80,33 +77,16 @@ evidence, not repository-inherited API projections, which omit organization sele
 
 Run `bash tests/legacy-workflow-observation.sh` from the repository root. It renders
 the real configuration, compares every policy field with those observations and
-allows the reviewed source switch, provider-required encodings, the proven
-template cutovers and the narrowly scoped .NET retirement below. Its 113
+allows the reviewed source switch, provider-required encodings and the
+language-selected .NET retirement. Its 77
 rejection controls cover policy drift, excess authority, duplicate adoption,
 incomplete input, additional legacy sources and weakened required CI invocation. Native readback and actual
 ordinary consumer executions remain separate delivery gates under #237.
 
-### Repository-owned template validation
-
-The template-only organization policies are declared disabled after native overlap
-proof: [Go control #422](https://github.com/devantler-tech/go-template/pull/422)
-passed ordinary CI and then failed its required aggregate on an intentional test
-failure; [.NET control #543](https://github.com/devantler-tech/dotnet-template/pull/543)
-passed all three native platforms and then blocked on an intentional Windows
-assertion failure (the unchanged fail-fast matrix cancelled its other two legs).
-Neither control was merged.
-
-The repository rulesets that replaced them, `go-template-require-validation` (the native
-`CI - Required Checks` aggregate) and `dotnet-template-require-validation` (`.NET template tests`
-on three runners), were withdrawn when both templates retired and were archived (ADR 0018,
-devantler-tech/monorepo#5062). Their resources omit `Delete`, so withdrawing them changed nothing
-on GitHub. The disabled organization resources retain their managed identities, complete selectors
-and non-deleting lifecycle. The Go source remains genuinely shared. Both former .NET
-policies now declare one inert rule each, removing obsolete workflow associations before wrapper
-retirement. The language-selected policy has no consumer in a complete fresh effective-policy
-census, and the template's replacement remains independently required. Native readback must
-confirm both inert, disabled policies before source removal; this follow-through is tracked
-in [#703](https://github.com/devantler-tech/.github/issues/703).
+The language-selected .NET policy has no consumer in the effective-policy census
+and declares one inert rule with no workflow association. Its retirement is tracked
+in [#703](https://github.com/devantler-tech/.github/issues/703). The retired starter
+templates' rulesets and Actions policies are tracked in [#1128](https://github.com/devantler-tech/.github/issues/1128).
 
 ### Shared admission rollout
 
@@ -328,7 +308,7 @@ Other tag names that existing workflows create are not release tags and are not 
 release identity above, so no admin bypass is used. When that cannot work, an organization
 admin pushes the tag with their own credentials, for example
 `git tag vX.Y.Z <commit on main> && git push origin vX.Y.Z`. Push the tag rather than
-creating the release first: in ksail, go-template and bookkeeper the tag-triggered
+creating the release first: in ksail and bookkeeper the tag-triggered
 workflow creates the release itself.
 
 **What this does not stop.** A bypass trusts an identity, not the branch it runs from. A

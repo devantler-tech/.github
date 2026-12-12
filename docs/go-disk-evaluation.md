@@ -1,7 +1,7 @@
-# Evaluate Go runner cleanup
+# Go runner disk evaluation
 
-Existing production callers retain unconditional cleanup. The small CI fixtures use a
-32 GiB budget; that is not a budget for a large application.
+The shared Go workflows default to unconditional cleanup. Small CI fixtures use a
+32 GiB budget measured for their workload.
 
 Capacity reads retain a five-second timeout and one-second forced-stop allowance.
 On Ubuntu 26, they select the supplied `gnutimeout` command so a hung observer's
@@ -10,41 +10,18 @@ continue using their existing `timeout` command. Unknown capacity still retains 
 
 ## Large-consumer experiment
 
-`Measure Go disk capacity` is a manual, default-off evaluation on reviewed `main`.
-Enable its existing `enabled` input only after its source has passed normal review and CI.
-All four isolated Ubuntu jobs use the same pinned KSail revision. Each literal
-phase key runs in two separate policy jobs. The `coverage` phase runs race-enabled
-coverage; artifact names use the phase key, for example `go-disk-coverage-capacity`.
+The October 2026 trial ran a pinned KSail revision with Go 1.26.8 and no cache
+restoration. All four jobs passed. The retaining race-coverage job used 21.09 GiB
+from admission to its lowest sampled headroom. The trial budget rounded twice
+that demand plus a 20 GiB reserve up to 64 GiB.
+[Trial run](https://github.com/devantler-tech/.github/actions/runs/40722262518)
+· [Complete measurements and source identities](https://github.com/devantler-tech/.github/issues/527)
 
-| Phase key  | Policy     | Budget |
-| ---------- | ---------- | ------ |
-| `build`    | `reclaim`  | 0 GiB  |
-| `build`    | `capacity` | 64 GiB |
-| `coverage` | `reclaim`  | 0 GiB  |
-| `coverage` | `capacity` | 64 GiB |
-
-The zero-budget jobs always reclaim space. The 64 GiB jobs reclaim when measured
-available space is below that budget or capacity cannot be measured.
-Go cache restoration is disabled. The commands still populate module and build caches, whose
-disk use is included in the measurements; the identity receipt's `cache: false`
-records the restoration setting. Each job has a 60-minute ceiling; the historical baseline
-suggests roughly 60–70 aggregate runner minutes for one four-job cohort. Inspect one complete cohort
-before deciding whether a specific unresolved question warrants another.
-
-The experimental threshold comes from [run 37734975025, attempt 1](https://github.com/devantler-tech/.github/actions/runs/37734975025):
-race coverage reduced sampled available space by 21,493,424 KiB, about 20.50 GiB.
-Twice that observed demand plus 20 GiB reserve is about 61 GiB, rounded up to 64 GiB.
-This is a conservative hypothesis for that immutable workload, not proof of a universal
-safe budget. One-second sampling can miss shorter peaks and includes unrelated filesystem
-activity. Current production revisions, cache restoration and other runner images need
-their own evidence before adoption. Unknown capacity always retains cleanup.
-
-Download the four `go-disk-<phase>-<policy>` artifacts after the run. They contain identity,
-cleanup-decision, cleanup-usage and command-usage JSON, plus the installed toolchain.
-Artifacts are retained for seven days, including partial evidence after failures.
-The workflow fails if required observations are absent, unknown, malformed or bound to
-another run, attempt, source, phase or policy. A successful build alone is insufficient.
-Keep the artifact bytes with the issue's private validation record before they expire.
+The measurements sampled disk use once per second and include filesystem activity
+outside the Go command. The experiment predates the shared workflows' Go temporary
+directory routing. Choose a budget from measurements for the current consumer,
+runner image and cache configuration.
+[Shared workflow observations](go-storage-observation.md)
 
 ## Fixture CI comparison
 
@@ -67,6 +44,7 @@ do not isolate every scheduling delay. Never label that whole interval pure queu
 Include complete run, attempt and source identities and report an unchanged or slower
 end-to-end result honestly. One pair is an observation, not a general causal speedup.
 
-The remaining outcome and rollout belong to [#527](https://github.com/devantler-tech/.github/issues/527).
-The portfolio burst and downstream deployment-delay criteria remain in
+The [completed comparison](https://github.com/devantler-tech/.github/issues/527)
+records both native CI graphs and the runner-image differences. The portfolio
+burst and downstream deployment-delay criteria remain in
 [#475](https://github.com/devantler-tech/.github/issues/475).
