@@ -48,6 +48,8 @@ repositories=(
   platform-template
   anthropic
   provider-anthropic
+  cloudflare-zone
+  provider-cloudflare
   healthchecks
   provider-healthchecks
   provider-umami
