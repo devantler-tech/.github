@@ -23,7 +23,6 @@ resources:
   - grant-maintainers-on-homebrew-tap.yaml
   - grant-maintainers-on-anthropic.yaml
   - grant-maintainers-on-provider-anthropic.yaml
-  - grant-maintainers-on-cloudflare-zone.yaml
   - grant-maintainers-on-provider-cloudflare.yaml
   - grant-maintainers-on-healthchecks.yaml
   - grant-maintainers-on-provider-healthchecks.yaml
@@ -55,7 +54,6 @@ resources:
   - grant-admins-on-platform-template.yaml
   - grant-admins-on-anthropic.yaml
   - grant-admins-on-provider-anthropic.yaml
-  - grant-admins-on-cloudflare-zone.yaml
   - grant-admins-on-provider-cloudflare.yaml
   - grant-admins-on-healthchecks.yaml
   - grant-admins-on-provider-healthchecks.yaml
