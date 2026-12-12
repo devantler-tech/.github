@@ -84,8 +84,6 @@ require_count 0 '^    repository: doggy-countdown$' "$policy_source"
 require_count 0 '^    repository: reusable-workflows$' "$policy_source"
 require_count 0 '^    repository: maintenance$' "$policy_source"
 require_count 0 '^    repository: actions$' "$policy_source"
-require_count 0 '^    repository: go-template$' "$policy_source"
-require_count 0 '^    repository: dotnet-template$' "$policy_source"
 require_count 0 '^    repository: zitadel$' "$policy_source"
 require_count 0 '^    repository: provider-upjet-zitadel$' "$policy_source"
 

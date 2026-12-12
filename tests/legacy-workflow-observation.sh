@@ -6,9 +6,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail() { printf 'legacy-workflow-observation: %s\n' "$*" >&2; exit 1; }
 fixture="$root/tests/fixtures/legacy-workflow-rulesets-observed.jsonl"
-[[ "$(sha256sum "$fixture" | cut -d ' ' -f 1)" == 5c5af141f3cae99c705575a10d2c511ca7c2561b04e2a39b9e3002a05a927bf0 ]] ||
+[[ "$(sha256sum "$fixture" | cut -d ' ' -f 1)" == ef2ec632031eab466a85a5a9320312ae8da3fcef32c5f5ddabe61fb0eb555979 ]] ||
   fail 'captured native policies changed; rebind observation before adoption'
-jq -se 'length==6 and ([.[].rulesetId]|unique|length)==6 and
+jq -se 'length==4 and ([.[].rulesetId]|unique|length)==4 and
   all(.[]; .forProvider.rules[0].requiredWorkflows[0].requiredWorkflow[0].repositoryId==948529001)' "$fixture" >/dev/null ||
   fail 'incomplete native policy inventory'
 # Compare the complete rendered JSON array in $1 with the captured policies,
@@ -18,9 +18,7 @@ check_rules() {
     def expected:
       {managementPolicies:(if .managementPolicies==["Observe"] then ["Observe","Update"] else .managementPolicies end),
        forProvider:(.forProvider
-         | if .name=="Require workflow - Go template validation" or .name=="Require workflow - .NET template tests"
-           then .enforcement="disabled" else . end
-         | if .name=="Require workflow - .NET template tests" or .name=="Require workflows to pass before merging for .NET"
+         | if .name=="Require workflows to pass before merging for .NET"
            then .enforcement="disabled" | .rules |= map(del(.requiredWorkflows)) else . end
          | if has("bypassActors") then .bypassActors |= map(
              if .actorType=="OrganizationAdmin" and .actorId==0 then del(.actorId) else . end) else . end

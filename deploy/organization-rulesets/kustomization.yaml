@@ -28,8 +28,6 @@ resources:
   - require-world-at-ruin-trusted-regressions.yaml
   - require-monorepo-ci-aggregate-contract.yaml
   - require-dotgithub-deploy-guards.yaml
-  - require-go-template-validation.yaml
-  - require-dotnet-template-tests.yaml
   - require-metadata-code-scanning-results.yaml
   - require-repository-pr-admission.yaml
   - require-workflows-go-by-property.yaml # Opt-in companion to require-workflows-go.yaml.
