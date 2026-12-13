@@ -2,13 +2,35 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
+workflow="$root/.github/workflows/validate-megalinter.yaml"
+production_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "scan").uses' "$workflow")"
+advisory_pin="$(yq -er '.jobs["test-megalinter-advisory"].steps[] | select(.id == "scan").uses' \
+  "$root/.github/workflows/ci.yaml")"
+if [[ "$production_pin" != oxsecurity/megalinter/flavors/cupcake@* || "$production_pin" != "$advisory_pin" ]]; then
+  echo 'The required gate and its advisory fixture must use the same pinned MegaLinter action.' >&2
+  exit 1
+fi
+
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
+
+scope="$(yq -er '.jobs.lint.steps[] | select(.id == "scope").run' "$workflow")"
+CATALOGUE_FIXTURE=false CALLER=devantler-tech/example GITHUB_OUTPUT="$scratch/root-scope" \
+  bash -euo pipefail -c "$scope"
+grep -Fxq 'workspace=/github/workspace' "$scratch/root-scope"
+CATALOGUE_FIXTURE=true CALLER=devantler-tech/.github GITHUB_OUTPUT="$scratch/fixture-scope" \
+  bash -euo pipefail -c "$scope"
+grep -Fxq 'workspace=/github/workspace/.github/fixtures/megalinter-clean' "$scratch/fixture-scope"
+if CATALOGUE_FIXTURE=true CALLER=devantler-tech/example GITHUB_OUTPUT="$scratch/refused-scope" \
+  bash -euo pipefail -c "$scope"; then
+  echo 'Only the catalogue can select its lint fixture.' >&2
+  exit 1
+fi
+
 export RUNNER_TEMP="$scratch"
 report="$scratch/megalinter-report/mega-linter-report.json"
 mkdir -p "$(dirname "$report")"
-guard="$(yq -r '.jobs.lint.steps[] | select(.id == "report") | .run' \
-  "$root/.github/workflows/validate-megalinter.yaml")"
+guard="$(yq -er '.jobs.lint.steps[] | select(.id == "report").run' "$workflow")"
 
 jq -n '{
   status: "success",

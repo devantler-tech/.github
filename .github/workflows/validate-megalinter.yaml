@@ -35,18 +35,19 @@ jobs:
           CATALOGUE_FIXTURE: ${{ inputs.catalogue-fixture }}
           CALLER: ${{ github.repository }}
         run: |
-          directory=.
+          workspace=/github/workspace
           if [[ "$CATALOGUE_FIXTURE" == true ]]; then
             test "$CALLER" = devantler-tech/.github
-            directory=.github/fixtures/megalinter-clean
+            workspace+=/.github/fixtures/megalinter-clean
           fi
-          printf 'directory=%s\n' "$directory" >> "$GITHUB_OUTPUT"
+          printf 'workspace=%s\n' "$workspace" >> "$GITHUB_OUTPUT"
 
       - name: Run MegaLinter
+        id: scan
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
-          DEFAULT_WORKSPACE: ${{ steps.scope.outputs.directory }}
-          MEGALINTER_CONFIG: ${{ github.workspace }}/${{ steps.scope.outputs.directory }}/.mega-linter.yml
+          DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
+          MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
           VALIDATE_ALL_CODEBASE: true
           APPLY_FIXES: none
           FAIL_IF_UPDATED_SOURCES: true

@@ -4536,6 +4536,82 @@ jobs:
     with:
       catalogue-fixture: true
 
+  test-megalinter-advisory:
+    name: "[Test] MegaLinter - Reject a native advisory"
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-megalinter-advisory') }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare an untyped Markdown code block
+        shell: bash
+        run: |
+          fixture="$RUNNER_TEMP/megalinter-advisory"
+          mkdir -p "$fixture"
+          printf '# Fixture\n\n~~~\nexample\n~~~\n' > "$fixture/untagged-fence.md"
+          cat > "$fixture/.mega-linter.yml" <<'YAML'
+          ENABLE_LINTERS: [MARKDOWN_MARKDOWNLINT]
+          MARKDOWN_MARKDOWNLINT_DISABLE_ERRORS: true
+          YAML
+
+      - name: Run MegaLinter on the advisory fixture
+        id: scan
+        uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: /github/runner_temp/megalinter-advisory
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-advisory/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          FAIL_IF_UPDATED_SOURCES: true
+          ERROR_ON_MISSING_EXEC_BIT: true
+          FORMATTERS_DISABLE_ERRORS: false
+          FLAVOR_SUGGESTIONS: false
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          TEXT_REPORTER: true
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Run the zero-findings guard against the native report
+        id: guard
+        continue-on-error: true
+        shell: bash
+        run: |
+          guard=$(yq -er '.jobs.lint.steps[] | select(.id == "report").run' \
+            .github/workflows/validate-megalinter.yaml)
+          bash -euo pipefail -c "$guard" > "$RUNNER_TEMP/megalinter-guard.log" 2>&1
+
+      - name: Assert the guard rejected the expected finding
+        shell: bash
+        env:
+          GUARD_OUTCOME: ${{ steps.guard.outcome }}
+        run: |
+          report="$RUNNER_TEMP/megalinter-report"
+          test "$GUARD_OUTCOME" = failure
+          grep -Fxq '::error::MegaLinter must scan files and report zero findings and fixes.' "$RUNNER_TEMP/megalinter-guard.log"
+          jq -e '
+            .status == "warning" and .return_code == 0 and .has_updated_sources == 0 and
+            (.linters | length == 1 and (.[0] |
+              .name == "MARKDOWN_MARKDOWNLINT" and .files_number == 1 and
+              .total_number_errors == 1 and (.files[0] | split("/") | last) == "untagged-fence.md"
+            ))
+          ' "$report/mega-linter-report.json" >/dev/null
+          grep -F 'MD040/fenced-code-language' "$report/linters_logs/MARKDOWN_MARKDOWNLINT-WARNING.log"
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -5333,6 +5409,7 @@ jobs:
       - test-validate-go-gate-lockstep
       - test-validate-go-project-concurrency-key
       - test-validate-megalinter-workflow
+      - test-megalinter-advisory
       - test-lint-blocks
       - test-lint-gate-lockstep
       - test-prepare-fixes
@@ -5453,6 +5530,7 @@ jobs:
             ${{ needs.test-validate-go-gate-lockstep.result }}
             ${{ needs.test-validate-go-project-concurrency-key.result }}
             ${{ needs.test-validate-megalinter-workflow.result }}
+            ${{ needs.test-megalinter-advisory.result }}
             ${{ needs.test-lint-blocks.result }}
             ${{ needs.test-lint-gate-lockstep.result }}
             ${{ needs.test-prepare-fixes.result }}
