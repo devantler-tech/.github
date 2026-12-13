@@ -181,6 +181,9 @@ jobs:
               # Languages
               - '**/*.sh'
               - '**/*.bash'
+              - '**/*.dash'
+              - '**/*.ksh'
+              - '**/*.shlib'
               - '**/*.groovy'
               - '**/*.gradle'
               - '**/*.kt'
