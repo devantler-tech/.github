@@ -4527,14 +4527,19 @@ jobs:
           echo "validate-go-project.yaml concurrency group is invocation-aware ✅"
 
   test-validate-megalinter-workflow:
-    name: "[Test] MegaLinter - Clean repository"
+    name: "[Test] MegaLinter - Clean repository (${{ matrix.flavor }})"
     needs: [select-ci-tests]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-validate-megalinter-workflow') }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [cupcake, go]
     permissions:
       contents: read
     uses: $/.github/workflows/validate-megalinter.yaml
     with:
       catalogue-fixture: true
+      flavor: ${{ matrix.flavor }}
 
   test-megalinter-advisory:
     name: "[Test] MegaLinter - Reject a native advisory"

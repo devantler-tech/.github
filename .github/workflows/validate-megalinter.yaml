@@ -3,8 +3,12 @@ name: Validate with MegaLinter
 on:
   workflow_call:
     inputs:
+      flavor:
+        description: MegaLinter flavor to run (cupcake or go).
+        type: string
+        default: cupcake
       catalogue-fixture:
-        description: Run against the catalogue's built-in CI fixture.
+        description: Run against the catalogue's built-in CI fixture for the selected flavor.
         type: boolean
         default: false
 
@@ -17,6 +21,18 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    env:
+      VALIDATE_ALL_CODEBASE: true
+      APPLY_FIXES: none
+      FAIL_IF_UPDATED_SOURCES: true
+      ERROR_ON_MISSING_EXEC_BIT: true
+      FORMATTERS_DISABLE_ERRORS: false
+      JSON_REPORTER: true
+      JSON_REPORTER_OUTPUT_DETAIL: simple
+      JSON_REPORTER_FILE_NAME: mega-linter-report.json
+      REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+      GITHUB_COMMENT_REPORTER: false
+      GITHUB_STATUS_REPORTER: false
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -34,31 +50,36 @@ jobs:
         env:
           CATALOGUE_FIXTURE: ${{ inputs.catalogue-fixture }}
           CALLER: ${{ github.repository }}
+          FLAVOR: ${{ inputs.flavor }}
         run: |
+          case "$FLAVOR" in
+            cupcake) fixture=megalinter-clean ;;
+            go) fixture=megalinter-go-clean ;;
+            *) echo '::error::MegaLinter flavor must be cupcake or go.'; exit 1 ;;
+          esac
           workspace=/github/workspace
           if [[ "$CATALOGUE_FIXTURE" == true ]]; then
             test "$CALLER" = devantler-tech/.github
-            workspace+=/.github/fixtures/megalinter-clean
+            workspace+=/.github/fixtures/"$fixture"
           fi
           printf 'workspace=%s\n' "$workspace" >> "$GITHUB_OUTPUT"
 
-      - name: Run MegaLinter
+      - name: Run MegaLinter Cupcake
         id: scan
+        if: inputs.flavor == 'cupcake'
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
-          VALIDATE_ALL_CODEBASE: true
-          APPLY_FIXES: none
-          FAIL_IF_UPDATED_SOURCES: true
-          ERROR_ON_MISSING_EXEC_BIT: true
-          FORMATTERS_DISABLE_ERRORS: false
-          JSON_REPORTER: true
-          JSON_REPORTER_OUTPUT_DETAIL: simple
-          JSON_REPORTER_FILE_NAME: mega-linter-report.json
-          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
-          GITHUB_COMMENT_REPORTER: false
-          GITHUB_STATUS_REPORTER: false
+
+      - name: Run MegaLinter Go
+        id: scan-go
+        if: inputs.flavor == 'go'
+        uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
+          MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
+          GOTOOLCHAIN: auto
 
       - name: Require a complete report with zero findings
         id: report
