@@ -46,6 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$GH_TOKEN"
-          gh api 'repos/devantler-tech/platform/deployments?per_page=1' |
+          test "$(gh api repos/devantler-tech/fleet-gitops --jq .private)" = true
+          gh api 'repos/devantler-tech/fleet-gitops/deployments?per_page=1' |
             jq -e 'type == "array"' >/dev/null
           echo 'GitHub accepted the broker token for deployment reads.'

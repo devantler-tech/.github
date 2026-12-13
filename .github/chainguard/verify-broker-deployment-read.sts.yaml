@@ -6,6 +6,6 @@ claim_pattern:
   repository_owner_id: "178524219"
   job_workflow_ref: devantler-tech/\.github/\.github/workflows/verify-broker-deployment-read\.yaml@refs/heads/main
 repositories:
-  - platform
+  - fleet-gitops
 permissions:
   deployments: read
