@@ -1,0 +1,19 @@
+---
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: ActionsVariable
+metadata:
+  name: kagent-review-pilot-on-monorepo
+  annotations:
+    crossplane.io/external-name: monorepo:KAGENT_REVIEW_PILOT
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repository: monorepo
+    variableName: KAGENT_REVIEW_PILOT
+    value: "disabled"
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
