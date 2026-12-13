@@ -162,7 +162,7 @@ feature	feat: add workflow	1.3.0
 breaking	feat!: require new configuration	2.0.0
 scoped-breaking	fix(release)!: require new configuration	2.0.0
 docs	docs: clarify usage	none
-self-pin-workflow	fix(deps): bump devantler-tech/.github/.github/workflows/publish-manifests.yaml from 21.1.1 to 21.3.1	none
+self-pin-workflow	fix(deps): bump devantler-tech/.github/.github/workflows/validate-go-project.yaml from 26.10.3 to 26.11.0	none
 self-pin-unversioned	fix(deps): bump devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml	none
 self-pin-action	fix(deps): bump devantler-tech/.github/actions/validate-naming from 1.0.0 to 1.1.0	none
 self-pin-feature	feat(deps): bump devantler-tech/.github/.github/workflows/cd.yaml from 1.0.0 to 1.1.0	1.3.0
