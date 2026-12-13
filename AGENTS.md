@@ -222,10 +222,12 @@ Repo-specific watch-list for the daily engineer:
   remove one only with a change there. A variable's value and sharing are Crossplane resources in
   `deploy/actions-variables/`, kept in step with that file by `tests/actions-secrets.sh`. `actions-secrets-check.yaml` runs
   [`scripts/check-actions-secrets.sh`](scripts/check-actions-secrets.sh) daily at 05:41 UTC, after a
-  change to the file and on `workflow_dispatch`. It fails on one that is undeclared, missing, no
-  longer read, or shared with other repositories than listed. It compares names only and changes
-  nothing. Its log is public, so it prints counts: run it locally with `--names` to see which, and keep
-  undeclared names out of public artifacts. A failing run on `main` opens the issue
+  change to the file and on `workflow_dispatch`. It fails on undeclared entries, missing required
+  entries, inactive readers, or excess sharing. An Actions environment secret with
+  `lifecycle: temporary` may be absent between runs and still needs an active workflow reader.
+  The check compares names only and changes nothing. The public log prints counts. Run the check
+  locally with `--names` to identify findings and keep undeclared names out of public artifacts.
+  A failing run on `main` opens the issue
   *Scheduled Actions secrets check is failing on main*, and the next passing run closes it. To remove a
   name the maintainer has confirmed, list it under `remove`: `actions-secrets-apply.yaml` deletes it,
   and takes an organization name away from repositories its entry does not list. Read the header of
