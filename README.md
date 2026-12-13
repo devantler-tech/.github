@@ -145,6 +145,7 @@ interface is not a reason to centralize a single-product pipeline.
 | [Template sync](#workflow-template-sync) | Open updates from an upstream template | [template-sync.yaml](.github/workflows/template-sync.yaml) |
 | [Triage stale issues](#workflow-triage-stale-issues) | Apply the shared 90-day reminder and 30-day closure policy | [triage-stale-issues.yaml](.github/workflows/triage-stale-issues.yaml) |
 | [Validate Go project](#workflow-validate-go) | Validate Go modules; also an organization PR gate | [validate-go-project.yaml](.github/workflows/validate-go-project.yaml) |
+| [Validate with MegaLinter](#workflow-validate-megalinter) | Require a complete scan with zero findings | [validate-megalinter.yaml](.github/workflows/validate-megalinter.yaml) |
 | [Validate retired repository links](#workflow-validate-retired-repo-links) | Check consumer documentation and exercise the validator's refusal cases | [validate-retired-repo-links.yaml](.github/workflows/validate-retired-repo-links.yaml) |
 
 </details>
@@ -1212,6 +1213,37 @@ use `validate-go-project.yaml`.
 | `measure-disk-usage` | Input (boolean) | `false` | No | Preserved production input |
 | `manual-workflow-fixes` | Input (boolean) | `false` | No | Preserved production input |
 | `test-default-branch` | Input (boolean) | `true` | No | Preserved production input |
+
+</details>
+
+<a name="workflow-validate-megalinter"></a>
+
+### Validate with MegaLinter
+
+<details>
+<summary>Purpose, interface and usage</summary>
+
+[validate-megalinter.yaml](.github/workflows/validate-megalinter.yaml) scans the
+caller’s complete checkout with the pinned MegaLinter cupcake flavor. It
+requires a report from a scan that examined files and found zero errors and
+warnings. Configure the applicable linters in the caller’s root
+`.mega-linter.yml`.
+
+```yaml
+jobs:
+  megalinter:
+    permissions:
+      contents: read
+    uses: devantler-tech/.github/.github/workflows/validate-megalinter.yaml@<full-commit-sha> # vX.Y.Z
+```
+
+Include the caller job in the required aggregate check.
+
+#### Inputs
+
+| Key | Type | Default | Required | Description |
+|-----|------|---------|----------|-------------|
+| `catalogue-fixture` | Input (boolean) | `false` | No | Select the built-in fixture for catalogue CI. Other repositories must use the default. |
 
 </details>
 
