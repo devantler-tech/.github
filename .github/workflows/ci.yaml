@@ -2420,6 +2420,9 @@ jobs:
       - name: Reject incomplete or unrelated native configuration/checker receipts
         run: bash .github/tests/test-megalinter-config-receipts.sh
 
+      - name: Verify the zero-findings report gate
+        run: bash .github/tests/test-megalinter-report.sh
+
       - name: Guard the compatible linter against its real Go 1.27 finding fixture
         run: bash .github/tests/test-go-linter-toolchain.sh
 
@@ -4551,9 +4554,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Verify the zero-findings report gate
-        run: bash .github/tests/test-megalinter-report.sh
 
       # Each case has its own result; a failure keeps the job failed while later
       # uncancelled cases continue. Native action calls share the downloaded image.
