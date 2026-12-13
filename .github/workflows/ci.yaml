@@ -4542,7 +4542,7 @@ jobs:
       flavor: ${{ matrix.flavor }}
 
   test-megalinter-advisory:
-    name: "[Test] MegaLinter - Reject a native advisory"
+    name: "[Test] MegaLinter - Reject advisory findings and applied fixes"
     needs: [select-ci-tests]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-megalinter-advisory') }}"
     runs-on: ubuntu-latest
@@ -4591,23 +4591,17 @@ jobs:
           GITHUB_COMMENT_REPORTER: false
           GITHUB_STATUS_REPORTER: false
 
-      - name: Run the zero-findings guard against the native report
+      - name: Read the native advisory verdict
         id: guard
-        continue-on-error: true
-        shell: bash
-        run: |
-          guard=$(yq -er '.jobs.lint.steps[] | select(.id == "report").run' \
-            .github/workflows/validate-megalinter.yaml)
-          bash -euo pipefail -c "$guard" > "$RUNNER_TEMP/megalinter-guard.log" 2>&1
+        uses: $/.github/actions/read-megalinter-verdict
 
       - name: Assert the guard rejected the expected finding
         shell: bash
         env:
-          GUARD_OUTCOME: ${{ steps.guard.outcome }}
+          FINDINGS_CLEAN: ${{ steps.guard.outputs.clean }}
         run: |
           report="$RUNNER_TEMP/megalinter-report"
-          test "$GUARD_OUTCOME" = failure
-          grep -Fxq '::error::MegaLinter must scan files and report zero findings and fixes.' "$RUNNER_TEMP/megalinter-guard.log"
+          test "$FINDINGS_CLEAN" = false
           jq -e '
             .status == "warning" and .return_code == 0 and .has_updated_sources == 0 and
             (.linters | length == 1 and (.[0] |
@@ -4616,6 +4610,55 @@ jobs:
             ))
           ' "$report/mega-linter-report.json" >/dev/null
           grep -F 'MD040/fenced-code-language' "$report/linters_logs/MARKDOWN_MARKDOWNLINT-WARNING.log"
+
+      - name: Prepare an unformatted JSON fixture
+        shell: bash
+        run: |
+          mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-advisory-report"
+          fixture="$RUNNER_TEMP/megalinter-fixable"
+          mkdir -p "$fixture"
+          printf 'ENABLE_LINTERS: [JSON_PRETTIER]\nFLAVOR_SUGGESTIONS: false\n' > "$fixture/.mega-linter.yml"
+          printf '{"value":1}\n' > "$fixture/fixture.json"
+          git -C "$fixture" init -q
+          git -C "$fixture" add -- .mega-linter.yml fixture.json
+          git -C "$fixture" -c user.name=Fixture -c user.email=fixture@example.invalid \
+            -c commit.gpgsign=false commit -qm fixture
+
+      - name: Run MegaLinter with automatic formatting
+        id: scan-fixable
+        uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: /github/runner_temp/megalinter-fixable
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-fixable/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: all
+          APPLY_FIXES_EVENT: all
+          APPLY_FIXES_MODE: commit
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Read the original commit's verdict
+        id: fixable-verdict
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Confirm the formatter produced a patch and the verdict rejected the original commit
+        shell: bash
+        env:
+          FINDINGS_CLEAN: ${{ steps.fixable-verdict.outputs.clean }}
+        run: |
+          test "$FINDINGS_CLEAN" = false
+          test "$(git -C "$RUNNER_TEMP/megalinter-fixable" diff --name-only)" = fixture.json
+          jq -e '
+            .status == "success" and .return_code == 0 and .has_updated_sources == 1 and
+            (.linters | length == 1 and (.[0] |
+              .name == "JSON_PRETTIER" and .files_number == 1 and
+              .total_number_errors == 0 and .number_fixed == 1
+            ))
+          ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
   test-lint-blocks:
     timeout-minutes: 5

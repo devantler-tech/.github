@@ -81,21 +81,13 @@ jobs:
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
           GOTOOLCHAIN: auto
 
-      - name: Require a complete report with zero findings
+      - name: Read the MegaLinter verdict
         id: report
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Require a complete report with zero findings
+        if: steps.report.outputs.clean != 'true'
         shell: bash
         run: |
-          report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
-          if ! jq -es '
-            length == 1 and (.[0] |
-              type == "object" and
-              .status == "success" and .return_code == 0 and .has_updated_sources == 0 and
-              (.linters | type == "array" and length > 0 and
-                any(.[]; (.files_number | type == "number") and (.files_number > 0)) and
-                all(.[]; .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 0)
-              )
-            )
-          ' "$report" >/dev/null; then
-            echo '::error::MegaLinter must scan files and report zero findings and fixes.'
-            exit 1
-          fi
+          echo '::error::MegaLinter must scan files and report zero findings and fixes.'
+          exit 1
