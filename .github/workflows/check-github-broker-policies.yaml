@@ -116,7 +116,7 @@ jobs:
               "issuer": "https://oidc.platform.devantler.tech",
               "subject": "system:serviceaccount:kagent-credentials:github-token-refresher",
               "permissions": {
-                "actions": "write", "checks": "read", "code_quality": "read", "contents": "write",
+                "actions": "write", "checks": "read", "contents": "write",
                 "deployments": "read", "issues": "write", "members": "read",
                 "merge_queues": "write", "metadata": "read", "organization_projects": "write", "pull_requests": "write",
                 "repository_advisories": "write", "secret_scanning_alerts": "read", "security_events": "read",
@@ -182,11 +182,11 @@ jobs:
             [[ -z "${unknown}" ]] || fail "${policy}" "uses fields the broker does not define in this exact spelling: ${unknown}"
             if [[ "$(jq --arg issuer "${platform_issuer}" '.issuer == $issuer' <<<"${json}")" == true ]]; then
               identity="${policy##*/}"
-              # Keep the existing engineer policy valid until the read grants land.
+              # Keep the existing engineer policy valid until the deployment read grant lands.
               if [[ "${GITHUB_REPOSITORY:-}" != devantler-tech/.github ||
                 "$(jq --arg identity "${identity%.sts.yaml}" --argjson policies "${platform_policies}" \
                   '$policies[$identity] as $listed | (. == $listed) or
-                    ($identity == "agentic-engineer" and . == ($listed | del(.permissions.code_quality, .permissions.deployments)))' \
+                    ($identity == "agentic-engineer" and . == ($listed | del(.permissions.deployments)))' \
                   <<<"${json}")" != true ]]; then
                 fail "${policy}" "is not exactly the reviewed policy of a platform workload: only devantler-tech/.github's own listed policies may accept ${platform_issuer}"
               fi
