@@ -4523,6 +4523,16 @@ jobs:
           fi
           echo "validate-go-project.yaml concurrency group is invocation-aware ✅"
 
+  test-validate-megalinter-workflow:
+    name: "[Test] MegaLinter - Clean repository"
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-validate-megalinter-workflow') }}"
+    permissions:
+      contents: read
+    uses: $/.github/workflows/validate-megalinter.yaml
+    with:
+      catalogue-fixture: true
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -4541,6 +4551,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Verify the zero-findings report gate
+        run: bash .github/tests/test-megalinter-report.sh
 
       # Each case has its own result; a failure keeps the job failed while later
       # uncancelled cases continue. Native action calls share the downloaded image.
@@ -5319,6 +5332,7 @@ jobs:
       - test-validate-go-test-blocks
       - test-validate-go-gate-lockstep
       - test-validate-go-project-concurrency-key
+      - test-validate-megalinter-workflow
       - test-lint-blocks
       - test-lint-gate-lockstep
       - test-prepare-fixes
@@ -5438,6 +5452,7 @@ jobs:
             ${{ needs.test-validate-go-test-blocks.result }}
             ${{ needs.test-validate-go-gate-lockstep.result }}
             ${{ needs.test-validate-go-project-concurrency-key.result }}
+            ${{ needs.test-validate-megalinter-workflow.result }}
             ${{ needs.test-lint-blocks.result }}
             ${{ needs.test-lint-gate-lockstep.result }}
             ${{ needs.test-prepare-fixes.result }}

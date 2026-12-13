@@ -1,0 +1,79 @@
+name: Validate with MegaLinter
+
+on:
+  workflow_call:
+    inputs:
+      catalogue-fixture:
+        description: Run against the catalogue's built-in CI fixture.
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  lint:
+    name: MegaLinter
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout consumer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve scan scope
+        id: scope
+        shell: bash
+        env:
+          CATALOGUE_FIXTURE: ${{ inputs.catalogue-fixture }}
+          CALLER: ${{ github.repository }}
+        run: |
+          directory=.
+          if [[ "$CATALOGUE_FIXTURE" == true ]]; then
+            test "$CALLER" = devantler-tech/.github
+            directory=.github/fixtures/megalinter-clean
+          fi
+          printf 'directory=%s\n' "$directory" >> "$GITHUB_OUTPUT"
+
+      - name: Run MegaLinter
+        uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: ${{ steps.scope.outputs.directory }}
+          MEGALINTER_CONFIG: ${{ github.workspace }}/${{ steps.scope.outputs.directory }}/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          FAIL_IF_UPDATED_SOURCES: true
+          ERROR_ON_MISSING_EXEC_BIT: true
+          FORMATTERS_DISABLE_ERRORS: false
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Require a complete report with zero findings
+        id: report
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+          if ! jq -es '
+            length == 1 and (.[0] |
+              type == "object" and
+              .status == "success" and .return_code == 0 and .has_updated_sources == 0 and
+              (.linters | type == "array" and length > 0 and
+                any(.[]; (.files_number | type == "number") and (.files_number > 0)) and
+                all(.[]; .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 0)
+              )
+            )
+          ' "$report" >/dev/null; then
+            echo '::error::MegaLinter must scan files and report zero findings and fixes.'
+            exit 1
+          fi
