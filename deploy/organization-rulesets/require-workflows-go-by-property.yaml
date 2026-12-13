@@ -1,9 +1,6 @@
-# Opt-in companion to require-workflows-go.yaml (platform#5852). That rule selects
-# repositories only by GitHub's detected language, so a repository near the
-# Go/Shell line falls in and out of it as its byte counts shift. A repository that
-# sets AlwaysValidateGoProject keeps the same required workflow whatever language
-# is detected. Detected Go repositories are excluded here because the language
-# rule already requires the workflow, so it never runs twice.
+# Require Go validation wherever AlwaysValidateGoProject is true, regardless of
+# GitHub's detected language. Keep the language rule in place until the opt-in
+# rule is verified on Platform's default branch (platform#6204).
 # The policy mirrors the language rule: active, default branch, OrganizationAdmin
 # bypass, doNotEnforceOnCreate and the maintained catalogue source.
 # Managed Observe + Create + Update + LateInitialize; no Delete.
@@ -34,10 +31,6 @@ spec:
               - name: AlwaysValidateGoProject
                 propertyValues: ["true"]
                 source: custom
-            exclude:
-              - name: language
-                propertyValues: [Go]
-                source: system
     rules:
       - creation: false
         deletion: false
