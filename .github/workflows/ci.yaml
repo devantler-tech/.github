@@ -4615,21 +4615,26 @@ jobs:
         shell: bash
         run: |
           mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-advisory-report"
-          fixture="$RUNNER_TEMP/megalinter-fixable"
-          mkdir -p "$fixture"
-          printf 'ENABLE_LINTERS: [JSON_PRETTIER]\nFLAVOR_SUGGESTIONS: false\n' > "$fixture/.mega-linter.yml"
-          printf '{"value":1}\n' > "$fixture/fixture.json"
-          git -C "$fixture" init -q
-          git -C "$fixture" add -- .mega-linter.yml fixture.json
-          git -C "$fixture" -c user.name=Fixture -c user.email=fixture@example.invalid \
+          # MegaLinter detects fixes in the GitHub checkout. Commit the input
+          # locally so the formatter's patch is measured against a clean index.
+          fixture=megalinter-fixable-fixture.json
+          test ! -e "$GITHUB_WORKSPACE/$fixture"
+          printf '{"value":1}\n' > "$GITHUB_WORKSPACE/$fixture"
+          cat > "$RUNNER_TEMP/megalinter-fixable.yml" <<'YAML'
+          ENABLE_LINTERS: [JSON_PRETTIER]
+          FILTER_REGEX_INCLUDE: '(^|/)megalinter-fixable-fixture\.json$'
+          FLAVOR_SUGGESTIONS: false
+          YAML
+          git -C "$GITHUB_WORKSPACE" add -- "$fixture"
+          git -C "$GITHUB_WORKSPACE" -c user.name=Fixture -c user.email=fixture@example.invalid \
             -c commit.gpgsign=false commit -qm fixture
 
       - name: Run MegaLinter with automatic formatting
         id: scan-fixable
         uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
-          DEFAULT_WORKSPACE: /github/runner_temp/megalinter-fixable
-          MEGALINTER_CONFIG: /github/runner_temp/megalinter-fixable/.mega-linter.yml
+          DEFAULT_WORKSPACE: /github/workspace
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-fixable.yml
           VALIDATE_ALL_CODEBASE: true
           APPLY_FIXES: all
           APPLY_FIXES_EVENT: all
@@ -4651,12 +4656,13 @@ jobs:
           FINDINGS_CLEAN: ${{ steps.fixable-verdict.outputs.clean }}
         run: |
           test "$FINDINGS_CLEAN" = false
-          test "$(git -C "$RUNNER_TEMP/megalinter-fixable" diff --name-only)" = fixture.json
+          test "$(git -C "$GITHUB_WORKSPACE" diff --name-only)" = megalinter-fixable-fixture.json
           jq -e '
             .status == "success" and .return_code == 0 and .has_updated_sources == 1 and
             (.linters | length == 1 and (.[0] |
               .name == "JSON_PRETTIER" and .files_number == 1 and
-              .total_number_errors == 0 and .number_fixed == 1
+              .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 1 and
+              (.files[0] | split("/") | last) == "megalinter-fixable-fixture.json"
             ))
           ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
