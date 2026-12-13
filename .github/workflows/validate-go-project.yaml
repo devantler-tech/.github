@@ -129,9 +129,13 @@ jobs:
       # happens to share this file's path: null, false and '' all compare equal in an expression,
       # so no comparison on the input alone can tell absent from false.
       signed-fixes: ${{ inputs.apply-signed-fixes == true || (toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')) }}
-      # Start with KSail, whose protected default branch has a verified clean
-      # full scan. Add other repositories after their full baselines are clean.
-      require-clean-megalinter: ${{ github.repository == 'devantler-tech/ksail' && github.event_name == 'pull_request' && toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
+      # Enroll repositories after a full scan of their protected default-branch
+      # tree reports zero findings and makes no fixes.
+      require-clean-megalinter: >-
+        ${{ (github.repository == 'devantler-tech/ksail' || github.repository == 'devantler-tech/business-site')
+        && github.event_name == 'pull_request'
+        && toJSON(inputs) == '{}'
+        && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
     steps:
       - name: 🛡️ Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0

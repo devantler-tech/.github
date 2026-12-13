@@ -121,7 +121,8 @@ for (const go of ['true', 'false']) for (const lintable of ['true', 'false']) {
 }
 assert.equal(w.jobs.changes.outputs['require-clean-megalinter'], 'false', 'read-only projection must keep the original lint scope');
 const requireClean = production.jobs.changes.outputs['require-clean-megalinter'];
-for (const repository of ['devantler-tech/ksail', 'devantler-tech/platform']) {
+const enrolled = ['devantler-tech/ksail', 'devantler-tech/business-site'];
+for (const repository of [...enrolled, 'devantler-tech/platform', 'devantler-tech/business-site-preview']) {
   for (const event of ['pull_request', 'merge_group', 'push']) {
     for (const hasInputs of [false, true]) for (const directRef of [false, true]) {
       const values = {
@@ -131,7 +132,7 @@ for (const repository of ['devantler-tech/ksail', 'devantler-tech/platform']) {
         "contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')": directRef,
       };
       assert.equal(evaluate(requireClean, values),
-        repository === 'devantler-tech/ksail' && event === 'pull_request' && !hasInputs && directRef,
+        enrolled.includes(repository) && event === 'pull_request' && !hasInputs && directRef,
         'strict lint must be restricted to the enrolled organization PR workflow');
     }
   }
