@@ -1224,9 +1224,9 @@ use `validate-go-project.yaml`.
 <summary>Purpose, interface and usage</summary>
 
 [validate-megalinter.yaml](.github/workflows/validate-megalinter.yaml) scans the
-caller’s complete checkout with the pinned MegaLinter cupcake flavor. It
-requires a report from a scan that examined files and found zero errors and
-warnings. Configure the applicable linters in the caller’s root
+caller’s complete checkout with the pinned MegaLinter cupcake or Go flavor.
+It requires a report from a scan that examined files and found zero errors
+and warnings. Configure the applicable linters in the caller’s root
 `.mega-linter.yml`.
 
 ```yaml
@@ -1243,7 +1243,9 @@ Include the caller job in the required aggregate check.
 
 | Key | Type | Default | Required | Description |
 |-----|------|---------|----------|-------------|
+| `flavor` | Input (string) | `cupcake` | No | Select `cupcake` or `go`. |
 | `catalogue-fixture` | Input (boolean) | `false` | No | Select the built-in fixture for catalogue CI. Other repositories must use the default. |
+| `validate-workflow-queues` | Input (boolean) | `false` | No | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
 
 </details>
 

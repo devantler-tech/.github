@@ -17,16 +17,17 @@ mkdir "$scratch/logs"
 jq -n --arg head "$head" '{id:23,run_attempt:2,head_sha:$head,event:"pull_request",repository:{full_name:"devantler-tech/.github"}}' >"$scratch/run.json"
 jq -n --arg prefix "$prefix" --arg head "$head" '
   def step($name): {name:$name,status:"completed",conclusion:"success"};
-  ["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan"] |
+  ["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan","Require zero MegaLinter findings"] |
   to_entries | map(.key as $index | .value as $name |
-    {id:(100+$index),run_id:23,run_attempt:2,head_sha:$head,name:($prefix+$name),status:"completed",conclusion:"success",steps:
-      (if $name == "🔍 Detect Changes" then []
+    {id:(100+$index),run_id:23,run_attempt:2,head_sha:$head,name:($prefix+$name),status:"completed",
+     conclusion:(if $name == "Require zero MegaLinter findings" then "skipped" else "success" end),steps:
+      (if $name | IN("🔍 Detect Changes", "Require zero MegaLinter findings") then []
        elif $name == "🛡️ Vulnerability Scan" then [step("Prepare the vulnerability scanner"),step("🛡️ Scan for known vulnerabilities")]
        else [step("Restore Go module cache")] +
          (if $name == "🧪 Test" then [{name:"Save Go module cache",status:"completed",conclusion:"skipped"},{name:"Save Go compilation cache",status:"completed",conclusion:"skipped"}]
           elif $name == "📊 Code Coverage" then [{name:"Save Go compilation cache",status:"completed",conclusion:"skipped"}]
           else [] end) end)}) |
-  [{total_count:9,jobs:.[0:4]},{total_count:9,jobs:.[4:]}]
+  [{total_count:10,jobs:.[0:4]},{total_count:10,jobs:.[4:]}]
 ' >"$scratch/jobs.json"
 printf '[{"total_count":0,"actions_caches":[]}]\n' >"$scratch/caches.json"
 for id in 101 102 103 104 105 106 107 108; do
@@ -47,12 +48,15 @@ reject_jobs '.[1].jobs[1].steps[1].conclusion = "success"'
 reject_jobs '.[0].jobs[1].steps[0].conclusion = "skipped"'
 reject_jobs '.[1].jobs |= .[1:]'
 reject_jobs '.[1].jobs[0] = .[1].jobs[1]'
-reject_jobs '.[0].total_count = 10'
+reject_jobs '.[0].total_count = 11'
 reject_jobs '.[1].jobs[0].run_attempt = 1'
 reject_jobs '.[1].jobs[0].head_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'
 reject_jobs '.[1].jobs[0].status = "in_progress"'
 reject_jobs '.[1].jobs[0].name += " unexpected"'
 reject_jobs '.[1].jobs[1].steps |= map(select(.name != "Save Go module cache"))'
+reject_jobs '.[1].jobs[5].conclusion = "failure"'
+reject_jobs '.[1].jobs[5].conclusion = "success"'
+reject_jobs '.[1].jobs |= .[0:5] | map(.total_count = 9)'
 # reject_restore_with_summary — Require a rejected restore to expose only the expected sanitized diagnostic.
 reject_restore_with_summary() {
   reject_jobs "$1"
@@ -103,26 +107,26 @@ reject_jobs_with_summary() {
   ' <<<"$summary" >/dev/null || fail 'diagnostic exposed unapproved fields or unbounded values'
   jq -e "$2" <<<"$summary" >/dev/null || fail 'diagnostic does not identify the rejected invariant'
 }
-reject_jobs_with_summary '.[0].total_count = 10' \
-  '.pages == 2 and .reported_totals == [9,10] and .fetched_jobs == 9 and .duplicate_ids == 0 and .fixture_jobs == 9'
+reject_jobs_with_summary '.[0].total_count = 11' \
+  '.pages == 2 and .reported_totals == [10,11] and .fetched_jobs == 10 and .duplicate_ids == 0 and .fixture_jobs == 10'
 reject_jobs_with_summary '.[1].jobs |= .[1:]' \
-  '.reported_totals == [9] and .fetched_jobs == 8 and .duplicate_ids == 0 and .fixture_jobs == 8'
+  '.reported_totals == [10] and .fetched_jobs == 9 and .duplicate_ids == 0 and .fixture_jobs == 9'
 reject_jobs_with_summary '.[1].jobs[0] = .[1].jobs[1]' \
-  '.fetched_jobs == 9 and .duplicate_ids == 1 and .fixture_jobs == 9'
+  '.fetched_jobs == 10 and .duplicate_ids == 1 and .fixture_jobs == 10'
 reject_jobs_with_summary '.[1].jobs[0].run_attempt = 1' \
-  '.fixture_invalid == 1 and .fixture_jobs == 9 and .duplicate_ids == 0 and .fixture_wrong_attempt == 1 and .fixture_not_completed == 0 and .fixture_wrong_run == 0'
+  '.fixture_invalid == 1 and .fixture_jobs == 10 and .duplicate_ids == 0 and .fixture_wrong_attempt == 1 and .fixture_not_completed == 0 and .fixture_wrong_run == 0'
 reject_jobs_with_summary '.[1].jobs[0].status = "in_progress"' \
-  '.fixture_invalid == 1 and .fixture_jobs == 9 and .fixture_not_completed == 1 and .fixture_wrong_attempt == 0 and .fixture_not_success == 0'
+  '.fixture_invalid == 1 and .fixture_jobs == 10 and .fixture_not_completed == 1 and .fixture_wrong_attempt == 0 and .fixture_not_success == 0'
 # Every fixture rejected at once must still say which invariant each job failed.
 reject_jobs_with_summary 'map(.jobs |= map(.status = "in_progress" | .conclusion = null))' \
-  '.fixture_invalid == 9 and .fixture_not_completed == 9 and .fixture_not_success == 9 and .fixture_wrong_head == 0 and .fixture_bad_steps == 0'
+  '.fixture_invalid == 10 and .fixture_not_completed == 10 and .fixture_not_success == 10 and .fixture_wrong_head == 0 and .fixture_bad_steps == 0'
 reject_jobs_with_summary '.[0].jobs[1].head_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" | .[1].jobs[1].steps += .[1].jobs[1].steps' \
   '.fixture_invalid == 2 and .fixture_wrong_head == 1 and .fixture_bad_steps == 1 and .fixture_wrong_run == 0 and .fixture_bad_id == 0'
 reject_jobs_with_summary '.[1].jobs[0].name += " unexpected"' \
-  '.fixture_jobs == 9 and .fixture_invalid == 0 and .fixture_unexpected_names == 1 and .fixture_missing_names == 1'
+  '.fixture_jobs == 10 and .fixture_invalid == 0 and .fixture_unexpected_names == 1 and .fixture_missing_names == 1'
 reject_jobs_with_summary '.[1].jobs[2].steps += ["not-a-step"]' \
   '.fixture_invalid == 1 and .fixture_bad_steps == 1 and .fixture_not_completed == 0'
-reject_jobs_with_summary '. + [range(10;22) | {total_count:.,jobs:[]}]' \
+reject_jobs_with_summary '. + [range(11;23) | {total_count:.,jobs:[]}]' \
   '.pages == 14 and .total_count_variants == 13 and (.reported_totals | length == 8)'
 # Only scalar counts may leave rejected evidence; never echo native names,
 # identifiers, arbitrary response text or parser diagnostics.

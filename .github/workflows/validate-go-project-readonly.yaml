@@ -121,6 +121,10 @@ jobs:
       # happens to share this file's path: null, false and '' all compare equal in an expression,
       # so no comparison on the input alone can tell absent from false.
       signed-fixes: "false"
+      # Enroll repositories after a full scan of their protected default-branch
+      # tree reports zero findings and makes no fixes.
+      require-clean-megalinter: >-
+        false
     steps:
       - name: "\U0001F6E1️ Harden runner"
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -925,12 +929,13 @@ jobs:
     defaults:
       run:
         working-directory: ${{ needs.changes.outputs.module-directory }}
-    # Run if Go files OR other lintable files changed (markdown, yaml, json, etc.)
+    # Enrolled repositories scan every PR. Other callers keep path-based admission.
     if: |
-      (needs.changes.outputs.go == 'true' || needs.changes.outputs.lintable == 'true')
+      (needs.changes.outputs.require-clean-megalinter == 'true' || needs.changes.outputs.go == 'true' || needs.changes.outputs.lintable == 'true')
     outputs:
       fixes-created: ${{ steps.fixes.outputs.changed == 'true' && steps.fixes.outputs.manual-required == 'false' }}
       fixes-artifact: ${{ steps.fixes.outputs.artifact-name }}
+      findings-clean: ${{ steps.verdict.outputs.clean == 'true' && steps.fixes.outputs.changed == 'false' }}
     permissions:
       contents: read
     steps:
@@ -997,6 +1002,16 @@ jobs:
               echo "::notice::Go module cache is on another filesystem; MegaLinter will download modules"
             fi
           fi
+      - name: Configure the required MegaLinter report
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        shell: bash
+        run: |
+          {
+            echo 'JSON_REPORTER=true'
+            echo 'JSON_REPORTER_OUTPUT_DETAIL=simple'
+            echo 'JSON_REPORTER_FILE_NAME=mega-linter-report.json'
+            echo 'REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report'
+          } >> "$GITHUB_ENV"
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: "\U0001F9F9 Lint"
@@ -1020,6 +1035,10 @@ jobs:
           # concurrency key is still reported. Keep in lockstep with the read-only projection
           # (test-actionlint-arguments-lockstep.sh).
           ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
+      - name: Read the MegaLinter verdict
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        id: verdict
+        uses: $/.github/actions/read-megalinter-verdict
       # MegaLinter leaves its fixes in the working tree and does not commit them itself; the
       # commit was always a separate workflow step. Export that result as a patch instead, so
       # the credential that writes it is minted somewhere this job's PR-controlled linter
@@ -1056,6 +1075,28 @@ jobs:
       GITHUB_TOKEN: ""
       GITHUB_COMMENT_REPORTER: false
       GITHUB_STATUS_REPORTER: false
+  require-clean-megalinter:
+    name: Require zero MegaLinter findings
+    needs: [changes, lint]
+    if: ${{ !cancelled() && needs.changes.outputs.require-clean-megalinter == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - name: Require a clean report
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          FINDINGS_CLEAN: ${{ needs.lint.outputs.findings-clean }}
+        shell: bash
+        run: |
+          if [[ "$LINT_RESULT" != success || "$FINDINGS_CLEAN" != true ]]; then
+            echo '::error::MegaLinter must scan files and report zero findings and fixes.'
+            exit 1
+          fi
   build:
     name: "\U0001F3D7️ Build"
     timeout-minutes: 20
