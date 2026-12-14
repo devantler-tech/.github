@@ -51,7 +51,8 @@ check_rule() {
           ["opt-in selector", $c.repositoryProperty ==
             [{include: [{name: "AlwaysValidateGoProject", propertyValues: ["true"], source: "custom"}]}]],
           ["language selector", $l.conditions[0].repositoryProperty ==
-            [{include: [{name: "language", propertyValues: ["Go"], source: "system"}]}]]
+            [{include: [{name: "language", propertyValues: ["Go"], source: "system"}],
+              exclude: [{name: "AlwaysValidateGoProject", propertyValues: ["true"], source: "custom"}]}]]
         ] | .[] | select(.[1] != true) | .[0]
       ) catch "unevaluable policy (\(.))"
     end

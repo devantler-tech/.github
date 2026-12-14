@@ -129,9 +129,10 @@ catalogue, repository `933213756`, at the same path and `refs/heads/main`.
 The complete policy is backfilled before permitting Update; Create, Delete and
 LateInitialize remain excluded. ID-less OrganizationAdmin actors omit `actorId`
 as required by the provider schema. `tests/go-workflow-observation.sh` compares
-the real rendered policy with an integrity-bound complete pre-migration snapshot,
-allowing only that source replacement and the ID-less representation. It rejects
-selector, bypass, workflow and authority drift, as well as duplicate adoption.
+the rendered policy with an integrity-bound pre-migration snapshot. The comparison
+allows the catalogue source, the opt-in exclusion, and the provider's required
+encodings. It rejects selector, bypass, workflow and authority drift, as well as
+duplicate adoption.
 
 Native inherited-rule and qualifying consumer CI readback remain on
 [#645](https://github.com/devantler-tech/.github/issues/645). Source adoption alone
@@ -146,11 +147,12 @@ enforcement, bypass and creation behaviour, on the default branch of every repos
 whose `AlwaysValidateGoProject` property is `true`. Only Platform opts in. The property
 defaults to `false`. [Repository properties](../../custom-properties/README.md)
 
-The language rule also covers Platform while GitHub detects it as Go. The rollout in
-[platform#6204](https://github.com/devantler-tech/platform/issues/6204) removes this
-overlap after GitHub shows the opt-in rule on Platform and its required workflow
-passes on a current pull request. `tests/go-workflow-property-ruleset.sh` checks the
-selectors and verifies that the two rules require the same workflow.
+The language rule selects Go repositories outside this explicit enrollment. The
+selectors give opted-in repositories one organization rule for the shared Go
+workflow regardless of their detected language. `tests/go-workflow-property-ruleset.sh`
+checks the selector split and the workflow required by both rules. Verify effective
+protection in GitHub before removing Platform's local call in
+[platform#6204](https://github.com/devantler-tech/platform/issues/6204).
 
 ### Organization CodeQL observation
 
