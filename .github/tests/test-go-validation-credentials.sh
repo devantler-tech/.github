@@ -126,13 +126,15 @@ assert.equal(w.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER, 'false', 'read-only pr
 const requireClean = production.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER;
 const enrolled = [
   'devantler-tech/bookkeeper',
+  'devantler-tech/business-site',
   'devantler-tech/ksail',
+  'devantler-tech/provider-anthropic',
   'devantler-tech/provider-cloudflare',
   'devantler-tech/provider-healthchecks',
   'devantler-tech/provider-umami',
   'devantler-tech/provider-upjet-unifi',
 ];
-for (const repository of [...enrolled, 'devantler-tech/platform', 'devantler-tech/business-site', 'devantler-tech/ksail-preview']) {
+for (const repository of [...enrolled, 'devantler-tech/platform', 'devantler-tech/ksail-preview']) {
   for (const event of ['pull_request', 'merge_group', 'push']) {
     for (const hasInputs of [false, true]) for (const directRef of [false, true]) {
       const values = {
