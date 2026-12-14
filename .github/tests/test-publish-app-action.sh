@@ -1253,7 +1253,7 @@ must_catch 'a reusable workflow admitted' admit.sh 's/\[\[ "\$job_ref" == "\$GIT
 must_catch 'a job without id-token: write passing the precondition' admit.sh \
   "s/^    fail 'cannot read the signing workflow: grant the job id-token: write'$/    :/" case_no_id_token
 must_catch 'a failed OIDC token request ignored' admit.sh \
-  's/^  \[\[ "\$status" == 0 \]\] || { rm -rf "\$work"; fail .*/  :/' case_oidc_fault oidc-unavailable 'the OIDC token request failed'
+  's/^  \[\[ "\$status" == 0 \]\] ||/  true ||/' case_oidc_fault oidc-unavailable 'the OIDC token request failed'
 must_catch 'an unreadable OIDC token ignored' admit.sh 's/\[\[ "\$status" == 0 && -n "\$job_ref" \]\] || fail/true || fail/' \
   case_oidc_fault oidc-garbage 'cannot read the signing workflow from the OIDC token'
 must_catch 'the OIDC request token on the curl arguments' admit.sh \
@@ -1261,11 +1261,11 @@ must_catch 'the OIDC request token on the curl arguments' admit.sh \
 must_catch 'a different checkout admitted' admit.sh 's/^check_checkout$/:/' case_head_moved
 must_catch 'a checkout below the workspace root admitted' admit.sh 's/\[\[ "\$(git rev-parse --show-toplevel 2>\/dev\/null)" -ef \. \]\] ||/true ||/' \
   case_outer
-must_catch 'a persisted checkout credential admitted' admit.sh "s/    0) fail 'the checkout persisted/    0) : 'the checkout persisted/" \
+must_catch 'a persisted checkout credential admitted' admit.sh "s/0) fail 'the checkout persisted/0) : 'the checkout persisted/" \
   case_persisted direct
 must_catch 'a header for every host passing the persisted-credential check' admit.sh \
   's/\^http\\\.(\.\*\\\.)?extraheader\$/^http\\\..*\\\.extraheader$/' case_persisted any-host
-must_catch 'tags outside the default branch admitted' admit.sh 's/    1) fail "tag/    1) : "tag/' case_not_on_default
+must_catch 'tags outside the default branch admitted' admit.sh 's/1) fail "tag/1) : "tag/' case_not_on_default
 must_catch 'the default-branch check removed' admit.sh 's/^check_default_branch$/:/' case_not_on_default
 must_catch 'an undeterminable default branch admitted' admit.sh 's/fail "cannot determine/: "cannot determine/g' \
   case_undeterminable "file://$scratch/nowhere"
@@ -1273,7 +1273,7 @@ must_catch 'a fetched default branch without a commit passed' admit.sh \
   's/    fail "cannot determine whether \$GITHUB_SHA is on the default branch: no default branch commit was fetched"/    : no commit/' \
   case_no_commit
 must_catch 'an unanswered ancestry check passed' admit.sh \
-  's/    \*) fail "cannot determine whether \$GITHUB_SHA is on the default branch (git exit \$status)" ;;/    *) ;;/' \
+  's/\*) fail "cannot determine whether \$GITHUB_SHA is on the default branch (git exit \$status)" ;;/\*) ;;/' \
   case_ancestry_error
 must_catch 'the inherited fetch header not reset' admit.sh \
   '/GIT_CONFIG_VALUE_0=.. \\$/s/_0=/_9=/g; s/GIT_CONFIG_KEY_1=/GIT_CONFIG_KEY_0=/; s/GIT_CONFIG_VALUE_1=/GIT_CONFIG_VALUE_0=/; s/GIT_CONFIG_COUNT=2/GIT_CONFIG_COUNT=1/' \
@@ -1283,7 +1283,7 @@ must_catch 'a linked app-manifest admitted' admit.sh 's/\[\[ ! -L "\$cursor" \]\
   case_manifest deployment linked-file 'app-manifest passes through a link'
 must_catch 'links inside deploy-path admitted' admit.sh 's/^check_deploy_contents$/:/' case_linked_contents deployment
 must_catch 'links inside a manifests-only deploy-path admitted' admit.sh 's/^check_deploy_contents$/:/' case_linked_contents manifests
-must_catch 'a changed deploy-path admitted' admit.sh 's/    1) fail "deploy-path/    1) : "deploy-path/' case_source modified "$differs"
+must_catch 'a changed deploy-path admitted' admit.sh 's/1) fail "deploy-path/1) : "deploy-path/' case_source modified "$differs"
 must_catch 'untracked deploy-path files admitted' admit.sh 's/\[\[ -z "\$untracked" \]\] || fail/true || fail/' \
   case_source untracked "$untracked"
 must_catch 'an unsafe app-manifest admitted' admit.sh 's/^  \[\[ "\$manifest" =~ .* \]\] ||$/  true ||/' \
