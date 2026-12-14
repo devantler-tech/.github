@@ -1,6 +1,5 @@
-# Existing rule observed completely before adoption (#643 / #645).
-# Preserve its policy and change only the workflow source to the maintained
-# catalogue. No Create, Delete or LateInitialize authority is granted.
+# The imported rule covers Go repositories that rely on language selection.
+# Explicitly enrolled repositories use the companion property rule.
 apiVersion: enterprise.github.m.upbound.io/v1alpha1
 kind: OrganizationRuleset
 metadata:
@@ -27,6 +26,10 @@ spec:
               - name: language
                 propertyValues: [Go]
                 source: system
+            exclude:
+              - name: AlwaysValidateGoProject
+                propertyValues: ["true"]
+                source: custom
     rules:
       - creation: false
         deletion: false

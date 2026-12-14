@@ -1,6 +1,5 @@
 # Require Go validation wherever AlwaysValidateGoProject is true, regardless of
-# GitHub's detected language. Keep the language rule in place until the opt-in
-# rule is verified on Platform's default branch (platform#6204).
+# GitHub's detected language. The language rule excludes these repositories.
 # The policy mirrors the language rule: active, default branch, OrganizationAdmin
 # bypass, doNotEnforceOnCreate and the maintained catalogue source.
 # Managed Observe + Create + Update + LateInitialize; no Delete.
