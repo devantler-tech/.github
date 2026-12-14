@@ -125,7 +125,7 @@ if [[ "$normalized_configuration_condition" != "$expected_configuration_conditio
 fi
 
 # shellcheck disable=SC2016 # Backticks are literal Markdown in this regex.
-if ! grep -Eq '^\| `concurrency-key` +\| Input +\| `""` +\| No +\|.*[Rr]ecommended.*actor trust' "$readme"; then
+if ! grep -Eq '^\|[[:blank:]]*`concurrency-key`[[:blank:]]*\|[[:blank:]]*Input[[:blank:]]*\|[[:blank:]]*`""`[[:blank:]]*\|[[:blank:]]*No[[:blank:]]*\|[^|]*[Rr]ecommended[^|]*actor trust' "$readme"; then
   echo "::error file=$readme::the public inputs table must document concurrency-key and its actor-trust compatibility contract"
   status=1
 fi

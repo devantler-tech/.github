@@ -216,7 +216,7 @@ expect 'repository corpus is documented' 0 'Workflow README parity OK'
 # a matching input documented elsewhere cannot satisfy this workflow's table.
 awk '
   /^### / { target = ($0 == "### ✅ Validate Go Project") }
-  target && /^\| `test-default-branch` / { removed++; next }
+  target && /^\|[[:blank:]]*`test-default-branch`[[:blank:]]*\|/ { removed++; next }
   { print }
   END { if (removed != 1) exit 1 }
 ' "$repo/README.md" > "$tmp/removed.md"
