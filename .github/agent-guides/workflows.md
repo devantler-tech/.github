@@ -2,9 +2,9 @@
 
 Read this guide before changing catalogue implementations, tests or workflows. Read the [catalogue reference rules](catalogue.md) alongside it. Commands and code paths are relative to the repository root.
 
-### Adding / Changing a Reusable Workflow
+## Adding / Changing a Reusable Workflow
 
-#### All reusable workflows must
+### All reusable workflows must
 
 Choose the ownership boundary before adding a workflow. Organization-required workflows are
 PR-only, cross-product concerns such as scanning and linting. A reusable workflow needs more
@@ -21,7 +21,7 @@ restored without a new ownership decision; immutable historical releases remain 
 6. **Conventional commits.** Releases follow the rules under *Releases* above. A workflow/action change consumers must receive promptly is committed as `fix:` (or `feat:`), not `ci:`/`refactor:`. The reusable `create-release.yaml` product runs semantic-release with each consumer's own configuration.
 7. **Document secrets and inputs** in `README.md` with usage examples.
 
-#### Required workflow triggers
+### Required workflow triggers
 
 Workflows used as [org-level repository rulesets](https://docs.github.com/en/organizations/managing-organization-settings/managing-rulesets-for-repositories-in-your-organization) must also include `pull_request` and `merge_group`:
 
@@ -35,7 +35,7 @@ on:
   ##################################
 ```
 
-#### Test jobs
+### Test jobs
 
 **Catalogue runner deadlines:** Every direct runner job in `ci.yaml` has a literal
 1–15 minute execution limit, including the workspace-independent reducer. The
@@ -318,7 +318,7 @@ included. Run `bash .scripts/check-workflow-readme.sh` locally; its behavioral r
 `.github/tests/test-workflow-readme-parity.sh`. This checks documentation presence and input/secret
 classification; default values, descriptions, outputs, and reverse parity remain review concerns.
 
-#### Shipping a new capability behind an opt-in flag (feature-flag-first)
+### Shipping a new capability behind an opt-in flag (feature-flag-first)
 
 **Release egress:** `create-release.yaml` blocks unlisted hosts by default after the consumer trial.
 Keep the explicit audit setting during the [rollout](https://github.com/devantler-tech/.github/issues/914).
@@ -350,4 +350,3 @@ failed job successful; cancelled runs do not force recovery. `test-lint-recovery
 the status and eligibility boundaries. Omitted/false inputs preserve prior routing. Both flag states
 must remain instantiated in CI, and the read-only failure and credential-boundary tests remain green.
 Consumer rollout and flag removal are tracked in [#275](https://github.com/devantler-tech/.github/issues/275).
-

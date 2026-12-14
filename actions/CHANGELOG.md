@@ -2,13 +2,11 @@
 
 ## [13.10.3](https://github.com/devantler-tech/actions/compare/v13.10.2...v13.10.3) (2026-09-25)
 
-
 ### Bug Fixes
 
 * **dependency-review:** only skip same-repository release pull requests ([#1387](https://github.com/devantler-tech/actions/issues/1387)) ([ffc1e24](https://github.com/devantler-tech/actions/commit/ffc1e2403519922e0f3dfd22bea0bd0a5b5d9b62))
 
 ## [13.10.2](https://github.com/devantler-tech/actions/compare/v13.10.1...v13.10.2) (2026-09-25)
-
 
 ### Bug Fixes
 
@@ -16,13 +14,11 @@
 
 ## [13.10.1](https://github.com/devantler-tech/actions/compare/v13.10.0...v13.10.1) (2026-09-25)
 
-
 ### Bug Fixes
 
 * enforce safe shell assertions in Actions CI ([#1381](https://github.com/devantler-tech/actions/issues/1381)) ([20b81e9](https://github.com/devantler-tech/actions/commit/20b81e94bdffe46a8404afbe11813a15f330ae45))
 
 ## [13.10.0](https://github.com/devantler-tech/actions/compare/v13.9.0...v13.10.0) (2026-09-25)
-
 
 ### Features
 
@@ -30,11 +26,9 @@
 
 ## [13.9.0](https://github.com/devantler-tech/actions/compare/v13.8.0...v13.9.0) (2026-09-25)
 
-
 ### Features
 
 * add an opt-in shell pipeline assertion guard ([#1358](https://github.com/devantler-tech/actions/issues/1358)) ([77cb185](https://github.com/devantler-tech/actions/commit/77cb1859e5b5cecfff008d8ded7260f4e04f7cca))
-
 
 ### Bug Fixes
 
@@ -42,13 +36,11 @@
 
 ## [13.8.0](https://github.com/devantler-tech/actions/compare/v13.7.4...v13.8.0) (2026-09-25)
 
-
 ### Features
 
 * **create-release:** warn about lost breaking-change configuration ([#1348](https://github.com/devantler-tech/actions/issues/1348)) ([9289520](https://github.com/devantler-tech/actions/commit/9289520646665fe23d268af94e7f04efad9d9e6a))
 
 ## [13.7.4](https://github.com/devantler-tech/actions/compare/v13.7.3...v13.7.4) (2026-09-24)
-
 
 ### Bug Fixes
 
@@ -56,13 +48,11 @@
 
 ## [13.7.3](https://github.com/devantler-tech/actions/compare/v13.7.2...v13.7.3) (2026-09-23)
 
-
 ### Bug Fixes
 
 * **go:** restore golangci-lint v2.11.4 until consumers adopt v2.13 ([#1331](https://github.com/devantler-tech/actions/issues/1331)) ([af705cf](https://github.com/devantler-tech/actions/commit/af705cf48b13140d05d59a76ece3ba0f8d724442)), closes [#1323](https://github.com/devantler-tech/actions/issues/1323)
 
 ## [13.7.2](https://github.com/devantler-tech/actions/compare/v13.7.1...v13.7.2) (2026-09-23)
-
 
 ### Bug Fixes
 
@@ -70,18 +60,15 @@
 
 ## [13.7.1](https://github.com/devantler-tech/actions/compare/v13.7.0...v13.7.1) (2026-09-23)
 
-
 ### Bug Fixes
 
 * **validate-go-project:** retry a vulnerability scan that runs out of time ([#1305](https://github.com/devantler-tech/actions/issues/1305)) ([e265a4c](https://github.com/devantler-tech/actions/commit/e265a4cd1424be53c52018d767be7a68a8b6a2c2))
 
 ## [13.7.0](https://github.com/devantler-tech/actions/compare/v13.6.9...v13.7.0) (2026-09-23)
 
-
 ### Features
 
 * **update-agent-skills:** opt-in per-skill pull requests ([#1310](https://github.com/devantler-tech/actions/issues/1310)) ([d29b2f9](https://github.com/devantler-tech/actions/commit/d29b2f92d3678ebaf783f8702cd6077c7097b6ae))
-
 
 ### Bug Fixes
 
@@ -89,13 +76,11 @@
 
 ## [13.6.9](https://github.com/devantler-tech/actions/compare/v13.6.8...v13.6.9) (2026-09-23)
 
-
 ### Bug Fixes
 
 * **aggregate-job-checks:** report a GitHub-abandoned job as abandoned ([#1303](https://github.com/devantler-tech/actions/issues/1303)) ([dd3b3a5](https://github.com/devantler-tech/actions/commit/dd3b3a5d0519a6d53922dc2b06a5804961d13460))
 
 ## [13.6.8](https://github.com/devantler-tech/actions/compare/v13.6.7...v13.6.8) (2026-09-22)
-
 
 ### Bug Fixes
 
@@ -103,13 +88,11 @@
 
 ## [13.6.7](https://github.com/devantler-tech/actions/compare/v13.6.6...v13.6.7) (2026-09-21)
 
-
 ### Bug Fixes
 
 * **release:** refuse to release when the last release PR lost its lifecycle label ([#1284](https://github.com/devantler-tech/actions/issues/1284)) ([9e3c94d](https://github.com/devantler-tech/actions/commit/9e3c94d3ff41acc00ff03e85bb74c9d55c64128a))
 
 ## [13.6.6](https://github.com/devantler-tech/actions/compare/v13.6.5...v13.6.6) (2026-09-20)
-
 
 ### Bug Fixes
 
@@ -117,13 +100,11 @@
 
 ## [13.6.5](https://github.com/devantler-tech/actions/compare/v13.6.4...v13.6.5) (2026-09-15)
 
-
 ### Bug Fixes
 
 * **auto-merge:** let direct and required runs opt in to queued evaluations ([#1269](https://github.com/devantler-tech/actions/issues/1269)) ([323bf87](https://github.com/devantler-tech/actions/commit/323bf8777c63141d6e30085e06dd0e6c851dc746))
 
 ## [13.6.4](https://github.com/devantler-tech/actions/compare/v13.6.3...v13.6.4) (2026-09-15)
-
 
 ### Bug Fixes
 
@@ -131,13 +112,11 @@
 
 ## [13.6.3](https://github.com/devantler-tech/actions/compare/v13.6.2...v13.6.3) (2026-09-15)
 
-
 ### Bug Fixes
 
 * **lint:** let actionlint accept concurrency.queue ([#1256](https://github.com/devantler-tech/actions/issues/1256)) ([c14b85f](https://github.com/devantler-tech/actions/commit/c14b85f2ac109c70c42f866cb0b4183b03b19c4b))
 
 ## [13.6.2](https://github.com/devantler-tech/actions/compare/v13.6.1...v13.6.2) (2026-09-15)
-
 
 ### Bug Fixes
 
@@ -145,13 +124,11 @@
 
 ## [13.6.1](https://github.com/devantler-tech/actions/compare/v13.6.0...v13.6.1) (2026-09-14)
 
-
 ### Bug Fixes
 
 * **setup-ksail-cli:** trust the first-party tap before tapping it ([#1243](https://github.com/devantler-tech/actions/issues/1243)) ([5823eff](https://github.com/devantler-tech/actions/commit/5823effe16a1b6e7c2ff66b2944ac06471ddac6a))
 
 ## [13.6.0](https://github.com/devantler-tech/actions/compare/v13.5.1...v13.6.0) (2026-09-13)
-
 
 ### Features
 
@@ -159,13 +136,11 @@
 
 ## [13.5.1](https://github.com/devantler-tech/actions/compare/v13.5.0...v13.5.1) (2026-09-08)
 
-
 ### Bug Fixes
 
 * **validate-go-project:** keep GOMEMLIMIT under the host RAM ceiling ([#1218](https://github.com/devantler-tech/actions/issues/1218)) ([e884dd6](https://github.com/devantler-tech/actions/commit/e884dd62674134da67644ef983222e0e4821b9a3))
 
 ## [13.5.0](https://github.com/devantler-tech/actions/compare/v13.4.1...v13.5.0) (2026-09-06)
-
 
 ### Features
 
@@ -173,13 +148,11 @@
 
 ## [13.4.1](https://github.com/devantler-tech/actions/compare/v13.4.0...v13.4.1) (2026-09-06)
 
-
 ### Bug Fixes
 
 * **lint:** opt in to recoverable workflow-file fixes ([#1162](https://github.com/devantler-tech/actions/issues/1162)) ([d775642](https://github.com/devantler-tech/actions/commit/d775642608de1145bb7f3a00ca6fc434caa23d61))
 
 ## [13.4.0](https://github.com/devantler-tech/actions/compare/v13.3.4...v13.4.0) (2026-09-06)
-
 
 ### Features
 
@@ -187,13 +160,11 @@
 
 ## [13.3.4](https://github.com/devantler-tech/actions/compare/v13.3.3...v13.3.4) (2026-09-06)
 
-
 ### Bug Fixes
 
 * **setup-ksail:** install from the canonical tap with stable Homebrew ([#1167](https://github.com/devantler-tech/actions/issues/1167)) ([9661529](https://github.com/devantler-tech/actions/commit/9661529c7918485f81a8f408d27f13e7c8427837))
 
 ## [13.3.3](https://github.com/devantler-tech/actions/compare/v13.3.2...v13.3.3) (2026-09-05)
-
 
 ### Bug Fixes
 
@@ -201,13 +172,11 @@
 
 ## [13.3.2](https://github.com/devantler-tech/actions/compare/v13.3.1...v13.3.2) (2026-09-05)
 
-
 ### Bug Fixes
 
 * **setup-agent-skills:** respect secondary-rate-limit cooldown ([#1141](https://github.com/devantler-tech/actions/issues/1141)) ([6aebf3c](https://github.com/devantler-tech/actions/commit/6aebf3c875de98df73a5d2f5c87e86c50d11c394))
 
 ## [13.3.1](https://github.com/devantler-tech/actions/compare/v13.3.0...v13.3.1) (2026-09-05)
-
 
 ### Bug Fixes
 
@@ -215,13 +184,11 @@
 
 ## [13.3.0](https://github.com/devantler-tech/actions/compare/v13.2.3...v13.3.0) (2026-09-04)
 
-
 ### Features
 
 * **security:** turn signed auto-fix commits on, including for the org-required Go run ([#1134](https://github.com/devantler-tech/actions/issues/1134)) ([86bf055](https://github.com/devantler-tech/actions/commit/86bf0556824f12bb7f639c082b8b5edb29e4bd59))
 
 ## [13.2.3](https://github.com/devantler-tech/actions/compare/v13.2.2...v13.2.3) (2026-08-28)
-
 
 ### Bug Fixes
 
@@ -229,13 +196,11 @@
 
 ## [13.2.2](https://github.com/devantler-tech/actions/compare/v13.2.1...v13.2.2) (2026-08-27)
 
-
 ### Bug Fixes
 
 * **todo-scanner:** expose reusable ignore input ([87f431f](https://github.com/devantler-tech/actions/commit/87f431f7bc8dadc4afad5cf9ea02e9b14e45d23d))
 
 ## [13.2.1](https://github.com/devantler-tech/actions/compare/v13.2.0...v13.2.1) (2026-08-25)
-
 
 ### Bug Fixes
 
@@ -243,13 +208,11 @@
 
 ## [13.2.0](https://github.com/devantler-tech/actions/compare/v13.1.8...v13.2.0) (2026-08-25)
 
-
 ### Features
 
 * add guard-installed-skill-edits composite action ([#1054](https://github.com/devantler-tech/actions/issues/1054)) ([866f242](https://github.com/devantler-tech/actions/commit/866f242228ac49c22157ee461260a8a0e31dc54d))
 
 ## [13.1.8](https://github.com/devantler-tech/actions/compare/v13.1.7...v13.1.8) (2026-08-25)
-
 
 ### Bug Fixes
 
@@ -257,13 +220,11 @@
 
 ## [13.1.7](https://github.com/devantler-tech/actions/compare/v13.1.6...v13.1.7) (2026-08-25)
 
-
 ### Bug Fixes
 
 * **update-agent-skills:** sign the updater's commits ([#1038](https://github.com/devantler-tech/actions/issues/1038)) ([3a80a05](https://github.com/devantler-tech/actions/commit/3a80a058bf340d6f578e3f7d54968f4398b90905))
 
 ## [13.1.6](https://github.com/devantler-tech/actions/compare/v13.1.5...v13.1.6) (2026-08-25)
-
 
 ### Bug Fixes
 
@@ -271,13 +232,11 @@
 
 ## [13.1.5](https://github.com/devantler-tech/actions/compare/v13.1.4...v13.1.5) (2026-08-24)
 
-
 ### Bug Fixes
 
 * **lint:** sign the org-required Go pipeline's applied linter fixes ([#1022](https://github.com/devantler-tech/actions/issues/1022)) ([8a0328b](https://github.com/devantler-tech/actions/commit/8a0328ba72b6b3a2e6272f663173494ffa876d5a))
 
 ## [13.1.4](https://github.com/devantler-tech/actions/compare/v13.1.3...v13.1.4) (2026-08-24)
-
 
 ### Bug Fixes
 
@@ -285,13 +244,11 @@
 
 ## [13.1.3](https://github.com/devantler-tech/actions/compare/v13.1.2...v13.1.3) (2026-08-23)
 
-
 ### Bug Fixes
 
 * **lint:** sign the applied-linter-fixes commit ([#1005](https://github.com/devantler-tech/actions/issues/1005)) ([3a1f73d](https://github.com/devantler-tech/actions/commit/3a1f73db52fc86d6a39467722dd3f3d9978681a4))
 
 ## [13.1.2](https://github.com/devantler-tech/actions/compare/v13.1.1...v13.1.2) (2026-08-22)
-
 
 ### Bug Fixes
 
@@ -299,13 +256,11 @@
 
 ## [13.1.1](https://github.com/devantler-tech/actions/compare/v13.1.0...v13.1.1) (2026-08-20)
 
-
 ### Bug Fixes
 
 * **ci:** correct World required-workflow source contract ([#985](https://github.com/devantler-tech/actions/issues/985)) ([6983337](https://github.com/devantler-tech/actions/commit/6983337981948a14420880e3d09477526799c13c))
 
 ## [13.1.0](https://github.com/devantler-tech/actions/compare/v13.0.9...v13.1.0) (2026-08-20)
-
 
 ### Features
 
@@ -313,13 +268,11 @@
 
 ## [13.0.9](https://github.com/devantler-tech/actions/compare/v13.0.8...v13.0.9) (2026-08-16)
 
-
 ### Bug Fixes
 
 * **agent-skills:** verify gh release attestations ([#678](https://github.com/devantler-tech/actions/issues/678)) ([eeb3731](https://github.com/devantler-tech/actions/commit/eeb37311d94caedb503cf75c489524e2d10960a9))
 
 ## [13.0.8](https://github.com/devantler-tech/actions/compare/v13.0.7...v13.0.8) (2026-08-15)
-
 
 ### Bug Fixes
 
@@ -327,13 +280,11 @@
 
 ## [13.0.7](https://github.com/devantler-tech/actions/compare/v13.0.6...v13.0.7) (2026-08-14)
 
-
 ### Bug Fixes
 
 * **create-issues-from-todos:** pin the scanner image to an immutable digest ([#943](https://github.com/devantler-tech/actions/issues/943)) ([74205b1](https://github.com/devantler-tech/actions/commit/74205b11d7f080937b1421b6f89a8769e2afea44)), closes [#942](https://github.com/devantler-tech/actions/issues/942)
 
 ## [13.0.6](https://github.com/devantler-tech/actions/compare/v13.0.5...v13.0.6) (2026-08-14)
-
 
 ### Continuous Integration
 
@@ -341,11 +292,9 @@
 
 ## [13.0.5](https://github.com/devantler-tech/actions/compare/v13.0.4...v13.0.5) (2026-08-12)
 
-
 ### Bug Fixes
 
 * **ci:** stop granting id-token: write to pull_request-eligible test jobs ([#929](https://github.com/devantler-tech/actions/issues/929)) ([1879d39](https://github.com/devantler-tech/actions/commit/1879d397d0e919e299f3fbec89829edfff8dd62d))
-
 
 ### Continuous Integration
 
@@ -353,13 +302,11 @@
 
 ## [13.0.4](https://github.com/devantler-tech/actions/compare/v13.0.3...v13.0.4) (2026-08-09)
 
-
 ### Bug Fixes
 
 * **publish:** cover the caller-pin decode on PRs and for publish-manifests ([#920](https://github.com/devantler-tech/actions/issues/920)) ([20677e3](https://github.com/devantler-tech/actions/commit/20677e38899bce1c53f209a0070cc0d35c8af357)), closes [#919](https://github.com/devantler-tech/actions/issues/919)
 
 ## [13.0.3](https://github.com/devantler-tech/actions/compare/v13.0.2...v13.0.3) (2026-08-08)
-
 
 ### Bug Fixes
 
@@ -367,20 +314,17 @@
 
 ## [13.0.2](https://github.com/devantler-tech/actions/compare/v13.0.1...v13.0.2) (2026-08-08)
 
-
 ### Bug Fixes
 
 * **go:** prevent clean vulnerability scans timing out ([#909](https://github.com/devantler-tech/actions/issues/909)) ([8c7e31c](https://github.com/devantler-tech/actions/commit/8c7e31c79290b72414548e47182e79ef232052bb))
 
 ## [13.0.1](https://github.com/devantler-tech/actions/compare/v13.0.0...v13.0.1) (2026-08-07)
 
-
 ### Bug Fixes
 
 * **validate-go-project:** default test-default-branch to on ([#902](https://github.com/devantler-tech/actions/issues/902)) ([fbebef4](https://github.com/devantler-tech/actions/commit/fbebef4cbf09815b2f3704988b3b2411a8367ac8))
 
 ## [13.0.0](https://github.com/devantler-tech/actions/compare/v12.0.2...v13.0.0) (2026-08-03)
-
 
 ### ⚠ BREAKING CHANGES
 
@@ -454,7 +398,6 @@
 * **update-copilot-skills:** pin resolved skill refs back into skills-lock.json ([#88](https://github.com/devantler-tech/actions/issues/88)) ([7c34831](https://github.com/devantler-tech/actions/commit/7c348311ff027f53036cbed500d5638511989310))
 * upload .NET coverage to GitHub Code Quality ([#174](https://github.com/devantler-tech/actions/issues/174)) ([31d3c27](https://github.com/devantler-tech/actions/commit/31d3c2706ca08bb65fc26002d63a8483965b6570))
 * **validate-go-project:** run the Go suite on the default branch behind an opt-in ([#870](https://github.com/devantler-tech/actions/issues/870)) ([6fbf4d0](https://github.com/devantler-tech/actions/commit/6fbf4d059e2ecc6ba4e52b9b9bd6399cb7cbc123))
-
 
 ### Bug Fixes
 
@@ -600,7 +543,6 @@
 * **validate-go-project:** scan for vulnerabilities on the default branch ([#779](https://github.com/devantler-tech/actions/issues/779)) ([b557930](https://github.com/devantler-tech/actions/commit/b557930029076b42fcdacdae59514ac08612f83c))
 * **workflows:** revert step-security actions to original authors ([#134](https://github.com/devantler-tech/actions/issues/134)) ([5daa8b5](https://github.com/devantler-tech/actions/commit/5daa8b5b0b53c70ee24446ec76089515ec6cd6db))
 
-
 ### Code Refactoring
 
 * **agent-skills:** share the gh bootstrap via one script ([#211](https://github.com/devantler-tech/actions/issues/211)) ([14c9fed](https://github.com/devantler-tech/actions/commit/14c9fed2dc9b005a16e2676114f51be0aad50b9e))
@@ -614,7 +556,6 @@
 * replace inline status-check jobs with require-checks-in-pr action ([#118](https://github.com/devantler-tech/actions/issues/118)) ([e5a89fd](https://github.com/devantler-tech/actions/commit/e5a89fd767ca94e815d1dab2cd42cb7ee4e3d2e9))
 * **run-dotnet-tests:** drop dead app-id/app-private-key inputs ([#264](https://github.com/devantler-tech/actions/issues/264)) ([0e12329](https://github.com/devantler-tech/actions/commit/0e1232924bf8b07a40b1b24e13e200744fbabcfa))
 * split enable-auto-merge-on-pr into approve-pr and enable-auto-merge-on-pr ([#58](https://github.com/devantler-tech/actions/issues/58)) ([ba49255](https://github.com/devantler-tech/actions/commit/ba492559ea1bd82fdb0755e3e936dfa6db83be8f))
-
 
 ### Continuous Integration
 
@@ -636,20 +577,17 @@
 
 ## [12.0.2](https://github.com/devantler-tech/actions/compare/v12.0.1...v12.0.2) (2026-08-03)
 
-
 ### Bug Fixes
 
 * **auto-merge:** reject quoted clean review markers ([#856](https://github.com/devantler-tech/actions/issues/856)) ([e55bfec](https://github.com/devantler-tech/actions/commit/e55bfec61b516ebdbd16b7b31999c17a96fc401f))
 
 ## [12.0.1](https://github.com/devantler-tech/actions/compare/v12.0.0...v12.0.1) (2026-08-02)
 
-
 ### Code Refactoring
 
 * point template-sync examples at platform-tenant-template ([#886](https://github.com/devantler-tech/actions/issues/886)) ([e44a6a3](https://github.com/devantler-tech/actions/commit/e44a6a306f2977da425aeecf77942e6776ccd5a9))
 
 ## [12.0.0](https://github.com/devantler-tech/actions/compare/v11.1.0...v12.0.0) (2026-08-02)
-
 
 ### ⚠ BREAKING CHANGES
 
@@ -723,7 +661,6 @@
 * **update-copilot-skills:** pin resolved skill refs back into skills-lock.json ([#88](https://github.com/devantler-tech/actions/issues/88)) ([7c34831](https://github.com/devantler-tech/actions/commit/7c348311ff027f53036cbed500d5638511989310))
 * upload .NET coverage to GitHub Code Quality ([#174](https://github.com/devantler-tech/actions/issues/174)) ([31d3c27](https://github.com/devantler-tech/actions/commit/31d3c2706ca08bb65fc26002d63a8483965b6570))
 * **validate-go-project:** run the Go suite on the default branch behind an opt-in ([#870](https://github.com/devantler-tech/actions/issues/870)) ([6fbf4d0](https://github.com/devantler-tech/actions/commit/6fbf4d059e2ecc6ba4e52b9b9bd6399cb7cbc123))
-
 
 ### Bug Fixes
 
@@ -868,7 +805,6 @@
 * **validate-go-project:** scan for vulnerabilities on the default branch ([#779](https://github.com/devantler-tech/actions/issues/779)) ([b557930](https://github.com/devantler-tech/actions/commit/b557930029076b42fcdacdae59514ac08612f83c))
 * **workflows:** revert step-security actions to original authors ([#134](https://github.com/devantler-tech/actions/issues/134)) ([5daa8b5](https://github.com/devantler-tech/actions/commit/5daa8b5b0b53c70ee24446ec76089515ec6cd6db))
 
-
 ### Code Refactoring
 
 * **agent-skills:** share the gh bootstrap via one script ([#211](https://github.com/devantler-tech/actions/issues/211)) ([14c9fed](https://github.com/devantler-tech/actions/commit/14c9fed2dc9b005a16e2676114f51be0aad50b9e))
@@ -881,7 +817,6 @@
 * replace inline status-check jobs with require-checks-in-pr action ([#118](https://github.com/devantler-tech/actions/issues/118)) ([e5a89fd](https://github.com/devantler-tech/actions/commit/e5a89fd767ca94e815d1dab2cd42cb7ee4e3d2e9))
 * **run-dotnet-tests:** drop dead app-id/app-private-key inputs ([#264](https://github.com/devantler-tech/actions/issues/264)) ([0e12329](https://github.com/devantler-tech/actions/commit/0e1232924bf8b07a40b1b24e13e200744fbabcfa))
 * split enable-auto-merge-on-pr into approve-pr and enable-auto-merge-on-pr ([#58](https://github.com/devantler-tech/actions/issues/58)) ([ba49255](https://github.com/devantler-tech/actions/commit/ba492559ea1bd82fdb0755e3e936dfa6db83be8f))
-
 
 ### Continuous Integration
 
@@ -903,7 +838,6 @@
 
 ## [11.1.0](https://github.com/devantler-tech/actions/compare/v11.0.4...v11.1.0) (2026-08-02)
 
-
 ### Features
 
 * **publish:** require a SHA-pinned caller before signing ([#858](https://github.com/devantler-tech/actions/issues/858)) ([36171a3](https://github.com/devantler-tech/actions/commit/36171a36868fff7a8314dd2746c67fc79205ea2e))
@@ -911,13 +845,11 @@
 
 ## [11.0.4](https://github.com/devantler-tech/actions/compare/v11.0.3...v11.0.4) (2026-07-29)
 
-
 ### Bug Fixes
 
 * isolate merge queue CI from repository secrets ([#704](https://github.com/devantler-tech/actions/issues/704)) ([d8b63a1](https://github.com/devantler-tech/actions/commit/d8b63a11fa451da47c3fa8b366f99e08d5e02545))
 
 ## [11.0.3](https://github.com/devantler-tech/actions/compare/v11.0.2...v11.0.3) (2026-07-29)
-
 
 ### Bug Fixes
 
@@ -925,20 +857,17 @@
 
 ## [11.0.2](https://github.com/devantler-tech/actions/compare/v11.0.1...v11.0.2) (2026-07-28)
 
-
 ### Bug Fixes
 
 * **auto-merge:** close residual event-order gaps ([c77a014](https://github.com/devantler-tech/actions/commit/c77a0143a1d95c18adbab2d5920165d0d3cdba08))
 
 ## [11.0.1](https://github.com/devantler-tech/actions/compare/v11.0.0...v11.0.1) (2026-07-28)
 
-
 ### Bug Fixes
 
 * **auto-merge:** harden trusted actor enforcement ([b87e2e1](https://github.com/devantler-tech/actions/commit/b87e2e15556e8bc7ac03199e8f50d621c7f6d9e1))
 
 ## [11.0.0](https://github.com/devantler-tech/actions/compare/v10.2.10...v11.0.0) (2026-07-28)
-
 
 ### ⚠ BREAKING CHANGES
 
@@ -1010,7 +939,6 @@
 * **update-copilot-skills:** auto-discover skill root directories ([#103](https://github.com/devantler-tech/actions/issues/103)) ([4489b81](https://github.com/devantler-tech/actions/commit/4489b810277f6c3ebbbe4626eee66e92e1a556e4))
 * **update-copilot-skills:** pin resolved skill refs back into skills-lock.json ([#88](https://github.com/devantler-tech/actions/issues/88)) ([7c34831](https://github.com/devantler-tech/actions/commit/7c348311ff027f53036cbed500d5638511989310))
 * upload .NET coverage to GitHub Code Quality ([#174](https://github.com/devantler-tech/actions/issues/174)) ([31d3c27](https://github.com/devantler-tech/actions/commit/31d3c2706ca08bb65fc26002d63a8483965b6570))
-
 
 ### Bug Fixes
 
@@ -1151,7 +1079,6 @@
 * **validate-go-project:** scan for vulnerabilities on the default branch ([#779](https://github.com/devantler-tech/actions/issues/779)) ([b557930](https://github.com/devantler-tech/actions/commit/b557930029076b42fcdacdae59514ac08612f83c))
 * **workflows:** revert step-security actions to original authors ([#134](https://github.com/devantler-tech/actions/issues/134)) ([5daa8b5](https://github.com/devantler-tech/actions/commit/5daa8b5b0b53c70ee24446ec76089515ec6cd6db))
 
-
 ### Code Refactoring
 
 * **agent-skills:** share the gh bootstrap via one script ([#211](https://github.com/devantler-tech/actions/issues/211)) ([14c9fed](https://github.com/devantler-tech/actions/commit/14c9fed2dc9b005a16e2676114f51be0aad50b9e))
@@ -1164,7 +1091,6 @@
 * replace inline status-check jobs with require-checks-in-pr action ([#118](https://github.com/devantler-tech/actions/issues/118)) ([e5a89fd](https://github.com/devantler-tech/actions/commit/e5a89fd767ca94e815d1dab2cd42cb7ee4e3d2e9))
 * **run-dotnet-tests:** drop dead app-id/app-private-key inputs ([#264](https://github.com/devantler-tech/actions/issues/264)) ([0e12329](https://github.com/devantler-tech/actions/commit/0e1232924bf8b07a40b1b24e13e200744fbabcfa))
 * split enable-auto-merge-on-pr into approve-pr and enable-auto-merge-on-pr ([#58](https://github.com/devantler-tech/actions/issues/58)) ([ba49255](https://github.com/devantler-tech/actions/commit/ba492559ea1bd82fdb0755e3e936dfa6db83be8f))
-
 
 ### Continuous Integration
 
@@ -1186,13 +1112,11 @@
 
 ## [10.2.10](https://github.com/devantler-tech/actions/compare/v10.2.9...v10.2.10) (2026-07-28)
 
-
 ### Bug Fixes
 
 * **validate-go-project:** scan for vulnerabilities on the default branch ([#779](https://github.com/devantler-tech/actions/issues/779)) ([b557930](https://github.com/devantler-tech/actions/commit/b557930029076b42fcdacdae59514ac08612f83c))
 
 ## [10.2.9](https://github.com/devantler-tech/actions/compare/v10.2.8...v10.2.9) (2026-07-28)
-
 
 ### Bug Fixes
 
@@ -1200,13 +1124,11 @@
 
 ## [10.2.8](https://github.com/devantler-tech/actions/compare/v10.2.7...v10.2.8) (2026-07-28)
 
-
 ### Bug Fixes
 
 * prevent dotnet tests from reading package token ([#668](https://github.com/devantler-tech/actions/issues/668)) ([1ecf910](https://github.com/devantler-tech/actions/commit/1ecf91010b5e30f70ffbbf5c63486d2097b62df4))
 
 ## [10.2.7](https://github.com/devantler-tech/actions/compare/v10.2.6...v10.2.7) (2026-07-28)
-
 
 ### Bug Fixes
 
@@ -1214,13 +1136,11 @@
 
 ## [10.2.6](https://github.com/devantler-tech/actions/compare/v10.2.5...v10.2.6) (2026-07-28)
 
-
 ### Bug Fixes
 
 * **upsert-issue:** prevent jq injection through titles ([#676](https://github.com/devantler-tech/actions/issues/676)) ([55fa940](https://github.com/devantler-tech/actions/commit/55fa940ecddbbf4262a24ac07f9a5ed538d6ae50))
 
 ## [10.2.5](https://github.com/devantler-tech/actions/compare/v10.2.4...v10.2.5) (2026-07-27)
-
 
 ### Bug Fixes
 
@@ -1228,13 +1148,11 @@
 
 ## [10.2.4](https://github.com/devantler-tech/actions/compare/v10.2.3...v10.2.4) (2026-07-26)
 
-
 ### Bug Fixes
 
 * **ci:** pin CodeRabbit fail_commit_status false ([#747](https://github.com/devantler-tech/actions/issues/747)) ([97a2379](https://github.com/devantler-tech/actions/commit/97a2379a4ab4dd1e3fdd4de2e1fd6d4231023653))
 
 ## [10.2.3](https://github.com/devantler-tech/actions/compare/v10.2.2...v10.2.3) (2026-07-26)
-
 
 ### Bug Fixes
 
@@ -1242,13 +1160,11 @@
 
 ## [10.2.2](https://github.com/devantler-tech/actions/compare/v10.2.1...v10.2.2) (2026-07-26)
 
-
 ### Bug Fixes
 
 * **template-sync:** default App-authored PRs off ([#707](https://github.com/devantler-tech/actions/issues/707)) ([fbf3d61](https://github.com/devantler-tech/actions/commit/fbf3d61a3f6847231441248878643536b328e37c))
 
 ## [10.2.1](https://github.com/devantler-tech/actions/compare/v10.2.0...v10.2.1) (2026-07-21)
-
 
 ### Continuous Integration
 
@@ -1256,13 +1172,11 @@
 
 ## [10.2.0](https://github.com/devantler-tech/actions/compare/v10.1.4...v10.2.0) (2026-07-20)
 
-
 ### Features
 
 * add a repo-wide MegaLinter reusable workflow for non-Go-module repos ([#663](https://github.com/devantler-tech/actions/issues/663)) ([92201ce](https://github.com/devantler-tech/actions/commit/92201ceff336fd833b6a46cec42e715935eec4f3))
 
 ## [10.1.4](https://github.com/devantler-tech/actions/compare/v10.1.3...v10.1.4) (2026-07-18)
-
 
 ### Bug Fixes
 
@@ -1270,13 +1184,11 @@
 
 ## [10.1.3](https://github.com/devantler-tech/actions/compare/v10.1.2...v10.1.3) (2026-07-18)
 
-
 ### Continuous Integration
 
 * **zizmor:** deduplicate full repository scans ([#640](https://github.com/devantler-tech/actions/issues/640)) ([8ff24af](https://github.com/devantler-tech/actions/commit/8ff24af18e45ee4cc8c2f22bdbe8b5ddbefe962a))
 
 ## [10.1.2](https://github.com/devantler-tech/actions/compare/v10.1.1...v10.1.2) (2026-07-18)
-
 
 ### Continuous Integration
 
@@ -1284,13 +1196,11 @@
 
 ## [10.1.1](https://github.com/devantler-tech/actions/compare/v10.1.0...v10.1.1) (2026-07-17)
 
-
 ### Bug Fixes
 
 * **validate-go-project:** make the concurrency group invocation-aware ([#628](https://github.com/devantler-tech/actions/issues/628)) ([79aeb16](https://github.com/devantler-tech/actions/commit/79aeb16f2a17c7019a93cc16da6e51d711406ba7)), closes [#587](https://github.com/devantler-tech/actions/issues/587)
 
 ## [10.1.0](https://github.com/devantler-tech/actions/compare/v10.0.3...v10.1.0) (2026-07-17)
-
 
 ### Features
 
@@ -1298,13 +1208,11 @@
 
 ## [10.0.3](https://github.com/devantler-tech/actions/compare/v10.0.2...v10.0.3) (2026-07-17)
 
-
 ### Bug Fixes
 
 * **release:** disable issue notification hooks ([#612](https://github.com/devantler-tech/actions/issues/612)) ([49d67dc](https://github.com/devantler-tech/actions/commit/49d67dc41db2e6ec3b727177c4e391f09dc4ec90))
 
 ## [10.0.2](https://github.com/devantler-tech/actions/compare/v10.0.1...v10.0.2) (2026-07-16)
-
 
 ### Bug Fixes
 
@@ -1312,13 +1220,11 @@
 
 ## [10.0.1](https://github.com/devantler-tech/actions/compare/v10.0.0...v10.0.1) (2026-07-15)
 
-
 ### Bug Fixes
 
 * **validate-go-project:** raise govulncheck timeout to survive cold-cache scans ([#594](https://github.com/devantler-tech/actions/issues/594)) ([1f2a2fb](https://github.com/devantler-tech/actions/commit/1f2a2fba3e94120d6a17f6dea702d123c09af6b8))
 
 ## [10.0.0](https://github.com/devantler-tech/actions/compare/v9.0.12...v10.0.0) (2026-07-14)
-
 
 ### ⚠ BREAKING CHANGES
 
@@ -1388,7 +1294,6 @@
 * **update-copilot-skills:** auto-discover skill root directories ([#103](https://github.com/devantler-tech/actions/issues/103)) ([4489b81](https://github.com/devantler-tech/actions/commit/4489b810277f6c3ebbbe4626eee66e92e1a556e4))
 * **update-copilot-skills:** pin resolved skill refs back into skills-lock.json ([#88](https://github.com/devantler-tech/actions/issues/88)) ([7c34831](https://github.com/devantler-tech/actions/commit/7c348311ff027f53036cbed500d5638511989310))
 * upload .NET coverage to GitHub Code Quality ([#174](https://github.com/devantler-tech/actions/issues/174)) ([31d3c27](https://github.com/devantler-tech/actions/commit/31d3c2706ca08bb65fc26002d63a8483965b6570))
-
 
 ### Bug Fixes
 
@@ -1515,7 +1420,6 @@
 * use UPPER_SNAKE_CASE for secret input keys ([#67](https://github.com/devantler-tech/actions/issues/67)) ([f99f6c9](https://github.com/devantler-tech/actions/commit/f99f6c990a696a8c8d48141ff04ea4244a763c20))
 * **workflows:** revert step-security actions to original authors ([#134](https://github.com/devantler-tech/actions/issues/134)) ([5daa8b5](https://github.com/devantler-tech/actions/commit/5daa8b5b0b53c70ee24446ec76089515ec6cd6db))
 
-
 ### Code Refactoring
 
 * **agent-skills:** share the gh bootstrap via one script ([#211](https://github.com/devantler-tech/actions/issues/211)) ([14c9fed](https://github.com/devantler-tech/actions/commit/14c9fed2dc9b005a16e2676114f51be0aad50b9e))
@@ -1528,7 +1432,6 @@
 * replace inline status-check jobs with require-checks-in-pr action ([#118](https://github.com/devantler-tech/actions/issues/118)) ([e5a89fd](https://github.com/devantler-tech/actions/commit/e5a89fd767ca94e815d1dab2cd42cb7ee4e3d2e9))
 * **run-dotnet-tests:** drop dead app-id/app-private-key inputs ([#264](https://github.com/devantler-tech/actions/issues/264)) ([0e12329](https://github.com/devantler-tech/actions/commit/0e1232924bf8b07a40b1b24e13e200744fbabcfa))
 * split enable-auto-merge-on-pr into approve-pr and enable-auto-merge-on-pr ([#58](https://github.com/devantler-tech/actions/issues/58)) ([ba49255](https://github.com/devantler-tech/actions/commit/ba492559ea1bd82fdb0755e3e936dfa6db83be8f))
-
 
 ### Continuous Integration
 
@@ -1547,13 +1450,11 @@
 
 ## [9.0.12](https://github.com/devantler-tech/actions/compare/v9.0.11...v9.0.12) (2026-07-14)
 
-
 ### Bug Fixes
 
 * **template-sync:** use app token for target pushes ([#585](https://github.com/devantler-tech/actions/issues/585)) ([023b103](https://github.com/devantler-tech/actions/commit/023b1035651486b96773522a7db057394dc49fd0))
 
 ## [9.0.11](https://github.com/devantler-tech/actions/compare/v9.0.10...v9.0.11) (2026-07-12)
-
 
 ### Bug Fixes
 
@@ -1561,13 +1462,11 @@
 
 ## [9.0.10](https://github.com/devantler-tech/actions/compare/v9.0.9...v9.0.10) (2026-07-12)
 
-
 ### Bug Fixes
 
 * **auto-merge:** fail closed on trusted-bot review gates ([#553](https://github.com/devantler-tech/actions/issues/553)) ([51ae69c](https://github.com/devantler-tech/actions/commit/51ae69cfa8f41023833719b313d3c21044f4ea60))
 
 ## [9.0.9](https://github.com/devantler-tech/actions/compare/v9.0.8...v9.0.9) (2026-07-11)
-
 
 ### Bug Fixes
 
@@ -1575,13 +1474,11 @@
 
 ## [9.0.8](https://github.com/devantler-tech/actions/compare/v9.0.7...v9.0.8) (2026-07-11)
 
-
 ### Continuous Integration
 
 * revert tag-pin accommodations in CodeQL and zizmor configs ([#541](https://github.com/devantler-tech/actions/issues/541)) ([43773f2](https://github.com/devantler-tech/actions/commit/43773f23b3c7e84228ba2f440f24456f1217c2a8))
 
 ## [9.0.7](https://github.com/devantler-tech/actions/compare/v9.0.6...v9.0.7) (2026-07-10)
-
 
 ### Bug Fixes
 
@@ -1589,13 +1486,11 @@
 
 ## [9.0.6](https://github.com/devantler-tech/actions/compare/v9.0.5...v9.0.6) (2026-07-09)
 
-
 ### Bug Fixes
 
 * **create-issues-from-todos:** avoid unpinned retry wrapper ([#518](https://github.com/devantler-tech/actions/issues/518)) ([9a54ed8](https://github.com/devantler-tech/actions/commit/9a54ed88f293d370ba22a3451965a206a176a845))
 
 ## [9.0.5](https://github.com/devantler-tech/actions/compare/v9.0.4...v9.0.5) (2026-07-09)
-
 
 ### Bug Fixes
 
@@ -1603,13 +1498,11 @@
 
 ## [9.0.4](https://github.com/devantler-tech/actions/compare/v9.0.3...v9.0.4) (2026-07-09)
 
-
 ### Bug Fixes
 
 * **create-issues-from-todos:** retry-harden raw.githubusercontent.com fetches ([#484](https://github.com/devantler-tech/actions/issues/484)) ([9a04d1a](https://github.com/devantler-tech/actions/commit/9a04d1aa581c6698bf4fb81ecdf0efe37102a49a)), closes [#483](https://github.com/devantler-tech/actions/issues/483)
 
 ## [9.0.3](https://github.com/devantler-tech/actions/compare/v9.0.2...v9.0.3) (2026-07-09)
-
 
 ### Bug Fixes
 
@@ -1617,20 +1510,17 @@
 
 ## [9.0.2](https://github.com/devantler-tech/actions/compare/v9.0.1...v9.0.2) (2026-07-06)
 
-
 ### Bug Fixes
 
 * **create-issues-from-todos:** stop the action self-matching its own comment ([#457](https://github.com/devantler-tech/actions/issues/457)) ([5188832](https://github.com/devantler-tech/actions/commit/518883207726c973c00f15b138109daa1e27fba5))
 
 ## [9.0.1](https://github.com/devantler-tech/actions/compare/v9.0.0...v9.0.1) (2026-07-06)
 
-
 ### Bug Fixes
 
 * **create-issues-from-todos:** re-pin todo-to-issue-action to v5.1.15 ([#451](https://github.com/devantler-tech/actions/issues/451)) ([6415df0](https://github.com/devantler-tech/actions/commit/6415df0803ed03600ceb77f3725b678254469459)), closes [#222](https://github.com/devantler-tech/actions/issues/222)
 
 ## [9.0.0](https://github.com/devantler-tech/actions/compare/v8.0.2...v9.0.0) (2026-07-03)
-
 
 ### ⚠ BREAKING CHANGES
 
@@ -1700,7 +1590,6 @@
 * **update-copilot-skills:** auto-discover skill root directories ([#103](https://github.com/devantler-tech/actions/issues/103)) ([4489b81](https://github.com/devantler-tech/actions/commit/4489b810277f6c3ebbbe4626eee66e92e1a556e4))
 * **update-copilot-skills:** pin resolved skill refs back into skills-lock.json ([#88](https://github.com/devantler-tech/actions/issues/88)) ([7c34831](https://github.com/devantler-tech/actions/commit/7c348311ff027f53036cbed500d5638511989310))
 * upload .NET coverage to GitHub Code Quality ([#174](https://github.com/devantler-tech/actions/issues/174)) ([31d3c27](https://github.com/devantler-tech/actions/commit/31d3c2706ca08bb65fc26002d63a8483965b6570))
-
 
 ### Bug Fixes
 
@@ -1816,7 +1705,6 @@
 * use UPPER_SNAKE_CASE for secret input keys ([#67](https://github.com/devantler-tech/actions/issues/67)) ([f99f6c9](https://github.com/devantler-tech/actions/commit/f99f6c990a696a8c8d48141ff04ea4244a763c20))
 * **workflows:** revert step-security actions to original authors ([#134](https://github.com/devantler-tech/actions/issues/134)) ([5daa8b5](https://github.com/devantler-tech/actions/commit/5daa8b5b0b53c70ee24446ec76089515ec6cd6db))
 
-
 ### Code Refactoring
 
 * **agent-skills:** share the gh bootstrap via one script ([#211](https://github.com/devantler-tech/actions/issues/211)) ([14c9fed](https://github.com/devantler-tech/actions/commit/14c9fed2dc9b005a16e2676114f51be0aad50b9e))
@@ -1829,7 +1717,6 @@
 * replace inline status-check jobs with require-checks-in-pr action ([#118](https://github.com/devantler-tech/actions/issues/118)) ([e5a89fd](https://github.com/devantler-tech/actions/commit/e5a89fd767ca94e815d1dab2cd42cb7ee4e3d2e9))
 * **run-dotnet-tests:** drop dead app-id/app-private-key inputs ([#264](https://github.com/devantler-tech/actions/issues/264)) ([0e12329](https://github.com/devantler-tech/actions/commit/0e1232924bf8b07a40b1b24e13e200744fbabcfa))
 * split enable-auto-merge-on-pr into approve-pr and enable-auto-merge-on-pr ([#58](https://github.com/devantler-tech/actions/issues/58)) ([ba49255](https://github.com/devantler-tech/actions/commit/ba492559ea1bd82fdb0755e3e936dfa6db83be8f))
-
 
 ### Continuous Integration
 
@@ -1847,20 +1734,17 @@
 
 ## [8.0.2](https://github.com/devantler-tech/actions/compare/v8.0.1...v8.0.2) (2026-07-03)
 
-
 ### Bug Fixes
 
 * **scan-for-todo-comments:** restore self-checkout for post-cleanup ([#437](https://github.com/devantler-tech/actions/issues/437)) ([6f07366](https://github.com/devantler-tech/actions/commit/6f07366d6367e420f129bf73b1d9bdc8b54525b3))
 
 ## [8.0.1](https://github.com/devantler-tech/actions/compare/v8.0.0...v8.0.1) (2026-07-03)
 
-
 ### Bug Fixes
 
 * resolve first-party self-references at the same commit ([#427](https://github.com/devantler-tech/actions/issues/427)) ([96b8f82](https://github.com/devantler-tech/actions/commit/96b8f82c71f7837eed166f65b173019b164676c6))
 
 ## [8.0.0](https://github.com/devantler-tech/actions/compare/v7.1.3...v8.0.0) (2026-07-02)
-
 
 ### ⚠ BREAKING CHANGES
 
@@ -1872,13 +1756,11 @@
 
 ## [7.1.3](https://github.com/devantler-tech/actions/compare/v7.1.2...v7.1.3) (2026-06-30)
 
-
 ### Continuous Integration
 
 * skip the suite on the release-commit push to dodge the self-pin tag race ([#412](https://github.com/devantler-tech/actions/issues/412)) ([91efa53](https://github.com/devantler-tech/actions/commit/91efa53fa80d71341e1546510316b18722da79f5))
 
 ## [7.1.2](https://github.com/devantler-tech/actions/compare/v7.1.1...v7.1.2) (2026-06-30)
-
 
 ### Bug Fixes
 
@@ -1887,20 +1769,17 @@
 
 ## [7.1.1](https://github.com/devantler-tech/actions/compare/v7.1.0...v7.1.1) (2026-06-27)
 
-
 ### Bug Fixes
 
 * **upsert-issue:** fail with a clear error when body-file is missing ([#385](https://github.com/devantler-tech/actions/issues/385)) ([aabeddb](https://github.com/devantler-tech/actions/commit/aabeddb5c8d5061b9454bdc32aec7a3724bca498))
 
 ## [7.1.0](https://github.com/devantler-tech/actions/compare/v7.0.0...v7.1.0) (2026-06-27)
 
-
 ### Features
 
 * **diagnose-flux:** add shared composite action for Flux failure diagnostics ([#368](https://github.com/devantler-tech/actions/issues/368)) ([d59a53c](https://github.com/devantler-tech/actions/commit/d59a53caea9f54b2782c44ea3fc3ee2088b20012))
 
 ## [7.0.0](https://github.com/devantler-tech/actions/compare/v6.1.0...v7.0.0) (2026-06-26)
-
 
 ### ⚠ BREAKING CHANGES
 
@@ -1910,11 +1789,9 @@
 
 * merge reusable-workflows into the actions repo ([#314](https://github.com/devantler-tech/actions/issues/314)) ([b282265](https://github.com/devantler-tech/actions/commit/b282265e912820d25dd90248d1b1a910a0b4ce94))
 
-
 ### Code Refactoring
 
 * **approve-pr:** accept client-id, deprecate app-id input ([#290](https://github.com/devantler-tech/actions/issues/290)) ([555e27d](https://github.com/devantler-tech/actions/commit/555e27de34b0f0f6b5aacb6fd82f24251225acac))
-
 
 ### Continuous Integration
 

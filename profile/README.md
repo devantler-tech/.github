@@ -1,4 +1,4 @@
-## Welcome to DevantlerTech 🚀
+# Welcome to DevantlerTech 🚀
 
 Here we build tools and frameworks that simplify modern software development.
 

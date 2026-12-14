@@ -179,12 +179,9 @@ committed as `fix:` (or `feat:`), not `ci:`/`refactor:`.
 3. Add a `test-<action-name>` job to `.github/workflows/ci.yaml` (`persist-credentials: false` on checkout), wired into `ci-required-checks` (both `needs:` and the inline summary step's `JOB_RESULTS` value)
 4. Run `zizmor` locally before pushing
 
-
 ### Actionlint compatibility
 
-
 `actionlint` 1.7.x does not yet recognise the `code-quality` permission scope (used by the coverage-upload jobs); that single warning is expected and not a defect.
-
 
 ### Repository workflows
 

@@ -77,7 +77,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   permanent update loop. `tests/repository-update-policy.sh` pins both invariants. Verify
   the provider kind/field schema against the authoritative source
   ([crossplane-contrib/provider-upjet-github `package/crds/`](https://github.com/crossplane-contrib/provider-upjet-github)
-  + `examples-generated/namespaced/`) — the CRs cannot be schema-validated locally (no cluster; CI
+  and `examples-generated/namespaced/`) — the CRs cannot be schema-validated locally (no cluster; CI
   only runs `kubectl kustomize`).
 - **`IssueLabels` is authoritative** (Terraform `github_issue_labels`): it declares a repo's
   **complete** label set and **removes** any undeclared label. Before applying it to a repo with live

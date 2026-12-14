@@ -893,7 +893,7 @@ jobs:
 <details>
 <summary>Purpose, interface and usage</summary>
 
-[.github/workflows/template-sync.yaml](.github/workflows/template-sync.yaml) keeps a repository in sync with an upstream template repository via [AndreasAugustin/actions-template-sync](https://github.com/AndreasAugustin/actions-template-sync), opening a PR with any incoming template changes. List the files this repository *owns* (and that must never be overwritten by the template) in a `.templatesyncignore` file at the repo root — everything else the template ships is kept in sync.
+[.github/workflows/template-sync.yaml](.github/workflows/template-sync.yaml) keeps a repository in sync with an upstream template repository via [AndreasAugustin/actions-template-sync](https://github.com/AndreasAugustin/actions-template-sync), opening a PR with any incoming template changes. List the files this repository _owns_ (and that must never be overwritten by the template) in a `.templatesyncignore` file at the repo root — everything else the template ships is kept in sync.
 
 A run passes without a pull request only when this repository is already up to date, or when the template's changes all fall under the ignore file. If the pull from the template fails (the template cannot be reached or signed in to, the branch does not exist, git refuses the merge, or the merge leaves a conflict), the run fails with an annotation naming the cause instead of passing with nothing synced.
 
@@ -1027,7 +1027,7 @@ jobs:
 ```
 
 > **Note:** The calling workflow must grant `code-quality: write` so coverage can be uploaded to GitHub Code Quality. Coverage requires the repo's **Code Quality** to be enabled (_Settings → Code quality_).
-
+>
 > **Note:** The calling job must also grant `id-token: write`. The signed-fix jobs call the [signer](#workflow-applied-fixes), which gets its token from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). GitHub checks a called job's permissions when the run starts, so a caller that omits the grant fails even with `apply-signed-fixes: false`. The workflow declares no secrets, so a caller that passes an App key fails to start. Catalogue CI calls the generated [broker-free projection](#workflow-go-ci).
 
 #### Inputs
