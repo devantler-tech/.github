@@ -45,8 +45,8 @@ abort() {
 command -v gh >/dev/null || abort
 command -v jq >/dev/null || abort
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-# shellcheck source=lib/repository-census.sh
-source "$repo_root/lib/repository-census.sh"
+# shellcheck source=lib/repository-census.shlib
+source "$repo_root/lib/repository-census.shlib"
 admin_visibility() {
   capture 'orgs/devantler-tech' "$work/org.json"
   capture 'user/memberships/orgs/devantler-tech' "$work/membership.json"
