@@ -6,23 +6,23 @@ When several issues share the title, the newest open one is used, otherwise the 
 
 ## Inputs
 
-| Name | Description | Required | Default |
-| ----------------- | --------------------------------------------------------------------------- | ---------- | ------------------------------------ |
-| `title` | Title of the issue to create or update | ✅ | — |
-| `body` | Body content of the issue | ❌ | — |
-| `body-file` | Path to a file containing the body content (takes precedence over `body`) | ❌ | — |
-| `labels` | Comma-separated list of labels to assign | ❌ | — |
-| `open` | Whether the issue should be open (`true`) or closed (`false`) | ❌ | `true` |
-| `close-comment` | Comment to post when closing the issue | ❌ | `✅ Resolved — closing this issue.` |
-| `repository` | Target repository (`owner/repo`) | ❌ | `${{ github.repository }}` |
-| `github-token` | GitHub token with `issues: write` permission | ❌ | `${{ github.token }}` |
+| Name            | Description                                                               | Required | Default                              |
+|-----------------|---------------------------------------------------------------------------|----------|--------------------------------------|
+| `title`         | Title of the issue to create or update                                    | Yes      | —                                    |
+| `body`          | Body content of the issue                                                 | No       | —                                    |
+| `body-file`     | Path to a file containing the body content (takes precedence over `body`) | No       | —                                    |
+| `labels`        | Comma-separated list of labels to assign                                  | No       | —                                    |
+| `open`          | Whether the issue should be open (`true`) or closed (`false`)             | No       | `true`                               |
+| `close-comment` | Comment to post when closing the issue                                    | No       | `Yes Resolved — closing this issue.` |
+| `repository`    | Target repository (`owner/repo`)                                          | No       | `${{ github.repository }}`           |
+| `github-token`  | GitHub token with `issues: write` permission                              | No       | `${{ github.token }}`                |
 
 ## Outputs
 
-| Name | Description |
-| ---------------- | -------------------------------------------- |
+| Name           | Description                                |
+|----------------|--------------------------------------------|
 | `issue-number` | The number of the created or updated issue |
-| `issue-url` | The URL of the created or updated issue |
+| `issue-url`    | The URL of the created or updated issue    |
 
 ## Usage
 

@@ -215,27 +215,27 @@ The maintainer explicitly decoupled World at Ruin's workflow ownership cleanup f
 runtime target (#1495 in that repository). Keep that performance issue open until its own measurements
 pass; the generic budget bound is not permission to omit tests or declare that outcome fixed.
 
-| Workflow | Ownership |
-| --- | --- |
-| `apply-workflow-execution-policies.yaml` | This repository |
-| `check-github-broker-policies.yaml` | Shared organization-required check of every repository's token broker trust policies; each repository owns its policies |
-| `actions-secrets-check.yaml` | This repository |
-| `actions-secrets-apply.yaml` | This repository |
-| `apply-custom-properties.yaml` | This repository; organization schema only, repository values reconcile through Crossplane |
-| `cd.yaml` | This repository |
-| `ci.yaml` | This repository |
-| `deploy-guards.yaml` | This repository |
-| `governance-audits.yaml` | This repository |
-| `inspect-release-recovery.yaml` | This repository; default-off manual diagnosis, not a reusable consumer interface |
-| `organization-settings-audit.yaml` | This repository |
-| `pr-metadata-guards.yaml` | This repository |
-| `publish-release-recovery.yaml` | This repository; default-off confirmed manual recovery, not a reusable consumer interface |
-| `reconcile-parked-merges.yaml` | This repository; scheduled revocation of pending merges on PRs labelled `blocked` |
-| `release.yaml` | This repository |
-| `repository-admin-team-audit.yaml` | This repository |
-| `repository-coverage-check.yaml` | This repository |
-| `repository-drift-check.yaml` | This repository |
-| `repository-pr-admission.yaml` | Shared read-only organization admission plumbing; product validators remain local |
-| `stale-repository-identifier.yaml` | This repository |
-| `stale-issues.yaml` | This repository; scheduled/manual pilot of the shared inactive-issue policy |
-| `verify-broker-deployment-read.yaml` | This repository. The manual check verifies access to deployment records in a private repository. |
+| Workflow                                 | Ownership                                                                                                               |
+|------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| `apply-workflow-execution-policies.yaml` | This repository                                                                                                         |
+| `check-github-broker-policies.yaml`      | Shared organization-required check of every repository's token broker trust policies; each repository owns its policies |
+| `actions-secrets-check.yaml`             | This repository                                                                                                         |
+| `actions-secrets-apply.yaml`             | This repository                                                                                                         |
+| `apply-custom-properties.yaml`           | This repository; organization schema only, repository values reconcile through Crossplane                               |
+| `cd.yaml`                                | This repository                                                                                                         |
+| `ci.yaml`                                | This repository                                                                                                         |
+| `deploy-guards.yaml`                     | This repository                                                                                                         |
+| `governance-audits.yaml`                 | This repository                                                                                                         |
+| `inspect-release-recovery.yaml`          | This repository; default-off manual diagnosis, not a reusable consumer interface                                        |
+| `organization-settings-audit.yaml`       | This repository                                                                                                         |
+| `pr-metadata-guards.yaml`                | This repository                                                                                                         |
+| `publish-release-recovery.yaml`          | This repository; default-off confirmed manual recovery, not a reusable consumer interface                               |
+| `reconcile-parked-merges.yaml`           | This repository; scheduled revocation of pending merges on PRs labelled `blocked`                                       |
+| `release.yaml`                           | This repository                                                                                                         |
+| `repository-admin-team-audit.yaml`       | This repository                                                                                                         |
+| `repository-coverage-check.yaml`         | This repository                                                                                                         |
+| `repository-drift-check.yaml`            | This repository                                                                                                         |
+| `repository-pr-admission.yaml`           | Shared read-only organization admission plumbing; product validators remain local                                       |
+| `stale-repository-identifier.yaml`       | This repository                                                                                                         |
+| `stale-issues.yaml`                      | This repository; scheduled/manual pilot of the shared inactive-issue policy                                             |
+| `verify-broker-deployment-read.yaml`     | This repository. The manual check verifies access to deployment records in a private repository.                        |

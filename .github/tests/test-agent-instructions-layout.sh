@@ -33,7 +33,7 @@ check_layout() (
   done
   actual="$(printf '%s' "$actual" | LC_ALL=C sort)" || { fail 'unreadable workflow inventory'; exit 1; }
   # shellcheck disable=SC2016 # Backticks are literal Markdown code delimiters.
-  declared="$(sed -En 's/^[|] `([a-z0-9-]+[.]ya?ml)` [|].*$/\1/p' "$target/.github/agent-guides/catalogue.md" | LC_ALL=C sort)" || { fail 'unreadable workflow inventory'; exit 1; }
+  declared="$(sed -En 's/^[|][[:blank:]]+`([a-z0-9-]+[.]ya?ml)`[[:blank:]]+[|].*$/\1/p' "$target/.github/agent-guides/catalogue.md" | LC_ALL=C sort)" || { fail 'unreadable workflow inventory'; exit 1; }
   [[ -n "$actual" && "$declared" == "$actual" ]] || { fail 'repository workflow layout differs from actual triggers'; exit 1; }
 )
 check_layout "$root"

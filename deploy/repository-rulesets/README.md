@@ -15,15 +15,15 @@ from-provider). The Terraform `<repo>:<ruleset_id>` form is the *import* id only
 it as the external-name fails the provider's `strconv.ParseInt` so the resource never
 observes.
 
-| File | Repo | Ruleset | Policy |
-| --- | --- | --- | --- |
-| `require-cla-gate-on-world-at-ruin.yaml` | `world-at-ruin` | Require CLA gate | Managed (net-new; Observe + Create + Update + LateInitialize) |
-| `require-merge-queue-on-agent-plugins.yaml` | `agent-plugins` | Require merge queue | Managed (net-new; Observe + Create + Update + LateInitialize, no Delete); settings copied from platform |
-| `require-merge-queue-on-platform.yaml` | `platform` | Require merge queue | Managed import (Observe + Update; full ruleset backfilled, no LateInitialize, no Delete) |
-| `require-reviewed-admission-on-monorepo.yaml` | `monorepo` | Require reviewed repository admission | Managed, active; exact GitHub Actions executed result, default branch only, no bypass or Delete |
-| `require-reviewed-admission-on-dotgithub.yaml` | `.github` | Require reviewed repository admission | Managed, active; exact GitHub Actions executed result, default branch only, no bypass or Delete |
-| `require-reviewed-admission-on-world-at-ruin.yaml` | `world-at-ruin` | Require reviewed repository admission | Managed, active with the shared runner after native 187-scene positive and tampering-refusal proof; identity, selector and producer unchanged; the old singleton is retired |
-| `require-scaffold-validation-on-platform-tenant-template.yaml` | `application-template` | Require scaffold validation | Managed (net-new; Observe + Create + Update + LateInitialize) |
+| File                                                           | Repo                   | Ruleset                               | Policy                                                                                                                                                                      |
+|----------------------------------------------------------------|------------------------|---------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `require-cla-gate-on-world-at-ruin.yaml`                       | `world-at-ruin`        | Require CLA gate                      | Managed (net-new; Observe + Create + Update + LateInitialize)                                                                                                               |
+| `require-merge-queue-on-agent-plugins.yaml`                    | `agent-plugins`        | Require merge queue                   | Managed (net-new; Observe + Create + Update + LateInitialize, no Delete); settings copied from platform                                                                     |
+| `require-merge-queue-on-platform.yaml`                         | `platform`             | Require merge queue                   | Managed import (Observe + Update; full ruleset backfilled, no LateInitialize, no Delete)                                                                                    |
+| `require-reviewed-admission-on-monorepo.yaml`                  | `monorepo`             | Require reviewed repository admission | Managed, active; exact GitHub Actions executed result, default branch only, no bypass or Delete                                                                             |
+| `require-reviewed-admission-on-dotgithub.yaml`                 | `.github`              | Require reviewed repository admission | Managed, active; exact GitHub Actions executed result, default branch only, no bypass or Delete                                                                             |
+| `require-reviewed-admission-on-world-at-ruin.yaml`             | `world-at-ruin`        | Require reviewed repository admission | Managed, active with the shared runner after native 187-scene positive and tampering-refusal proof; identity, selector and producer unchanged; the old singleton is retired |
+| `require-scaffold-validation-on-platform-tenant-template.yaml` | `application-template` | Require scaffold validation           | Managed (net-new; Observe + Create + Update + LateInitialize)                                                                                                               |
 
 The `go-template` and `dotnet-template` validation rules were withdrawn when both templates
 retired and were archived (ADR 0018, devantler-tech/monorepo#5062). Their resources omit

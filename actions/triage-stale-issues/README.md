@@ -40,10 +40,10 @@ must disable their caller or choose the permanent read-only preview before upgra
 
 ## Inputs
 
-| Name | Description | Required | Default |
-| --- | --- | --- | --- |
-| `dry-run` | Preview proposed actions without issue or cursor changes | No | `false` |
-| `github-token` | Repository-scoped token; read-only for preview, issues/actions write for live triage | No | `github.token` |
+| Name           | Description                                                                          | Required | Default        |
+|----------------|--------------------------------------------------------------------------------------|----------|----------------|
+| `dry-run`      | Preview proposed actions without issue or cursor changes                             | No       | `false`        |
+| `github-token` | Repository-scoped token; read-only for preview, issues/actions write for live triage | No       | `github.token` |
 
 There are no action outputs. Read the upstream statistics and job logs for the
 processed batch; a preview is not evidence of completed mutations.
