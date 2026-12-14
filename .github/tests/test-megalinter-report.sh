@@ -51,10 +51,14 @@ grep -Fq 'MegaLinter flavor must be cupcake or go.' "$scratch/unknown.log"
 [[ ! -e "$scratch/refused-unknown" ]]
 
 queue_precheck="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "workflow-queues").run' "$workflow")"
-yq -o=json 'explode(.)' "$workflow" | jq -e '
+yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["validate-workflow-queues"].default == false and
   .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
   .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
+  .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
+  .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
+  (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
+    (.jobs["scan-go"].steps | map(select(.id != "scan"))) and
   all(.jobs | to_entries[] | select(.key | startswith("scan-"));
     (.key | sub("^scan-"; "")) as $flavor |
     .value.if == ("inputs.flavor == "+($flavor | @sh)) and
