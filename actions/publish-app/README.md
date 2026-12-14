@@ -56,7 +56,7 @@ version check gives curl its login and bearer token in private config files.
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ------ | ------------- | ---------- | --------- |
 | `mode` | `deployment`, `prebuilt-webapp` or `manifests` | No | `deployment` |
 | `app-name` | Container name in the Deployment, or the WebApp name, namespace and spec name in `prebuilt-webapp` mode. A DNS label. Must be empty in `manifests` mode | In `deployment` and `prebuilt-webapp` modes | `""` |
 | `deploy-path` | Relative directory of plain names, published whole as the manifests artifact | No | `./deploy` |
@@ -81,7 +81,7 @@ or a prerelease tag is refused.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `version` | The published version: the tag without its `v` |
 | `image-digest` | The signed image digest (empty in `manifests` mode) |
 | `manifests-digest` | The signed manifests artifact digest |

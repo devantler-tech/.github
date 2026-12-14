@@ -38,7 +38,7 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 [`../repository-rulesets/`](../repository-rulesets/) as `<verb>-on-<repo>.yaml`.
 
 | Files | Rulesets | Policy |
-|---|---|---|
+| --- | --- | --- |
 | 7 `OrganizationRuleset` files | the imported org rulesets without a managed policy in this table | Observe (read-only import) |
 | `require-signed-commits.yaml` | **Require signed commits** (existing, staged) | Observe + Update — enforce on agent branches in monorepo (#929); never create or delete |
 | `restrict-branch-names.yaml` | **Restrict branch names** (retired) | Observe + Update — disabled with one inert rule after GitHub branch-creation evaluations omitted the Enterprise-only name pattern on Team |
@@ -207,7 +207,7 @@ reconciliation or effective protection. Each adoption still needs Observe-first
 inventory, a reviewed full resource and live readback.
 
 | Capability | Reviewed schema | Remaining gate |
-|---|---|---|
+| --- | --- | --- |
 | Custom-property scoping | `conditions.repositoryProperty` is present | Existing workflow-rule observation and adoption are recorded in [#674](https://github.com/devantler-tech/.github/issues/674); new rules still require their own selector readback |
 | Copilot review | `rules.copilotCodeReview` is present | Not adopted: the maintainer's standing direction excludes Copilot review requests |
 | Push-file restrictions | All four restriction types and target `push` are present | Not adopted for public repositories; an eligible private/internal policy needs a separate scoped decision |
@@ -301,7 +301,7 @@ No release may create its tag with the workflow token: GitHub refuses the built-
 Actions integration as a bypass actor in an organization ruleset.
 
 | Who may create a `v*` tag | How each one creates it today |
-|---|---|
+| --- | --- |
 | botantler-1 (App `1025824`) and botantler-2 (App `4126012`) | `create-release.yaml` in every repository (ksail included since ksail-bot was deleted), and agent-plugins' `release-please.yaml`. The two Apps are interchangeable: the GitHub token broker mints from whichever has more rate limit left ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)) |
 | Organization admins | A release cut by hand |
 

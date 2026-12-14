@@ -5,7 +5,7 @@ Login to GitHub Container Registry (GHCR) for pulling or pushing container image
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ---------------- | --------------------------------------------------------------- | ---------- | --------- |
 | `github-token` | GitHub token with `packages:read` (or `packages:write`) scope | ✅ | - |
 
 ## Usage
