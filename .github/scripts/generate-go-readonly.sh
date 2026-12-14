@@ -18,7 +18,7 @@ yq '
   del(.on.pull_request, .on.merge_group, .on.workflow_call.secrets) |
   del(.jobs.apply-tidy-fixes, .jobs.apply-golangci-lint-fixes, .jobs.apply-fixes) |
   .jobs.changes.outputs.signed-fixes = "false" |
-  .jobs.changes.outputs.require-clean-megalinter = "false" |
+  .jobs.changes.env.REQUIRE_CLEAN_MEGALINTER = "false" |
   .jobs.changes.outputs.go = strenv(GO_FIXTURE_ADMISSION) |
   .on.workflow_call.inputs.apply-signed-fixes.default = false |
   .on.workflow_call.inputs.apply-signed-fixes.description = "Ignored: this entrypoint never exports or applies signed fixes." |
