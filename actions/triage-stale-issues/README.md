@@ -24,7 +24,7 @@ deliberately deferred external-availability tracking such as
 
 Renovate and Dependabot-owned issues retain their own lifecycle. Before a live
 pass, the action reads the complete repository issue census and refuses to run
-if an unexempted automation-owned issue could enter triage. It does not edit bot
+if an automation-owned issue without an exemption could enter triage. It does not edit bot
 issues to manufacture an exemption. Failed, incomplete or ambiguous reads also
 refuse the pass. A one-day margin protects the boundary while the action runs.
 

@@ -360,7 +360,7 @@ production independently. Consumers use `apply-signed-fixes.yaml`.
 
 The release is published with a GitHub App token from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)), from either botantler App, since the release-tag ruleset lets both create tags. No App key is passed or read: the calling job grants `id-token: write`, and the job proves its identity with an OIDC token. Two trust policies hold the grants, both scoped to the calling repository and admitting only a devantler-tech repository's `main` running this workflow on `main` or at a commit it pins. The organization-required broker policy check proves every such pin is a commit on this repository's `main`. By default the token is [`create-release-with-hooks`](.github/chainguard/create-release-with-hooks.sts.yaml): `contents: write` for tags and releases, plus `issues: write` and `pull-requests: write` for semantic-release's success and fail hooks. Set `disable-issue-side-effects: true` to suppress those hooks and get [`create-release`](.github/chainguard/create-release.sts.yaml) instead, with `contents: write` only.
 
-Npm alignment runs unconditionally. Release runs read requirements from the consumer's `packageManager` field and npm entries under `devEngines.packageManager` after checkout. An exact stable `packageManager` version is installed exactly; integrity-suffixed descriptors fail explicitly because this workflow cannot verify their digest. Otherwise, blocking `devEngines` entries must describe complete npm majors (`11`, `11.x`, `^11.0.0`, or `>=11.0.0 <12.0.0`). Arrays are alternatives: versionless npm entries satisfy the contract, and when no entry matches the final alternative's `onFail` controls the result. Without an exact npm `packageManager` requirement, `warn` and `ignore` keep the current npm; `error` and `download` align to a supported complete-major alternative or fail. Compatible declarations resolve to the exact `packageManager` version, consumers with neither an exact npm `packageManager` requirement nor a blocking npm `devEngines` version keep the bundled npm, and explicit nulls, unknown properties, malformed, contradictory, prerelease, or otherwise unenforceable contracts fail explicitly.
+Npm alignment runs unconditionally. Release runs read requirements from the consumer's `packageManager` field and npm entries under `devEngines.packageManager` after checkout. An exact stable `packageManager` version is installed exactly; integrity-suffixed descriptors fail explicitly because this workflow cannot verify their digest. Otherwise, blocking `devEngines` entries must describe complete npm majors (`11`, `11.x`, `^11.0.0`, or `>=11.0.0 <12.0.0`). Arrays are alternatives: npm entries without a version satisfy the contract, and when no entry matches the final alternative's `onFail` controls the result. Without an exact npm `packageManager` requirement, `warn` and `ignore` keep the current npm; `error` and `download` align to a supported complete-major alternative or fail. Compatible declarations resolve to the exact `packageManager` version, consumers with neither an exact npm `packageManager` requirement nor a blocking npm `devEngines` version keep the bundled npm, and explicit nulls, unknown properties, malformed, contradictory, prerelease, or otherwise unenforceable contracts fail explicitly.
 
 Before updating an existing caller, remove the retired `align-npm-with-consumer-contract` and `protected-release` inputs. Previously published revisions retain their original interfaces. The release API now lives in this catalogue after [the old catalogue retirement](https://github.com/devantler-tech/.github/issues/392).
 
@@ -496,7 +496,7 @@ jobs:
 ```
 
 A missing token fails with a specific setup message before dependency review starts;
-the API enforces the supplied token's actual permissions. Secretless callers and
+the API enforces the supplied token's actual permissions. Callers without secrets and
 organization-required runs retain the comments-off default. Secrets are unavailable
 to fork pull requests, so use the default there and enable comments only in trusted
 caller contexts where the independent credential is available.
@@ -1091,7 +1091,7 @@ and state. A cleanly stopped service is started once, then checked for TCP readi
 failed or unproven states fail without fixture URLs or a replayed SQL batch.
 After successful provisioning, tests receive `EXAMPLE_TEST_DATABASE_URL` and
 `EXAMPLE_TEST_MIGRATION_DATABASE_URL` for `127.0.0.1:5432`, with the synthetic
-fixture password. Unconfigured consumers start no service. Opted-in test runs
+fixture password. Consumers that leave this unset start no service. Opted-in test runs
 disable cached verdicts with `-count=1`, retaining full scope and race/coverage
 settings. This is disposable CI infrastructure, never a production connection.
 Pilot adoption and release-gate retirement remain in [#573](https://github.com/devantler-tech/.github/issues/573).
