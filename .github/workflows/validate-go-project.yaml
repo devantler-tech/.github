@@ -112,7 +112,9 @@ jobs:
       # Enroll only repositories whose protected default tree scanned clean.
       REQUIRE_CLEAN_MEGALINTER: >-
         ${{ (github.repository == 'devantler-tech/bookkeeper'
+        || github.repository == 'devantler-tech/business-site'
         || github.repository == 'devantler-tech/ksail'
+        || github.repository == 'devantler-tech/provider-anthropic'
         || github.repository == 'devantler-tech/provider-cloudflare'
         || github.repository == 'devantler-tech/provider-healthchecks'
         || github.repository == 'devantler-tech/provider-umami'
