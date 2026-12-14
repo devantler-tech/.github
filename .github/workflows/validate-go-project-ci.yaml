@@ -99,6 +99,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    env:
+      # Use the same enrollment decision for module resolution and the full scan.
+      # Enroll only repositories whose protected default tree scanned clean.
+      REQUIRE_CLEAN_MEGALINTER: >-
+        ${{ (github.repository == 'devantler-tech/bookkeeper' || github.repository == 'devantler-tech/ksail' || github.repository == 'devantler-tech/provider-cloudflare' || github.repository == 'devantler-tech/provider-healthchecks' || github.repository == 'devantler-tech/provider-umami' || github.repository == 'devantler-tech/provider-upjet-unifi') && github.event_name == 'pull_request' && toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
     outputs:
       go: ""
       govulncheck: ""
@@ -121,8 +126,6 @@ jobs:
       # happens to share this file's path: null, false and '' all compare equal in an expression,
       # so no comparison on the input alone can tell absent from false.
       signed-fixes: ""
-      # Enroll repositories after a full scan of their protected default-branch
-      # tree reports zero findings and makes no fixes.
       require-clean-megalinter: ""
     steps:
       - name: "\U0001F6E1️ Harden runner"
