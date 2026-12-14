@@ -3,8 +3,8 @@
 set -euo pipefail
 export LC_ALL=C
 prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
-# The nine fixture jobs the observer requires, shared by the check and its diagnostic.
-fixture_names='["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan"]'
+# The cache fixture is outside the strict rollout. Its verdict job must exist and be skipped.
+fixture_names='["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan","Require zero MegaLinter findings"]'
 # fail — Stop without a positive cache verdict when evidence or usage is invalid.
 fail() { printf 'native-go-cache: %s\n' "$*" >&2; exit 2; }
 # diagnose_jobs — Report only sanitized identity, completion and step-count diagnostics for rejected jobs.
@@ -15,6 +15,7 @@ diagnose_jobs() {
     # Malformed step entries count as bad steps instead of aborting the diagnostic.
     def good_steps: .steps | type == "array" and all(.[]; type == "object") and
       ([.[].name] | length == (unique | length));
+    def expected_conclusion: if .name == ($prefix + $names[9]) then "skipped" else "success" end;
     (if length == 1 then .[0] else error("expected one job inventory") end) |
     if type == "array" and length > 0 and
       all(.[]; type == "object" and (.total_count | positive) and (.jobs | type == "array"))
@@ -25,14 +26,14 @@ diagnose_jobs() {
        fetched_jobs:($all | length), duplicate_ids:(($all | length) - ($all | map(.id) | unique | length)),
        fixture_jobs:($fixture | length), fixture_invalid:([$fixture[] | select(
          ((.id | positive) and .run_id == $run and .run_attempt == $attempt and .head_sha == $head and
-          .status == "completed" and .conclusion == "success" and good_steps) | not)] | length),
+          .status == "completed" and .conclusion == expected_conclusion and good_steps) | not)] | length),
        # One count per rejected fixture invariant, so a rejection names its cause.
        fixture_bad_id:([$fixture[] | select(.id | positive | not)] | length),
        fixture_wrong_run:([$fixture[] | select(.run_id != $run)] | length),
        fixture_wrong_attempt:([$fixture[] | select(.run_attempt != $attempt)] | length),
        fixture_wrong_head:([$fixture[] | select(.head_sha != $head)] | length),
        fixture_not_completed:([$fixture[] | select(.status != "completed")] | length),
-       fixture_not_success:([$fixture[] | select(.conclusion != "success")] | length),
+       fixture_not_success:([$fixture[] | select(.conclusion != expected_conclusion)] | length),
        fixture_bad_steps:([$fixture[] | select(good_steps | not)] | length),
        fixture_unexpected_names:([$fixture[] | select(.name | ltrimstr($prefix) | IN($names[]) | not)] | length),
        fixture_missing_names:($names - [$fixture[].name | ltrimstr($prefix)] | length)}
@@ -69,7 +70,8 @@ diagnose_restore() {
 jobs_predicate() {
   jq -e --argjson lag "$1" --argjson run "$run" --argjson attempt "$attempt" --arg head "$head" --arg prefix "$prefix" --argjson names "$fixture_names" '
     def positive: type == "number" and . > 0 and floor == .;
-    def final: .status == "completed" and .conclusion == "success";
+    def final: .status == "completed" and
+      .conclusion == (if .name == ($prefix + $names[9]) then "skipped" else "success" end);
     def lagging: (.status | IN("queued", "in_progress")) and .conclusion == null;
     type == "array" and length > 0 and
     all(.[]; (.total_count | positive) and (.jobs | type == "array")) and
@@ -77,7 +79,6 @@ jobs_predicate() {
     ([.[].jobs[]] | length) == .[0].total_count and
     ([.[].jobs[].id] | length == (unique | length)) and
     ([.[].jobs[] | select(.name | startswith($prefix))] as $fixture |
-      ($fixture | length == 9) and
       ($fixture | map(.name | ltrimstr($prefix)) | sort) ==
         ($names | sort) and
       all($fixture[]; (.id | positive) and .run_id == $run and .run_attempt == $attempt and .head_sha == $head and
@@ -104,7 +105,7 @@ restore_metadata_pending() {
     def retry: scan + " (retry after timeout)";
     def unfinished: .status != "completed" and .conclusion == null;
     def required($name):
-      if $name == ($prefix + $names[0]) then []
+      if ($name | IN($prefix + $names[0], $prefix + $names[9])) then []
       elif $name == ($prefix + $names[8]) then [prepare, scan]
       else ["Restore Go module cache"] +
         (if $name == ($prefix + $names[5]) then ["Save Go module cache", "Save Go compilation cache"]
@@ -226,7 +227,10 @@ check() {
       test_id="$id"; test_restore="$section"
       module_save="$(jq -r --argjson id "$id" '[.[].jobs[] | select(.id == $id) | .steps[] | select(.name == "Save Go module cache" and .status == "completed")] | if length == 1 then .[0].conclusion else "missing" end' "$jobs")"
     fi
-  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .name != ($prefix + "🔍 Detect Changes")) | [.id,.name] | @tsv' "$jobs")
+  done < <(jq -r --arg prefix "$prefix" --argjson names "$fixture_names" '
+    .[].jobs[] | select(.name | startswith($prefix)) |
+    select(.name | IN($prefix + $names[0], $prefix + $names[9]) | not) | [.id,.name] | @tsv
+  ' "$jobs")
   [[ -n "$test_id" ]] || fail 'missing Test writer'
   jq -e --arg prefix "$prefix" --arg mode "$mode" '
     [.[].jobs[] | select(.name | startswith($prefix)) |
@@ -303,7 +307,10 @@ observe() {
   fi
   while IFS= read -r id; do
     gh api "${log_args[@]}" "repos/devantler-tech/.github/actions/jobs/$id/logs" >"$scratch/logs/$id.log" || fail 'Go job log read failed'
-  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .name != ($prefix + "🔍 Detect Changes")) | .id' "$jobs")
+  done < <(jq -r --arg prefix "$prefix" --argjson names "$fixture_names" '
+    .[].jobs[] | select(.name | startswith($prefix)) |
+    select(.name | IN($prefix + $names[0], $prefix + $names[9]) | not) | .id
+  ' "$jobs")
   printf '[]\n' >"$scratch/caches.json"
   if [[ "$mode" == main ]]; then
     [[ "$key" =~ ^go-mod-v1-Linux-X64-tests/go-postgresql-fixture-[a-f0-9]{64}$ ]] || fail 'invalid trusted fixture cache key'
