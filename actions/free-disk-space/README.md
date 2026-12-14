@@ -14,7 +14,7 @@ Each toolchain is removed by default and can be kept by setting its input to
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| -------------- | ------------------------------------------------------------ | ---------- | --------- |
 | `android` | Remove the Android SDK (/usr/local/lib/android, ~9 GB) | ❌ | `true` |
 | `dotnet` | Remove the .NET SDK (/usr/share/dotnet) | ❌ | `true` |
 | `haskell` | Remove GHC / Haskell (/opt/ghc) | ❌ | `true` |
@@ -28,7 +28,7 @@ Each toolchain is removed by default and can be kept by setting its input to
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ------------- | ---------------------------------------------------- |
 | `freed` | Approximate gigabytes of disk space reclaimed on / |
 | `available` | Gigabytes available on / after reclaiming |
 

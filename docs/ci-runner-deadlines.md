@@ -23,7 +23,7 @@ The required guard also inventories every local YAML workflow with a `workflow_c
 The following limits replace the six-hour default. The deadcode limit is 30 minutes. Existing govulncheck (60 minutes, including its separate step timeout/retry contract), and release-recovery fixture (10 minutes) remain unchanged. Generated read-only Go and TODO fixtures inherit the canonical source limits through their generators.
 
 | Workflow | Runner jobs and limits in minutes | Evidence and remaining uncertainty |
-|---|---|---|
+| --- | --- | --- |
 | `apply-signed-fixes` | apply-fixes: 5 | Two native fixture jobs; maximum 19 seconds. |
 | `create-release` | release: 15; offline-test: 10 | Offline fixture maximum 56 seconds. A [KSail release](https://github.com/devantler-tech/ksail/actions/runs/40248945111) executed for 72 seconds after 428 seconds queued. |
 | `dependency-review` | dependency-review: 10 | Two native fixture jobs; maximum 19 seconds. |
@@ -50,7 +50,7 @@ The portfolio's whole-PR fifteen-minute objective remains [#654](https://github.
 ## Baseline by direct runner job
 
 | Job ID | Successful samples | Maximum seconds | Limit minutes |
-|---|---:|---:|---:|
+| --- | ---: | ---: | ---: |
 | `select-ci-tests` | 3 | 27 | 5 (retained) |
 | `test-validate-retired-repo-links` | 6 | 90 | 5 |
 | `test-validate-retired-repo-links-disabled` | 3 | 28 | 5 |

@@ -16,7 +16,7 @@ it as the external-name fails the provider's `strconv.ParseInt` so the resource 
 observes.
 
 | File | Repo | Ruleset | Policy |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `require-cla-gate-on-world-at-ruin.yaml` | `world-at-ruin` | Require CLA gate | Managed (net-new; Observe + Create + Update + LateInitialize) |
 | `require-merge-queue-on-agent-plugins.yaml` | `agent-plugins` | Require merge queue | Managed (net-new; Observe + Create + Update + LateInitialize, no Delete); settings copied from platform |
 | `require-merge-queue-on-platform.yaml` | `platform` | Require merge queue | Managed import (Observe + Update; full ruleset backfilled, no LateInitialize, no Delete) |

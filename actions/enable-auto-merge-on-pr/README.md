@@ -8,7 +8,7 @@ Enable auto-merge on a pull request using GitHub CLI. The PR will only merge aut
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ------ | ------------- | ---------- | --------- |
 | `pr-number` | Pull request number to enable auto-merge on | ✅ | - |
 | `merge-method` | Merge method to use: `merge`, `squash`, or `rebase` | - | `squash` |
 | `dry-run` | Validate only; do not enable auto-merge | - | `false` |

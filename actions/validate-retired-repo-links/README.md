@@ -7,18 +7,18 @@ does not call GitHub, follow links, or infer retirement from a repository name.
 
 ## Inputs
 
-| Name | Description | Required | Default |
-|------|-------------|----------|---------|
-| `enabled` | Run validation; exactly `true` or `false`. Set `false` to switch the check off without removing the step. | No | `true` |
-| `config-file` | JSON configuration relative to `working-directory`. | No | `.github/retired-repo-links.json` |
-| `working-directory` | Consumer directory, relative to `GITHUB_WORKSPACE` or absolute. | No | `.` |
+|  Name                 |  Description                                                                                                |  Required  |  Default                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------- |
+|  `enabled`            |  Run validation; exactly `true` or `false`. Set `false` to switch the check off without removing the step.  |  No        |  `true`                             |
+|  `config-file`        |  JSON configuration relative to `working-directory`.                                                        |  No        |  `.github/retired-repo-links.json`  |
+|  `working-directory`  |  Consumer directory, relative to `GITHUB_WORKSPACE` or absolute.                                            |  No        |  `.`                                |
 
 ## Outputs
 
-| Name | Description |
-|------|-------------|
-| `validated` | `true` after a complete successful scan; empty when disabled or unsuccessful. |
-| `source-directory` | Exact downloaded action module directory after a complete successful scan; empty otherwise. |
+|  Name                |  Description                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+|  `validated`         |  `true` after a complete successful scan; empty when disabled or unsuccessful.                |
+|  `source-directory`  |  Exact downloaded action module directory after a complete successful scan; empty otherwise.  |
 
 Use `source-directory` in later steps of the same job to build refusal controls
 from the very validator revision that completed the scan. It points directly to
