@@ -119,9 +119,19 @@ for (const go of ['true', 'false']) for (const lintable of ['true', 'false']) {
   values['needs.changes.outputs.require-clean-megalinter'] = 'true';
   assert.equal(evaluate(production.jobs.lint.if, values), true, 'enrolled PR must run a full lint scan');
 }
-assert.equal(w.jobs.changes.outputs['require-clean-megalinter'], 'false', 'read-only projection must keep the original lint scope');
-const requireClean = production.jobs.changes.outputs['require-clean-megalinter'];
-const enrolled = ['devantler-tech/ksail'];
+const enrollmentOutput = '${{ env.REQUIRE_CLEAN_MEGALINTER }}';
+assert.equal(production.jobs.changes.outputs['require-clean-megalinter'], enrollmentOutput, 'module resolution and scan admission must share enrollment');
+assert.equal(w.jobs.changes.outputs['require-clean-megalinter'], enrollmentOutput, 'module resolution and scan admission must share enrollment');
+assert.equal(w.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER, 'false', 'read-only projection must keep the original lint scope');
+const requireClean = production.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER;
+const enrolled = [
+  'devantler-tech/bookkeeper',
+  'devantler-tech/ksail',
+  'devantler-tech/provider-cloudflare',
+  'devantler-tech/provider-healthchecks',
+  'devantler-tech/provider-umami',
+  'devantler-tech/provider-upjet-unifi',
+];
 for (const repository of [...enrolled, 'devantler-tech/platform', 'devantler-tech/business-site', 'devantler-tech/ksail-preview']) {
   for (const event of ['pull_request', 'merge_group', 'push']) {
     for (const hasInputs of [false, true]) for (const directRef of [false, true]) {
