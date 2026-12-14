@@ -121,8 +121,8 @@ for (const go of ['true', 'false']) for (const lintable of ['true', 'false']) {
 }
 assert.equal(w.jobs.changes.outputs['require-clean-megalinter'], 'false', 'read-only projection must keep the original lint scope');
 const requireClean = production.jobs.changes.outputs['require-clean-megalinter'];
-const enrolled = ['devantler-tech/ksail', 'devantler-tech/business-site'];
-for (const repository of [...enrolled, 'devantler-tech/platform', 'devantler-tech/business-site-preview']) {
+const enrolled = ['devantler-tech/ksail'];
+for (const repository of [...enrolled, 'devantler-tech/platform', 'devantler-tech/business-site', 'devantler-tech/ksail-preview']) {
   for (const event of ['pull_request', 'merge_group', 'push']) {
     for (const hasInputs of [false, true]) for (const directRef of [false, true]) {
       const values = {

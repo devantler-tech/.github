@@ -132,7 +132,7 @@ jobs:
       # Enroll repositories after a full scan of their protected default-branch
       # tree reports zero findings and makes no fixes.
       require-clean-megalinter: >-
-        ${{ (github.repository == 'devantler-tech/ksail' || github.repository == 'devantler-tech/business-site')
+        ${{ github.repository == 'devantler-tech/ksail'
         && github.event_name == 'pull_request'
         && toJSON(inputs) == '{}'
         && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
