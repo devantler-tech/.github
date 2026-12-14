@@ -52,7 +52,7 @@ flag_off_go='.jobs."test-validate-go-project"'
 [[ "$(yq -r "${flag_off_go}.with.\"apply-signed-fixes\"" "$ci_workflow")" == "false" ]] ||
   fail "CI must instantiate apply-signed-fixes=false against the clean Go fixture; with the default on, the read-only arm only exists if a self-test opts out"
 
-grep -Eq '^\| `apply-signed-fixes`[[:space:]]+\| Input \(boolean\)[[:space:]]+\| `true`' "$readme" ||
+grep -Eq '^\|[[:blank:]]+`apply-signed-fixes`[[:blank:]]+\|[[:blank:]]+Input \(boolean\)[[:blank:]]+\|[[:blank:]]+`true`[[:blank:]]+\|' "$readme" ||
   fail "README Validate Go Project inputs must document apply-signed-fixes default true"
 
 dependency_bots='["dependabot[bot]","dependabot","renovate[bot]","renovatebot","renovate"]'
