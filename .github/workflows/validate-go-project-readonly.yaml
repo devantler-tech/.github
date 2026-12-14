@@ -99,6 +99,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    env:
+      # Use the same enrollment decision for module resolution and the full scan.
+      # Enroll only repositories whose protected default tree scanned clean.
+      REQUIRE_CLEAN_MEGALINTER: >-
+        false
     outputs:
       go: ${{ (github.repository == 'devantler-tech/.github' && (inputs.working-directory == '.github/tests/go-valid-fixture' || inputs.working-directory == '.github/tests/go-parallelism-fixture' || inputs.working-directory == 'tests/go-postgresql-fixture')) && 'true' || steps.filter.outputs.go }}
       govulncheck: ${{ steps.filter.outputs.govulncheck }}
@@ -121,10 +126,7 @@ jobs:
       # happens to share this file's path: null, false and '' all compare equal in an expression,
       # so no comparison on the input alone can tell absent from false.
       signed-fixes: "false"
-      # Enroll repositories after a full scan of their protected default-branch
-      # tree reports zero findings and makes no fixes.
-      require-clean-megalinter: >-
-        false
+      require-clean-megalinter: ${{ env.REQUIRE_CLEAN_MEGALINTER }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -228,13 +230,13 @@ jobs:
               - '.secretlintrc.*'
               - '.gitleaksignore'
       - name: Reserve module helper checkout path
-        if: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ env.REQUIRE_CLEAN_MEGALINTER == 'true' || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         shell: bash
         run: |
           [[ ! -e "$GITHUB_WORKSPACE/.devantler-tech-go-module" && ! -L "$GITHUB_WORKSPACE/.devantler-tech-go-module" ]]
       - name: Checkout immutable module resolver
         id: module-helper
-        if: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ env.REQUIRE_CLEAN_MEGALINTER == 'true' || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
@@ -253,7 +255,7 @@ jobs:
           TEST_PARALLELISM_OPT_IN: ${{ inputs.enable-test-parallelism || false }}
           TEST_PARALLELISM_INPUT: ${{ inputs.test-parallelism }}
           DIRECT_REQUIRED_RUN: ${{ toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
-          RESOLVE_REQUIRED: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+          RESOLVE_REQUIRED: ${{ env.REQUIRE_CLEAN_MEGALINTER == 'true' || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
           set -euo pipefail
           [[ "$RESOLVE_REQUIRED" == true || "$RESOLVE_REQUIRED" == false ]]

@@ -119,8 +119,11 @@ for (const go of ['true', 'false']) for (const lintable of ['true', 'false']) {
   values['needs.changes.outputs.require-clean-megalinter'] = 'true';
   assert.equal(evaluate(production.jobs.lint.if, values), true, 'enrolled PR must run a full lint scan');
 }
-assert.equal(w.jobs.changes.outputs['require-clean-megalinter'], 'false', 'read-only projection must keep the original lint scope');
-const requireClean = production.jobs.changes.outputs['require-clean-megalinter'];
+const enrollmentOutput = '${{ env.REQUIRE_CLEAN_MEGALINTER }}';
+assert.equal(production.jobs.changes.outputs['require-clean-megalinter'], enrollmentOutput, 'module resolution and scan admission must share enrollment');
+assert.equal(w.jobs.changes.outputs['require-clean-megalinter'], enrollmentOutput, 'module resolution and scan admission must share enrollment');
+assert.equal(w.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER, 'false', 'read-only projection must keep the original lint scope');
+const requireClean = production.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER;
 const enrolled = [
   'devantler-tech/bookkeeper',
   'devantler-tech/ksail',
