@@ -22,7 +22,7 @@ repository="$1" author="$2" branch="$3" cross_repository="$4"
 [[ "$author" =~ ^(app/botantler-[12]|botantler-[12]\[bot\])$ ]] || exit 0
 [[ "$cross_repository" == false ]] || exit 1
 case "$repository:$branch" in
-devantler-tech/homebrew-tap:bump-?*) exit 0 ;;                        # Cask bumps
+devantler-tech/homebrew-tap:bump-?*) exit 0 ;;                         # Cask bumps
 devantler-tech/agent-plugins:release-please--branches--main) exit 0 ;; # release pull request
 esac
 case "$branch" in

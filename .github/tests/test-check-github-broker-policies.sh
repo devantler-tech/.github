@@ -49,8 +49,14 @@ expect() {
     printf '%s\n' "$4" >"$tmp/repo/.github/chainguard/${identity:-case}.sts.yaml"
   fi
   (cd "$tmp/repo" && GITHUB_REPOSITORY="${repository:-devantler-tech/platform}" bash "$tmp/check.sh") >"$tmp/out" 2>&1 || status=$?
-  [[ "$status" == "$want" ]] || { cat "$tmp/out" >&2; fail "$name: expected exit $want, got $status"; }
-  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || { cat "$tmp/out" >&2; fail "$name: missing '$message'"; }
+  [[ "$status" == "$want" ]] || {
+    cat "$tmp/out" >&2
+    fail "$name: expected exit $want, got $status"
+  }
+  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || {
+    cat "$tmp/out" >&2
+    fail "$name: missing '$message'"
+  }
   cases=$((cases + 1))
 }
 
@@ -89,7 +95,10 @@ expect 1 'outside the reviewed allowlist' 'repository administration outside dev
 expect 1 'outside the reviewed allowlist' 'organization administration outside devantler-tech/.github' \
   "$(policy "$issuer" "$owner" $'permissions:\n  organization_administration: write' 'app: botantler-2')"
 expect 1 'holds 2 YAML documents' 'a second document' \
-  "$(policy "$issuer" "$owner" "$read_only"; policy 'issuer: https://issuer.example.com' '' "$read_only")"
+  "$(
+    policy "$issuer" "$owner" "$read_only"
+    policy 'issuer: https://issuer.example.com' '' "$read_only"
+  )"
 expect 1 'is not valid YAML' 'invalid YAML' 'issuer: [unclosed'
 # The broker decodes through JSON with case-insensitive field matching, so any
 # spelling but the exact one could set a field unseen.
@@ -114,7 +123,6 @@ expect 1 'is not a mapping' 'a list instead of a policy' $'---\n- issuer: https:
 expect 1 'must name at least one permission' 'no permissions at all' "$(policy "$issuer" "$owner" '')"
 expect 1 'must name at least one permission' 'an empty permission set' "$(policy "$issuer" "$owner" 'permissions: {}')"
 expect 1 'must name at least one permission' 'permissions that are not a mapping' "$(policy "$issuer" "$owner" 'permissions: read-all')"
-
 
 # Privileged permissions: only devantler-tech/.github's own policies, for a
 # listed workflow on main, each with exactly its listed set.
@@ -331,7 +339,6 @@ if [[ "$status" != 1 ]] || ! grep -Fq 'file=.github/chainguard/b.sts.yaml' "$tmp
 fi
 cases=$((cases + 1))
 
-
 # A policy whose identity starts with a dot is still read by the broker, so it is checked.
 rm -rf "$tmp/repo"
 mkdir -p "$tmp/repo/.github/chainguard"
@@ -379,8 +386,14 @@ pins_expect() {
   for spec in "$@"; do printf '%s\n' "${spec#*=}" >"$tmp/repo/.github/workflows/${spec%%=*}"; done
   : >"$tmp/gh-calls"
   (cd "$tmp/repo" && PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/gh-calls" bash "$tmp/pins.sh") >"$tmp/out" 2>&1 || status=$?
-  [[ "$status" == "$want" ]] || { cat "$tmp/out" >&2; fail "pins: $name: expected exit $want, got $status"; }
-  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || { cat "$tmp/out" >&2; fail "pins: $name: missing '$message'"; }
+  [[ "$status" == "$want" ]] || {
+    cat "$tmp/out" >&2
+    fail "pins: $name: expected exit $want, got $status"
+  }
+  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || {
+    cat "$tmp/out" >&2
+    fail "pins: $name: missing '$message'"
+  }
   cases=$((cases + 1))
 }
 pins_expect 0 '0 pinned shared workflow call(s)' 'a repository without workflows'

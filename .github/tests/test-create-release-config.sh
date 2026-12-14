@@ -88,7 +88,7 @@ fi
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 mkdir -p "$tmp_dir/bin" "$tmp_dir/runner" "$tmp_dir/workspace"
-cat > "$tmp_dir/bin/npm" <<'EOF'
+cat >"$tmp_dir/bin/npm" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "$#" == 1 && "$1" == "--version" ]]; then
@@ -111,7 +111,7 @@ exit 1
 EOF
 chmod +x "$tmp_dir/bin/npm"
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {
     "packageManager": {
@@ -122,7 +122,7 @@ cat > "$tmp_dir/workspace/package.json" <<'EOF'
   }
 }
 EOF
-printf '%s\n' '10.9.9' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '10.9.9' >"$tmp_dir/runner/npm-version"
 # setup-node's automatic cache probe invokes npm before the following alignment step. This fixture
 # deliberately rejects that pre-alignment call, so the workflow-level cache guard above is what
 # prevents the npm 10/devEngines npm 11 deadlock seen in the real release run for #401.
@@ -145,13 +145,13 @@ if [[ "$(cat "$tmp_dir/runner/npm-installs")" != "npm@11" ]]; then
 fi
 
 rm -f "$tmp_dir/runner/npm-installs"
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "packageManager": "npm@11.2.0",
   "devEngines": {"packageManager":{"name":"npm","version":"^11.0.0"}}
 }
 EOF
-printf '%s\n' '10.9.9' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '10.9.9' >"$tmp_dir/runner/npm-version"
 (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -163,13 +163,13 @@ if [[ "$(cat "$tmp_dir/runner/npm-installs")" != "npm@11.2.0" ]]; then
 fi
 
 rm -f "$tmp_dir/runner/npm-installs"
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "packageManager": "npm@11.2.0+sha224.00000000000000000000000000000000000000000000000000000000",
   "devEngines": {"packageManager":{"name":"npm","version":"^11.0.0"}}
 }
 EOF
-printf '%s\n' '10.9.9' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '10.9.9' >"$tmp_dir/runner/npm-version"
 if (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -180,12 +180,12 @@ if (
 fi
 
 rm -f "$tmp_dir/runner/npm-installs"
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {"packageManager":{"name":"npm","onFail":"error"}}
 }
 EOF
-printf '%s\n' '10.9.9' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '10.9.9' >"$tmp_dir/runner/npm-version"
 (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -196,7 +196,7 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {"packageManager":[]}
 }
@@ -211,7 +211,7 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "packageManager": "npm@11.2.0",
   "devEngines": {
@@ -222,7 +222,7 @@ cat > "$tmp_dir/workspace/package.json" <<'EOF'
   }
 }
 EOF
-printf '%s\n' '11.2.0' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '11.2.0' >"$tmp_dir/runner/npm-version"
 (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -233,7 +233,7 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {
     "packageManager": [
@@ -243,7 +243,7 @@ cat > "$tmp_dir/workspace/package.json" <<'EOF'
   }
 }
 EOF
-printf '%s\n' '11.6.2' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '11.6.2' >"$tmp_dir/runner/npm-version"
 (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -254,7 +254,7 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {
     "packageManager": [
@@ -274,7 +274,7 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {
     "packageManager": [
@@ -294,7 +294,7 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "packageManager": "npm@10.9.9",
   "devEngines": {
@@ -305,7 +305,7 @@ cat > "$tmp_dir/workspace/package.json" <<'EOF'
   }
 }
 EOF
-printf '%s\n' '10.9.9' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '10.9.9' >"$tmp_dir/runner/npm-version"
 (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -316,14 +316,14 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {
     "packageManager": {"name":"npm","version":"11.x","onFail":"download"}
   }
 }
 EOF
-printf '%s\n' '10.9.9' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '10.9.9' >"$tmp_dir/runner/npm-version"
 (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -335,7 +335,7 @@ if [[ "$(cat "$tmp_dir/runner/npm-installs")" != "npm@11" ]]; then
 fi
 
 rm -f "$tmp_dir/runner/npm-installs"
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {"packageManager":{"name":"npm","version":"12.0.0","onFail":"warn"}}
 }
@@ -351,12 +351,12 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
 fi
 
 rm -f "$tmp_dir/runner/npm-installs"
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "devEngines": {"packageManager":{"name":"npm","version":"11.2.0"}}
 }
 EOF
-printf '%s\n' '10.9.9' > "$tmp_dir/runner/npm-version"
+printf '%s\n' '10.9.9' >"$tmp_dir/runner/npm-version"
 if (
   cd "$tmp_dir/workspace"
   env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -366,7 +366,7 @@ if (
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "packageManager": "npm@11.0.0-beta.1",
   "devEngines": {"packageManager":{"name":"npm","version":"^11.0.0"}}
@@ -381,7 +381,7 @@ if (
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {"packageManager":"npm"}
 EOF
 if (
@@ -399,7 +399,7 @@ for malformed_dev_engines in \
   '{"devEngines":{"packageManager":"npm"}}' \
   '{"devEngines":{"packageManager":{"version":"11.x"}}}' \
   '{"devEngines":{"packageManager":{"name":"npm","version":"11.x","onFailure":"error"}}}'; do
-  printf '%s\n' "$malformed_dev_engines" > "$tmp_dir/workspace/package.json"
+  printf '%s\n' "$malformed_dev_engines" >"$tmp_dir/workspace/package.json"
   if (
     cd "$tmp_dir/workspace"
     env PATH="$tmp_dir/bin:$PATH" GITHUB_WORKSPACE="$tmp_dir/workspace" \
@@ -411,7 +411,7 @@ for malformed_dev_engines in \
 done
 
 rm -f "$tmp_dir/runner/npm-installs"
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {"name":"consumer-without-an-npm-contract"}
 EOF
 (
@@ -424,7 +424,7 @@ if [[ -e "$tmp_dir/runner/npm-installs" ]]; then
   exit 1
 fi
 
-cat > "$tmp_dir/workspace/package.json" <<'EOF'
+cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
   "packageManager": "npm@10.9.9",
   "devEngines": {"packageManager":{"name":"npm","version":"^11.0.0"}}
@@ -454,22 +454,15 @@ check_block_egress() {
   # Only the release job contacts the GitHub token broker.
   local hardening='.steps[0] | [.uses, .with."allowed-endpoints"]' hosts="${expected_endpoints//:443/}"
   hosts="${hosts% sts.platform.devantler.tech}"
-  [[ "$(yq -o=json -I=0 "$probe | $hardening" "$ci_file")" == \
-    "$(yq -o=json -I=0 ".jobs.release | $hardening" "$wf")" ]] || return 1
-  [[ "$(yq -o=json -I=0 "$probe.strategy" "$ci_file")" == \
-    '{"fail-fast":false,"matrix":{"policy":["block","audit"]}}' ]] || return 1
+  [[ "$(yq -o=json -I=0 "$probe | $hardening" "$ci_file")" == "$(yq -o=json -I=0 ".jobs.release | $hardening" "$wf")" ]] || return 1
+  [[ "$(yq -o=json -I=0 "$probe.strategy" "$ci_file")" == '{"fail-fast":false,"matrix":{"policy":["block","audit"]}}' ]] || return 1
   [[ "$(yq -r "$probe.steps[0].with.\"egress-policy\"" "$ci_file")" == '${{ matrix.policy }}' ]] || return 1
-  [[ "$(yq -o=json -I=0 "$probe.steps[1].env" "$ci_file")" == \
-    "{\"BLOCK_EGRESS\":\"\${{ matrix.policy == 'block' }}\"}" ]] || return 1
+  [[ "$(yq -o=json -I=0 "$probe.steps[1].env" "$ci_file")" == "{\"BLOCK_EGRESS\":\"\${{ matrix.policy == 'block' }}\"}" ]] || return 1
   [[ "$(yq -r "$probe.if" "$ci_file")" == "$(yq -r '.jobs."test-create-release".if' "$ci_file")" ]] || return 1
-  [[ "$(yq -e '.jobs."ci-required-checks".needs[] | select(. == "test-create-release-egress")' "$ci_file")" == \
-    "test-create-release-egress" ]] || return 1
-  [[ "$(yq -r '.jobs."ci-required-checks".steps[].env.JOB_RESULTS // ""' "$ci_file")" == \
-    *'${{ needs.test-create-release-egress.result }}'* ]] || return 1
-  [[ "$(yq -o=json -I=0 "$probe | [.permissions, (.\"continue-on-error\" // false), (.steps | length)]" "$ci_file")" == \
-    '[{},false,2]' ]] || return 1
-  [[ "$(yq -o=json -I=0 "$probe.steps | map([(.if // \"none\"), (.\"continue-on-error\" // false)])" "$ci_file")" == \
-    '[["none",false],["none",false]]' ]] || return 1
+  [[ "$(yq -e '.jobs."ci-required-checks".needs[] | select(. == "test-create-release-egress")' "$ci_file")" == "test-create-release-egress" ]] || return 1
+  [[ "$(yq -r '.jobs."ci-required-checks".steps[].env.JOB_RESULTS // ""' "$ci_file")" == *'${{ needs.test-create-release-egress.result }}'* ]] || return 1
+  [[ "$(yq -o=json -I=0 "$probe | [.permissions, (.\"continue-on-error\" // false), (.steps | length)]" "$ci_file")" == '[{},false,2]' ]] || return 1
+  [[ "$(yq -o=json -I=0 "$probe.steps | map([(.if // \"none\"), (.\"continue-on-error\" // false)])" "$ci_file")" == '[["none",false],["none",false]]' ]] || return 1
   probe_run="$(yq -r "$probe.steps[1].run" "$ci_file")"
   # A refusal or timeout still needs a fresh matching denial from harden-runner.
   refusal="$(

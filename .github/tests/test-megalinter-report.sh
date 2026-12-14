@@ -43,7 +43,7 @@ CATALOGUE_FIXTURE=true CALLER=devantler-tech/.github FLAVOR=go GITHUB_OUTPUT="$s
   bash -euo pipefail -c "$scope"
 grep -Fxq 'workspace=/github/workspace/.github/fixtures/megalinter-go-clean' "$scratch/go-fixture-scope"
 if CATALOGUE_FIXTURE=false CALLER=devantler-tech/example FLAVOR=unknown GITHUB_OUTPUT="$scratch/refused-unknown" \
-  bash -euo pipefail -c "$scope" > "$scratch/unknown.log" 2>&1; then
+  bash -euo pipefail -c "$scope" >"$scratch/unknown.log" 2>&1; then
   echo 'The required gate must reject unsupported MegaLinter flavors.' >&2
   exit 1
 fi
@@ -74,7 +74,10 @@ yq -o=json . "$workflow" | jq -e '
 (
   # Execute the shipped step with offline transport and checksum controls.
   curl() { printf '%s\n' 'exit "${VALIDATOR_STATUS:?}"'; }
-  sha256sum() { cat >/dev/null; return "$CHECKSUM_STATUS"; }
+  sha256sum() {
+    cat >/dev/null
+    return "$CHECKSUM_STATUS"
+  }
   export -f curl sha256sum
   export RUNNER_TEMP="$scratch" GITHUB_WORKSPACE="$scratch" SCAN_WORKSPACE=/github/workspace
   export GITHUB_ENV="$scratch/queue-env"
@@ -83,8 +86,8 @@ yq -o=json . "$workflow" | jq -e '
   bash --noprofile --norc -eo pipefail -c "$queue_precheck"
   grep -Fxq "ACTION_ACTIONLINT_ARGUMENTS=$queue_args" "$GITHUB_ENV"
   for status_pair in '1 0' '0 1'; do
-    read -r CHECKSUM_STATUS VALIDATOR_STATUS <<< "$status_pair"
-    : > "$GITHUB_ENV"
+    read -r CHECKSUM_STATUS VALIDATOR_STATUS <<<"$status_pair"
+    : >"$GITHUB_ENV"
     if bash --noprofile --norc -eo pipefail -c "$queue_precheck"; then
       echo 'The queue compatibility step must reject a bad checksum or a failed validator.' >&2
       exit 1
@@ -104,9 +107,9 @@ FLAVOR=cupcake CUPCAKE_RESULT=success GO_RESULT=skipped bash -euo pipefail -c "$
 FLAVOR=go CUPCAKE_RESULT=skipped GO_RESULT=success bash -euo pipefail -c "$workflow_gate"
 for results in 'cupcake failure skipped' 'cupcake cancelled skipped' 'cupcake skipped skipped' \
   'go skipped cancelled' 'go success success' 'unknown skipped skipped'; do
-  read -r flavor cupcake_result go_result <<< "$results"
+  read -r flavor cupcake_result go_result <<<"$results"
   if FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" \
-    bash -euo pipefail -c "$workflow_gate" > "$scratch/route-error" 2>&1; then
+    bash -euo pipefail -c "$workflow_gate" >"$scratch/route-error" 2>&1; then
     echo "Expected the reusable workflow to reject routing results '$results'." >&2
     exit 1
   fi
@@ -128,13 +131,13 @@ jq -n '{
   return_code: 0,
   has_updated_sources: 0,
   linters: [{files_number: 1, total_number_errors: 0, total_number_warnings: 0, number_fixed: 0}]
-}' > "$scratch/clean.json"
+}' >"$scratch/clean.json"
 
 expects_verdict() {
   local expected="$1"
   local scenario="$2"
-  : > "$scratch/output"
-  GITHUB_OUTPUT="$scratch/output" bash -euo pipefail -c "$guard" 2> "$scratch/error"
+  : >"$scratch/output"
+  GITHUB_OUTPUT="$scratch/output" bash -euo pipefail -c "$guard" 2>"$scratch/error"
   if [[ "$(cat "$scratch/output")" != "clean=$expected" ]]; then
     echo "Expected verdict $expected for $scenario" >&2
     exit 1
@@ -146,26 +149,26 @@ expects_verdict true "a complete clean report"
 
 rm "$report"
 expects_verdict false "a missing report"
-echo '{' > "$report"
+echo '{' >"$report"
 expects_verdict false "malformed JSON"
 
-jq '.linters = []' "$scratch/clean.json" > "$report"
+jq '.linters = []' "$scratch/clean.json" >"$report"
 expects_verdict false "an empty linter list"
-jq '.linters[0].files_number = 0' "$scratch/clean.json" > "$report"
+jq '.linters[0].files_number = 0' "$scratch/clean.json" >"$report"
 expects_verdict false "a scan that examined no files"
-jq '.linters[0].total_number_errors = 1' "$scratch/clean.json" > "$report"
+jq '.linters[0].total_number_errors = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "a reported error with exit zero"
-jq '.linters[0].total_number_warnings = 1' "$scratch/clean.json" > "$report"
+jq '.linters[0].total_number_warnings = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "a reported warning with exit zero"
-jq '.linters[0].number_fixed = 1' "$scratch/clean.json" > "$report"
+jq '.linters[0].number_fixed = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "an applied fix with exit zero"
-jq '.has_updated_sources = 1' "$scratch/clean.json" > "$report"
+jq '.has_updated_sources = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "a checkout changed by the scan"
 
 LINT_RESULT=success FINDINGS_CLEAN=true bash -euo pipefail -c "$go_gate"
 for pair in 'success false' 'success' 'skipped true' 'failure true'; do
-  read -r result verdict <<< "$pair"
-  if LINT_RESULT="$result" FINDINGS_CLEAN="$verdict" bash -euo pipefail -c "$go_gate" > "$scratch/error" 2>&1; then
+  read -r result verdict <<<"$pair"
+  if LINT_RESULT="$result" FINDINGS_CLEAN="$verdict" bash -euo pipefail -c "$go_gate" >"$scratch/error" 2>&1; then
     echo "Expected the Go workflow to reject lint result '$result' with verdict '$verdict'" >&2
     exit 1
   fi

@@ -18,29 +18,29 @@ pre_sync_sha=""
 pre_sync_path=""
 while (($#)); do
   case "$1" in
-    --base-sha)
-      [[ $# -ge 2 ]] || usage
-      base_sha="$2"
-      shift 2
-      ;;
-    --branch-prefix)
-      [[ $# -ge 2 ]] || usage
-      branch_prefix="$2"
-      shift 2
-      ;;
-    --pre-sync-sha)
-      [[ $# -ge 2 ]] || usage
-      pre_sync_sha="$2"
-      shift 2
-      ;;
-    --pre-sync-path)
-      [[ $# -ge 2 ]] || usage
-      pre_sync_path="$2"
-      shift 2
-      ;;
-    *)
-      usage
-      ;;
+  --base-sha)
+    [[ $# -ge 2 ]] || usage
+    base_sha="$2"
+    shift 2
+    ;;
+  --branch-prefix)
+    [[ $# -ge 2 ]] || usage
+    branch_prefix="$2"
+    shift 2
+    ;;
+  --pre-sync-sha)
+    [[ $# -ge 2 ]] || usage
+    pre_sync_sha="$2"
+    shift 2
+    ;;
+  --pre-sync-path)
+    [[ $# -ge 2 ]] || usage
+    pre_sync_path="$2"
+    shift 2
+    ;;
+  *)
+    usage
+    ;;
   esac
 done
 
@@ -143,12 +143,12 @@ pin_repository() {
 pin_component() {
   local path="${1%@*}"
   case "$path" in
-    devantler-tech/actions/.github/workflows/*) printf 'workflow:%s\n' "${path#devantler-tech/actions/.github/workflows/}" ;;
-    devantler-tech/.github/.github/workflows/*) printf 'workflow:%s\n' "${path#devantler-tech/.github/.github/workflows/}" ;;
-    devantler-tech/actions/.github/*) printf '%s\n' "$path" ;;
-    devantler-tech/actions/*) printf 'action:%s\n' "${path#devantler-tech/actions/}" ;;
-    devantler-tech/.github/actions/*) printf 'action:%s\n' "${path#devantler-tech/.github/actions/}" ;;
-    *) printf '%s\n' "$path" ;;
+  devantler-tech/actions/.github/workflows/*) printf 'workflow:%s\n' "${path#devantler-tech/actions/.github/workflows/}" ;;
+  devantler-tech/.github/.github/workflows/*) printf 'workflow:%s\n' "${path#devantler-tech/.github/.github/workflows/}" ;;
+  devantler-tech/actions/.github/*) printf '%s\n' "$path" ;;
+  devantler-tech/actions/*) printf 'action:%s\n' "${path#devantler-tech/actions/}" ;;
+  devantler-tech/.github/actions/*) printf 'action:%s\n' "${path#devantler-tech/.github/actions/}" ;;
+  *) printf '%s\n' "$path" ;;
   esac
 }
 
@@ -174,11 +174,11 @@ order_pins() {
     fail "could not order ${2} against the target's ${1}; refusing to sign an unverified pin change"
   fi
   case "$status" in
-    ahead | identical | behind | diverged)
-      printf '%s\n' "$status" >"$cache" || fail "could not retain the verified pin ordering"
-      printf '%s\n' "$status"
-      ;;
-    *) fail "unexpected compare status '$status' for ${2}; refusing to sign" ;;
+  ahead | identical | behind | diverged)
+    printf '%s\n' "$status" >"$cache" || fail "could not retain the verified pin ordering"
+    printf '%s\n' "$status"
+    ;;
+  *) fail "unexpected compare status '$status' for ${2}; refusing to sign" ;;
   esac
 }
 
@@ -262,8 +262,8 @@ guard_cross_file_pins() {
   while IFS=$'\t' read -r old_ref new_ref; do
     status="$(order_pins "$old_ref" "$new_ref")"
     case "$status" in
-      ahead | identical | migrated) continue ;;
-      *) fail "sync replaced ${old_ref} across files with ${new_ref}, which is ${status}; refusing to sign" ;;
+    ahead | identical | migrated) continue ;;
+    *) fail "sync replaced ${old_ref} across files with ${new_ref}, which is ${status}; refusing to sign" ;;
     esac
   done <"$work/replacements"
 }
@@ -303,7 +303,7 @@ while IFS= read -r -d '' path; do
       [[ "$(pin_component "$old_ref")" == "$component" ]] || continue
       status="$(order_pins "$old_ref" "$new_ref")"
       case "$status" in
-        ahead | identical | migrated) continue ;;
+      ahead | identical | migrated) continue ;;
       esac
       ((same_path == 1)) ||
         fail "${path} pins ${new_ref%@*} at more than one commit and the template's ${new_pin} is ${status} the target's ${old_ref##*@}; refusing to sign a downgrade it cannot isolate"

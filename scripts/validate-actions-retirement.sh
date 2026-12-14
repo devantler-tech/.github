@@ -3,7 +3,10 @@
 # 0: withdrawn; 1: a resource still targets the retired repository; 2: incomplete observation.
 set -euo pipefail
 # An incomplete render or parser result can never prove that management was withdrawn.
-abort() { printf 'actions-retirement: UNKNOWN — %s\n' "$*" >&2; exit 2; }
+abort() {
+  printf 'actions-retirement: UNKNOWN — %s\n' "$*" >&2
+  exit 2
+}
 [[ "$#" == 1 && -f "$1" && ! -L "$1" && -s "$1" ]] ||
   abort 'one non-empty rendered manifest is required'
 for tool in yq jq; do command -v "$tool" >/dev/null || abort "missing parser"; done

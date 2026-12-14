@@ -58,10 +58,10 @@ classify_i="$(step_index scan-timeout)"
   fail "govulncheck steps must run prepare → clock → scan → classifier → retry; got indices ${prepare_i}, ${clock_i}, ${scan_i}, ${classify_i}, ${retry_index}"
 
 [[ "$(step scan-prepare '.uses')" == "$(step scan '.uses')" &&
-  "$(step scan-prepare '.with.phase')" == '"prepare"' &&
-  "$(step scan-prepare '.with | del(.phase)')" == "$(step scan '.with | del(.phase, ."allow-file")')" &&
-  "$(step scan-prepare '.if')" == 'null' &&
-  "$(step scan-prepare '."continue-on-error" // false')" == 'false' ]] ||
+"$(step scan-prepare '.with.phase')" == '"prepare"' &&
+"$(step scan-prepare '.with | del(.phase)')" == "$(step scan '.with | del(.phase, ."allow-file")')" &&
+"$(step scan-prepare '.if')" == 'null' &&
+"$(step scan-prepare '."continue-on-error" // false')" == 'false' ]] ||
   fail 'the same scanner must prepare the module once before either timed attempt'
 [[ "$(step scan '.with.phase')" == '"scan"' ]] ||
   fail 'each timed attempt must scan with the prepared module cache'

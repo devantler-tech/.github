@@ -68,7 +68,10 @@ guard_no_project() {
       (.run // "" | contains("$JOB_RESULTS")))
   ' "$1" >/dev/null
 }
-guard_no_project "$work/ci.json" || { echo 'FAIL: no-project production evaluation lost its read-only execution boundary' >&2; exit 1; }
+guard_no_project "$work/ci.json" || {
+  echo 'FAIL: no-project production evaluation lost its read-only execution boundary' >&2
+  exit 1
+}
 for mutation in \
   '.jobs["test-scan-for-todo-comments-no-project"].permissions.issues="write"' \
   '.jobs["test-scan-for-todo-comments-no-project"].with.project="organization/devantler-tech/5"' \
@@ -78,7 +81,8 @@ for mutation in \
   '.jobs["ci-required-checks"].needs |= map(select(. != "test-scan-for-todo-comments-no-project"))'; do
   jq "$mutation" "$work/ci.json" >"$work/mutated-ci.json"
   if guard_no_project "$work/mutated-ci.json"; then
-    echo 'FAIL: no-project evaluation regression accepted' >&2; exit 1
+    echo 'FAIL: no-project evaluation regression accepted' >&2
+    exit 1
   fi
 done
 

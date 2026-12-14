@@ -53,14 +53,23 @@ git -C "$root" ls-files >"$work/tracked"
 # otherwise silently excuse a future reader with the same text.
 while IFS= read -r exemption; do
   file="${exemption%%|*}" text="${exemption#*|}"
-  grep -qxF -- "$file" "$work/tracked" || { echo "FAIL: untracked non-reading exemption: $exemption" >&2; exit 1; }
+  grep -qxF -- "$file" "$work/tracked" || {
+    echo "FAIL: untracked non-reading exemption: $exemption" >&2
+    exit 1
+  }
   # Trim into a file first: grep -q closing a pipe early would fail pipefail.
   sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' "$root/$file" >"$work/trimmed"
-  grep -qxF -- "$text" "$work/trimmed" || { echo "FAIL: stale non-reading exemption: $exemption" >&2; exit 1; }
+  grep -qxF -- "$text" "$work/trimmed" || {
+    echo "FAIL: stale non-reading exemption: $exemption" >&2
+    exit 1
+  }
 done <"$work/non-reading"
 
 jq -r '(.jobs | keys) - (.preserved | keys) | .[]' "$inventory" >"$work/gated"
-[[ -s "$work/gated" ]] || { echo 'FAIL: no selection-gated jobs to inspect' >&2; exit 1; }
+[[ -s "$work/gated" ]] || {
+  echo 'FAIL: no selection-gated jobs to inspect' >&2
+  exit 1
+}
 jq -r '[.jobs | to_entries[] | select(.value | index("README.md")) | .key] | sort | .[]' "$inventory" >"$work/routed"
 if jq -e '[.jobs[] | .[] | select(. == "AGENTS.md")] | length > 0' "$inventory" >/dev/null; then
   echo 'FAIL: AGENTS.md has no gated reader and must not own selection' >&2

@@ -429,17 +429,23 @@ for invalid in wrong-id wrong-name changed-privacy null-repository partial-error
   cp -R "$missing_settings" "$dir"
   file="$dir/graphql/fixture-repo-1.json"
   case "$invalid" in
-    wrong-id) filter='.data.repository.id = "R_different"' ;;
-    wrong-name) filter='.data.repository.nameWithOwner = "another/repository"' ;;
-    changed-privacy) filter='.data.repository.isPrivate = true' ;;
-    null-repository) filter='.data.repository = null' ;;
-    partial-error) filter='.errors = [{message: "partial response"}]' ;;
-    false-errors) filter='.errors = false' ;;
-    missing-boolean) filter='del(.data.repository.allow_auto_merge)' ;;
-    null-boolean) filter='.data.repository.allow_auto_merge = null' ;;
-    string-boolean) filter='.data.repository.allow_auto_merge = "true"' ;;
-    malformed-json) printf '{' >"$file"; filter='' ;;
-    transport-error) touch "$dir/graphql-error"; filter='' ;;
+  wrong-id) filter='.data.repository.id = "R_different"' ;;
+  wrong-name) filter='.data.repository.nameWithOwner = "another/repository"' ;;
+  changed-privacy) filter='.data.repository.isPrivate = true' ;;
+  null-repository) filter='.data.repository = null' ;;
+  partial-error) filter='.errors = [{message: "partial response"}]' ;;
+  false-errors) filter='.errors = false' ;;
+  missing-boolean) filter='del(.data.repository.allow_auto_merge)' ;;
+  null-boolean) filter='.data.repository.allow_auto_merge = null' ;;
+  string-boolean) filter='.data.repository.allow_auto_merge = "true"' ;;
+  malformed-json)
+    printf '{' >"$file"
+    filter=''
+    ;;
+  transport-error)
+    touch "$dir/graphql-error"
+    filter=''
+    ;;
   esac
   if [[ -n "$filter" ]]; then
     jq "$filter" "$file" >"$dir/changed.json"
@@ -452,12 +458,12 @@ for invalid in missing-id missing-name null-setting string-setting null-privacy 
   dir="$work/rest-$invalid"
   cp -R "$missing_settings" "$dir"
   case "$invalid" in
-    missing-id) filter='del(.node_id)' ;;
-    missing-name) filter='del(.full_name)' ;;
-    null-setting) filter='.allow_merge_commit = null' ;;
-    string-setting) filter='.allow_merge_commit = "false"' ;;
-    null-privacy) filter='.private = null' ;;
-    string-privacy) filter='.private = "false"' ;;
+  missing-id) filter='del(.node_id)' ;;
+  missing-name) filter='del(.full_name)' ;;
+  null-setting) filter='.allow_merge_commit = null' ;;
+  string-setting) filter='.allow_merge_commit = "false"' ;;
+  null-privacy) filter='.private = null' ;;
+  string-privacy) filter='.private = "false"' ;;
   esac
   jq "$filter" "$dir/live/fixture-repo-1.json" >"$dir/changed.json"
   mv "$dir/changed.json" "$dir/live/fixture-repo-1.json"

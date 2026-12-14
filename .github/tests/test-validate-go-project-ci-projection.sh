@@ -33,30 +33,45 @@ check() {
   jq -S --argjson s "$signers" "$normalize" "$1" >"$work/expected.json"
   jq -S --argjson s "$signers" "$normalize" "$2" >"$work/actual.json"
   cmp -s "$work/expected.json" "$work/actual.json" ||
-    { echo 'the Go validation projection changed production behaviour; regenerate it'; return 1; }
+    {
+      echo 'the Go validation projection changed production behaviour; regenerate it'
+      return 1
+    }
   jq -e --argjson s "$signers" '. as $w |
     ([.jobs | to_entries[] | select(.value | has("uses")) | .key] | sort) == ($s | sort) and
     all($s[]; $w.jobs[.] |
       ((.uses // "") | test("^devantler-tech/\\.github/\\.github/workflows/apply-signed-fixes\\.yaml@[0-9a-f]{40}$")) and
       .permissions == {"contents":"read","id-token":"write"})' "$1" >/dev/null ||
-    { echo 'the production signed-fix jobs must call the pinned signer and ask for exactly contents read and id-token'; return 1; }
+    {
+      echo 'the production signed-fix jobs must call the pinned signer and ask for exactly contents read and id-token'
+      return 1
+    }
   jq -e --slurpfile p "$1" --argjson s "$signers" '. as $w |
     .name == ($p[0].name + " (Broker-free CI)") and
     ((.on | has("pull_request") or has("merge_group")) | not) and
     ([.. | objects | select(has("id-token"))] | length) == 0 and
     all($s[]; $w.jobs[.].uses == "$/.github/workflows/apply-signed-fixes-ci.yaml")' "$2" >/dev/null ||
-    { echo 'the Go validation projection must keep its own name, hold no id-token grant or org-required trigger, and call only the broker-free signer'; return 1; }
+    {
+      echo 'the Go validation projection must keep its own name, hold no id-token grant or org-required trigger, and call only the broker-free signer'
+      return 1
+    }
   jq -e --slurpfile p "$1" --argjson inert "$inert" 'all(.jobs | to_entries[];
       if ($p[0].jobs[.key] // {} | has("steps"))
       then ($p[0].jobs[.key].steps[0] as $first |
         ($first.uses // "" | test("^step-security/harden-runner@[0-9a-f]{40}$")) and
         $first.with == {"egress-policy":"audit"} and .value.steps == [$first] + $inert) and all(.value.outputs // {} | .[]; . == "")
       else (.value | has("steps") | not) end)' "$2" >/dev/null ||
-    { echo 'every Go validation projection job with steps must hold only the harden-runner step, the refusing step and empty outputs'; return 1; }
+    {
+      echo 'every Go validation projection job with steps must hold only the harden-runner step, the refusing step and empty outputs'
+      return 1
+    }
   jq -e '[.jobs | to_entries[] | select((.value.uses // "") | test("/\\.github/workflows/validate-go-project(-ci)?\\.yaml"))] |
     (map(.key) | sort) == ["test-validate-go-project-interface"] and
     all(.[]; .value.uses == "$/.github/workflows/validate-go-project-ci.yaml" and (.value.permissions // {} | has("id-token") | not))' "$3" >/dev/null ||
-    { echo 'catalogue CI must call the Go validation workflow only through its broker-free projection'; return 1; }
+    {
+      echo 'catalogue CI must call the Go validation workflow only through its broker-free projection'
+      return 1
+    }
 }
 result="$(check "$work/production.json" "$work/projection.json" "$work/ci.json")" || fail "$result"
 bash "$root/.github/scripts/generate-validate-go-project-ci.sh" "$production" "$work/generated.yaml"

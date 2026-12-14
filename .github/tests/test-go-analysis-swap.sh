@@ -5,7 +5,10 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 workflow="$root/.github/workflows/validate-go-project.yaml"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 
 setup_count="$(yq '[.jobs.govulncheck.steps[] | select(.id == "scan-swap")] | length' "$workflow")"
 [[ "$setup_count" == 1 ]] || fail 'scanner must prepare swap exactly once before scanning'

@@ -7,7 +7,10 @@ fixture="${2:-$root/.github/workflows/scan-for-todo-comments-default-fixture.yam
 ci="${3:-$root/.github/workflows/ci.yaml}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 [[ -f "$fixture" ]] || fail 'native production defaults fixture is missing'
 [[ -f "$root/.github/actions/test-todo-default-fixture/action.yaml" ]] || fail 'immutable offline action fixture is missing'
 yq -o=json '.' "$production" >"$work/source.json"
