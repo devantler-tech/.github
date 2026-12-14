@@ -19,13 +19,16 @@ on:
 permissions: {}
 
 jobs:
-  lint:
-    name: MegaLinter
+  # GitHub prepares Docker actions before it evaluates step conditions. Route
+  # the flavors at job scope so a runner only pulls the image it uses.
+  scan-cupcake:
+    name: Scan with MegaLinter Cupcake
+    if: inputs.flavor == 'cupcake'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
+    permissions: &scan-permissions
       contents: read
-    env:
+    env: &scan-environment
       VALIDATE_ALL_CODEBASE: true
       APPLY_FIXES: none
       FAIL_IF_UPDATED_SOURCES: true
@@ -38,12 +41,14 @@ jobs:
       GITHUB_COMMENT_REPORTER: false
       GITHUB_STATUS_REPORTER: false
     steps:
-      - name: Harden runner
+      - &harden-runner
+        name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
-      - name: Reserve space for scanner databases
+      - &reserve-space
+        name: Reserve space for scanner databases
         # The scan runs in the MegaLinter image. It does not use these SDKs
         # from the ephemeral Ubuntu runner. Trivy and Grype need room for
         # both transferred and unpacked databases.
@@ -53,12 +58,14 @@ jobs:
           sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet
           df -h /
 
-      - name: Checkout consumer
+      - &checkout
+        name: Checkout consumer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Resolve scan scope
+      - &resolve-scope
+        name: Resolve scan scope
         id: scope
         shell: bash
         env:
@@ -78,7 +85,8 @@ jobs:
           fi
           printf 'workspace=%s\n' "$workspace" >> "$GITHUB_OUTPUT"
 
-      - name: Validate workflow concurrency queues
+      - &validate-queues
+        name: Validate workflow concurrency queues
         id: workflow-queues
         if: inputs.validate-workflow-queues
         shell: bash
@@ -97,28 +105,65 @@ jobs:
 
       - name: Run MegaLinter Cupcake
         id: scan
-        if: inputs.flavor == 'cupcake'
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
 
+      - &read-verdict
+        name: Read the MegaLinter verdict
+        id: report
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - &require-clean
+        name: Require a complete report with zero findings
+        if: steps.report.outputs.clean != 'true'
+        shell: bash
+        run: |
+          echo '::error::MegaLinter must scan files and report zero findings and fixes.'
+          exit 1
+
+  scan-go:
+    name: Scan with MegaLinter Go
+    if: inputs.flavor == 'go'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: *scan-permissions
+    env: *scan-environment
+    steps:
+      - *harden-runner
+      - *reserve-space
+      - *checkout
+      - *resolve-scope
+      - *validate-queues
+
       - name: Run MegaLinter Go
-        id: scan-go
-        if: inputs.flavor == 'go'
+        id: scan
         uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
           GOTOOLCHAIN: auto
 
-      - name: Read the MegaLinter verdict
-        id: report
-        uses: $/.github/actions/read-megalinter-verdict
+      - *read-verdict
+      - *require-clean
 
-      - name: Require a complete report with zero findings
-        if: steps.report.outputs.clean != 'true'
+  lint:
+    name: MegaLinter
+    if: always()
+    needs: [scan-cupcake, scan-go]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require the selected scan to succeed
         shell: bash
+        env:
+          FLAVOR: ${{ inputs.flavor }}
+          CUPCAKE_RESULT: ${{ needs.scan-cupcake.result }}
+          GO_RESULT: ${{ needs.scan-go.result }}
         run: |
-          echo '::error::MegaLinter must scan files and report zero findings and fixes.'
-          exit 1
+          case "$FLAVOR:$CUPCAKE_RESULT:$GO_RESULT" in
+            cupcake:success:skipped|go:skipped:success) ;;
+            *) echo '::error::The selected MegaLinter scan must finish with a clean verdict.'; exit 1 ;;
+          esac
