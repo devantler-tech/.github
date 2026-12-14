@@ -5,8 +5,8 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 workflow="$root/.github/workflows/validate-megalinter.yaml"
 go_workflow="$root/.github/workflows/validate-go-project.yaml"
 verdict_action="$root/.github/actions/read-megalinter-verdict/action.yaml"
-production_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "scan").uses' "$workflow")"
-go_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "scan-go").uses' "$workflow")"
+production_pin="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "scan").uses' "$workflow")"
+go_pin="$(yq -er '.jobs["scan-go"].steps[] | select(.id == "scan").uses' "$workflow")"
 shared_go_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").uses' "$go_workflow")"
 advisory_pin="$(yq -er '.jobs["test-megalinter-advisory"].steps[] | select(.id == "scan").uses' \
   "$root/.github/workflows/ci.yaml")"
@@ -25,7 +25,7 @@ fi
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 
-scope="$(yq -er '.jobs.lint.steps[] | select(.id == "scope").run' "$workflow")"
+scope="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "scope").run' "$workflow")"
 for flavor in cupcake go; do
   CATALOGUE_FIXTURE=false CALLER=devantler-tech/example FLAVOR="$flavor" GITHUB_OUTPUT="$scratch/root-$flavor" \
     bash -euo pipefail -c "$scope"
@@ -50,14 +50,26 @@ fi
 grep -Fq 'MegaLinter flavor must be cupcake or go.' "$scratch/unknown.log"
 [[ ! -e "$scratch/refused-unknown" ]]
 
-queue_precheck="$(yq -er '.jobs.lint.steps[] | select(.id == "workflow-queues").run' "$workflow")"
+queue_precheck="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "workflow-queues").run' "$workflow")"
 yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["validate-workflow-queues"].default == false and
-  (.jobs.lint.steps | map(.id) |
-    index("scope") < index("workflow-queues") and
-    index("workflow-queues") < index("scan") and index("workflow-queues") < index("scan-go")) and
-  (.jobs.lint.steps[] | select(.id == "workflow-queues") |
-    .if == "inputs.validate-workflow-queues" and (has("continue-on-error") | not))
+  .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
+  .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
+  .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
+  .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
+  (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
+    (.jobs["scan-go"].steps | map(select(.id != "scan"))) and
+  all(.jobs | to_entries[] | select(.key | startswith("scan-"));
+    (.key | sub("^scan-"; "")) as $flavor |
+    .value.if == ("inputs.flavor == "+($flavor | @sh)) and
+    (.value.steps |
+      ([.[] | .uses // "" | select(startswith("oxsecurity/megalinter/flavors/"))] |
+        length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
+      (map(.id) | index("scope") < index("workflow-queues") and
+        index("workflow-queues") < index("scan") and index("scan") < index("report")) and
+      (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
+        (has("continue-on-error") | not))) and
+      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
 ' >/dev/null
 (
   # Execute the shipped step with offline transport and checksum controls.
@@ -87,8 +99,20 @@ mkdir -p "$(dirname "$report")"
 guard="$(yq -er '.runs.steps[] | select(.id == "report").run' "$verdict_action")"
 go_gate="$(yq -er '.jobs["require-clean-megalinter"].steps[] | select(.name == "Require a clean report").run' "$go_workflow")"
 
-yq -e '.jobs.lint.steps[] | select(.id == "report") |
-  .uses == "$/.github/actions/read-megalinter-verdict"' "$workflow" >/dev/null
+workflow_gate="$(yq -er '.jobs.lint.steps[0].run' "$workflow")"
+FLAVOR=cupcake CUPCAKE_RESULT=success GO_RESULT=skipped bash -euo pipefail -c "$workflow_gate"
+FLAVOR=go CUPCAKE_RESULT=skipped GO_RESULT=success bash -euo pipefail -c "$workflow_gate"
+for results in 'cupcake failure skipped' 'cupcake cancelled skipped' 'cupcake skipped skipped' \
+  'go skipped cancelled' 'go success success' 'unknown skipped skipped'; do
+  read -r flavor cupcake_result go_result <<< "$results"
+  if FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" \
+    bash -euo pipefail -c "$workflow_gate" > "$scratch/route-error" 2>&1; then
+    echo "Expected the reusable workflow to reject routing results '$results'." >&2
+    exit 1
+  fi
+  grep -Fq 'The selected MegaLinter scan must finish with a clean verdict.' "$scratch/route-error"
+done
+
 yq -o=json . "$go_workflow" | jq -e '
   .jobs["require-clean-megalinter"].needs == ["changes", "lint"] and
   (.jobs["apply-fixes"].needs | index("require-clean-megalinter") == null) and
