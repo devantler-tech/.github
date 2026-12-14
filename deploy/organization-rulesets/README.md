@@ -44,7 +44,7 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 | `restrict-branch-names.yaml` | **Restrict branch names** (retired) | Observe + Update — disabled with one inert rule after GitHub branch-creation evaluations omitted the Enterprise-only name pattern on Team |
 | `restrict-commit-metadata.yaml` | **Restrict commit metadata** (retired) | Observe + Update — disabled with one inert rule because default-branch evaluations on Team omit the Enterprise-only message pattern |
 | `require-workflows-go.yaml` | **Require workflows to pass before merging for Go** (existing, adopted) | Observe + Update — preserve the complete observed policy and require the maintained Go workflow; never create or delete |
-| `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`, excluding detected Go repositories; never delete |
+| `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`; never delete |
 | 3 `require-workflows-*.yaml` imports | **DependencyReview**, **EnableAutoMerge** and **ScanGitHubActions** | Observe + Update — preserve the observed policy and maintained source; never create or delete |
 | `require-workflows-dotnet.yaml` | language-selected **.NET** (retired) | Observe + Update — disabled with one inert rule (no required workflow; the provider requires a rules block) after a complete effective-policy census found no consumers; retain identity and selectors, never create or delete |
 | `protect-release-tags.yaml` | **Protect release tags** | Managed (Create) — reconcile the declared protection against tag deletion and force moves for every actor |
@@ -141,14 +141,16 @@ writer and remaining migration families stay separate under #237/#565.
 The language selector alone cannot hold a repository whose Go and Shell byte counts
 are close: GitHub moves it in and out of the rule as ordinary changes land
 ([platform#5852](https://github.com/devantler-tech/platform/issues/5852)).
-`require-workflows-go-by-property.yaml` is the opt-in companion. It requires the same
-workflow, with the same enforcement, bypass and creation behaviour, on default branches
-of repositories whose `AlwaysValidateGoProject` custom property is `true`. Repositories
-GitHub detects as Go are excluded, so the language rule stays the only one that applies
-to them and the workflow never runs twice. The property defaults to `false`; only
-`platform` sets it (see [`custom-properties/`](../../custom-properties/README.md)).
-`tests/go-workflow-property-ruleset.sh` pins this policy and its parity with the
-language rule.
+`require-workflows-go-by-property.yaml` requires the same workflow, with the same
+enforcement, bypass and creation behaviour, on the default branch of every repository
+whose `AlwaysValidateGoProject` property is `true`. Only Platform opts in. The property
+defaults to `false`. [Repository properties](../../custom-properties/README.md)
+
+The language rule also covers Platform while GitHub detects it as Go. The rollout in
+[platform#6204](https://github.com/devantler-tech/platform/issues/6204) removes this
+overlap after GitHub shows the opt-in rule on Platform and its required workflow
+passes on a current pull request. `tests/go-workflow-property-ruleset.sh` checks the
+selectors and verifies that the two rules require the same workflow.
 
 ### Organization CodeQL observation
 

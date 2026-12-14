@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# The opted-in Go projects ruleset (platform#5852) must require exactly the
-# language rule's workflow and policy, select only AlwaysValidateGoProject=true,
-# exclude exactly the repositories the language rule already selects, and never
-# hold Delete authority.
+# The opted-in Go projects ruleset must require the same workflow as the language
+# rule, select only AlwaysValidateGoProject=true, and preserve its lifecycle.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
@@ -50,12 +48,10 @@ check_rule() {
           ["one condition", ($p.conditions | length) == 1],
           ["condition fields", ($c | keys) == ["refName", "repositoryProperty"]],
           ["ref parity", $c.refName == $l.conditions[0].refName],
-          ["one property selector", ($c.repositoryProperty | length) == 1],
-          ["opt-in selector", $c.repositoryProperty[0].include ==
-            [{name: "AlwaysValidateGoProject", propertyValues: ["true"], source: "custom"}]],
-          ["language exclusion", $c.repositoryProperty[0].exclude == $l.conditions[0].repositoryProperty[0].include],
-          ["language selector", $l.conditions[0].repositoryProperty[0].include ==
-            [{name: "language", propertyValues: ["Go"], source: "system"}]]
+          ["opt-in selector", $c.repositoryProperty ==
+            [{include: [{name: "AlwaysValidateGoProject", propertyValues: ["true"], source: "custom"}]}]],
+          ["language selector", $l.conditions[0].repositoryProperty ==
+            [{include: [{name: "language", propertyValues: ["Go"], source: "system"}]}]]
         ] | .[] | select(.[1] != true) | .[0]
       ) catch "unevaluable policy (\(.))"
     end
@@ -122,9 +118,8 @@ mutations=(
   '.spec.forProvider.conditions[0].repositoryProperty[0].include[0].propertyValues = ["true", "false"]'
   '.spec.forProvider.conditions[0].repositoryProperty[0].include[0].name = "ScanGitHubActions"'
   '.spec.forProvider.conditions[0].repositoryProperty[0].include[0].source = "system"'
-  'del(.spec.forProvider.conditions[0].repositoryProperty[0].exclude)'
-  '.spec.forProvider.conditions[0].repositoryProperty[0].exclude[0].propertyValues = ["Rust"]'
-  '.spec.forProvider.conditions[0].repositoryProperty[0].exclude[0].source = "custom"'
+  '.spec.forProvider.conditions[0].repositoryProperty[0].exclude = [{"name":"language","propertyValues":["Go"],"source":"system"}]'
+  '.spec.forProvider.conditions[0].repositoryProperty[0].include += [{"name":"language","propertyValues":["Go"],"source":"system"}]'
   'del(.spec.forProvider.conditions[0].repositoryProperty)'
   '.spec.forProvider.conditions[0].repositoryName = [{"include":["~ALL"],"exclude":[]}]'
   '.spec.initProvider = {"enforcement":"disabled"}'
