@@ -5,7 +5,7 @@ Approve a pull request using a GitHub App identity. This is needed because `GITH
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ------ | ------------- | ---------- | --------- |
 | `client-id` | GitHub App Client ID (preferred over the deprecated `app-id`) | ❌¹ | - |
 | `app-id` | GitHub App ID. **Deprecated** — use `client-id` instead | ❌¹ | - |
 | `app-private-key` | GitHub App Private Key | ✅ unless `dry-run` is `true` | - |

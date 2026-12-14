@@ -7,7 +7,7 @@ When several issues share the title, the newest open one is used, otherwise the 
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ----------------- | --------------------------------------------------------------------------- | ---------- | ------------------------------------ |
 | `title` | Title of the issue to create or update | ✅ | — |
 | `body` | Body content of the issue | ❌ | — |
 | `body-file` | Path to a file containing the body content (takes precedence over `body`) | ❌ | — |
@@ -20,7 +20,7 @@ When several issues share the title, the newest open one is used, otherwise the 
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---------------- | -------------------------------------------- |
 | `issue-number` | The number of the created or updated issue |
 | `issue-url` | The URL of the created or updated issue |
 

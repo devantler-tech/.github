@@ -33,7 +33,7 @@ transient `kubectl`/`jq` hiccup can't mask the original failure. Gate it with
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ------ | ------------- | ---------- | --------- |
 | `kustomizations` | Space-separated Flux Kustomization names (in `flux-system`) to `describe` on failure | ❌ | `infrastructure-controllers infrastructure apps` |
 | `request-timeout-seconds` | Maximum time for each command, from 1 to 30 seconds | ❌ | `5` |
 | `collection-timeout-seconds` | Overall collection budget, from 1 to 120 seconds | ❌ | `120` |
