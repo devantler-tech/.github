@@ -172,6 +172,10 @@ This repository releases through `release.yaml`, which runs the catalogue's own
 `docs:`, `test:`) do not release. A catalogue change that consumers must receive promptly is
 committed as `fix:` (or `feat:`), not `ci:`/`refactor:`.
 
+Changes anywhere under `deploy/`, including its documentation, require a release-driving squash
+subject. On a single-commit branch, that subject comes from the commit. On a branch with multiple
+commits, it comes from the pull request title.
+
 ### Adding a New Action
 
 1. Create `actions/<action-name>/action.yaml` and `actions/<action-name>/README.md` (template in [actions/CONTRIBUTING.md](../../actions/CONTRIBUTING.md))
