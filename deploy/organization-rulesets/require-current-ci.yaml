@@ -1,0 +1,60 @@
+# Require the existing CI result on a branch that includes the current default branch.
+# Merge queues and the Healthchecks repository rule already check the current base.
+apiVersion: enterprise.github.m.upbound.io/v1alpha1
+kind: OrganizationRuleset
+metadata:
+  name: require-current-ci
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+    - LateInitialize
+  forProvider:
+    name: Require CI on the current base
+    target: branch
+    enforcement: active
+    conditions:
+      - refName:
+          - include: ["~DEFAULT_BRANCH"]
+            exclude: []
+        repositoryName:
+          - include:
+              - ".github"
+              - anthropic
+              - application-template
+              - ascoachingogvaner
+              - aws
+              - bookkeeper
+              - business-site
+              - cloudflare
+              - fleet-gitops
+              - guard-installed-skill-edits-action
+              - homebrew-tap
+              - khoist
+              - ksail
+              - kyverno-policies
+              - monorepo
+              - platform-template
+              - provider-anthropic
+              - provider-cloudflare
+              - provider-healthchecks
+              - provider-umami
+              - provider-upjet-unifi
+              - setup-agent-skills-action
+              - unifi
+              - update-agent-skills-action
+              - wedding-app
+              - world-at-ruin
+            exclude: []
+            protected: false
+    rules:
+      - requiredStatusChecks:
+          - doNotEnforceOnCreate: true
+            requiredCheck:
+              - context: CI - Required Checks
+                integrationId: 15368
+            strictRequiredStatusChecksPolicy: true
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
