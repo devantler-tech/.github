@@ -332,6 +332,10 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 		return executeStatuses(args[1:], out, api, now)
 	}
 
+	if len(args) > 0 && args[0] == "pull-request" {
+		return executePRFeedback(args[1:], out, api, now)
+	}
+
 	flags := flag.NewFlagSet("check-ci-run-budget", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	var o options

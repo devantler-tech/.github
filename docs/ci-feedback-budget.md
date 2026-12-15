@@ -97,6 +97,31 @@ inspector needs read access to Actions, checks and pull requests. A
 `single_managed_analysis_run` receipt measures one analysis. GitHub retains
 authority over the merge-policy result, including the applicable severity gates.
 
-The catalogue action is opt-in and default-off. Whole-PR aggregation, race-safe
-current-head reporting, managed required enforcement, consumer adoption and
-rollout-switch retirement remain distinct delivery gates under issue #654.
+## Complete pull request timing
+
+Measure a current PR against its active branch policy with the `pull-request`
+command.
+
+```sh
+check-ci-run-budget pull-request --repository OWNER/REPO --pull-request NUMBER \
+  --head-sha HEAD_SHA --base-branch main --base-sha BASE_SHA
+```
+
+The result joins required native statuses, ruleset workflows and managed CodeQL
+analyses. For ruleset workflows, GitHub's immutable executed source must match
+the configured repository and file. A SHA-pinned rule requires that SHA. A
+branch rule requires the executed source to be on the verified ancestry of the
+protected ref. The command records the ref and executed source separately.
+
+The feedback clock starts at the earliest required workflow's original creation
+and ends at the last required completion. It spans overlapping workflows and
+counts runner admission, setup, job dependencies and teardown. A current, complete
+observation below 900 seconds exits 0. An over-budget result or a confirmed
+non-successful required run exits 1. Missing, ambiguous, stale or unsupported
+evidence exits 2, including native skips whose event policy is not yet enrolled.
+The read-only command issues a timing receipt. GitHub continues to enforce
+review, security severity, deployment and branch policy. Merge-group coverage
+and required current-head reporting remain part of #654.
+
+The catalogue action is opt-in and default-off. Required current-head reporting,
+consumer adoption, and rollout-switch retirement are tracked in issue #654.

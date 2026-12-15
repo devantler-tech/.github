@@ -8,13 +8,8 @@ import (
 )
 
 type branchRuleParameters struct {
-	Workflows []struct {
-		RepositoryID uint64 `json:"repository_id"`
-		Path         string `json:"path"`
-		Ref          string `json:"ref"`
-		SHA          string `json:"sha"`
-	} `json:"workflows"`
-	Statuses []struct {
+	Workflows []requiredWorkflow `json:"workflows"`
+	Statuses  []struct {
 		Context       string  `json:"context"`
 		IntegrationID *uint64 `json:"integration_id"`
 	} `json:"required_status_checks"`
