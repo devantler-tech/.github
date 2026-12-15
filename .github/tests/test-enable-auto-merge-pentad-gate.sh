@@ -68,9 +68,9 @@ check_broker() {
   local id identity grants
   for id in app-token app-token-base gate-token; do
     case "$id" in
-      app-token) identity=enable-auto-merge ;;
-      app-token-base) identity=enable-auto-merge-base ;;
-      gate-token) identity=enable-auto-merge-gates ;;
+    app-token) identity=enable-auto-merge ;;
+    app-token-base) identity=enable-auto-merge-base ;;
+    gate-token) identity=enable-auto-merge-gates ;;
     esac
     jq -e --arg id "$id" --arg identity "$identity" '
       [.jobs["auto-merge"].steps[] | select(.id == $id)] |
@@ -89,9 +89,9 @@ check_broker() {
     }
   for identity in "${broker_identities[@]}"; do
     case "$identity" in
-      enable-auto-merge) grants='{"contents":"write","pull_requests":"write","workflows":"write"}' ;;
-      enable-auto-merge-base) grants='{"contents":"write","pull_requests":"write"}' ;;
-      enable-auto-merge-gates) grants='{"actions":"read","contents":"read","pull_requests":"read"}' ;;
+    enable-auto-merge) grants='{"contents":"write","pull_requests":"write","workflows":"write"}' ;;
+    enable-auto-merge-base) grants='{"contents":"write","pull_requests":"write"}' ;;
+    enable-auto-merge-gates) grants='{"actions":"read","contents":"read","pull_requests":"read"}' ;;
     esac
     jq -e --arg identity "$identity" --argjson grants "$grants" '.[$identity] == {
         issuer:"https://token.actions.githubusercontent.com",

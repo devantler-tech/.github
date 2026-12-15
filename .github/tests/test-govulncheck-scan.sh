@@ -37,9 +37,9 @@ check() {
     exit 1
   fi
   case "$want" in
-    0) grep -qxF 'verdict=clean' "$GITHUB_OUTPUT" ;;
-    1) grep -qxF 'verdict=blocking' "$GITHUB_OUTPUT" ;;
-    *) [[ ! -s "$GITHUB_OUTPUT" ]] ;;
+  0) grep -qxF 'verdict=clean' "$GITHUB_OUTPUT" ;;
+  1) grep -qxF 'verdict=blocking' "$GITHUB_OUTPUT" ;;
+  *) [[ ! -s "$GITHUB_OUTPUT" ]] ;;
   esac
   if [[ "$(uname -s)" == Linux ]]; then
     local scanner_status="$SCAN_STATUS"

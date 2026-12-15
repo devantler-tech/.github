@@ -114,7 +114,8 @@ readonly SETTINGS_PROGRAM='
     | if $expected == "boolean" then type == "boolean"
       else ($value | type == "string") and ($expected | index($value)) != null end;
 '
-SETTINGS_QUERY=$(cat <<'GRAPHQL'
+SETTINGS_QUERY=$(
+  cat <<'GRAPHQL'
 query RepositorySettings($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     id nameWithOwner isPrivate

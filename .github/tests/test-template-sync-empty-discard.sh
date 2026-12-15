@@ -193,13 +193,13 @@ FAKE_GH
 sync_commit() {
   git -C "$1/repo" switch -q -c "$2"
   case "$3" in
-    downgrade) caller "$1/repo/.github/workflows/release.yaml" "$older" ;;
-    mixed)
-      caller "$1/repo/.github/workflows/release.yaml" "$older"
-      printf 'synced\n' >"$1/repo/file.txt"
-      ;;
-    empty) ;;
-    *) fail "unknown sync kind $3" ;;
+  downgrade) caller "$1/repo/.github/workflows/release.yaml" "$older" ;;
+  mixed)
+    caller "$1/repo/.github/workflows/release.yaml" "$older"
+    printf 'synced\n' >"$1/repo/file.txt"
+    ;;
+  empty) ;;
+  *) fail "unknown sync kind $3" ;;
   esac
   git -C "$1/repo" add -A
   git -C "$1/repo" commit -q --allow-empty -m "chore: sync changes from the upstream template"
@@ -261,8 +261,7 @@ grep -q '^::warning file=\.github/workflows/release\.yaml' "$fixture/error" ||
   fail "downgrade — the omitted pin was not reported"
 
 # The branch is read immediately before it is moved: GitHub offers no conditional ref update.
-[[ "$(grep -B1 -x "PATCH repos/example/consumer/git/refs/heads/$branch" "$fixture/gh.log" | head -n 1)" == \
-  "GET repos/example/consumer/git/ref/heads/$branch" ]] ||
+[[ "$(grep -B1 -x "PATCH repos/example/consumer/git/refs/heads/$branch" "$fixture/gh.log" | head -n 1)" == "GET repos/example/consumer/git/ref/heads/$branch" ]] ||
   fail "downgrade — the branch was not re-read immediately before the move"
 
 # A pull request from a fork under the same owner, even with the same branch name and commit,

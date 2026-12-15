@@ -7,9 +7,10 @@ trap 'rm -rf "$work"' EXIT
 fixture="$root/.github/tests/todo-scanner"
 cases="$fixture/cases.json"
 check_only=false
-if (( $# > 0 )); then
-  [[ $# == 2 && ( "$1" == --check-fixtures || "$1" == --cases ) ]] || {
-    echo 'usage: test-todo-scanner.sh [--check-fixtures file | --cases file]' >&2; exit 2;
+if (($# > 0)); then
+  [[ $# == 2 && ("$1" == --check-fixtures || "$1" == --cases) ]] || {
+    echo 'usage: test-todo-scanner.sh [--check-fixtures file | --cases file]' >&2
+    exit 2
   }
   [[ "$1" != --check-fixtures ]] || check_only=true
   cases="$2"
@@ -40,16 +41,23 @@ jq -e '
     (if has("WantFailure") then .WantFailure|type == "boolean" else true end) and
     (if has("ForbiddenOutput") then .ForbiddenOutput|type == "array" and all(type == "string" and length > 0) else true end) and
     (if has("InitialReads") then .InitialReads|type == "array" and length > 0 and all(valid_exchange and .Method == "GET") else true end))
-  ' "$cases" >/dev/null || { echo 'Invalid scanner scenarios' >&2; exit 1; }
+  ' "$cases" >/dev/null || {
+  echo 'Invalid scanner scenarios' >&2
+  exit 1
+}
 [[ "$check_only" == false ]] || exit 0
 export TODO_REAL_DOCKER
 TODO_REAL_DOCKER="$(command -v docker)"
-[[ "$TODO_REAL_DOCKER" == /* ]] || { echo 'FAIL: real Docker is required' >&2; exit 1; }
+[[ "$TODO_REAL_DOCKER" == /* ]] || {
+  echo 'FAIL: real Docker is required' >&2
+  exit 1
+}
 yq -o=json '.' "$root/actions/create-issues-from-todos/action.yaml" >"$work/action.json"
 jq -er '.runs.steps[] | select(.name == "📝 Create issues from TODOs") | .run' "$work/action.json" >"$work/scanner.sh"
 image="$(jq -er '.runs.steps[] | select(.name == "📝 Create issues from TODOs") | .env.TODO_TO_ISSUE_IMAGE' "$work/action.json")"
 [[ "$image" =~ ^ghcr.io/alstr/todo-to-issue-action:v[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]] || {
-  echo 'FAIL: immutable scanner image is required' >&2; exit 1;
+  echo 'FAIL: immutable scanner image is required' >&2
+  exit 1
 }
 # Pull before the disposable container loses its network. No registry credentials.
 bash "$root/.scripts/retry.sh" docker pull "$image"
@@ -81,7 +89,7 @@ chmod +x "$work/bin/docker"
 export PATH="$work/bin:$PATH" RUNNER_TEMP="$work/temp" RETRY_MAX_ATTEMPTS=1
 
 count="$(jq 'length' "$cases")"
-for ((i=0; i<count; i++)); do
+for ((i = 0; i < count; i++)); do
   export TODO_CASE_DIR="$work/case-$i" GITHUB_WORKSPACE="$work/case-$i/workspace"
   mkdir -p "$GITHUB_WORKSPACE"
   cp "$work/runner" "$TODO_CASE_DIR/runner"

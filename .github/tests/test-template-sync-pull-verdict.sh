@@ -46,7 +46,7 @@ cleanup() {
 trap cleanup EXIT
 
 # The action reads hooks with `yq "<hook>.commands | .[]"` from a copy of the input (cmd_from_yml).
-printf '%s\n' "$hooks" > "$test_root/hooks.yml"
+printf '%s\n' "$hooks" >"$test_root/hooks.yml"
 commands=()
 while IFS= read -r line; do
   commands+=("$line")
@@ -60,8 +60,8 @@ g() { git -c init.defaultBranch=main -c commit.gpgsign=false "$@"; }
 
 template="$test_root/template"
 g init -q "$template"
-printf 'shared\n' > "$template/shared.txt"
-printf 'template-owned\n' > "$template/.templatesyncignore"
+printf 'shared\n' >"$template/shared.txt"
+printf 'template-owned\n' >"$template/.templatesyncignore"
 g -C "$template" add .
 g -C "$template" commit -qm "template 1"
 
@@ -70,18 +70,18 @@ new_consumer() {
   local dir="$test_root/$1"
   g init -q "$dir"
   g -C "$dir" config pull.rebase false
-  printf 'mine\n' > "$dir/own.txt"
-  printf 'own.txt\n' > "$dir/.templatesyncignore"
+  printf 'mine\n' >"$dir/own.txt"
+  printf 'own.txt\n' >"$dir/.templatesyncignore"
   g -C "$dir" add .
   g -C "$dir" commit -qm "consumer 1"
   printf '%s\n' "$dir"
 }
 
-printf '%s\n' "${commands[@]}" > "$test_root/commands"
+printf '%s\n' "${commands[@]}" >"$test_root/commands"
 
 # The replay runs as its own `bash -e` process, as the action's script does, so a failing hook
 # aborts it the way it aborts the action. (Inside a caller's `|| rc=$?`, `set -e` is ignored.)
-cat > "$test_root/replay.sh" <<'EOF'
+cat >"$test_root/replay.sh" <<'EOF'
 set -e
 dir="$1" source="$2" ref="$3" pull_params="$4" commands_file="$5"
 cd "$dir"
@@ -117,7 +117,7 @@ replay() {
 expect() {
   local name="$1" want="$2" needle="$3" rc=0
   shift 3
-  replay "$@" > "$test_root/out" 2>&1 || rc=$?
+  replay "$@" >"$test_root/out" 2>&1 || rc=$?
   if [[ "$want" == pass && "$rc" -ne 0 ]]; then
     fail "$name: the hook failed a good pull: $(cat "$test_root/out")"
   fi
@@ -159,8 +159,8 @@ expect "genuine no-change passes" pass - "$c" "$template" main
 # merged its history) stops at the action's precheck with success; the pull verdict never runs.
 shared="$test_root/shared"
 g clone -q --no-local "$template" "$shared"
-printf 'mine\n' > "$shared/own.txt"
-printf 'own.txt\n' > "$shared/.templatesyncignore"
+printf 'mine\n' >"$shared/own.txt"
+printf 'own.txt\n' >"$shared/.templatesyncignore"
 g -C "$shared" add .
 g -C "$shared" commit -qm "consumer on the template's history"
 expect "shared-history no-change passes" pass "repository is up to date!" "$shared" "$template" main
@@ -174,18 +174,18 @@ expect "missing branch fails" fail "::error title=Template pull failed::" "$c" "
 
 # An untracked file the merge would overwrite makes git refuse the merge before it starts.
 c="$(new_consumer refused)"
-printf 'local\n' > "$c/shared.txt"
+printf 'local\n' >"$c/shared.txt"
 expect "refused merge fails" fail "::error title=Template pull failed::" "$c" "$template" main
 
 # A file in the consumer where the template now has a directory cannot be resolved by -X theirs.
 c="$(new_consumer conflict)"
-printf 'file\n' > "$c/tree"
+printf 'file\n' >"$c/tree"
 g -C "$c" add tree
 g -C "$c" commit -qm "a file named tree"
 conflict_template="$test_root/conflict-template"
 g clone -q "$template" "$conflict_template"
 mkdir "$conflict_template/tree"
-printf 'nested\n' > "$conflict_template/tree/leaf.txt"
+printf 'nested\n' >"$conflict_template/tree/leaf.txt"
 g -C "$conflict_template" add tree
 g -C "$conflict_template" commit -qm "a directory named tree"
 expect "conflicting merge fails" fail "::error title=Template merge conflict::" "$c" "$conflict_template" main

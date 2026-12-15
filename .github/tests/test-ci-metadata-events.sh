@@ -41,9 +41,12 @@ check_promotion_events "$catalogue" "$auto_merge"
 echo 'ok: catalogue keeps source and edit coverage without a duplicate promotion run'
 for mutation in duplicate-promotion no-opened no-synchronize no-reopened no-edited draft-sensitive; do
   case "$mutation" in
-    duplicate-promotion) expression='.on.pull_request.types += ["ready_for_review"]' ;;
-    no-*) event="${mutation#no-}"; expression=".on.pull_request.types -= [\"$event\"]" ;;
-    draft-sensitive) expression='.jobs.test-validate-retired-repo-links.if = "github.event.pull_request.draft == false"' ;;
+  duplicate-promotion) expression='.on.pull_request.types += ["ready_for_review"]' ;;
+  no-*)
+    event="${mutation#no-}"
+    expression=".on.pull_request.types -= [\"$event\"]"
+    ;;
+  draft-sensitive) expression='.jobs.test-validate-retired-repo-links.if = "github.event.pull_request.draft == false"' ;;
   esac
   yq "$expression" "$catalogue" >"$work/catalogue-mutated.yaml"
   if check_promotion_events "$work/catalogue-mutated.yaml" "$auto_merge" >"$work/promotion.log" 2>&1; then
@@ -253,11 +256,11 @@ run_api healthy "$work/api/healthy.json" 354 refs/heads/main read.sh
 run_api healthy "$work/api/healthy.json" 354 refs/heads/main recheck.sh
 for case_name in failure closed fork malformed-sha missing-commits; do
   case "$case_name" in
-    closed) change='.state = "closed"' ;;
-    fork) change='.head.repo.full_name = "other/fork"' ;;
-    malformed-sha) change='.head.sha = "main"' ;;
-    missing-commits) change='del(.commits)' ;;
-    *) change='.' ;;
+  closed) change='.state = "closed"' ;;
+  fork) change='.head.repo.full_name = "other/fork"' ;;
+  malformed-sha) change='.head.sha = "main"' ;;
+  missing-commits) change='del(.commits)' ;;
+  *) change='.' ;;
   esac
   jq "$change" "$work/api/healthy.json" >"$work/api/case.json"
   if run_api "$case_name" "$work/api/case.json" 354 refs/heads/main read.sh >"$work/api.log" 2>&1; then
@@ -295,12 +298,12 @@ echo 'ok: manual metadata checks use trusted feedback while full CI protection r
 
 for mutation in no-dispatch candidate-workflow skip-guards candidate-validator no-pipefail unsafe-checkout; do
   case "$mutation" in
-    no-dispatch) expression='del(.on.workflow_dispatch)' ;;
-    candidate-workflow) expression='.on.pull_request = {} | del(.on.workflow_dispatch)' ;;
-    skip-guards) expression='.jobs.metadata-guards.if = "false"' ;;
-    candidate-validator) expression='(.jobs.metadata-guards.steps[] | select(.run // "" | contains("validate-release-contract.sh"))).run |= sub("trusted/scripts/"; "candidate/scripts/")' ;;
-    no-pipefail) expression='del(.jobs.metadata-guards.steps[].shell)' ;;
-    unsafe-checkout) expression='(.jobs.metadata-guards.steps[] | select(.with.path == "trusted")).with.allow-unsafe-pr-checkout = true' ;;
+  no-dispatch) expression='del(.on.workflow_dispatch)' ;;
+  candidate-workflow) expression='.on.pull_request = {} | del(.on.workflow_dispatch)' ;;
+  skip-guards) expression='.jobs.metadata-guards.if = "false"' ;;
+  candidate-validator) expression='(.jobs.metadata-guards.steps[] | select(.run // "" | contains("validate-release-contract.sh"))).run |= sub("trusted/scripts/"; "candidate/scripts/")' ;;
+  no-pipefail) expression='del(.jobs.metadata-guards.steps[].shell)' ;;
+  unsafe-checkout) expression='(.jobs.metadata-guards.steps[] | select(.with.path == "trusted")).with.allow-unsafe-pr-checkout = true' ;;
   esac
   yq "$expression" "$workflow" >"$work/mutated.yaml"
   if check_metadata "$work/mutated.yaml" "$work/render.yaml" >"$work/mutation.log" 2>&1; then

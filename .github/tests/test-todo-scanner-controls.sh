@@ -16,7 +16,10 @@ reject() {
     exit 1
   fi
   # Pull, build, usage and fixture errors must never count as the expected regression.
-  grep -qF "$diagnostic" "$work/result" || { cat "$work/result"; exit 1; }
+  grep -qF "$diagnostic" "$work/result" || {
+    cat "$work/result"
+    exit 1
+  }
 }
 
 healthy

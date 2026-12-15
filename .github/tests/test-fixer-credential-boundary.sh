@@ -37,7 +37,10 @@ if [[ $# -eq 0 ]]; then
   lane_names="$(yq -r '.jobs | to_entries[] | select(.value.outputs | has("fixes-created")) | .key' "$workflow")"
   lanes=()
   while IFS= read -r lane; do [[ -n "$lane" ]] && lanes+=("$lane"); done <<<"$lane_names"
-  [[ ${#lanes[@]} -ge 1 ]] || { echo 'FAIL: no fixer lane exports fixes-created' >&2; exit 1; }
+  [[ ${#lanes[@]} -ge 1 ]] || {
+    echo 'FAIL: no fixer lane exports fixes-created' >&2
+    exit 1
+  }
   set -- "${lanes[@]}"
 fi
 

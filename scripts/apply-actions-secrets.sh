@@ -39,7 +39,10 @@ set -euo pipefail
 umask 077
 export LC_ALL=C
 
-[[ $# == 0 ]] || { echo 'usage: apply-actions-secrets.sh' >&2; exit 2; }
+[[ $# == 0 ]] || {
+  echo 'usage: apply-actions-secrets.sh' >&2
+  exit 2
+}
 owner="${ACTIONS_SECRETS_OWNER:-devantler-tech}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 declared="${ACTIONS_SECRETS_DECLARED:-$root/.github/actions-secrets.yaml}"

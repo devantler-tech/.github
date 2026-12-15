@@ -23,10 +23,16 @@ verify() {
     .jobs.audit.steps[3].env == {GH_TOKEN:"${{ steps.audit-token.outputs.token }}"}
   ' "$1" >/dev/null 2>&1
 }
-verify "$work/source.json" || { echo 'FAIL: live audit must retain its main-only read-only boundary' >&2; exit 1; }
+verify "$work/source.json" || {
+  echo 'FAIL: live audit must retain its main-only read-only boundary' >&2
+  exit 1
+}
 while IFS=$'\t' read -r label mutation; do
   jq "$mutation" "$work/source.json" >"$work/mutated.json"
-  if verify "$work/mutated.json"; then echo "FAIL: $label accepted" >&2; exit 1; fi
+  if verify "$work/mutated.json"; then
+    echo "FAIL: $label accepted" >&2
+    exit 1
+  fi
   echo "PASS: rejects $label"
 done <<'CASES'
 retired rollout input	.on.workflow_dispatch.inputs["run-audit"]={type:"boolean",default:false}

@@ -8,9 +8,13 @@ while IFS=$'\t' read -r name mutation; do
   jq "$mutation" "$root/.github/tests/todo-scanner/cases.json" >"$work/cases.json"
   for mode in --check-fixtures --cases; do
     if bash "$root/.github/tests/test-todo-scanner.sh" "$mode" "$work/cases.json" >"$work/result" 2>&1; then
-      echo "FAIL: $name accepted by $mode" >&2; exit 1
+      echo "FAIL: $name accepted by $mode" >&2
+      exit 1
     fi
-    grep -qF 'Invalid scanner scenarios' "$work/result" || { cat "$work/result"; exit 1; }
+    grep -qF 'Invalid scanner scenarios' "$work/result" || {
+      cat "$work/result"
+      exit 1
+    }
   done
 done <<'CASES'
 empty cases	[]

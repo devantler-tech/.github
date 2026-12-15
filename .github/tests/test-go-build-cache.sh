@@ -5,8 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 workflow="${1:-$root/.github/workflows/validate-go-project.yaml}"
-yq -o=json . "$workflow" > "$work/workflow.json"
-cat > "$work/cache.jq" <<'JQ'
+yq -o=json . "$workflow" >"$work/workflow.json"
+cat >"$work/cache.jq" <<'JQ'
   all(["test","coverage"][];
     . as $id | $workflow[0].jobs[$id] as $job |
     ($job.steps | map(select(.id == "setup-go"))) as $setup |
@@ -45,7 +45,7 @@ cat > "$work/cache.jq" <<'JQ'
   )
 JQ
 check_contract() {
-  jq -en --slurpfile workflow "$1" -f "$work/cache.jq" > /dev/null &&
+  jq -en --slurpfile workflow "$1" -f "$work/cache.jq" >/dev/null &&
     bash "$root/.github/tests/go-disk-step-contract.sh" "$1"
 }
 if ! check_contract "$work/workflow.json"; then
@@ -64,8 +64,8 @@ for mutation in \
   '.jobs.test.steps |= (map(select(.name == "Save Go compilation cache")) + map(select(.name != "Save Go compilation cache")))' \
   '(.jobs.test.steps[] | select(.name == "🧪 Test") | .if) = "false"' \
   '(.jobs.coverage.steps[] | select(.name == "📄 Generate coverage") | .run) = "go test ./..."'; do
-  jq "$mutation" "$work/workflow.json" > "$work/unsafe.json"
-  if check_contract "$work/unsafe.json" > /dev/null 2>&1; then
+  jq "$mutation" "$work/workflow.json" >"$work/unsafe.json"
+  if check_contract "$work/unsafe.json" >/dev/null 2>&1; then
     echo "FAIL: unsafe compiler cache mutation accepted: $mutation" >&2
     exit 1
   fi

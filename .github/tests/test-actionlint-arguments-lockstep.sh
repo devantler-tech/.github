@@ -44,11 +44,11 @@ check() {
     [[ "$tok" == "code-quality" ]] && found=$((found | 1))
     [[ "$tok" == "$queue_pattern" ]] && found=$((found | 2))
   done
-  if (( (found & 1) == 0 )); then
+  if (((found & 1) == 0)); then
     echo "the code-quality ignore is missing"
     status=1
   fi
-  if (( (found & 2) == 0 )); then
+  if (((found & 2) == 0)); then
     echo "the concurrency.queue ignore '$queue_pattern' is missing, so consumers using queue: max fail lint"
     status=1
   fi
@@ -57,9 +57,15 @@ check() {
 
 pattern_is_narrow() {
   local pattern="$1"
-  [[ "$pattern" =~ [[:space:]\"\'] ]] && { echo "pattern contains whitespace or quotes"; return 1; }
-  grep -Eq "$pattern" <<<'unexpected key "queue" for "concurrency" section. expected one of "cancel-in-progress", "group"' \
-    || { echo "pattern does not match actionlint's queue message"; return 1; }
+  [[ "$pattern" =~ [[:space:]\"\'] ]] && {
+    echo "pattern contains whitespace or quotes"
+    return 1
+  }
+  grep -Eq "$pattern" <<<'unexpected key "queue" for "concurrency" section. expected one of "cancel-in-progress", "group"' ||
+    {
+      echo "pattern does not match actionlint's queue message"
+      return 1
+    }
   if grep -Eq "$pattern" <<<'unexpected key "bogus" for "concurrency" section. expected one of "cancel-in-progress", "group"'; then
     echo "pattern also matches another unexpected concurrency key"
     return 1
