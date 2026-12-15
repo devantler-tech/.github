@@ -12,16 +12,16 @@ a disposable copy from each selected directory; it never executes those scripts.
 
 ## Inputs
 
-|  Name                 |  Description                                                                                          |  Required  |  Default  |
-| --------------------- | ----------------------------------------------------------------------------------------------------- | ---------- | --------- |
-|  `working-directory`  |  Git checkout directory, relative to `GITHUB_WORKSPACE` or absolute.                                  |  No        |  `.`      |
-|  `paths`              |  Newline-separated relative files or directories; each must include at least one tracked shell file.  |  No        |  `.`      |
+| Name                | Description                                                                                         | Required | Default |
+|---------------------|-----------------------------------------------------------------------------------------------------|----------|---------|
+| `working-directory` | Git checkout directory, relative to `GITHUB_WORKSPACE` or absolute.                                 | No       | `.`     |
+| `paths`             | Newline-separated relative files or directories; each must include at least one tracked shell file. | No       | `.`     |
 
 ## Outputs
 
-|  Name         |  Description                                                        |
-| ------------- | ------------------------------------------------------------------- |
-|  `validated`  |  `true` after a complete successful scan; empty when unsuccessful.  |
+| Name        | Description                                                       |
+|-------------|-------------------------------------------------------------------|
+| `validated` | `true` after a complete successful scan; empty when unsuccessful. |
 
 ## Usage
 

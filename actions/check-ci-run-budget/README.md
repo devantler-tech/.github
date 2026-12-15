@@ -9,15 +9,15 @@ required workflows must also be assessed. It is disabled unless explicitly enabl
 
 ## Inputs
 
-| Name | Description | Required | Default |
-| --- | --- | --- | --- |
-| `enabled` | Enable metadata reads and validation | No | `false` |
-| `run-id` | Completed run in the calling repository | When enabled | — |
-| `run-attempt` | Expected current attempt | When enabled | — |
-| `head-sha` | Full lowercase source commit SHA | When enabled | — |
-| `workflow-path` | Expected path such as `.github/workflows/ci.yaml` | When enabled | — |
-| `event` | `pull_request` or `merge_group` | When enabled | — |
-| `github-token` | Token with `actions: read` | No | Calling job's token |
+| Name            | Description                                       | Required     | Default             |
+|-----------------|---------------------------------------------------|--------------|---------------------|
+| `enabled`       | Enable metadata reads and validation              | No           | `false`             |
+| `run-id`        | Completed run in the calling repository           | When enabled | —                   |
+| `run-attempt`   | Expected current attempt                          | When enabled | —                   |
+| `head-sha`      | Full lowercase source commit SHA                  | When enabled | —                   |
+| `workflow-path` | Expected path such as `.github/workflows/ci.yaml` | When enabled | —                   |
+| `event`         | `pull_request` or `merge_group`                   | When enabled | —                   |
+| `github-token`  | Token with `actions: read`                        | No           | Calling job's token |
 
 The caller needs GitHub CLI, `jq` and a Bash-capable Linux or macOS runner.
 The action sets up the Go version declared by its inspector module. Keep job
@@ -25,10 +25,10 @@ permissions read-only; no App or write permission is needed.
 
 ## Outputs
 
-| Name | Description |
-| --- | --- |
-| `validated` | `true` only after complete successful evidence below 900 seconds |
-| `receipt` | JSON result with exact identity, original creation, actual completion and elapsed seconds |
+| Name        | Description                                                                               |
+|-------------|-------------------------------------------------------------------------------------------|
+| `validated` | `true` only after complete successful evidence below 900 seconds                          |
+| `receipt`   | JSON result with exact identity, original creation, actual completion and elapsed seconds |
 
 Disabled and failed calls expose neither output. Failure logs contain a sanitized
 JSON receipt: `over_budget` means optimize or redesign the workflow;
