@@ -1172,7 +1172,7 @@ jobs:
     name: Require zero MegaLinter findings
     needs: [changes, lint]
     if: ${{ !cancelled() && needs.changes.outputs.require-clean-megalinter == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions: {}
     steps:
