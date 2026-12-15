@@ -19,6 +19,7 @@ type options struct {
 	repository, head, workflow, event string
 	runID, attempt                    uint64
 	workflowURL, workflowSourceURL    string
+	managed                           *managedSubject
 }
 
 type reader interface {
@@ -36,6 +37,10 @@ type receipt struct {
 	Head              string   `json:"head_sha,omitempty"`
 	WorkflowURL       string   `json:"workflow_url,omitempty"`
 	WorkflowSourceURL string   `json:"workflow_source_url,omitempty"`
+	ManagedService    string   `json:"managed_service,omitempty"`
+	PullRequest       uint64   `json:"pull_request,omitempty"`
+	BaseBranch        string   `json:"base_branch,omitempty"`
+	BaseSHA           string   `json:"base_sha,omitempty"`
 	CreatedAt         string   `json:"created_at,omitempty"`
 	CompletedAt       string   `json:"completed_at,omitempty"`
 	Jobs              int      `json:"jobs,omitempty"`
@@ -49,9 +54,11 @@ type workflowRun struct {
 	NodeID       string `json:"node_id"`
 	CheckSuiteID uint64 `json:"check_suite_id"`
 	Repository   struct {
+		ID   uint64 `json:"id"`
 		Name string `json:"full_name"`
 	} `json:"repository"`
 	Head        string `json:"head_sha"`
+	HeadBranch  string `json:"head_branch"`
 	Path        string `json:"path"`
 	WorkflowID  uint64 `json:"workflow_id"`
 	WorkflowURL string `json:"workflow_url"`
@@ -83,9 +90,13 @@ var workflowPattern = regexp.MustCompile(`^\.github/workflows/[A-Za-z0-9_-][A-Za
 
 // valid admits only complete native identities and supported CI events.
 func (o options) valid() bool {
-	return validRepository(o.repository) &&
-		shaPattern.MatchString(o.head) && workflowPattern.MatchString(o.workflow) &&
-		(o.event == "pull_request" || o.event == "merge_group") && o.runID > 0 && o.attempt > 0
+	if !validRepository(o.repository) || !shaPattern.MatchString(o.head) || o.runID == 0 || o.attempt == 0 {
+		return false
+	}
+	if o.managed != nil {
+		return o.managed.valid(o)
+	}
+	return workflowPattern.MatchString(o.workflow) && (o.event == "pull_request" || o.event == "merge_group")
 }
 
 func validRepository(repository string) bool {
@@ -126,6 +137,9 @@ func readJSON(ctx context.Context, api reader, path string, out any) error {
 // Exit codes distinguish an under-budget success, a failed verdict and unknown data.
 func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt, int) {
 	result := receipt{Schema: 1, State: "unknown", Scope: "single_workflow_run", Reason: "invalid_arguments", BudgetSeconds: 900}
+	if o.managed != nil {
+		result.Scope = "single_managed_analysis_run"
+	}
 	unknown := func(reason string) (receipt, int) { result.Reason = reason; return result, 2 }
 	if !o.valid() {
 		return result, 2
@@ -156,6 +170,9 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	}
 	if sourceRepo != "" && !verifyWorkflowSource(ctx, api, o, run, sourceRepo) {
 		return unknown("workflow_source_unverified")
+	}
+	if o.managed != nil && !verifyManagedAnalysis(ctx, api, o, run) {
+		return unknown("managed_analysis_identity_unverified")
 	}
 	created, err := time.Parse(time.RFC3339Nano, run.CreatedAt)
 	if err != nil || created.Year() < 2008 || created.After(now.Add(5*time.Second)) {
@@ -243,6 +260,15 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	if final != run {
 		return unknown("run_changed_during_read")
 	}
+	if o.managed != nil {
+		if !verifyManagedAnalysis(ctx, api, o, final) {
+			return unknown("managed_analysis_identity_changed")
+		}
+		result.ManagedService = o.managed.service
+		result.PullRequest = o.managed.pullRequest
+		result.BaseBranch = o.managed.baseBranch
+		result.BaseSHA = o.managed.baseSHA
+	}
 	elapsed := ended.Sub(created)
 	seconds := elapsed.Seconds()
 	result.CreatedAt = created.UTC().Format(time.RFC3339Nano)
@@ -305,17 +331,30 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 	flags := flag.NewFlagSet("check-ci-run-budget", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	var o options
+	if len(args) > 0 && args[0] == "managed" {
+		args = args[1:]
+		o.managed = &managedSubject{}
+		flags.StringVar(&o.managed.service, "service", "", "")
+		flags.Uint64Var(&o.managed.pullRequest, "pull-request", 0, "")
+		flags.StringVar(&o.managed.baseBranch, "base-branch", "", "")
+		flags.StringVar(&o.managed.baseSHA, "base-sha", "", "")
+	} else {
+		flags.StringVar(&o.workflow, "workflow-path", "", "")
+		flags.StringVar(&o.workflowSourceURL, "workflow-source-url", "", "")
+		flags.StringVar(&o.event, "event", "", "")
+	}
 	flags.StringVar(&o.repository, "repository", "", "")
 	flags.StringVar(&o.head, "head-sha", "", "")
-	flags.StringVar(&o.workflow, "workflow-path", "", "")
 	flags.StringVar(&o.workflowURL, "workflow-url", "", "")
-	flags.StringVar(&o.workflowSourceURL, "workflow-source-url", "", "")
-	flags.StringVar(&o.event, "event", "", "")
 	flags.Uint64Var(&o.runID, "run-id", 0, "")
 	flags.Uint64Var(&o.attempt, "attempt", 0, "")
 	result := receipt{Schema: 1, State: "unknown", Scope: "single_workflow_run", Reason: "invalid_arguments", BudgetSeconds: 900}
 	code := 2
 	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {
+		if o.managed != nil {
+			o.event = "dynamic"
+			o.workflow = o.managed.workflowPath()
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		result, code = inspect(ctx, o, api, now)

@@ -53,6 +53,26 @@ The snapshot records requirements at observation time. For a PR or merge-group
 budget, resolve those requirements against current native outcomes for the
 exact candidate. The snapshot by itself carries no validation or timing verdict.
 
+## GitHub-managed CodeQL runs
+
+For managed Code Scanning and Code Quality, the `managed` command inspects one
+exact dynamic PR analysis. Supply its service name (`code-scanning` or
+`code-quality`), repository, current PR and base identities, and native run
+and workflow identities.
+
+```sh
+check-ci-run-budget managed --service code-quality --repository OWNER/REPO \
+  --pull-request NUMBER --head-sha HEAD_SHA --base-branch main --base-sha BASE_SHA \
+  --run-id RUN_ID --attempt ATTEMPT --workflow-url NATIVE_WORKFLOW_URL
+```
+
+The inspector binds the generated workflow path and GitHub Actions check suite
+to the native `dynamic` run and the current open pull request. The job clock
+and failure rules are the same as for other single-workflow receipts. The
+inspector needs read access to Actions, checks and pull requests. A
+`single_managed_analysis_run` receipt measures one analysis. GitHub retains
+authority over the merge-policy result, including the applicable severity gates.
+
 The catalogue action is opt-in and default-off. Whole-PR aggregation, race-safe
 current-head reporting, managed required enforcement, consumer adoption and
 rollout-switch retirement remain distinct delivery gates under issue #654.
