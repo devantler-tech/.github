@@ -11,35 +11,26 @@ on:
 
 jobs:
   # A required workflow whose only job is skipped can remain unsatisfied.
-  # Classify every event in an unconditional, zero-permission job so merge
-  # groups complete green as a deliberate no-op while the scan stays skipped.
+  # Complete the merge-group run with a zero-permission job. On other
+  # events the scanner requests its runner directly.
   eligibility:
+    if: github.event_name == 'merge_group'
     permissions: {}
     timeout-minutes: 5
     runs-on: ubuntu-latest
-    outputs:
-      scan: ${{ steps.classify.outputs.scan }}
     steps:
       - name: 🛡️ Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
-      - name: 🔎 Classify advisory scan event
-        id: classify
-        if: github.event_name != 'merge_group'
-        run: echo "scan=true" >> "$GITHUB_OUTPUT"
-
       - name: ✅ Complete merge-group required-workflow run
-        id: no-op
-        if: steps.classify.outputs.scan != 'true'
         run: >-
           echo "::notice::The pull-request advisory scan already ran;
           completing this merge-group workflow as a safe no-op."
 
   zizmor:
-    needs: eligibility
-    if: needs.eligibility.outputs.scan == 'true'
+    if: github.event_name != 'merge_group'
     timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:

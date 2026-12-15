@@ -22,12 +22,12 @@ standalone_scan_count="$(
 [[ "$standalone_scan_count" == "1" ]] ||
   fail "standalone Zizmor gate must contain exactly one full-repository scan; found: $standalone_scan_count"
 
-eligibility_has_condition="$(yq -r '.jobs.eligibility | has("if")' "$standalone")"
-[[ "$eligibility_has_condition" == "false" ]] ||
-  fail "standalone eligibility job must be unconditional"
+eligibility_condition="$(yq -r '.jobs.eligibility.if // ""' "$standalone")"
+[[ "$eligibility_condition" == "github.event_name == 'merge_group'" ]] ||
+  fail "standalone eligibility job must run only on merge-group events; got: $eligibility_condition"
 
-eligibility_permissions="$(yq -r '(.jobs.eligibility.permissions // {}) | keys | join(",")' "$standalone")"
-[[ -z "$eligibility_permissions" ]] ||
+eligibility_permissions="$(yq -o=json -I=0 '.jobs.eligibility.permissions' "$standalone")"
+[[ "$eligibility_permissions" == "{}" ]] ||
   fail "standalone eligibility job must have zero repository permissions; got: $eligibility_permissions"
 
 eligibility_first_uses="$(yq -r '.jobs.eligibility.steps[0].uses // ""' "$standalone")"
@@ -36,28 +36,19 @@ eligibility_first_egress="$(yq -r '.jobs.eligibility.steps[0].with."egress-polic
   "$eligibility_first_egress" == "audit" ]] ||
   fail "standalone eligibility job must begin with the pinned harden-runner action in audit mode"
 
-eligibility_output="$(yq -r '.jobs.eligibility.outputs.scan // ""' "$standalone")"
-# shellcheck disable=SC2016 # GitHub expression is intentionally compared literally.
-[[ "$eligibility_output" == '${{ steps.classify.outputs.scan }}' ]] ||
-  fail "standalone eligibility output must be bound to steps.classify.outputs.scan"
+no_op_count="$(yq -r '.jobs.eligibility.steps | length' "$standalone")"
+no_op_condition="$(yq -r '.jobs.eligibility.steps[1] | has("if")' "$standalone")"
+no_op_run="$(yq -r '.jobs.eligibility.steps[1].run // ""' "$standalone")"
+[[ "$no_op_count" == "2" && "$no_op_condition" == "false" && "$no_op_run" == 'echo "::notice::'* ]] ||
+  fail "standalone eligibility job must log the merge-group no-op after hardening"
 
-classify_condition="$(yq -r '.jobs.eligibility.steps[] | select(.id == "classify") | .if // ""' "$standalone")"
-[[ "$classify_condition" == "github.event_name != 'merge_group'" ]] ||
-  fail "standalone scan classifier must exclude merge-group events; got: $classify_condition"
+dependent_jobs="$(yq -r '[.jobs[] | select(has("needs"))] | length' "$standalone")"
+[[ "$dependent_jobs" == "0" ]] ||
+  fail "standalone Zizmor jobs must be scheduled directly from the event"
 
-classify_run="$(yq -r '.jobs.eligibility.steps[] | select(.id == "classify") | .run // ""' "$standalone")"
-# shellcheck disable=SC2016 # GitHub output path is intentionally compared literally.
-[[ "$classify_run" == 'echo "scan=true" >> "$GITHUB_OUTPUT"' ]] ||
-  fail "standalone scan classifier must explicitly emit scan=true; got: $classify_run"
-
-no_op_condition="$(yq -r '.jobs.eligibility.steps[] | select(.id == "no-op") | .if // ""' "$standalone")"
-[[ "$no_op_condition" == "steps.classify.outputs.scan != 'true'" ]] ||
-  fail "standalone eligibility job must explicitly complete ineligible events as a successful no-op"
-
-standalone_needs="$(yq -r '.jobs.zizmor.needs // ""' "$standalone")"
 standalone_condition="$(yq -r '.jobs.zizmor.if // ""' "$standalone")"
-[[ "$standalone_needs" == "eligibility" && "$standalone_condition" == "needs.eligibility.outputs.scan == 'true'" ]] ||
-  fail "standalone privileged scan must depend on an exactly-true eligibility output"
+[[ "$standalone_condition" == "github.event_name != 'merge_group'" ]] ||
+  fail "standalone Zizmor scan must run on every event except merge groups; got: $standalone_condition"
 
 ci_push_branches="$(yq -r '.on.push.branches | join(",")' "$ci")"
 [[ "$ci_push_branches" == "main" ]] ||
