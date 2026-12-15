@@ -41,10 +41,10 @@ login can be renamed and reused.
 
 ## Policies
 
-| File | What it does |
-| --- | --- |
-| `allow-observed-events.json` | Every workflow in every repository may start only on the nine events our default-branch workflows use, including `issues` for urgent maintainer asks. This blocks `pull_request_target`, `workflow_run` and `repository_dispatch`, none of which any workflow needs. The policy remains disabled until its separately approved trial. |
-| `restrict-deploy-starters-<repository>.json` | In each repository with deploy or publish workflows that support manual dispatch, only the portfolio's own identities may start those workflow files. One file per repository, because a file name like `ci.yaml` means a different workflow in each repository. |
+| File                                         | What it does                                                                                                                                                                                                                                                                                                                          |
+|----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `allow-observed-events.json`                 | Every workflow in every repository may start only on the nine events our default-branch workflows use, including `issues` for urgent maintainer asks. This blocks `pull_request_target`, `workflow_run` and `repository_dispatch`, none of which any workflow needs. The policy remains disabled until its separately approved trial. |
+| `restrict-deploy-starters-<repository>.json` | In each repository with deploy or publish workflows that support manual dispatch, only the portfolio's own identities may start those workflow files. One file per repository, because a file name like `ci.yaml` means a different workflow in each repository.                                                                      |
 
 ## Deploy and publish starters
 
@@ -52,13 +52,13 @@ Targets: every default-branch workflow that accepts manual entry **and** deploys
 (`scripts/workflow-execution-inventory.sh --org devantler-tech`, 2026-09-22: 32 workflows, 28 targeted).
 Allowed actors come from `scripts/workflow-execution-actors.sh --org devantler-tech --since 2026-08-23`:
 
-| Actor | ID / type | Why |
-| --- | --- | --- |
-| devantler | 26203420 / User | Starts manual runs, and pushes when merging directly. |
-| github-merge-queue[bot] | 118344674 / Bot | Pushes from the merge queue. A scheduled run is attributed to whoever last changed its schedule, which in queue-gated repositories is the merge queue. |
+| Actor                                 | ID / type                     | Why                                                                                                                                                                                                                                      |
+|---------------------------------------|-------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| devantler                             | 26203420 / User               | Starts manual runs, and pushes when merging directly.                                                                                                                                                                                    |
+| github-merge-queue[bot]               | 118344674 / Bot               | Pushes from the merge queue. A scheduled run is attributed to whoever last changed its schedule, which in queue-gated repositories is the merge queue.                                                                                   |
 | botantler-1[bot] and botantler-2[bot] | 185060876 and 296234498 / Bot | Pushes that land release and sync pull requests. The token broker mints from either App, so a policy allows both or neither ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). |
-| github-actions[bot] | 41898282 / Bot | Platform only: one platform workflow starts another. |
-| dependabot[bot] | 49699333 / Bot | **Not allowed.** Seen only on workflows excluded below. GitHub exempts its own built-in Dependabot runs. |
+| github-actions[bot]                   | 41898282 / Bot                | Platform only: one platform workflow starts another.                                                                                                                                                                                     |
+| dependabot[bot]                       | 49699333 / Bot                | **Not allowed.** Seen only on workflows excluded below. GitHub exempts its own built-in Dependabot runs.                                                                                                                                 |
 
 Excluded on purpose, because they also run on `pull_request`, where the actor is the pull request
 's author and an actor rule would block contributors' CI: ksail `ci.yaml` and platform

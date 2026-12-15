@@ -37,12 +37,12 @@ jobs:
 
 ## Inputs
 
-| Input | Description | Required | Default |
-| -------------------------- | ------------------------------------------------------------------------------------------------------ | ---------- | ------------------------ |
-| `job-results` | Space-separated list of job results to check | Yes | — |
-| `check-name` | Display name used in success/failure messages | No | `CI - Required Checks` |
-| `check-workflow-startup` | Inspect current-head workflow startup evidence | No | `false` |
-| `github-token` | Token with Actions read access to the calling repository, used only when startup checking is enabled | No | `github.token` |
+| Input                    | Description                                                                                          | Required | Default                |
+|--------------------------|------------------------------------------------------------------------------------------------------|----------|------------------------|
+| `job-results`            | Space-separated list of job results to check                                                         | Yes      | —                      |
+| `check-name`             | Display name used in success/failure messages                                                        | No       | `CI - Required Checks` |
+| `check-workflow-startup` | Inspect current-head workflow startup evidence                                                       | No       | `false`                |
+| `github-token`           | Token with Actions read access to the calling repository, used only when startup checking is enabled | No       | `github.token`         |
 
 ## Check workflow startup failures
 
@@ -73,22 +73,22 @@ This is a startup snapshot, not a monitor of later events or a 15-minute feedbac
 
 ## Outputs
 
-| Output | Description |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `startup-clear` | `true` only after a complete clear startup snapshot; unset when disabled or unsuccessful |
+| Output            | Description                                                                                                       |
+|-------------------|-------------------------------------------------------------------------------------------------------------------|
+| `startup-clear`   | `true` only after a complete clear startup snapshot; unset when disabled or unsuccessful                          |
 | `startup-receipt` | Sanitized JSON with `scope: head_workflow_startup_snapshot`, a reason, and `state: clear`, `blocked` or `unknown` |
 
 A blocked or unknown verdict fails the action and emits no success output. For a startup failure, correct the workflow and rerun it. For unknown metadata, check API availability, the job's Actions read permission and the reported reason, then rerun the aggregate. A clear startup receipt does not override any other required check.
 
 ## Job Result Values
 
-| Result | Description | Treated as |
-| ------------- | ------------------------------------- | ------------ |
-| `success` | Job completed successfully | ✅ Pass |
-| `skipped` | Job was skipped (condition not met) | ✅ Pass |
-| `failure` | Job failed | ❌ Fail |
-| `cancelled` | Job was cancelled | ❌ Fail |
-| `abandoned` | GitHub gave up on the job | ❌ Fail |
+| Result      | Description                         | Treated as |
+|-------------|-------------------------------------|------------|
+| `success`   | Job completed successfully          | Pass       |
+| `skipped`   | Job was skipped (condition not met) | Pass       |
+| `failure`   | Job failed                          | Fail       |
+| `cancelled` | Job was cancelled                   | Fail       |
+| `abandoned` | GitHub gave up on the job           | Fail       |
 
 GitHub documents only `success`, `failure`, `cancelled` and `skipped` for `needs.<job>.result`, but it also reports `abandoned` when it gives up on a job — typically a runner or infrastructure transient. The check fails with a message naming the abandoned job as a GitHub-side outcome and pointing at a re-run. Any other value fails as malformed `job-results` input, so a broken calling workflow stays distinguishable from a GitHub-side outcome.
 
