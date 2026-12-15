@@ -298,6 +298,9 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 	if len(args) > 0 && args[0] == "startup" {
 		return executeStartup(args[1:], out, api)
 	}
+	if len(args) > 0 && args[0] == "policy" {
+		return executePolicy(args[1:], out, api)
+	}
 
 	flags := flag.NewFlagSet("check-ci-run-budget", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)

@@ -80,18 +80,31 @@ func verifyWorkflowSource(ctx context.Context, api reader, o options, run workfl
 
 // readWorkflowSource queries a fixed GitHub API using the opaque native node ID.
 func (a commandAPI) readWorkflowSource(ctx context.Context, nodeID string) (workflowSource, error) {
-	var response struct {
-		Data struct {
-			Node *workflowSource `json:"node"`
-		} `json:"data"`
-		Errors []json.RawMessage `json:"errors"`
+	var data struct {
+		Node *workflowSource `json:"node"`
 	}
-	data, err := a.request(ctx, "graphql", "-f", "query="+workflowSourceQuery, "-f", "run="+nodeID)
-	if err != nil {
-		return workflowSource{}, err
-	}
-	if err := json.Unmarshal(data, &response); err != nil || len(response.Errors) != 0 || response.Data.Node == nil {
+	if err := a.readGraphQL(ctx, &data, workflowSourceQuery, "run="+nodeID); err != nil || data.Node == nil {
 		return workflowSource{}, fmt.Errorf("invalid workflow source metadata")
 	}
-	return *response.Data.Node, nil
+	return *data.Node, nil
+}
+
+func (a commandAPI) readGraphQL(ctx context.Context, out any, query string, variables ...string) error {
+	args := []string{"graphql", "-f", "query=" + query}
+	for _, variable := range variables {
+		args = append(args, "-f", variable)
+	}
+	data, err := a.request(ctx, args...)
+	if err != nil {
+		return err
+	}
+	var response struct {
+		Data   json.RawMessage   `json:"data"`
+		Errors []json.RawMessage `json:"errors"`
+	}
+	if err := json.Unmarshal(data, &response); err != nil || len(response.Errors) != 0 ||
+		len(response.Data) == 0 || string(response.Data) == "null" || json.Unmarshal(response.Data, out) != nil {
+		return fmt.Errorf("invalid GitHub GraphQL metadata")
+	}
+	return nil
 }

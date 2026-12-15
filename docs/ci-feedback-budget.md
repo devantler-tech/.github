@@ -27,11 +27,31 @@ does not invalidate it. Failed commands, malformed responses,
 partial pages, impossible timestamps and a changed final run identity produce
 unknown evidence, never a pass.
 
-The inspector uses bounded, explicit GET requests through GitHub CLI to
-github.com. Candidate source, logs and artifacts are never fetched or executed.
-API errors expose no response body or credential diagnostics. Receipts identify
-their single-workflow scope; disabled and unsuccessful action calls publish no
-validation output.
+The inspector uses bounded, read-only GitHub REST and GraphQL requests. It
+reads metadata without fetching or executing candidate source, logs or artifacts.
+API errors expose no response body or credential diagnostics. Disabled and
+unsuccessful action calls publish no validation output.
+
+## Protected branch policy
+
+Capture the effective policy at the expected current base revision with the
+inspector's `policy` command.
+
+```sh
+check-ci-run-budget policy --repository OWNER/REPO --base-branch main --base-sha FULL_SHA
+```
+
+The command reads the branch ref and classic branch protection with GraphQL,
+and reads every page of active native ruleset rules. It repeats the observations
+before producing a `branch_policy_snapshot` with a SHA-256 fingerprint. The
+snapshot records required workflow sources, status contexts, scanning and
+quality settings, and other active rule types. Use the calling repository's
+read authority for the target branch. A changed base revision or policy,
+partial response, or unavailable metadata yields `unknown`.
+
+The snapshot records requirements at observation time. For a PR or merge-group
+budget, resolve those requirements against current native outcomes for the
+exact candidate. The snapshot by itself carries no validation or timing verdict.
 
 The catalogue action is opt-in and default-off. Whole-PR aggregation, race-safe
 current-head reporting, managed required enforcement, consumer adoption and
