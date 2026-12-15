@@ -64,7 +64,7 @@ done
 printf '%s %s\n' "$method" "$endpoint" >>"$FAKE_GH_LOG"
 
 case "$method $endpoint" in
-  "GET repos/example/consumer/git/ref/heads/chore/template-sync_deadbee")
+  "GET repos/example/consumer/git/ref/heads/chore/template-sync_0123456")
     if [[ -f "$FAKE_GH_UPDATED" ]]; then
       # After the update, serve the previous commit for the first FAKE_GH_STALE_READS reads.
       stale_seen=0
@@ -100,7 +100,7 @@ case "$method $endpoint" in
       jq -n --arg sha "$SIGNED_SHA" '{sha:$sha,verification:{verified:true,reason:"valid"}}'
     fi
     ;;
-  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_deadbee")
+  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456")
     payload="$(cat)"
     jq -e --arg sha "$SIGNED_SHA" '.sha == $sha and .force == true' <<<"$payload" >/dev/null || exit 95
     : >"$FAKE_GH_UPDATED"
@@ -127,7 +127,7 @@ export SIGNED_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 fixture="$(make_fixture success)"
 base_sha="$(git -C "$fixture/repo" rev-parse HEAD)"
-git -C "$fixture/repo" switch -q -c chore/template-sync_deadbee
+git -C "$fixture/repo" switch -q -c chore/template-sync_0123456
 printf 'synced\n' >"$fixture/repo/file.txt"
 git -C "$fixture/repo" add file.txt
 git -C "$fixture/repo" commit -q -m $'chore: sync template\n\nSigned-off-by: bot <bot@example.com>'
@@ -152,14 +152,14 @@ export FAKE_GH_MODE=success
 
 grep -qx "$SIGNED_SHA" "$fixture/output" || fail "helper did not return the verified replacement sha"
 [[ -f "$FAKE_GH_UPDATED" ]] || fail "helper did not update the generated branch"
-grep -qx "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_deadbee" "$FAKE_GH_LOG" ||
+grep -qx "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456" "$FAKE_GH_LOG" ||
   fail "helper did not update the exact generated branch"
 grep -qx "GET repos/example/consumer/commits/$SIGNED_SHA" "$FAKE_GH_LOG" ||
   fail "helper did not verify the replacement commit after updating the ref"
 
 fixture="$(make_fixture unsigned)"
 base_sha="$(git -C "$fixture/repo" rev-parse HEAD)"
-git -C "$fixture/repo" switch -q -c chore/template-sync_deadbee
+git -C "$fixture/repo" switch -q -c chore/template-sync_0123456
 printf 'synced\n' >"$fixture/repo/file.txt"
 git -C "$fixture/repo" add file.txt
 git -C "$fixture/repo" commit -q -m "chore: sync template"
@@ -189,7 +189,7 @@ grep -q "GitHub did not verify" "$fixture/error" || fail "unsigned failure did n
 run_readback_case() { # <name> <stale reads> -> runs the helper; output and error land in the fixture
   fixture="$(make_fixture "$1")"
   base_sha="$(git -C "$fixture/repo" rev-parse HEAD)"
-  git -C "$fixture/repo" switch -q -c chore/template-sync_deadbee
+  git -C "$fixture/repo" switch -q -c chore/template-sync_0123456
   printf 'synced\n' >"$fixture/repo/file.txt"
   git -C "$fixture/repo" add file.txt
   git -C "$fixture/repo" commit -q -m "chore: sync template"
