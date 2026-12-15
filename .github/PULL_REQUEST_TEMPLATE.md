@@ -6,6 +6,8 @@ symbols, snippets, or test/lint output. The change type lives in the PR title
 (Conventional Commits), not here.
 -->
 
+# Proposed change
+
 ## Why
 
 <!-- The problem this solves and why it matters. -->

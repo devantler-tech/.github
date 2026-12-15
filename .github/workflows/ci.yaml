@@ -5278,6 +5278,9 @@ jobs:
       - name: Test current-base lint enforcement for Healthchecks
         run: bash tests/healthchecks-lint-ruleset.sh
 
+      - name: Test current-base CI enforcement across the portfolio
+        run: bash tests/current-base-ci-ruleset.sh
+
       - name: 🧪 Test organization CodeQL observation
         run: bash tests/code-scanning-ruleset.sh
 
