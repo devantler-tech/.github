@@ -125,8 +125,15 @@ chmod +x "$scratch/bin/jscpd"
   "$scratch/$copy_paste_command" --threshold=5 -t 6 -t7 -t=8 -- 'input with spaces' >"$scratch/copy-paste-arguments"
   printf '%s\n' --threshold 0 -- 'input with spaces' >"$scratch/expected-arguments"
   cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
+  "$scratch/$copy_paste_command" -abt100 -st=75 -at 50 '-itest/**' -- -t >"$scratch/copy-paste-arguments"
+  printf '%s\n' -ab -s -a '-itest/**' --threshold 0 -- -t >"$scratch/expected-arguments"
+  cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
   result=0
   "$scratch/$copy_paste_command" --threshold --ignore another-path >/dev/null 2>"$scratch/copy-paste-error" || result=$?
+  test "$result" = 2
+  grep -Fq 'The copy-paste threshold option requires a value.' "$scratch/copy-paste-error"
+  result=0
+  "$scratch/$copy_paste_command" -abt -- >/dev/null 2>"$scratch/copy-paste-error" || result=$?
   test "$result" = 2
   grep -Fq 'The copy-paste threshold option requires a value.' "$scratch/copy-paste-error"
   result=0

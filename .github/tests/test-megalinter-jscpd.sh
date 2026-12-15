@@ -37,7 +37,7 @@ scan() {
     -v "$scratch/reports/$scenario:/reports" \
     -v "$RUNNER_TEMP/strict-megalinter:/github/runner_temp/strict-megalinter:ro" \
     -w /workspace --entrypoint "$executable" "$image" \
-    --config /workspace/.jscpd.json --reporters json,silent --output /reports --threshold 100 . \
+    --config /workspace/.jscpd.json --reporters json,silent --output /reports -at100 . \
     >"$scratch/$scenario.log" 2>&1
 }
 
@@ -68,6 +68,7 @@ for flavor in cupcake go; do
   jq -e --slurpfile permissive "$scratch/reports/$flavor-permissive/jscpd-report.json" '
     .statistics.total.sources == 2 and
     .statistics.total.clones == $permissive[0].statistics.total.clones and
+    all(.duplicates[]; .firstFile.name | startswith("/workspace/")) and
     .duplicates == $permissive[0].duplicates
   ' "$scratch/reports/$flavor-strict/jscpd-report.json" >/dev/null
 done

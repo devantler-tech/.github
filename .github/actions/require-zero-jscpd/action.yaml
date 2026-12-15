@@ -13,18 +13,33 @@ runs:
         #!/usr/bin/env bash
         # Keep repository file selection while enforcing the final threshold.
         arguments=()
+        # The pinned scanner can group its absolute, blame and silent flags
+        # before a short option that takes a value.
+        short_threshold='^(-[abs]*)t(.*)$'
         while (($#)) && [[ "$1" != -- ]]; do
           case "$1" in
-            --threshold|-t)
-              if (($# < 2)) || [[ "$2" == -* ]]; then
-                echo 'The copy-paste threshold option requires a value.' >&2
-                exit 2
+            --threshold=*) shift; continue ;;
+            --threshold) value= ;;
+            *)
+              if [[ "$1" =~ $short_threshold ]]; then
+                flags=${BASH_REMATCH[1]}
+                value=${BASH_REMATCH[2]}
+                [[ "$flags" == - ]] || arguments+=("$flags")
+              else
+                arguments+=("$1")
+                shift
+                continue
               fi
-              shift 2
               ;;
-            --threshold=*|-t?*) shift ;;
-            *) arguments+=("$1"); shift ;;
           esac
+          shift
+          if [[ -z "$value" ]]; then
+            if (($# == 0)) || [[ "$1" == -* ]]; then
+              echo 'The copy-paste threshold option requires a value.' >&2
+              exit 2
+            fi
+            shift
+          fi
         done
         exec jscpd "${arguments[@]}" --threshold 0 "$@"
         BASH
