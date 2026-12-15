@@ -152,21 +152,21 @@ echo "ok: a scan that ran out of time is retried once, with a warning"
 printf '%s\n' '#!/bin/bash' 'end=$((SECONDS + $1))' 'while ((SECONDS < end)); do sleep 1; done' >"$work/stale-scan"
 chmod +x "$work/stale-scan"
 ("$work/stale-scan" 300 >/dev/null 2>&1 &)
-standin_pid=""
+stand_in_pid=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  standin_pid="$(pgrep -nx stale-scan || true)"
-  if [[ -n "$standin_pid" ]]; then break; fi
+  stand_in_pid="$(pgrep -nx stale-scan || true)"
+  if [[ -n "$stand_in_pid" ]]; then break; fi
   sleep 0.2
 done
-if [[ -z "$standin_pid" ]] || ! running "$standin_pid"; then
+if [[ -z "$stand_in_pid" ]] || ! running "$stand_in_pid"; then
   fail "could not start the stale-scan stand-in"
 fi
-trap 'kill "$standin_pid" 2>/dev/null || true; rm -rf "$work"' EXIT
+trap 'kill "$stand_in_pid" 2>/dev/null || true; rm -rf "$work"' EXIT
 classify failure "$((now - 60 - 5))" 1 stale-scan
 [[ "$rc" -eq 0 && "$retry" == "true" ]] ||
   fail "a timed-out scan still running must be stopped, then retried; got rc=${rc} retry='${retry}': ${out}"
-if running "$standin_pid"; then
-  fail "the classifier retried beside the timed-out scanner (pid ${standin_pid} still running): ${out}"
+if running "$stand_in_pid"; then
+  fail "the classifier retried beside the timed-out scanner (pid ${stand_in_pid} still running): ${out}"
 fi
 echo "ok: the timed-out scanner is stopped before the retry starts"
 
