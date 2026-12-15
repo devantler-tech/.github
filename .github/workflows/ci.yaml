@@ -5233,6 +5233,9 @@ jobs:
       - name: 🔒 Test organization-settings audit boundary
         run: bash tests/organization-settings-boundary.sh
 
+      - name: 🧪 Test the managed analysis runner trial plan
+        run: bash tests/managed-analysis-runner-trial.sh
+
       - name: 🔒 Test parked-merge reconciliation
         run: bash tests/reconcile-parked-merges.sh
 
