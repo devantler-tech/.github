@@ -123,4 +123,3 @@ Configuration belongs to each consumer; never hard-code retired portfolio names
 or blanket historical exemptions in the action. Exceptions require an exact
 file, repository and reason. The `enabled` input is a supported off switch, not a
 temporary rollout flag ([#269](https://github.com/devantler-tech/.github/issues/269)).
-
