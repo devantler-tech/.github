@@ -9,8 +9,9 @@ yq -o=json '.' "${2:-$root/.github/workflows/ci.yaml}" >"$work/ci.json"
 jq -n --slurpfile workflow "$work/workflow.json" --slurpfile ci "$work/ci.json" \
   '{workflow:$workflow[0],ci:$ci[0]}' >"$work/bundle.json"
 condition="\${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+eligibility="!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"
 guard() {
-  jq -e --arg condition "$condition" '
+  jq -e --arg condition "$condition" --arg eligibility "$eligibility" '
     def runnable: .if == null and (.["continue-on-error"] // false) == false and
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
     .workflow as $w | .ci as $ci | $w.jobs["dry-run"] as $job |
@@ -19,10 +20,10 @@ guard() {
     then error("dry-run must be default-off")
     elif $w.on.workflow_call | has("secrets")
     then error("the workflow must declare no secrets at all")
-    elif $w.jobs.eligibility.if != "!inputs.dry-run" or
+    elif $w.jobs.eligibility.if != $eligibility or
       $w.jobs.eligibility.permissions != {} or $w.jobs.eligibility.needs != null or
       ($w.jobs.eligibility["continue-on-error"] // false) != false
-    then error("offline eligibility must skip only the independent fixture; live/default reporting must remain")
+    then error("eligibility boundary must skip ordinary issue comments and dry runs and preserve live pull request and merge-group reporting")
     elif ($w.jobs["auto-merge"].if | gsub("\\s";"")) != "!inputs.dry-run&&needs.eligibility.outputs.eligible=='\''true'\''&&(github.event_name=='\''pull_request'\''||inputs.enforce-review-gates||vars.ENFORCE_MERGE_GATES=='\''true'\'')" or
       $w.jobs["disarm-untrusted-update"].if != "!inputs.dry-run && needs.eligibility.outputs.disarm == '\''true'\''"
     then error("dry-run must exclude every privileged job")
@@ -85,12 +86,14 @@ optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={re
 another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
 empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
 live path changed	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
-redundant eligibility runner	.workflow.jobs.eligibility.if=null	offline eligibility
-reversed eligibility	.workflow.jobs.eligibility.if="inputs.dry-run"	offline eligibility
-event-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name == 'pull_request'"	offline eligibility
-actor-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.actor == 'dependabot[bot]'"	offline eligibility
-blocked eligibility	.workflow.jobs.eligibility.needs="dry-run"	offline eligibility
-eligibility write token	.workflow.jobs.eligibility.permissions={contents:"write"}	offline eligibility
+redundant eligibility runner	.workflow.jobs.eligibility.if=null	eligibility boundary
+ordinary issue comment allocates a runner	.workflow.jobs.eligibility.if="!inputs.dry-run"	eligibility boundary
+PR comments lose review and revocation	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name != 'issue_comment'"	eligibility boundary
+reversed eligibility	.workflow.jobs.eligibility.if="inputs.dry-run"	eligibility boundary
+event-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name == 'pull_request'"	eligibility boundary
+actor-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.actor == 'dependabot[bot]'"	eligibility boundary
+blocked eligibility	.workflow.jobs.eligibility.needs="dry-run"	eligibility boundary
+eligibility write token	.workflow.jobs.eligibility.permissions={contents:"write"}	eligibility boundary
 approval boundary lost	.workflow.jobs["auto-merge"].if |= sub("!inputs.dry-run && ";"")	privileged job
 disarm boundary lost	.workflow.jobs["disarm-untrusted-update"].if |= sub("!inputs.dry-run && ";"")	privileged job
 shared concurrency lane	.workflow.concurrency.group |= sub("\\$\\{\\{ inputs.dry-run.*$";"")	isolate its concurrency lane
