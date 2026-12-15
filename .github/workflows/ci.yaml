@@ -5477,7 +5477,7 @@ jobs:
       - test-run-dotnet-tests-coverage-inline-lockstep
       - validate-manifests
       - test-declared-names
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     steps:
       # Keep the required gate inline: checked-out pull request actions are attacker-controlled.
