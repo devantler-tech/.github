@@ -1,0 +1,31 @@
+name: Require zero copy-paste findings
+description: Run the bundled copy-paste detector with a zero threshold
+runs:
+  using: composite
+  steps:
+    - name: Set the strict copy-paste command
+      shell: bash
+      run: |
+        directory="$RUNNER_TEMP/strict-megalinter"
+        mkdir -m 0755 "$directory"
+        cat > "$directory/jscpd-zero" <<'BASH'
+        #!/usr/bin/env bash
+        # Keep repository file selection while enforcing the final threshold.
+        arguments=()
+        while (($#)) && [[ "$1" != -- ]]; do
+          case "$1" in
+            --threshold|-t)
+              if (($# < 2)) || [[ "$2" == -* ]]; then
+                echo 'The copy-paste threshold option requires a value.' >&2
+                exit 2
+              fi
+              shift 2
+              ;;
+            --threshold=*|-t?*) shift ;;
+            *) arguments+=("$1"); shift ;;
+          esac
+        done
+        exec jscpd "${arguments[@]}" --threshold 0 "$@"
+        BASH
+        chmod 0755 "$directory/jscpd-zero"
+        echo 'COPYPASTE_JSCPD_CLI_EXECUTABLE=/github/runner_temp/strict-megalinter/jscpd-zero' >> "$GITHUB_ENV"
