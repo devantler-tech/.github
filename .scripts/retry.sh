@@ -38,7 +38,10 @@ if [ "$#" -eq 0 ]; then
   exit 2
 fi
 
-attempt_stdout=$(umask 077; mktemp "${TMPDIR:-/tmp}/retry-stdout.XXXXXX") || exit 2
+attempt_stdout=$(
+  umask 077
+  mktemp "${TMPDIR:-/tmp}/retry-stdout.XXXXXX"
+) || exit 2
 trap 'rm -f "$attempt_stdout"' EXIT
 command_pid=''
 launching=false

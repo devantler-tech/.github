@@ -17,8 +17,14 @@ set -euo pipefail
 guard="${1:-.github/tests/test-automated-commits-signed.sh}"
 fixture_root="${2:-.github/tests/automated-commits-signed-fixtures}"
 
-[[ -f "$guard" ]] || { echo "::error::guard $guard is missing"; exit 1; }
-[[ -d "$fixture_root" ]] || { echo "::error::fixture root $fixture_root is missing"; exit 1; }
+[[ -f "$guard" ]] || {
+  echo "::error::guard $guard is missing"
+  exit 1
+}
+[[ -d "$fixture_root" ]] || {
+  echo "::error::fixture root $fixture_root is missing"
+  exit 1
+}
 guard="$(cd "$(dirname "$guard")" && pwd)/$(basename "$guard")"
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -53,29 +59,29 @@ expect() {
 }
 
 # Positive controls: a guard that rejects everything fails here.
-expect accept-default-token        accept
-expect accept-token-absent         accept
-expect accept-app-token-fallback   accept
+expect accept-default-token accept
+expect accept-token-absent accept
+expect accept-app-token-fallback accept
 
 # Token source is not signing-capable.
-expect reject-pat                  reject
-expect reject-branch-token-pat     reject
+expect reject-pat reject
+expect reject-branch-token-pat reject
 
 # The measured fail-open: an unrecognised reference beside an approved one.
-expect reject-pat-beside-approved  reject
-expect reject-bracketed-secret     reject
+expect reject-pat-beside-approved reject
+expect reject-bracketed-secret reject
 
 # Nothing resolvable to vet at all.
-expect reject-literal              reject
-expect reject-glued-literal        reject
-expect reject-workflow-input       reject
+expect reject-literal reject
+expect reject-glued-literal reject
+expect reject-workflow-input reject
 
 # Trust must come from the step's `uses`, never from its id.
-expect reject-impostor-app-step    reject
+expect reject-impostor-app-step reject
 
 # The two vacuity controls inside the guard itself.
-expect reject-unsigned             reject
-expect reject-no-producer          reject
+expect reject-unsigned reject
+expect reject-no-producer reject
 
 # Exercise the retained production mechanism without a legacy action present.
 # Dropping its API mutation or signature proof must still be rejected.
@@ -116,7 +122,7 @@ api_fixture
 yq -i '.jobs.unsigned.steps = [{"run": "git commit -m unsigned"}]' "$api_root/.github/workflows/validate-go-project.yaml"
 api_expect local-unsigned-commit reject "must not run 'git commit' or 'git push'"
 api_fixture
-cat > "$api_root/.github/workflows/unsigned.yaml" <<'YAML'
+cat >"$api_root/.github/workflows/unsigned.yaml" <<'YAML'
 jobs:
   unsigned:
     steps:

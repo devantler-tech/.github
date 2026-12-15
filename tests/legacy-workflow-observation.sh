@@ -4,7 +4,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { printf 'legacy-workflow-observation: %s\n' "$*" >&2; exit 1; }
+fail() {
+  printf 'legacy-workflow-observation: %s\n' "$*" >&2
+  exit 1
+}
 fixture="$root/tests/fixtures/legacy-workflow-rulesets-observed.jsonl"
 [[ "$(sha256sum "$fixture" | cut -d ' ' -f 1)" == ef2ec632031eab466a85a5a9320312ae8da3fcef32c5f5ddabe61fb0eb555979 ]] ||
   fail 'captured native policies changed; rebind observation before adoption'
@@ -85,7 +88,10 @@ while IFS= read -r name; do
   if check_rules "$work/mutated.json"; then fail "accepted duplicate adoption for $name"; fi
   count=$((count + 1))
 done < <(jq -r '.name' "$fixture")
-{ printf '%s\n' "$(<"$work/render.json")"; printf '{'; } >"$work/incomplete.json"
+{
+  printf '%s\n' "$(<"$work/render.json")"
+  printf '{'
+} >"$work/incomplete.json"
 if check_rules "$work/incomplete.json"; then fail 'accepted complete prefix followed by decode failure'; fi
 jq '. + [{kind:"OrganizationRuleset",metadata:{name:"unregistered-legacy-rule"},spec:{forProvider:{rules:[{requiredWorkflows:[{requiredWorkflow:[{repositoryId:948529001}]}]}]}}}]' \
   "$work/render.json" >"$work/mutated.json"
