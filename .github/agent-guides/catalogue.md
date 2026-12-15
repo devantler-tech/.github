@@ -230,6 +230,7 @@ pass; the generic budget bound is not permission to omit tests or declare that o
 | `deploy-guards.yaml` | This repository |
 | `governance-audits.yaml` | This repository |
 | `inspect-release-recovery.yaml` | This repository; default-off manual diagnosis, not a reusable consumer interface |
+| `megalinter-baseline.yaml` | This repository. The manual check runs a read-only scan of the full catalogue on protected main. |
 | `organization-settings-audit.yaml` | This repository |
 | `pr-metadata-guards.yaml` | This repository |
 | `publish-release-recovery.yaml` | This repository; default-off confirmed manual recovery, not a reusable consumer interface |
