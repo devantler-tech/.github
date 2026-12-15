@@ -6,9 +6,9 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 action="$root/actions/setup-ksail-cli/action.yaml"
-yq -r '.runs.steps[] | select(.run != null) | .run' "$action" > "$tmp/install.sh"
+yq -r '.runs.steps[] | select(.run != null) | .run' "$action" >"$tmp/install.sh"
 mkdir "$tmp/bin"
-cat > "$tmp/bin/brew" <<'BREW'
+cat >"$tmp/bin/brew" <<'BREW'
 #!/usr/bin/env bash
 set -euo pipefail
 echo "$*" >> "$BREW_CALLS"
@@ -29,8 +29,8 @@ export BREW_CALLS="$tmp/calls" FAIL_COMMAND FAIL_COUNT
 # Run the extracted installer and compare its exit status and complete call order.
 check() {
   local name="$1" expected_status="$2" expected_calls="$3" status=0
-  : > "$BREW_CALLS"
-  bash "$tmp/install.sh" > "$tmp/output" 2>&1 || status=$?
+  : >"$BREW_CALLS"
+  bash "$tmp/install.sh" >"$tmp/output" 2>&1 || status=$?
   if [[ "$status" != "$expected_status" || "$(cat "$BREW_CALLS")" != "$expected_calls" ]]; then
     echo "FAIL: $name (exit $status, expected $expected_status)" >&2
     cat "$tmp/output" "$BREW_CALLS" >&2
@@ -76,5 +76,8 @@ $install"
 # The external setup action's channel cannot be exercised offline. Pin its input
 # here; the macOS/Linux CI matrix performs the real setup and installs this cask.
 stable="$(yq -r '.runs.steps[] | select((.uses // "") | test("^Homebrew/actions/setup-homebrew@")) | .with.stable' "$action")"
-[[ "$stable" == true ]] || { echo 'FAIL: Homebrew must use its released channel' >&2; exit 1; }
+[[ "$stable" == true ]] || {
+  echo 'FAIL: Homebrew must use its released channel' >&2
+  exit 1
+}
 echo 'PASS: released Homebrew channel'

@@ -19,7 +19,10 @@ cleanup() {
     [[ -z "${remaining:-}" ]] || result=1
     while IFS= read -r volume; do
       [[ -n "$volume" ]] || continue
-      [[ "$volume" =~ ^[a-f0-9]{64}$ ]] || { result=1; continue; }
+      [[ "$volume" =~ ^[a-f0-9]{64}$ ]] || {
+        result=1
+        continue
+      }
       remaining="$(docker volume ls --filter "name=$volume" --format '{{.Name}}')" || result=1
       [[ -z "${remaining:-}" ]] || result=1
     done <<<"${volumes:-}"
@@ -32,7 +35,10 @@ image='postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e
 container="$(docker create --name "$name" --publish 127.0.0.1::5432 \
   --env POSTGRES_USER=ci_fixture_fixture_owner --env POSTGRES_PASSWORD=fixture-only \
   --env POSTGRES_DB=postgres "$image")"
-[[ "$container" =~ ^[a-f0-9]{64}$ ]] || { echo 'FAIL: unbound native service' >&2; exit 1; }
+[[ "$container" =~ ^[a-f0-9]{64}$ ]] || {
+  echo 'FAIL: unbound native service' >&2
+  exit 1
+}
 docker start "$container" >/dev/null
 ready=false
 for attempt in {1..30}; do
@@ -42,25 +48,40 @@ for attempt in {1..30}; do
   fi
   [[ "$attempt" == 30 ]] || sleep 2
 done
-[[ "$ready" == true ]] || { echo 'FAIL: initial native service never became ready' >&2; exit 1; }
+[[ "$ready" == true ]] || {
+  echo 'FAIL: initial native service never became ready' >&2
+  exit 1
+}
 # Model the clean service interruption observed during runner initialization.
 docker stop --time 20 "$container" >/dev/null
 state="$(docker inspect "$container" --format '{{json .State}}')"
 jq -e '.Status == "exited" and .Running == false and .ExitCode == 0' <<<"$state" >/dev/null
 bash "$root/.github/scripts/go-postgresql-fixture.sh" provision ci_fixture ci_fixture_workflow_test "$container" >"$scratch/env"
-[[ "$(docker inspect "$container" --format '{{.State.Running}}')" == true ]] || { echo 'FAIL: native service was not recovered' >&2; exit 1; }
+[[ "$(docker inspect "$container" --format '{{.State.Running}}')" == true ]] || {
+  echo 'FAIL: native service was not recovered' >&2
+  exit 1
+}
 binding="$(docker port "$container" 5432/tcp)"
-[[ "$binding" =~ ^127\.0\.0\.1:([1-9][0-9]{0,4})$ ]] || { echo 'FAIL: recovered service has no single loopback port' >&2; exit 1; }
+[[ "$binding" =~ ^127\.0\.0\.1:([1-9][0-9]{0,4})$ ]] || {
+  echo 'FAIL: recovered service has no single loopback port' >&2
+  exit 1
+}
 port="${BASH_REMATCH[1]}"
-((port <= 65535)) || { echo 'FAIL: recovered service port is out of range' >&2; exit 1; }
+((port <= 65535)) || {
+  echo 'FAIL: recovered service port is out of range' >&2
+  exit 1
+}
 while IFS='=' read -r key value; do
   case "$key" in
-    CI_FIXTURE_TEST_DATABASE_URL|CI_FIXTURE_TEST_MIGRATION_DATABASE_URL)
-      # The production provisioner uses the service job's fixed port. This local
-      # regression uses the recovered service's allocated loopback port.
-      export "$key=${value/127.0.0.1:5432/127.0.0.1:$port}"
-      ;;
-    *) echo 'FAIL: unexpected fixture output' >&2; exit 1 ;;
+  CI_FIXTURE_TEST_DATABASE_URL | CI_FIXTURE_TEST_MIGRATION_DATABASE_URL)
+    # The production provisioner uses the service job's fixed port. This local
+    # regression uses the recovered service's allocated loopback port.
+    export "$key=${value/127.0.0.1:5432/127.0.0.1:$port}"
+    ;;
+  *)
+    echo 'FAIL: unexpected fixture output' >&2
+    exit 1
+    ;;
   esac
 done <"$scratch/env"
 export CI_FIXTURE_TEST_PORT="$port"

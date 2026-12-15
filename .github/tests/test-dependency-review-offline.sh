@@ -284,7 +284,7 @@ for kind in record scenario; do
   PATH="$work/parser-wrapper:$PATH" REAL_JQ="$real_jq" RESTORE_ON_ARG="$restore_arg" \
     RESTORE_MARKER="$marker" CERTIFIED_INPUT="$certified" MUTABLE_INPUT="$mutable" \
     reject "$kind restored after parsing" 'clean completion receipt' "$checked_scenario" \
-      "$checked_record" "$blocked" success "$(report "$created")"
+    "$checked_record" "$blocked" success "$(report "$created")"
   [[ -e "$marker" ]] || fail "$kind concurrent restore was not exercised"
   cmp "$certified" "$mutable" || fail "$kind restore did not use certified bytes"
 done
@@ -292,10 +292,16 @@ done
 : >"$work/empty.jsonl"
 reject 'an action that sent nothing' 'sent no request' "$created" "$work/empty.jsonl" "$blocked" success "$(report "$created")"
 
-{ cat "$good"; echo '{"method":"GET"'; } >"$work/truncated.jsonl"
+{
+  cat "$good"
+  echo '{"method":"GET"'
+} >"$work/truncated.jsonl"
 reject 'a truncated record' 'record is unreadable' "$created" "$work/truncated.jsonl" "$blocked" success "$(report "$created")"
 
-{ cat "$good"; echo '"a string"'; } >"$work/shape.jsonl"
+{
+  cat "$good"
+  echo '"a string"'
+} >"$work/shape.jsonl"
 reject 'a malformed record entry' 'record is unreadable' "$created" "$work/shape.jsonl" "$blocked" success "$(report "$created")"
 
 jq -c 'if .method == "POST" then .authorized = false else . end' "$good" >"$work/unauthorized.jsonl"
@@ -307,7 +313,10 @@ reject 'a request no route describes' 'does not describe: POST' "$created" "$wor
 jq -c 'select(.method != "POST")' "$good" >"$work/suppressed.jsonl"
 reject 'a suppressed comment' 'differ from the reviewed conversation' "$created" "$work/suppressed.jsonl" "$blocked" success "$(report "$created")"
 
-{ cat "$good"; tail -n 1 "$good"; } >"$work/doubled.jsonl"
+{
+  cat "$good"
+  tail -n 1 "$good"
+} >"$work/doubled.jsonl"
 reject 'a comment posted twice' 'differ from the reviewed conversation' "$created" "$work/doubled.jsonl" "$blocked" success "$(report "$created")"
 
 jq -c 'if .method == "POST" then .path = "/repos/offline/fixture/issues/8/comments" else . end' "$good" >"$work/other-pr.jsonl"

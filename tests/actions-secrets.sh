@@ -173,8 +173,14 @@ check() {
   PATH="$work/bin:$PATH" FIXTURES="$work/api" GH_TOKEN=fixture-names READ_TOKEN=fixture-read GITHUB_ACTIONS=true \
     ACTIONS_SECRETS_DECLARED="$work/declared.yaml" ACTIONS_SECRETS_MANIFESTS="$work/manifests" "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" "${@:4}" \
     >"$work/out" 2>&1 || status=$?
-  [[ "$status" == "$1" ]] || { cat "$work/out" >&2; fail "$3: expected exit $1, got $status"; }
-  grep -Fxq -- "$2" "$work/out" || { cat "$work/out" >&2; fail "$3: missing '$2'"; }
+  [[ "$status" == "$1" ]] || {
+    cat "$work/out" >&2
+    fail "$3: expected exit $1, got $status"
+  }
+  grep -Fxq -- "$2" "$work/out" || {
+    cat "$work/out" >&2
+    fail "$3: missing '$2'"
+  }
   if grep -Eq 'DEPLOY_KEY|DNS_TOKEN|REGISTRY_TOKEN|SHARED_TOKEN|SITE_FLAG|PAGES_HOST|SHARED_USER|STRAGGLER|LEAKED' "$work/out"; then
     cat "$work/out" >&2
     fail "$3: printed a name or a value"
@@ -484,8 +490,14 @@ locally() {
   PATH="$work/bin:$PATH" FIXTURES="$work/api" GH_TOKEN=fixture-names READ_TOKEN=fixture-read GITHUB_ACTIONS='' \
     ACTIONS_SECRETS_DECLARED="$work/declared.yaml" ACTIONS_SECRETS_MANIFESTS="$work/manifests" \
     "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" --names >"$work/out" 2>&1 || status=$?
-  [[ "$status" == "$1" ]] || { cat "$work/out" >&2; fail "$3: expected exit $1, got $status"; }
-  grep -Fq -- "$2" "$work/out" || { cat "$work/out" >&2; fail "$3: missing '$2'"; }
+  [[ "$status" == "$1" ]] || {
+    cat "$work/out" >&2
+    fail "$3: expected exit $1, got $status"
+  }
+  grep -Fq -- "$2" "$work/out" || {
+    cat "$work/out" >&2
+    fail "$3: missing '$2'"
+  }
   if grep -q LEAKED_VALUE "$work/out" || [[ -e "$work/api.value" ]]; then fail "$3: kept a variable's value"; fi
   cases=$((cases + 1))
 }

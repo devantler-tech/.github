@@ -160,7 +160,10 @@ inventory_org() {
   local org="$1" repos repo policies listing name sha
   local listed expected
   listed="$(gh api "orgs/$org/repos" --paginate --jq '.[] | "\(.archived) \(.name)"')" ||
-    { echo "workflow-execution-inventory: UNKNOWN — cannot list $org repositories" >&2; exit 2; }
+    {
+      echo "workflow-execution-inventory: UNKNOWN — cannot list $org repositories" >&2
+      exit 2
+    }
   # A token restricted to selected repositories lists only those, and succeeds. Compare the listing
   # with the organisation's own count; a token that cannot see the private count is UNKNOWN too.
   expected="$(gh api "orgs/$org" --jq 'if .total_private_repos == null then "" else .public_repos + .total_private_repos end')" ||
@@ -177,7 +180,10 @@ inventory_org() {
   trap 'rm -rf "$tmp"' EXIT
   while IFS= read -r repo; do
     policies="$(gh api "repos/$org/$repo/actions/policies" --jq '.total_count' 2>/dev/null)" ||
-      { policies=UNKNOWN; unknown=1; }
+      {
+        policies=UNKNOWN
+        unknown=1
+      }
     # Pin every read to one commit, so a push during the scan cannot split the listing from the files.
     # An empty repository has no commit; GitHub answers with 409 and it has no workflows.
     if ! sha="$(gh api "repos/$org/$repo/commits/HEAD" --jq '.sha' 2>"$tmp/err")" || [ -z "$sha" ]; then
@@ -205,7 +211,7 @@ inventory_org() {
       case "$name" in *.yml | *.yaml) ;; *) continue ;; esac
       gh api "repos/$org/$repo/contents/.github/workflows/$name?ref=$sha" \
         -H 'Accept: application/vnd.github.raw' >"$tmp/wf/$name" 2>/dev/null ||
-        { : >"$tmp/wf/$name"; }  # an empty file classifies as UNKNOWN
+        { : >"$tmp/wf/$name"; } # an empty file classifies as UNKNOWN
     done <<<"$listing"
     inventory_dir "$repo" "$tmp/wf" "$policies"
   done <<<"$repos"
@@ -214,21 +220,35 @@ inventory_org() {
 mode="" target="" repo="local"
 while [ $# -gt 0 ]; do
   case "$1" in
-    --org) mode=org; target="${2:-}"; shift 2 || usage ;;
-    --dir) mode=dir; target="${2:-}"; shift 2 || usage ;;
-    --repo) repo="${2:-}"; shift 2 || usage ;;
-    *) usage ;;
+  --org)
+    mode=org
+    target="${2:-}"
+    shift 2 || usage
+    ;;
+  --dir)
+    mode=dir
+    target="${2:-}"
+    shift 2 || usage
+    ;;
+  --repo)
+    repo="${2:-}"
+    shift 2 || usage
+    ;;
+  *) usage ;;
   esac
 done
 [ -n "$mode" ] && [ -n "$target" ] || usage
 
 printf 'repo\tworkflow\tevents\texposure\trepo_policies\n'
 case "$mode" in
-  org) inventory_org "$target" ;;
-  dir)
-    [ -d "$target" ] || { echo "workflow-execution-inventory: no such directory: $target" >&2; exit 2; }
-    inventory_dir "$repo" "$target" "n/a"
-    ;;
+org) inventory_org "$target" ;;
+dir)
+  [ -d "$target" ] || {
+    echo "workflow-execution-inventory: no such directory: $target" >&2
+    exit 2
+  }
+  inventory_dir "$repo" "$target" "n/a"
+  ;;
 esac
 
 if [ "$unknown" -ne 0 ]; then

@@ -54,7 +54,6 @@ done
 [[ -n "$common_ref" ]] || fail "no signed-fixes caller was examined"
 pinned_commit="${common_ref##*@}"
 
-
 # A shallow checkout does not hold the referenced commit, and fetching it into the checkout would
 # turn a full clone shallow and add a partial-clone remote to its configuration. So a commit that
 # is absent is fetched into a throwaway repository and read there; this test never writes to the

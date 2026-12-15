@@ -2,7 +2,10 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 workflow="$root/.github/workflows/validate-go-project.yaml"
-fail() { echo "::error::$*" >&2; exit 1; }
+fail() {
+  echo "::error::$*" >&2
+  exit 1
+}
 [[ "$(yq -r '.on.workflow_call.inputs.measure-disk-usage.default' "$workflow")" == false ]] || fail 'Go disk collection must be explicitly default-off'
 script="$root/.github/scripts/measure-go-disk.sh"
 [[ -f "$script" ]] || fail 'Go disk collection has no executable implementation'
@@ -10,7 +13,7 @@ bash "$root/.github/tests/go-disk-observation-controls.sh"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 mkdir "$scratch/bin"
-cat > "$scratch/bin/df" <<'EOF'
+cat >"$scratch/bin/df" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 n=$(cat "$DISK_FIXTURE/count" 2>/dev/null || echo 0)
@@ -40,11 +43,11 @@ for job in build test coverage; do
     ($guards | length) == 1 and ($checkouts | length) == 1 and
     $guards[0].key < $checkouts[0].key and
     $guards[0].value.if == $checkouts[0].value.if' >/dev/null || fail "$job must guard before its same-condition checkout"
-  yq -r ".jobs.$job.steps[] | select(.name == \"Reserve disk measurement checkout path\") | .run" "$workflow" > "$scratch/reserve"
+  yq -r ".jobs.$job.steps[] | select(.name == \"Reserve disk measurement checkout path\") | .run" "$workflow" >"$scratch/reserve"
   [[ -s "$scratch/reserve" ]] || fail "$job has no checkout collision guard"
   GITHUB_WORKSPACE="$scratch/collision" bash -euo pipefail "$scratch/reserve"
   mkdir "$scratch/collision/.devantler-tech-go-disk"
-  printf 'consumer\n' > "$scratch/collision/.devantler-tech-go-disk/subject"
+  printf 'consumer\n' >"$scratch/collision/.devantler-tech-go-disk/subject"
   if GITHUB_WORKSPACE="$scratch/collision" bash -euo pipefail "$scratch/reserve"; then fail "$job accepted a consumer-owned directory"; fi
   [[ "$(cat "$scratch/collision/.devantler-tech-go-disk/subject")" == consumer ]] || fail "$job changed existing consumer files"
   rm -rf "$scratch/collision/.devantler-tech-go-disk"
@@ -55,12 +58,13 @@ for job in build test coverage; do
 done
 run_case() {
   rm -f "$scratch/count" "$scratch/allocated"
-  local want="$1"; shift
+  local want="$1"
+  shift
   local rc=0
-  bash "$script" "$@" > "$scratch/result" 2> "$scratch/stderr" || rc=$?
+  bash "$script" "$@" >"$scratch/result" 2>"$scratch/stderr" || rc=$?
   [[ "$rc" == "$want" ]] || fail "command status changed: wanted $want, got $rc"
-  sed -n 's/^GO_DISK_USAGE //p' "$scratch/result" > "$scratch/receipt.json"
-  jq -e 'type == "object"' "$scratch/receipt.json" > /dev/null || fail 'missing measurement receipt'
+  sed -n 's/^GO_DISK_USAGE //p' "$scratch/result" >"$scratch/receipt.json"
+  jq -e 'type == "object"' "$scratch/receipt.json" >/dev/null || fail 'missing measurement receipt'
 }
 # Native logs may be truncated: an opted-in file must preserve the exact receipt,
 # including a failed command, without changing the command's result.
@@ -97,7 +101,7 @@ jq -e '.status == "unknown" and .minimum_available_kib == null' "$scratch/receip
 # Observation storage is optional: it must never replace the Go result.
 real_mktemp="$(command -v mktemp)"
 export REAL_MKTEMP="$real_mktemp"
-cat > "$scratch/bin/mktemp" <<'EOF'
+cat >"$scratch/bin/mktemp" <<'EOF'
 #!/usr/bin/env bash
 case "${DISK_STORAGE_CASE:-}" in
   unavailable) exit 1 ;;
@@ -132,53 +136,62 @@ rm "$scratch/finished"
 for job in build test coverage; do
   mkdir -p "$scratch/workspace/.devantler-tech-go-disk/.github/scripts" "$scratch/runner"
   cp "$script" "$scratch/workspace/.devantler-tech-go-disk/.github/scripts/measure-go-disk.sh"
-  printf 'consumer\n' > "$scratch/workspace/subject"
-  yq -r ".jobs.$job.steps[] | select(.name == \"Prepare disk measurement outside the consumer workspace\") | .run" "$workflow" > "$scratch/prepare"
+  printf 'consumer\n' >"$scratch/workspace/subject"
+  yq -r ".jobs.$job.steps[] | select(.name == \"Prepare disk measurement outside the consumer workspace\") | .run" "$workflow" >"$scratch/prepare"
   [[ -s "$scratch/prepare" ]] || fail "$job has no helper preparation"
   GITHUB_WORKSPACE="$scratch/workspace" RUNNER_TEMP="$scratch/runner" bash -euo pipefail "$scratch/prepare"
   [[ ! -e "$scratch/workspace/.devantler-tech-go-disk" && -x "$scratch/runner/measure-go-disk.sh" && "$(cat "$scratch/workspace/subject")" == consumer ]] || fail "$job left the helper in module scope or changed the consumer"
 done
 # The disabled production steps must run Go directly even with no installed collector.
-cat > "$scratch/bin/go" <<'EOF'
+cat >"$scratch/bin/go" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DISK_FIXTURE/go-args"
 exit "${GO_FIXTURE_EXIT:-0}"
 EOF
 chmod +x "$scratch/bin/go"
 for job in build test coverage; do
-  yq -r ".jobs.$job.steps[] | select(.name == \"🛠️ Build\" or .name == \"🧪 Test\" or .name == \"📄 Generate coverage\") | .run" "$workflow" > "$scratch/step"
+  yq -r ".jobs.$job.steps[] | select(.name == \"🛠️ Build\" or .name == \"🧪 Test\" or .name == \"📄 Generate coverage\") | .run" "$workflow" >"$scratch/step"
   [[ -s "$scratch/step" ]] || fail "$job lacks the measurement switch"
   MEASURE_DISK_USAGE=false RUNNER_TEMP="$scratch/missing" bash -euo pipefail "$scratch/step"
 done
 diff -u <(printf '%s\n' 'build -v ./...' 'test ./...' 'test -race -coverprofile=coverage.txt -covermode=atomic ./...') "$scratch/go-args" || fail 'disabled path changed Go commands'
 # Cancellation must stop both the command process group and its sampler.
 rm -f "$scratch/count"
-bash "$script" test bash -c 'trap "" TERM; echo $$ > "$DISK_FIXTURE/command-pid"; sleep 8' > "$scratch/cancel-result" 2> "$scratch/cancel-stderr" &
+bash "$script" test bash -c 'trap "" TERM; echo $$ > "$DISK_FIXTURE/command-pid"; sleep 8' >"$scratch/cancel-result" 2>"$scratch/cancel-stderr" &
 collector=$!
-for _ in {1..40}; do [[ -s "$scratch/command-pid" ]] && break; sleep 0.1; done
+for _ in {1..40}; do
+  [[ -s "$scratch/command-pid" ]] && break
+  sleep 0.1
+done
 [[ -s "$scratch/command-pid" ]] || fail 'cancellation command never started'
 cancel_started=$SECONDS
 kill -TERM "$collector"
-rc=0; wait "$collector" || rc=$?
+rc=0
+wait "$collector" || rc=$?
 [[ "$rc" == 143 ]] || fail "cancellation returned $rc instead of 143"
 ((SECONDS - cancel_started <= 5)) || fail 'cancellation waited for a resistant command instead of stopping it'
 ! kill -0 "$(cat "$scratch/command-pid")" 2>/dev/null || fail 'command survived cancellation'
-count=$(cat "$scratch/count"); sleep 2
+count=$(cat "$scratch/count")
+sleep 2
 [[ "$(cat "$scratch/count")" == "$count" ]] || fail 'sampler survived cancellation'
 # Cancellation while df is blocked must stop its children too, both before
 # command admission and while the background sampler is running.
 for DISK_CASE in initial-resistant resistant; do
   export DISK_CASE
   rm -f "$scratch/count" "$scratch/edge-pid" "$scratch/sampler-pid" "$scratch/command-pid"
-  bash "$script" test bash -c 'trap "" TERM; echo $$ > "$DISK_FIXTURE/command-pid"; sleep 8' > "$scratch/cancel-result" 2> "$scratch/cancel-stderr" &
+  bash "$script" test bash -c 'trap "" TERM; echo $$ > "$DISK_FIXTURE/command-pid"; sleep 8' >"$scratch/cancel-result" 2>"$scratch/cancel-stderr" &
   collector=$!
   blocked_pid="$scratch/edge-pid"
   [[ "$DISK_CASE" != resistant ]] || blocked_pid="$scratch/sampler-pid"
-  for _ in {1..40}; do [[ -s "$blocked_pid" ]] && break; sleep 0.1; done
+  for _ in {1..40}; do
+    [[ -s "$blocked_pid" ]] && break
+    sleep 0.1
+  done
   [[ -s "$blocked_pid" ]] || fail "$DISK_CASE cancellation never reached the blocked observation"
   cancel_started=$SECONDS
   kill -TERM "$collector"
-  rc=0; wait "$collector" || rc=$?
+  rc=0
+  wait "$collector" || rc=$?
   [[ "$rc" == 143 ]] || fail "$DISK_CASE cancellation changed status to $rc"
   ((SECONDS - cancel_started <= 6)) || fail "$DISK_CASE cancellation exceeded its cleanup budget"
   ! kill -0 "$(cat "$blocked_pid")" 2>/dev/null || fail "$DISK_CASE df survived cancellation"
@@ -196,18 +209,18 @@ bash "$root/.github/tests/go-disk-step-contract.sh" "$root/.github/workflows/val
 # Missing observers, missing identities and preparation after cleanup must be rejected.
 for mutation in late-preparation missing-identity missing-invocation; do
   case "$mutation" in
-    late-preparation)
-      expression='.jobs.build.steps |= (map(select(.name != "Prepare disk measurement outside the consumer workspace")) + map(select(.name == "Prepare disk measurement outside the consumer workspace")))'
-      ;;
-    missing-identity)
-      expression='(.jobs.build.steps[] | select(.name == "🧹 Free disk space") | .env) |= del(.GO_DISK_WORKFLOW_SHA)'
-      ;;
-    missing-invocation)
-      expression='(.jobs.build.steps[] | select(.name == "🧹 Free disk space") | .run) |= sub("bash.*measure-go-disk.sh.*", "cleanup_disk")'
-      ;;
+  late-preparation)
+    expression='.jobs.build.steps |= (map(select(.name != "Prepare disk measurement outside the consumer workspace")) + map(select(.name == "Prepare disk measurement outside the consumer workspace")))'
+    ;;
+  missing-identity)
+    expression='(.jobs.build.steps[] | select(.name == "🧹 Free disk space") | .env) |= del(.GO_DISK_WORKFLOW_SHA)'
+    ;;
+  missing-invocation)
+    expression='(.jobs.build.steps[] | select(.name == "🧹 Free disk space") | .run) |= sub("bash.*measure-go-disk.sh.*", "cleanup_disk")'
+    ;;
   esac
-  yq "$expression" "$workflow" > "$scratch/mutant.yaml"
-  if bash "$root/.github/tests/go-disk-step-contract.sh" "$scratch/mutant.yaml" > "$scratch/mutant-result" 2>&1; then
+  yq "$expression" "$workflow" >"$scratch/mutant.yaml"
+  if bash "$root/.github/tests/go-disk-step-contract.sh" "$scratch/mutant.yaml" >"$scratch/mutant-result" 2>&1; then
     fail "$mutation regression went undetected"
   fi
 done

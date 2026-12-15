@@ -6,21 +6,27 @@ workflow="$repo_root/.github/workflows/apply-signed-fixes.yaml"
 suite="$repo_root/.github/tests/test-apply-signed-fixes-behavior.sh"
 temporary="$(mktemp -d)"
 trap 'rm -rf "$temporary"' EXIT
-yq -o=json '.' "$workflow" > "$temporary/source.json"
+yq -o=json '.' "$workflow" >"$temporary/source.json"
 count=0
 mutate() {
   local label="$1" step="$2" before="$3" after="$4" diagnostic="$5"
   jq -e --arg step "$step" --arg before "$before" '
     [.jobs."apply-fixes".steps[] | select(.name == $step) | .run | split($before) | length] == [2]
-  ' "$temporary/source.json" >/dev/null || { echo "FAIL: mutation anchor drifted: $label" >&2; exit 1; }
+  ' "$temporary/source.json" >/dev/null || {
+    echo "FAIL: mutation anchor drifted: $label" >&2
+    exit 1
+  }
   jq --arg step "$step" --arg before "$before" --arg after "$after" '
     (.jobs."apply-fixes".steps[] | select(.name == $step) | .run) |= (split($before) | join($after))
-  ' "$temporary/source.json" > "$temporary/mutated.yaml"
-  if bash "$suite" "$temporary/mutated.yaml" > "$temporary/output" 2>&1; then
-    echo "FAIL: behavioral suite accepted $label" >&2; exit 1
+  ' "$temporary/source.json" >"$temporary/mutated.yaml"
+  if bash "$suite" "$temporary/mutated.yaml" >"$temporary/output" 2>&1; then
+    echo "FAIL: behavioral suite accepted $label" >&2
+    exit 1
   fi
   grep -Fq -- "$diagnostic" "$temporary/output" || {
-    cat "$temporary/output" >&2; echo "FAIL: $label failed for the wrong reason" >&2; exit 1
+    cat "$temporary/output" >&2
+    echo "FAIL: $label failed for the wrong reason" >&2
+    exit 1
   }
   count=$((count + 1))
   echo "PASS: behavioral suite rejects $label"
@@ -50,7 +56,8 @@ mutate 'ignored Git headline failure' "$commit" 'headline="$(git log -1 --format
 # Head-read errors are also rejected by the independent full-OID validation;
 # softening that read alone no longer removes the behavioral guarantee.
 
-before=$(cat <<'BLOCK'
+before=$(
+  cat <<'BLOCK'
 if ! jq -e 'type == "object" and (.commit | type == "object") and (.commit.message | type == "string")' <<<"$head_json" >/dev/null; then
   echo "::error::Head commit ${HEAD_SHA} returned no valid commit message."
   exit 1

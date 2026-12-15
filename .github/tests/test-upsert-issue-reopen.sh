@@ -96,12 +96,12 @@ run_case() {
   : >"$dir/argv"
   : >"$dir/output"
   case "${TEST_BODY_FILE:-}" in
-    present)
-      body_file="$dir/body.md"
-      printf '%s\n' "${TEST_FILE_BODY-file body}" >"$body_file"
-      expected_body="$(cat "$body_file")"
-      ;;
-    missing) body_file="$dir/missing.md" ;;
+  present)
+    body_file="$dir/body.md"
+    printf '%s\n' "${TEST_FILE_BODY-file body}" >"$body_file"
+    expected_body="$(cat "$body_file")"
+    ;;
+  missing) body_file="$dir/missing.md" ;;
   esac
   out="$(
     PATH="$work/bin:$PATH" \

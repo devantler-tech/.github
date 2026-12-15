@@ -42,7 +42,7 @@ no_op_output="$(
 )"
 
 if [[ "$(wc -l <"$mock_log" | tr -d '[:space:]')" != "1" ||
-  "$no_op_output" != *"no pending auto-merge or merge-queue entry"* ]]; then
+"$no_op_output" != *"no pending auto-merge or merge-queue entry"* ]]; then
   echo "::error file=$script::the no-op state must perform only its read-only state query"
   exit 1
 fi
@@ -53,7 +53,7 @@ newer_arming_output="$(
     bash "$script" devantler-tech/actions 42 2026-07-28T20:00:00Z
 )"
 if [[ "$(wc -l <"$mock_log" | tr -d '[:space:]')" != "1" ||
-  "$newer_arming_output" != *"newer authorization"* ]]; then
+"$newer_arming_output" != *"newer authorization"* ]]; then
   echo "::error file=$script::a newer serialized classic auto-merge authorization must not be revoked by a stale rejected event"
   exit 1
 fi
@@ -64,7 +64,7 @@ newer_queue_output="$(
     bash "$script" devantler-tech/actions 42 2026-07-28T20:00:00Z
 )"
 if [[ "$(wc -l <"$mock_log" | tr -d '[:space:]')" != "1" ||
-  "$newer_queue_output" != *"newer authorization"* ]]; then
+"$newer_queue_output" != *"newer authorization"* ]]; then
   echo "::error file=$script::a newer serialized merge-queue authorization must not be revoked by a stale rejected event"
   exit 1
 fi

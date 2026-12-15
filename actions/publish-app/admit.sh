@@ -20,22 +20,22 @@ name='[A-Za-z0-9_-][A-Za-z0-9_.-]*'
 
 check_inputs() {
   case "${MODE:-}" in
-    deployment | prebuilt-webapp | manifests) ;;
-    *) fail "mode must be deployment, prebuilt-webapp or manifests" ;;
+  deployment | prebuilt-webapp | manifests) ;;
+  *) fail "mode must be deployment, prebuilt-webapp or manifests" ;;
   esac
   case "${PREBUILT_CI_AUTH_MODE-anonymous}" in
-    anonymous) ;;
-    job-token)
-      [[ "$MODE" == prebuilt-webapp ]] || fail 'prebuilt-ci-auth-mode job-token applies only to prebuilt-webapp mode'
-      ;;
-    *) fail 'prebuilt-ci-auth-mode must be anonymous or job-token' ;;
+  anonymous) ;;
+  job-token)
+    [[ "$MODE" == prebuilt-webapp ]] || fail 'prebuilt-ci-auth-mode job-token applies only to prebuilt-webapp mode'
+    ;;
+  *) fail 'prebuilt-ci-auth-mode must be anonymous or job-token' ;;
   esac
   case "${PREBUILT_WEBAPP_RELEASE_VERSION-false}" in
-    false) ;;
-    true)
-      [[ "$MODE" == prebuilt-webapp ]] || fail 'prebuilt-webapp-release-version applies only to prebuilt-webapp mode'
-      ;;
-    *) fail 'prebuilt-webapp-release-version must be true or false' ;;
+  false) ;;
+  true)
+    [[ "$MODE" == prebuilt-webapp ]] || fail 'prebuilt-webapp-release-version applies only to prebuilt-webapp mode'
+    ;;
+  *) fail 'prebuilt-webapp-release-version must be true or false' ;;
   esac
   [[ -n "${GITHUB_OUTPUT:-}" ]] || fail 'missing step output file'
   [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]{0,19}$ && "${GITHUB_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]{0,5}$ ]] ||
@@ -117,7 +117,10 @@ check_not_called() {
     --connect-timeout 10 --max-time 30 --max-filesize 65536 --output "$work/oidc.json" \
     --config "$work/oidc.curlrc" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sigstore" || status=$?
   rm -f "$work/oidc.curlrc"
-  [[ "$status" == 0 ]] || { rm -rf "$work"; fail 'cannot read the signing workflow: the OIDC token request failed'; }
+  [[ "$status" == 0 ]] || {
+    rm -rf "$work"
+    fail 'cannot read the signing workflow: the OIDC token request failed'
+  }
   job_ref="$(jq -er '.value | split(".") | select(length == 3) | .[1] | gsub("-"; "+") | gsub("_"; "/") |
     . + ("==="[0:((4 - length % 4) % 4)]) | @base64d | fromjson | .job_workflow_ref | select(type == "string")' \
     "$work/oidc.json" 2>/dev/null)" || status=$?
@@ -139,9 +142,9 @@ check_checkout() {
   # Also a header without a URL (http.extraheader), which git sends to every host.
   git config --local --includes --get-regexp '^http\.(.*\.)?extraheader$' >/dev/null || status=$?
   case "$status" in
-    0) fail 'the checkout persisted a git credential; check out with persist-credentials: false' ;;
-    1) ;;
-    *) fail 'cannot inspect the checkout configuration' ;;
+  0) fail 'the checkout persisted a git credential; check out with persist-credentials: false' ;;
+  1) ;;
+  *) fail 'cannot inspect the checkout configuration' ;;
   esac
 }
 
@@ -166,9 +169,9 @@ check_default_branch() {
     fail "cannot determine whether $GITHUB_SHA is on the default branch: no default branch commit was fetched"
   git merge-base --is-ancestor "$GITHUB_SHA" "$tip" || status=$?
   case "$status" in
-    0) ;;
-    1) fail "tag $tag points to $GITHUB_SHA, which is not on the default branch; tag a commit from the default branch" ;;
-    *) fail "cannot determine whether $GITHUB_SHA is on the default branch (git exit $status)" ;;
+  0) ;;
+  1) fail "tag $tag points to $GITHUB_SHA, which is not on the default branch; tag a commit from the default branch" ;;
+  *) fail "cannot determine whether $GITHUB_SHA is on the default branch (git exit $status)" ;;
   esac
 }
 
@@ -225,9 +228,9 @@ check_deploy_source() {
   local status=0 untracked
   git diff --quiet --no-ext-diff --no-textconv HEAD -- "$deploy_dir" || status=$?
   case "$status" in
-    0) ;;
-    1) fail "deploy-path ${deploy_dir#./} differs from the tagged commit; publish only committed manifests" ;;
-    *) fail 'cannot compare deploy-path with the tagged commit' ;;
+  0) ;;
+  1) fail "deploy-path ${deploy_dir#./} differs from the tagged commit; publish only committed manifests" ;;
+  *) fail 'cannot compare deploy-path with the tagged commit' ;;
   esac
   untracked="$(git ls-files --others -- "$deploy_dir")" || fail 'cannot list untracked files in deploy-path'
   [[ -z "$untracked" ]] || fail "deploy-path ${deploy_dir#./} holds files that are not in the tagged commit"

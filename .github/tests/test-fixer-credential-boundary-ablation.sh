@@ -17,7 +17,10 @@ lane_names="$(yq -r '.jobs | to_entries[] | select(.value.outputs | has("fixes-c
 while IFS= read -r lane; do
   [[ -n "$lane" ]] && lanes+=("$lane")
 done <<<"$lane_names"
-[[ ${#lanes[@]} -ge 1 ]] || { echo "FAIL: no fixer lane exports fixes-created; the assertion would run over nothing" >&2; exit 1; }
+[[ ${#lanes[@]} -ge 1 ]] || {
+  echo "FAIL: no fixer lane exports fixes-created; the assertion would run over nothing" >&2
+  exit 1
+}
 
 fail() {
   echo "FAIL: $*" >&2
@@ -46,9 +49,9 @@ for fixture in extra-lane false-output null-output empty-output no-lanes malform
     fail "automatic lane discovery accepted $fixture"
   fi
   case "$fixture" in
-    extra-lane|false-output|null-output|empty-output) grep -qF "fixer lane 'fourth' must grant contents: read" "$work/discovery.log" ;;
-    no-lanes) grep -qF 'no fixer lane exports fixes-created' "$work/discovery.log" ;;
-    malformed) grep -qiF 'yaml' "$work/discovery.log" ;;
+  extra-lane | false-output | null-output | empty-output) grep -qF "fixer lane 'fourth' must grant contents: read" "$work/discovery.log" ;;
+  no-lanes) grep -qF 'no fixer lane exports fixes-created' "$work/discovery.log" ;;
+  malformed) grep -qiF 'yaml' "$work/discovery.log" ;;
   esac || fail "automatic lane discovery rejected $fixture for an unrelated reason"
   echo "ok: automatic lane discovery rejects $fixture"
 done

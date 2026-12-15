@@ -5,7 +5,10 @@
 # both-forms; go/golangci must match that shape.
 set -euo pipefail
 workflow="${1:-.github/workflows/validate-go-project.yaml}"
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 [ -f "$workflow" ] || fail "workflow not found: $workflow"
 command -v yq >/dev/null 2>&1 || fail "yq is required"
 filters="$(yq -r '.jobs.changes.steps[] | select(.id == "filter") | .with.filters // ""' "$workflow")"

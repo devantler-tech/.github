@@ -6,9 +6,13 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 action="${1:-$root/.github/actions/govulncheck/action.yaml}"
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 
-wiring="$(cat <<'JQ'
+wiring="$(
+  cat <<'JQ'
   .runs.steps as $steps |
   ($steps | map(.id // .name)) as $order |
   ($steps | map(select((.run // "") | contains("download.sh")))) as $download |

@@ -6,7 +6,10 @@ helper="${repo_root}/.github/scripts/classify-ci-catalogue.sh"
 fixture="$(mktemp -d)"
 trap 'rm -rf "${fixture}"' EXIT
 
-fail() { echo "CI catalogue scope: $*" >&2; exit 1; }
+fail() {
+  echo "CI catalogue scope: $*" >&2
+  exit 1
+}
 
 new_repo() {
   local name="$1"

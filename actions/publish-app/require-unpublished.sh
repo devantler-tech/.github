@@ -55,13 +55,13 @@ for repository in "${repositories[@]}"; do
     "https://$registry/v2/$repository/manifests/$VERSION")" || fail 'registry version read failed'
   rm -f "$work/bearer.curlrc"
   case "$status" in
-    200) fail "version $VERSION already exists in $repository; publish a new version" ;;
-    404)
-      jq -se 'length == 1 and (.[0] | type == "object" and (.errors | type == "array" and length > 0 and
+  200) fail "version $VERSION already exists in $repository; publish a new version" ;;
+  404)
+    jq -se 'length == 1 and (.[0] | type == "object" and (.errors | type == "array" and length > 0 and
         all(.[]; type == "object" and (.code == "MANIFEST_UNKNOWN" or .code == "NAME_UNKNOWN"))))' \
-        "$work/manifest.json" >/dev/null 2>&1 || fail 'registry did not establish version absence'
-      ;;
-    *) fail "registry version read returned HTTP $status" ;;
+      "$work/manifest.json" >/dev/null 2>&1 || fail 'registry did not establish version absence'
+    ;;
+  *) fail "registry version read returned HTTP $status" ;;
   esac
 done
 echo "Release version $VERSION is absent from every publication target."

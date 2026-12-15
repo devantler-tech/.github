@@ -48,7 +48,10 @@ cache="$(npm config get cache)"
 : >"$work/npm-user.conf"
 : >"$work/npm-global.conf"
 yq -r '.jobs.release.steps[] | select(.id == "breaking-bang-guard") | .run' "$workflow" >"$work/guard.sh"
-[[ -s "$work/guard.sh" ]] || { echo 'FAIL: missing shipped warning guard' >&2; exit 1; }
+[[ -s "$work/guard.sh" ]] || {
+  echo 'FAIL: missing shipped warning guard' >&2
+  exit 1
+}
 mkdir "$work/tool-error"
 printf '#!/usr/bin/env bash\nexit 99\n' >"$work/tool-error/jq"
 chmod +x "$work/tool-error/jq"
@@ -71,16 +74,16 @@ while IFS=$'\t' read -r name message expected; do
   guard_enabled="$warning_enabled"
   guard_path="$PATH"
   case "$name" in
-    warning-*)
-      jq '(.plugins[] | select(type == "array" and .[0] == "@semantic-release/commit-analyzer") | .[1].parserOpts) |= del(.breakingHeaderPattern)' \
-        "$work/decisions.json" >"$repo/.releaserc"
-      case "$name" in
-        warning-missing) [[ "$guard_enabled" != true ]] || expected_warnings=1 ;;
-        warning-disabled) guard_enabled=false ;;
-        warning-unsupported) printf '{}\n' >"$repo/.releaserc.yaml" ;;
-        warning-tool-error) guard_path="$work/tool-error:$PATH" ;;
-      esac
-      ;;
+  warning-*)
+    jq '(.plugins[] | select(type == "array" and .[0] == "@semantic-release/commit-analyzer") | .[1].parserOpts) |= del(.breakingHeaderPattern)' \
+      "$work/decisions.json" >"$repo/.releaserc"
+    case "$name" in
+    warning-missing) [[ "$guard_enabled" != true ]] || expected_warnings=1 ;;
+    warning-disabled) guard_enabled=false ;;
+    warning-unsupported) printf '{}\n' >"$repo/.releaserc.yaml" ;;
+    warning-tool-error) guard_path="$work/tool-error:$PATH" ;;
+    esac
+    ;;
   esac
   fixture_git -C "$repo" add .releaserc
   fixture_git -C "$repo" -c commit.gpgsign=false commit --quiet -m 'chore: baseline'
@@ -110,7 +113,7 @@ while IFS=$'\t' read -r name message expected; do
     cat "$work/guard-output"
   fi
   [[ "$(fixture_git -C "$repo" hash-object .releaserc)" == "$config_before" &&
-     "$(fixture_git -C "$repo" status --porcelain --untracked-files=all)" == "$tree_before" ]] || {
+  "$(fixture_git -C "$repo" status --porcelain --untracked-files=all)" == "$tree_before" ]] || {
     echo "FAIL: $name warning guard changed consumer files" >&2
     exit 1
   }
@@ -144,7 +147,7 @@ while IFS=$'\t' read -r name message expected; do
     exit 1
   }
   [[ "$(fixture_git -C "$repo" hash-object .releaserc)" == "$config_before" &&
-     "$(fixture_git -C "$repo" status --porcelain --untracked-files=all)" == "$tree_before" ]] || {
+  "$(fixture_git -C "$repo" status --porcelain --untracked-files=all)" == "$tree_before" ]] || {
     echo "FAIL: $name dry-run changed consumer files" >&2
     exit 1
   }

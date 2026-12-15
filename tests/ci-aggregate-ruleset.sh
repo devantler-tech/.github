@@ -3,7 +3,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 render="$(mktemp)"
 trap 'rm -f "$render"' EXIT
-fail() { echo "ci-aggregate-ruleset test: $*" >&2; exit 1; }
+fail() {
+  echo "ci-aggregate-ruleset test: $*" >&2
+  exit 1
+}
 kubectl kustomize "$root/deploy" >"$render"
 selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-monorepo-ci-aggregate-contract")'
 count="$(yq -N "$selector | .metadata.name" "$render" | grep -c . || true)"

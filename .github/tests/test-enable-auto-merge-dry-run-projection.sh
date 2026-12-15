@@ -32,25 +32,43 @@ check() {
   jq -S "$normalize" "$1" >"$work/expected.json"
   jq -S "$normalize" "$2" >"$work/actual.json"
   cmp -s "$work/expected.json" "$work/actual.json" ||
-    { echo 'the auto-merge projection changed production behaviour; regenerate it'; return 1; }
+    {
+      echo 'the auto-merge projection changed production behaviour; regenerate it'
+      return 1
+    }
   jq -e --slurpfile p "$1" '.on == {workflow_call: $p[0].on.workflow_call}' "$2" >/dev/null ||
-    { echo 'the auto-merge projection must keep exactly production workflow_call trigger and no other'; return 1; }
+    {
+      echo 'the auto-merge projection must keep exactly production workflow_call trigger and no other'
+      return 1
+    }
   jq -e '.jobs["auto-merge"].permissions == {"pull-requests":"write","contents":"write","id-token":"write"}' "$1" >/dev/null ||
-    { echo 'the production auto-merge job must ask for exactly contents, pull-requests and id-token'; return 1; }
+    {
+      echo 'the production auto-merge job must ask for exactly contents, pull-requests and id-token'
+      return 1
+    }
   jq -e '.name == "🔀 Enable Auto-Merge (Dry-Run CI)" and
     ([.. | objects | select(has("id-token"))] | length) == 0' "$2" >/dev/null ||
-    { echo 'the auto-merge projection must hold no id-token grant anywhere'; return 1; }
+    {
+      echo 'the auto-merge projection must hold no id-token grant anywhere'
+      return 1
+    }
   jq -e --slurpfile p "$1" --argjson inert "$inert" 'all(.jobs | to_entries[] | select(.key != "dry-run");
       $p[0].jobs[.key].steps[0] as $first |
       ($first.uses // "" | test("^step-security/harden-runner@[0-9a-f]{40}$")) and
       $first.with == {"egress-policy":"audit"} and .value.steps == [$first] + $inert and
       all(.value.outputs // {} | .[]; . == ""))' "$2" >/dev/null ||
-    { echo 'every auto-merge projection job but the dry run must hold only the harden-runner step, the refusing step and empty outputs'; return 1; }
+    {
+      echo 'every auto-merge projection job but the dry run must hold only the harden-runner step, the refusing step and empty outputs'
+      return 1
+    }
   jq -e '[.jobs | to_entries[] | select((.value.uses // "") | test("/\\.github/workflows/enable-auto-merge(-dry-run)?\\.yaml"))] |
     (map(.key) | sort) == ["test-enable-auto-merge", "test-enable-auto-merge-actor-trust", "test-enable-auto-merge-queued"] and
     all(.[]; .value.uses == "$/.github/workflows/enable-auto-merge-dry-run.yaml" and
       .value.with["dry-run"] == true and (.value.permissions // {} | has("id-token") | not))' "$3" >/dev/null ||
-    { echo 'catalogue CI must call the auto-merge workflow only through its broker-free projection, in dry-run'; return 1; }
+    {
+      echo 'catalogue CI must call the auto-merge workflow only through its broker-free projection, in dry-run'
+      return 1
+    }
 }
 result="$(check "$work/production.json" "$work/projection.json" "$work/ci.json")" || fail "$result"
 
