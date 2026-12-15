@@ -53,6 +53,30 @@ The snapshot records requirements at observation time. For a PR or merge-group
 budget, resolve those requirements against current native outcomes for the
 exact candidate. The snapshot by itself carries no validation or timing verdict.
 
+## Pull request required statuses
+
+Read the native check and job behind every status required by the current
+rulesets and classic branch policy.
+
+```sh
+check-ci-run-budget statuses --repository OWNER/REPO --pull-request NUMBER \
+  --head-sha HEAD_SHA --base-branch main --base-sha BASE_SHA
+```
+
+The receipt binds each exact context to its configured integration when the
+policy names one. The inspector compares the Actions check, job, workflow run,
+suite and latest attempt, then observes the status set, pull request and policy
+again. It records the workflow's original creation time and the job's creation,
+start and completion times. Its credential needs read access to repository
+metadata, contents, checks, statuses, Actions and pull requests.
+
+An absent or ambiguous native check, an overlapping legacy commit status, a
+non-successful outcome, or a head, attempt or policy change yields `unknown`.
+This command supports current GitHub Actions PR statuses with unambiguous exact
+job evidence. The receipt carries the native workflow identity for a later join
+to reviewed enrollment. Independent required workflows, managed analyses and
+merge-group evidence still need their own observations for a complete budget.
+
 ## GitHub-managed CodeQL runs
 
 For managed Code Scanning and Code Quality, the `managed` command inspects one
