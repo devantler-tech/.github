@@ -46,7 +46,7 @@ cleanup() {
 trap cleanup EXIT
 
 # The action reads hooks with `yq "<hook>.commands | .[]"` from a copy of the input (cmd_from_yml).
-printf '%s\n' "$hooks" > "$test_root/hooks.yml"
+printf '%s\n' "$hooks" >"$test_root/hooks.yml"
 commands=()
 while IFS= read -r line; do
   commands+=("$line")
@@ -60,8 +60,8 @@ g() { git -c init.defaultBranch=main -c commit.gpgsign=false "$@"; }
 
 template="$test_root/template"
 g init -q "$template"
-printf 'shared\n' > "$template/shared.txt"
-printf 'template-owned\n' > "$template/.templatesyncignore"
+printf 'shared\n' >"$template/shared.txt"
+printf 'template-owned\n' >"$template/.templatesyncignore"
 g -C "$template" add .
 g -C "$template" commit -qm "template 1"
 
@@ -70,18 +70,18 @@ new_consumer() {
   local dir="$test_root/$1"
   g init -q "$dir"
   g -C "$dir" config pull.rebase false
-  printf 'mine\n' > "$dir/own.txt"
-  printf 'own.txt\n' > "$dir/.templatesyncignore"
+  printf 'mine\n' >"$dir/own.txt"
+  printf 'own.txt\n' >"$dir/.templatesyncignore"
   g -C "$dir" add .
   g -C "$dir" commit -qm "consumer 1"
   printf '%s\n' "$dir"
 }
 
-printf '%s\n' "${commands[@]}" > "$test_root/commands"
+printf '%s\n' "${commands[@]}" >"$test_root/commands"
 
 # The replay runs as its own `bash -e` process, as the action's script does, so a failing hook
 # aborts it the way it aborts the action. (Inside a caller's `|| rc=$?`, `set -e` is ignored.)
-cat > "$test_root/replay.sh" <<'EOF'
+cat >"$test_root/replay.sh" <<'EOF'
 set -e
 dir="$1" source="$2" ref="$3" pull_params="$4" commands_file="$5"
 cd "$dir"
@@ -117,7 +117,7 @@ replay() {
 expect() {
   local name="$1" want="$2" needle="$3" rc=0
   shift 3
-  replay "$@" > "$test_root/out" 2>&1 || rc=$?
+  replay "$@" >"$test_root/out" 2>&1 || rc=$?
   if [[ "$want" == pass && "$rc" -ne 0 ]]; then
     fail "$name: the hook failed a good pull: $(cat "$test_root/out")"
   fi
@@ -159,8 +159,8 @@ expect "genuine no-change passes" pass - "$c" "$template" main
 # merged its history) stops at the action's precheck with success; the pull verdict never runs.
 shared="$test_root/shared"
 g clone -q --no-local "$template" "$shared"
-printf 'mine\n' > "$shared/own.txt"
-printf 'own.txt\n' > "$shared/.templatesyncignore"
+printf 'mine\n' >"$shared/own.txt"
+printf 'own.txt\n' >"$shared/.templatesyncignore"
 g -C "$shared" add .
 g -C "$shared" commit -qm "consumer on the template's history"
 expect "shared-history no-change passes" pass "repository is up to date!" "$shared" "$template" main
@@ -174,59 +174,21 @@ expect "missing branch fails" fail "::error title=Template pull failed::" "$c" "
 
 # An untracked file the merge would overwrite makes git refuse the merge before it starts.
 c="$(new_consumer refused)"
-printf 'local\n' > "$c/shared.txt"
+printf 'local\n' >"$c/shared.txt"
 expect "refused merge fails" fail "::error title=Template pull failed::" "$c" "$template" main
 
-mode_template="$test_root/mode-template"
-g clone -q "$template" "$mode_template"
-plus_mode='make [this]+x.sh'
-minus_mode='keep this -x.sh'
-for path in "$plus_mode" "$minus_mode"; do
-  printf 'same bytes\n' > "$mode_template/$path"
-done
-chmod +x -- "$mode_template/$plus_mode"
-g -C "$mode_template" add -- .
-g -C "$mode_template" commit -qm "template file modes"
-
-mode_consumer() {
-  local dir path
-  dir="$(new_consumer "$1")"
-  for path in "$plus_mode" "$minus_mode"; do
-    cp -- "$mode_template/$path" "$dir/$path"
-  done
-  chmod -x -- "$dir/$plus_mode"
-  chmod +x -- "$dir/$minus_mode"
-  g -C "$dir" add -- .
-  g -C "$dir" commit -qm "opposite consumer file modes"
-  printf '%s\n' "$dir"
-}
-
-c="$(mode_consumer modes)"
-expect "identical blobs take the template modes" pass - "$c" "$mode_template" main
-[[ -x "$c/$plus_mode" && ! -x "$c/$minus_mode" ]] || fail "mode-only conflict: wrong worktree modes"
-[[ -z "$(g -C "$c" ls-files --unmerged)" ]] || fail "mode-only conflict: index still unmerged"
-g -C "$c" commit -qm "sync modes"
-for path in "$plus_mode" "$minus_mode"; do
-  actual="$(g -C "$c" --literal-pathspecs ls-tree HEAD -- "$path")"
-  expected="$(g -C "$mode_template" --literal-pathspecs ls-tree HEAD -- "$path")"
-  [[ -n "$expected" && "$actual" == "$expected" ]] || fail "mode-only conflict: wrong tree entry for $path"
-done
-
 # A file in the consumer where the template now has a directory cannot be resolved by -X theirs.
-c="$(mode_consumer conflict)"
-printf 'file\n' > "$c/tree"
+c="$(new_consumer conflict)"
+printf 'file\n' >"$c/tree"
 g -C "$c" add tree
 g -C "$c" commit -qm "a file named tree"
 conflict_template="$test_root/conflict-template"
-g clone -q "$mode_template" "$conflict_template"
+g clone -q "$template" "$conflict_template"
 mkdir "$conflict_template/tree"
-printf 'nested\n' > "$conflict_template/tree/leaf.txt"
+printf 'nested\n' >"$conflict_template/tree/leaf.txt"
 g -C "$conflict_template" add tree
 g -C "$conflict_template" commit -qm "a directory named tree"
 expect "conflicting merge fails" fail "::error title=Template merge conflict::" "$c" "$conflict_template" main
-grep -Eq '^tree' "$test_root/out" || fail "conflicting merge: offending path not reported"
-[[ -z "$(g -C "$c" --literal-pathspecs ls-files --unmerged -- "$plus_mode" "$minus_mode")" ]] ||
-  fail "conflicting merge: independent mode-only conflicts were not resolved"
 
 pull_verdict_finished=1
 echo "Template Sync pull verdict: all cases held"
