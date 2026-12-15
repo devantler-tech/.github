@@ -43,10 +43,10 @@ has_top_level_or() {
       continue
     fi
     case "$ch" in
-      "'") in_str=1 ;;
-      '(') ((depth++)) ;;
-      ')') ((depth > 0)) && ((depth--)) ;;
-      '|') [[ "${expr:i+1:1}" == '|' ]] && ((depth == 0)) && return 0 ;;
+    "'") in_str=1 ;;
+    '(') ((depth++)) ;;
+    ')') ((depth > 0)) && ((depth--)) ;;
+    '|') [[ "${expr:i+1:1}" == '|' ]] && ((depth == 0)) && return 0 ;;
     esac
   done
   return 1
@@ -96,7 +96,7 @@ while IFS= read -r entry; do
   expression="${expression%"${expression##*[![:space:]]}"}"
   if [[ -n "$expression" ]] &&
     [[ "$expression" == "github.event_name == 'push' &&"* ||
-    "$expression" == "github.event_name == 'push'" ]] &&
+      "$expression" == "github.event_name == 'push'" ]] &&
     ! has_top_level_or "$expression"; then
     continue
   fi

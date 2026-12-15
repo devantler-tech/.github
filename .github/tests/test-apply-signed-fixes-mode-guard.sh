@@ -21,7 +21,10 @@ set -euo pipefail
 
 workflow="${1:-.github/workflows/apply-signed-fixes.yaml}"
 
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 
 [[ -f "$workflow" ]] || fail "workflow not found: $workflow"
 
@@ -49,22 +52,27 @@ grep -q 'createCommitOnBranch' <<<"$guard" &&
 # classify <repo> <path> -> exits 0 accept, 1 reject
 classify() {
   local repo="$1" entry_path="$2"
-  ( cd "$repo" && eval "$(cat <<EOF
+  (cd "$repo" && eval "$(
+    cat <<EOF
 set -e
 entry_path='$entry_path'
 $guard
 EOF
-)" ) >/dev/null 2>&1
+  )") >/dev/null 2>&1
 }
 
 fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT
 git -C "$fixture" init -q
-git -C "$fixture" config user.email t@t; git -C "$fixture" config user.name t
+git -C "$fixture" config user.email t@t
+git -C "$fixture" config user.name t
 git -C "$fixture" config commit.gpgsign false
-printf 'a\n' > "$fixture/plain.sh";  chmod 644 "$fixture/plain.sh"
-printf 'a\n' > "$fixture/exec.sh";   chmod 755 "$fixture/exec.sh"
-git -C "$fixture" add -A; git -C "$fixture" commit -qm base
+printf 'a\n' >"$fixture/plain.sh"
+chmod 644 "$fixture/plain.sh"
+printf 'a\n' >"$fixture/exec.sh"
+chmod 755 "$fixture/exec.sh"
+git -C "$fixture" add -A
+git -C "$fixture" commit -qm base
 
 expect() { # <label> <path> <accept|reject>
   local label="$1" path="$2" want="$3"
@@ -74,19 +82,21 @@ expect() { # <label> <path> <accept|reject>
 }
 
 # 1. the case the old guard wrongly rejected: content edit to an existing executable file
-printf 'a\nb\n' > "$fixture/exec.sh"
+printf 'a\nb\n' >"$fixture/exec.sh"
 expect "modified existing executable (mode inherited)" exec.sh accept
 
 # 2. ordinary modification stays fine
-printf 'a\nb\n' > "$fixture/plain.sh"
+printf 'a\nb\n' >"$fixture/plain.sh"
 expect "modified existing regular file" plain.sh accept
 
 # 3. a NEW executable file has nothing to inherit -> genuinely unexpressible
-printf 'a\n' > "$fixture/new-exec.sh"; chmod 755 "$fixture/new-exec.sh"
+printf 'a\n' >"$fixture/new-exec.sh"
+chmod 755 "$fixture/new-exec.sh"
 expect "new executable file" new-exec.sh reject
 
 # 4. a new ordinary file is expressible
-printf 'a\n' > "$fixture/new-plain.sh"; chmod 644 "$fixture/new-plain.sh"
+printf 'a\n' >"$fixture/new-plain.sh"
+chmod 644 "$fixture/new-plain.sh"
 expect "new regular file" new-plain.sh accept
 
 # 5. a mode FLIP on an existing file cannot be expressed either, in either direction
@@ -94,7 +104,8 @@ chmod 755 "$fixture/plain.sh"
 expect "existing file newly made executable" plain.sh reject
 chmod 644 "$fixture/exec.sh"
 expect "existing executable file newly made non-executable" exec.sh reject
-chmod 755 "$fixture/exec.sh"; chmod 644 "$fixture/plain.sh"
+chmod 755 "$fixture/exec.sh"
+chmod 644 "$fixture/plain.sh"
 
 # 6. a symlink is not a regular file
 ln -s plain.sh "$fixture/link.sh"

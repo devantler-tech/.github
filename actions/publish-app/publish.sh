@@ -27,10 +27,10 @@ run="${GITHUB_RUN_ID:-}-${GITHUB_RUN_ATTEMPT:-}"
 [[ "${ARTIFACT:-}" =~ ^ghcr\.io/[a-z0-9._/-]+/manifests$ ]] || fail 'admission did not resolve the manifests artifact'
 [[ -n "${DEPLOY_PATH:-}" && -d "$DEPLOY_PATH" ]] || fail 'admission did not resolve the deploy path'
 case "${MODE:-}" in
-  deployment) digest="${BUILT_DIGEST:-}" ;;
-  prebuilt-webapp) digest="${PREBUILT_DIGEST:-}" ;;
-  manifests) digest='' ;;
-  *) fail 'unknown mode' ;;
+deployment) digest="${BUILT_DIGEST:-}" ;;
+prebuilt-webapp) digest="${PREBUILT_DIGEST:-}" ;;
+manifests) digest='' ;;
+*) fail 'unknown mode' ;;
 esac
 if [[ "$MODE" != manifests ]]; then
   [[ "${IMAGE:-}" =~ ^ghcr\.io/[a-z0-9._/-]+$ ]] || fail 'admission did not resolve the image'

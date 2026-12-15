@@ -6,7 +6,10 @@ prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
 # The cache fixture is outside the strict rollout. Its verdict job must exist and be skipped.
 fixture_names='["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan","Require zero MegaLinter findings"]'
 # fail — Stop without a positive cache verdict when evidence or usage is invalid.
-fail() { printf 'native-go-cache: %s\n' "$*" >&2; exit 2; }
+fail() {
+  printf 'native-go-cache: %s\n' "$*" >&2
+  exit 2
+}
 # diagnose_jobs — Report only sanitized identity, completion and step-count diagnostics for rejected jobs.
 diagnose_jobs() {
   local summary
@@ -153,8 +156,15 @@ restore_section() {
 # check — Join run, jobs, cache inventory and logs into an exact-source restore and save-policy verdict.
 check() {
   [[ "$#" == 9 ]] || fail 'check needs mode, run, attempt, head, key and four evidence paths'
-  mode="$1"; run="$2"; attempt="$3"; head="$4"; key="$5"
-  metadata="$6"; jobs="$7"; caches="$8"; logs="$9"
+  mode="$1"
+  run="$2"
+  attempt="$3"
+  head="$4"
+  key="$5"
+  metadata="$6"
+  jobs="$7"
+  caches="$8"
+  logs="$9"
   [[ "$mode" == pr || "$mode" == main ]] || fail 'unsupported observation mode'
   [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ && "$head" =~ ^[a-f0-9]{40}$ ]] || fail 'invalid run identity'
   [[ "$key" =~ ^go-mod-v1-Linux-X64-tests/go-postgresql-fixture-[a-f0-9]{64}$ ]] || fail 'invalid exact fixture cache key'
@@ -164,7 +174,9 @@ check() {
     (if $mode == "pr" then .event == "pull_request" else .event == "push" end)
   ' "$metadata" >/dev/null 2>&1 || fail 'run metadata does not match the current invocation'
   validate_jobs
-  test_id=''; module_save=''; test_restore=''
+  test_id=''
+  module_save=''
+  test_restore=''
   while IFS=$'\t' read -r id name; do
     log="$logs/$id.log"
     [[ -s "$log" && ! -L "$log" ]] || fail 'missing native Go job log'
@@ -174,13 +186,13 @@ check() {
     if [[ "$mode" == main && -n "$saved" ]]; then
       while IFS= read -r archive; do
         case "$name" in
-          "${prefix}🧪 Test")
-            [[ "$archive" == "Cache saved with key: $key" || "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-test-[a-f0-9]{64}$ ]] || fail 'Test saved an unexpected Go archive'
-            ;;
-          "${prefix}📊 Code Coverage")
-            [[ "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-coverage-[a-f0-9]{64}$ ]] || fail 'Coverage saved an unexpected Go archive'
-            ;;
-          *) fail 'non-writer job saved a Go archive' ;;
+        "${prefix}🧪 Test")
+          [[ "$archive" == "Cache saved with key: $key" || "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-test-[a-f0-9]{64}$ ]] || fail 'Test saved an unexpected Go archive'
+          ;;
+        "${prefix}📊 Code Coverage")
+          [[ "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-coverage-[a-f0-9]{64}$ ]] || fail 'Coverage saved an unexpected Go archive'
+          ;;
+        *) fail 'non-writer job saved a Go archive' ;;
         esac
       done <<<"$saved"
     fi
@@ -218,13 +230,14 @@ check() {
     while IFS= read -r outcome; do
       if [[ "$outcome" == 'Cache restored from key: '* ]]; then
         restored_key="${outcome#Cache restored from key: }"
-        [[ "$restored_key" == "$key" || ( "$allow_fallback" == true && "$restored_key" == "${key%-*}-"* && "${restored_key#"${key%-*}-"}" =~ ^[a-f0-9]{64}$ ) ]] || fail 'module restore returned a key outside its allowed namespace'
+        [[ "$restored_key" == "$key" || ("$allow_fallback" == true && "$restored_key" == "${key%-*}-"* && "${restored_key#"${key%-*}-"}" =~ ^[a-f0-9]{64}$) ]] || fail 'module restore returned a key outside its allowed namespace'
       else
-        [[ "$outcome" == "Cache not found for input keys: $key" || ( "$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $key, ${key%-*}-" ) ]] || fail 'module miss did not name the requested key'
+        [[ "$outcome" == "Cache not found for input keys: $key" || ("$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $key, ${key%-*}-") ]] || fail 'module miss did not name the requested key'
       fi
     done <<<"$outcomes"
     if [[ "$name" == "${prefix}🧪 Test" ]]; then
-      test_id="$id"; test_restore="$section"
+      test_id="$id"
+      test_restore="$section"
       module_save="$(jq -r --argjson id "$id" '[.[].jobs[] | select(.id == $id) | .steps[] | select(.name == "Save Go module cache" and .status == "completed")] | if length == 1 then .[0].conclusion else "missing" end' "$jobs")"
     fi
   done < <(jq -r --arg prefix "$prefix" --argjson names "$fixture_names" '
@@ -268,12 +281,15 @@ check() {
 observe() {
   [[ "$#" == 0 ]] || fail 'observe takes only the trusted workflow environment'
   [[ "${GITHUB_REPOSITORY:-}" == devantler-tech/.github ]] || fail 'observer is catalogue-only'
-  run="${GITHUB_RUN_ID:-}"; attempt="${GITHUB_RUN_ATTEMPT:-}"; head="${EXPECTED_HEAD:-}"; key="${MODULE_CACHE_KEY:-}"
+  run="${GITHUB_RUN_ID:-}"
+  attempt="${GITHUB_RUN_ATTEMPT:-}"
+  head="${EXPECTED_HEAD:-}"
+  key="${MODULE_CACHE_KEY:-}"
   [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ && "$head" =~ ^[a-f0-9]{40}$ ]] || fail 'invalid trusted run identity'
   case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
-    pull_request:refs/pull/*/merge) mode='pr' ;;
-    push:refs/heads/main) mode=main ;;
-    *) fail 'unsupported catalogue invocation' ;;
+  pull_request:refs/pull/*/merge) mode='pr' ;;
+  push:refs/heads/main) mode=main ;;
+  *) fail 'unsupported catalogue invocation' ;;
   esac
   scratch="$(mktemp -d)"
   trap 'rm -rf "$scratch"' EXIT
@@ -282,10 +298,11 @@ observe() {
   jobs="$scratch/jobs.json"
   # A successful terminal job can precede its step rows too (#735). Keep the
   # existing read/deadline bounds and the final policy check unchanged.
-  job_reads=6; job_read_interval=15
+  job_reads=6
+  job_read_interval=15
   for ((read_number = 1; ; read_number++)); do
     gh api --paginate --slurp "repos/devantler-tech/.github/actions/runs/$run/attempts/$attempt/jobs?per_page=50" >"$jobs" || fail 'complete current-attempt job read failed'
-    if (( read_number >= job_reads )); then break; fi
+    if ((read_number >= job_reads)); then break; fi
     lag_reason='fixture job status not final yet'
     if jobs_predicate false; then
       restore_metadata_pending || break
@@ -321,7 +338,7 @@ observe() {
 command="${1:-}"
 shift || true
 case "$command" in
-  check) check "$@" ;;
-  observe) observe "$@" ;;
-  *) fail 'expected check or observe' ;;
+check) check "$@" ;;
+observe) observe "$@" ;;
+*) fail 'expected check or observe' ;;
 esac

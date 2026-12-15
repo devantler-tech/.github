@@ -52,7 +52,7 @@ flag_off_go='.jobs."test-validate-go-project"'
 [[ "$(yq -r "${flag_off_go}.with.\"apply-signed-fixes\"" "$ci_workflow")" == "false" ]] ||
   fail "CI must instantiate apply-signed-fixes=false against the clean Go fixture; with the default on, the read-only arm only exists if a self-test opts out"
 
-grep -Eq '^\| `apply-signed-fixes`[[:space:]]+\| Input \(boolean\)[[:space:]]+\| `true`' "$readme" ||
+grep -Eq '^\|[[:blank:]]+`apply-signed-fixes`[[:blank:]]+\|[[:blank:]]+Input \(boolean\)[[:blank:]]+\|[[:blank:]]+`true`[[:blank:]]+\|' "$readme" ||
   fail "README Validate Go Project inputs must document apply-signed-fixes default true"
 
 dependency_bots='["dependabot[bot]","dependabot","renovate[bot]","renovatebot","renovate"]'
@@ -60,9 +60,9 @@ recovery="!cancelled() && (success() || inputs.manual-workflow-fixes == true || 
 
 for job in tidy golangci-lint lint; do
   case "$job" in
-    tidy) artifact_prefix=tidy-fixes ;;
-    golangci-lint) artifact_prefix=golangci-lint-fixes ;;
-    lint) artifact_prefix=megalinter-fixes ;;
+  tidy) artifact_prefix=tidy-fixes ;;
+  golangci-lint) artifact_prefix=golangci-lint-fixes ;;
+  lint) artifact_prefix=megalinter-fixes ;;
   esac
   prepare="$(yq -r ".jobs.\"${job}\".steps[] | select(.id == \"fixes\")" "$workflow")"
   expected_prepare_if=""
@@ -134,9 +134,9 @@ done
 # the input that now carries it — so neither can be quietly reintroduced as a skip.
 for apply_job in apply-tidy-fixes apply-golangci-lint-fixes apply-fixes; do
   case "$apply_job" in
-    apply-tidy-fixes) source_job=tidy ;;
-    apply-golangci-lint-fixes) source_job=golangci-lint ;;
-    apply-fixes) source_job=lint ;;
+  apply-tidy-fixes) source_job=tidy ;;
+  apply-golangci-lint-fixes) source_job=golangci-lint ;;
+  apply-fixes) source_job=lint ;;
   esac
   [[ "$(yq -r ".jobs.\"${apply_job}\".with.\"artifact-name\" // \"\"" "$workflow")" == "\${{ needs.${source_job}.outputs.fixes-artifact }}" ]] ||
     fail "${apply_job} must consume the unique artifact name exposed by ${source_job}"
@@ -144,15 +144,15 @@ for apply_job in apply-tidy-fixes apply-golangci-lint-fixes apply-fixes; do
     fail "${apply_job} must list changes in needs; its gate reads needs.changes.outputs.signed-fixes and an unlisted job's outputs read as empty, which silently disables the signer"
   apply_if="$(yq -r ".jobs.\"${apply_job}\".if // \"\"" "$workflow")"
   case "$apply_job" in
-    apply-tidy-fixes)
-      expected_apply_if="\${{ needs.changes.outputs.signed-fixes == 'true' }}"
-      ;;
-    apply-golangci-lint-fixes)
-      expected_apply_if="\${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.golangci-lint.result == 'success' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}"
-      ;;
-    apply-fixes)
-      expected_apply_if="\${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.lint.result == 'success' && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}"
-      ;;
+  apply-tidy-fixes)
+    expected_apply_if="\${{ needs.changes.outputs.signed-fixes == 'true' }}"
+    ;;
+  apply-golangci-lint-fixes)
+    expected_apply_if="\${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.golangci-lint.result == 'success' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}"
+    ;;
+  apply-fixes)
+    expected_apply_if="\${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.lint.result == 'success' && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}"
+    ;;
   esac
   [[ "$apply_if" == "$expected_apply_if" ]] ||
     fail "${apply_job} must use the audited opt-in and predecessor-result gate"
@@ -184,7 +184,6 @@ for privileged_step in "🔑 Generate GitHub App Token" "📄 Checkout" "📥 Do
   [[ "$step_if" == "\${{ inputs.fixes-created == true }}" ]] ||
     fail "step '${privileged_step}' must be gated exactly '\${{ inputs.fixes-created == true }}': ungated, an absent artifact fails every clean pull request; written bare, a string-valued input would be truthy and run the privileged path anyway"
 done
-
 
 # Both states of `fixes-created` must be instantiated in CI, not merely declared. The false arm is
 # the one that regresses silently: it is the only path on which the tip check runs alone, and a

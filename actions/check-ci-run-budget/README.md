@@ -10,7 +10,7 @@ required workflows must also be assessed. It is disabled unless explicitly enabl
 ## Inputs
 
 | Name | Description | Required | Default |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `enabled` | Enable metadata reads and validation | No | `false` |
 | `run-id` | Completed run in the calling repository | When enabled | — |
 | `run-attempt` | Expected current attempt | When enabled | — |
@@ -26,7 +26,7 @@ permissions read-only; no App or write permission is needed.
 ## Outputs
 
 | Name | Description |
-|---|---|
+| --- | --- |
 | `validated` | `true` only after complete successful evidence below 900 seconds |
 | `receipt` | JSON result with exact identity, original creation, actual completion and elapsed seconds |
 

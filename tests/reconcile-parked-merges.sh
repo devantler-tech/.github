@@ -89,7 +89,10 @@ node() { # number armed queued
 page() { # total next cursor nodes...
   local total="$1" next="$2" cursor="$3" nodes
   shift 3
-  nodes="$(IFS=,; printf '%s' "$*")"
+  nodes="$(
+    IFS=,
+    printf '%s' "$*"
+  )"
   printf '{"data":{"search":{"issueCount":%s,"pageInfo":{"hasNextPage":%s,"endCursor":%s},"nodes":[%s]}}}\n' \
     "$total" "$next" "$cursor" "$nodes"
 }

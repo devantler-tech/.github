@@ -8,7 +8,10 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 action="${1:-$root/.github/actions/download-go-modules/action.yaml}"
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 
 wiring='
   .runs.steps[0] as $download |
@@ -95,7 +98,10 @@ run 'cached modules download once' 0 "$stream" 0 1 'Every Go module the job need
 run 'a transient proxy error is retried' 2 "$stream" 0 3 'Every Go module the job needs is available.'
 run 'an unreachable proxy fails after the bounded retries' 3 "$stream" 1 3 'No build, test or lint step ran.'
 # Each attempt's own error stays in the log, so nothing is hidden by the retry.
-out="$(: >"$CALLS"; cd "$work" && FAILURES=2 FAILURE_TEXT="$stream" bash "$script" "module with spaces" "$retry" 2>&1)"
+out="$(
+  : >"$CALLS"
+  cd "$work" && FAILURES=2 FAILURE_TEXT="$stream" bash "$script" "module with spaces" "$retry" 2>&1
+)"
 [[ "$(grep -cF "$stream" <<<"$out")" == 2 ]] || fail "each failed attempt's error must stay in the log: $out"
 echo 'PASS: every failed attempt keeps its error in the log'
 # A vendoring module builds from vendor/: the download must not reach the network.

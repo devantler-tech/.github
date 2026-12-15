@@ -22,7 +22,7 @@ tightening `fail-on-severity`.
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ------ | ------------- | ---------- | --------- |
 | `fail-on-severity` | Block the PR on vulnerabilities of this severity or higher (`low`, `moderate`, `high`, `critical`). Only applies when `warn-only` is false. | ❌ | `critical` |
 | `fail-on-scopes` | Comma-separated dependency scopes to block on (`runtime`, `development`, `unknown`). Defaults to `runtime` so dev-only vulnerabilities don't block. | ❌ | `runtime` |
 | `allow-licenses` | Comma-separated allow-list of SPDX licenses; a dependency under any other license fails the check. Mutually exclusive with `deny-licenses`. | ❌ | - |
@@ -37,7 +37,7 @@ tightening `fail-on-severity`.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `comment-content` | The prepared dependency-review report comment (markdown). |
 | `dependency-changes` | All dependency changes in the PR (JSON). |
 | `vulnerable-changes` | Vulnerable dependency changes (JSON). |

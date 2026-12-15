@@ -7,7 +7,8 @@ trap 'rm -rf "$work"' EXIT
 for result in '' 'PASS: real pinned scanner — another case (9 requests)' 'PASS: real pinned scanner — fixture case (0 requests)' 'printed PASS: real pinned scanner — fixture case (9 requests)'; do
   printf '%s\n' "$result" >"$work/result"
   if bash "$root/.github/tests/todo-scanner-verdict.sh" "$work/result" 'fixture case' 9; then
-    echo 'FAIL: skipped or incomplete scanner accepted' >&2; exit 1
+    echo 'FAIL: skipped or incomplete scanner accepted' >&2
+    exit 1
   fi
 done
 printf '%s\n' 'PASS: real pinned scanner — fixture case (9 requests)' >"$work/result"

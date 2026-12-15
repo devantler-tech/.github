@@ -30,10 +30,19 @@ since=""
 until=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --org) org="${2:-}"; shift 2 || usage ;;
-    --since) since="${2:-}"; shift 2 || usage ;;
-    --until) until="${2:-}"; shift 2 || usage ;;
-    *) usage ;;
+  --org)
+    org="${2:-}"
+    shift 2 || usage
+    ;;
+  --since)
+    since="${2:-}"
+    shift 2 || usage
+    ;;
+  --until)
+    until="${2:-}"
+    shift 2 || usage
+    ;;
+  *) usage ;;
   esac
 done
 cutoff="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

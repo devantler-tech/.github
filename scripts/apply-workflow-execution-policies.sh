@@ -43,14 +43,26 @@ dir="$repo_root/workflow-execution-policies"
 check=false
 while [ $# -gt 0 ]; do
   case "$1" in
-    --org) org="${2:-}"; shift 2 || usage ;;
-    --dir) dir="${2:-}"; shift 2 || usage ;;
-    --check) check=true; shift ;;
-    *) usage ;;
+  --org)
+    org="${2:-}"
+    shift 2 || usage
+    ;;
+  --dir)
+    dir="${2:-}"
+    shift 2 || usage
+    ;;
+  --check)
+    check=true
+    shift
+    ;;
+  *) usage ;;
   esac
 done
 [ -n "$org" ] || usage
-[ -d "$dir" ] || { echo "apply-workflow-execution-policies: no directory $dir" >&2; exit 2; }
+[ -d "$dir" ] || {
+  echo "apply-workflow-execution-policies: no directory $dir" >&2
+  exit 2
+}
 
 # A file that fails review is never sent, and neither is any other file: a half-applied set is
 # harder to reason about than an unapplied one.
@@ -64,7 +76,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 # One comparable shape for a file and for GitHub's copy of it.
-normalize="$(cat <<'JQ'
+normalize="$(
+  cat <<'JQ'
   include "workflow-policy-selectors";
   def rule:
     if .type == "restrict_actions_actors" then

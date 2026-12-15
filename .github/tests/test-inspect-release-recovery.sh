@@ -7,7 +7,10 @@ ci="${2:-$root/.github/workflows/ci.yaml}"
 work="$(mktemp -d)"
 work="$(CDPATH='' cd -- "$work" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
-fail() { printf 'release inspection: %s\n' "$1" >&2; exit 1; }
+fail() {
+  printf 'release inspection: %s\n' "$1" >&2
+  exit 1
+}
 [[ -f "$workflow" ]] || fail 'read-only workflow is missing'
 # Collect, keyed by identity, every broker trust policy in $1 that could admit the workflow ref $3:
 # one whose name or content matches $2, one whose job_workflow_ref (anchored, as the broker matches
@@ -35,10 +38,10 @@ collect_policies() {
 }
 policy_names='inspect-release-recovery|release-recovery-inspect'
 policy_ref='devantler-tech/.github/.github/workflows/inspect-release-recovery.yaml@refs/heads/main'
-collect_policies "$root/.github/chainguard" "$policy_names" "$policy_ref" > "$work/policies.json"
+collect_policies "$root/.github/chainguard" "$policy_names" "$policy_ref" >"$work/policies.json"
 # The collector must see every policy shape that could admit the inspector, and only those.
 mkdir "$work/chainguard-control"
-cat > "$work/chainguard-control/.release-recovery-inspect.sts.yaml" <<'YAML'
+cat >"$work/chainguard-control/.release-recovery-inspect.sts.yaml" <<'YAML'
 issuer: https://token.actions.githubusercontent.com
 subject: repo:devantler-tech/.github:ref:refs/heads/main
 claim_pattern:
@@ -47,34 +50,55 @@ claim_pattern:
 permissions:
   contents: read
 YAML
-sed 's#inspect-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/generic.sts.yaml"
-sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/unpinned.sts.yaml"
-sed 's#inspect-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" > "$work/chainguard-control/other.sts.yaml"
+sed 's#inspect-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" >"$work/chainguard-control/generic.sts.yaml"
+sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" >"$work/chainguard-control/unpinned.sts.yaml"
+sed 's#inspect-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" >"$work/chainguard-control/other.sts.yaml"
 # A policy for the cluster's own tokens cannot admit a workflow. It counts once its name or content
 # matches, its issuer is spelled in any other way, or it has any field but these three and the list of
 # repositories its token is for: the broker reads field names in any case.
-cat > "$work/chainguard-control/cluster.sts.yaml" <<'YAML'
+cat >"$work/chainguard-control/cluster.sts.yaml" <<'YAML'
 issuer: https://oidc.platform.devantler.tech
 subject: system:serviceaccount:example:example
 permissions:
   contents: read
 YAML
-sed 's#:example$#:release-recovery-inspect#' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-named.sts.yaml"
-sed 's#^issuer: .*#&/#' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-slash.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; echo 'issuer_pattern: .*'; } > "$work/chainguard-control/cluster-pattern.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; echo 'Issuer_Pattern: .*'; } > "$work/chainguard-control/cluster-case.sts.yaml"
-sed '/^issuer:/d' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-none.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'repositories:\n  - example\n'; } > "$work/chainguard-control/cluster-repositories.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'Repositories:\n  - example\n'; } > "$work/chainguard-control/cluster-spelled.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'repository_ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-repository-ids.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'Repository_Ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-repository-ids-spelled.sts.yaml"
-{ cat "$work/chainguard-control/cluster-repositories.sts.yaml"; printf 'repository_ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-two-selectors.sts.yaml"
+sed 's#:example$#:release-recovery-inspect#' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-named.sts.yaml"
+sed 's#^issuer: .*#&/#' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-slash.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  echo 'issuer_pattern: .*'
+} >"$work/chainguard-control/cluster-pattern.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  echo 'Issuer_Pattern: .*'
+} >"$work/chainguard-control/cluster-case.sts.yaml"
+sed '/^issuer:/d' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-none.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'repositories:\n  - example\n'
+} >"$work/chainguard-control/cluster-repositories.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'Repositories:\n  - example\n'
+} >"$work/chainguard-control/cluster-spelled.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'repository_ids:\n  - 123\n'
+} >"$work/chainguard-control/cluster-repository-ids.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'Repository_Ids:\n  - 123\n'
+} >"$work/chainguard-control/cluster-repository-ids-spelled.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster-repositories.sts.yaml"
+  printf 'repository_ids:\n  - 123\n'
+} >"$work/chainguard-control/cluster-two-selectors.sts.yaml"
 [[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-inspect","cluster-case","cluster-named","cluster-none","cluster-pattern","cluster-repository-ids-spelled","cluster-slash","cluster-spelled","cluster-two-selectors","generic","unpinned"]' ]] ||
   fail 'the trust policy collector misclassified a policy for the inspector'
-yq -o=json '.' "$workflow" > "$work/workflow.json"
-yq -o=json '.' "$ci" > "$work/ci.json"
-jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" --slurpfile p "$work/policies.json" '{w:$w[0],c:$c[0],p:$p[0]}' > "$work/bundle.json"
-cat > "$work/guard.jq" <<'JQ'
+yq -o=json '.' "$workflow" >"$work/workflow.json"
+yq -o=json '.' "$ci" >"$work/ci.json"
+jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" --slurpfile p "$work/policies.json" '{w:$w[0],c:$c[0],p:$p[0]}' >"$work/bundle.json"
+cat >"$work/guard.jq" <<'JQ'
   .w as $w | .c as $c | $w.jobs.inspect as $j | $j.steps as $s |
   def ordinary: .if == null and .["continue-on-error"] == null;
   # The inspector reads only public data, so the job's built-in token is enough: read-only, on this
@@ -120,7 +144,7 @@ cat > "$work/guard.jq" <<'JQ'
   ($c.jobs["ci-required-checks"].needs | index("test-create-release-config") != null)
 JQ
 jq -e -f "$work/guard.jq" "$work/bundle.json" >/dev/null || fail 'workflow authority, provenance or required coverage is unsafe'
-jq -S . "$work/bundle.json" > "$work/bundle-sorted.json"
+jq -S . "$work/bundle.json" >"$work/bundle-sorted.json"
 # shellcheck disable=SC2016 # Keep GitHub expressions literal in refusal controls.
 for mutation in \
   '.w.on.workflow_call={}' \
@@ -144,12 +168,12 @@ for mutation in \
   '.w.on.workflow_dispatch.inputs.repository.required=false' \
   '.p["release-recovery-inspect"]={issuer:"https://token.actions.githubusercontent.com",subject:"repo:devantler-tech/.github:ref:refs/heads/main",claim_pattern:{repository_owner_id:"178524219",job_workflow_ref:"devantler-tech/\\.github/\\.github/workflows/inspect-release-recovery\\.yaml@refs/heads/main"},permissions:{actions:"read",contents:"read"}}' \
   '.c.jobs["test-create-release-config"].steps |= map(select(.run != "bash .github/tests/test-inspect-release-recovery.sh"))'; do
-  jq -S "$mutation" "$work/bundle.json" > "$work/mutated.json"
+  jq -S "$mutation" "$work/bundle.json" >"$work/mutated.json"
   if cmp -s "$work/bundle-sorted.json" "$work/mutated.json"; then fail "mutation changed nothing: $mutation"; fi
   if jq -e -f "$work/guard.jq" "$work/mutated.json" >/dev/null; then fail "accepted mutation: $mutation"; fi
 done
 # Run the actual admission block with disabled shell expansion of workflow inputs.
-yq -r '.jobs.inspect.steps[1].run' "$workflow" > "$work/admit.sh"
+yq -r '.jobs.inspect.steps[1].run' "$workflow" >"$work/admit.sh"
 CURRENT_REF=refs/heads/main DEFAULT_BRANCH=main REPOSITORY=devantler-tech/platform GITHUB_OUTPUT="$work/output" bash -euo pipefail "$work/admit.sh"
 [[ "$(cat "$work/output")" == name=platform ]] || fail 'repository scope was not derived exactly'
 for repository in 'other/repository' 'devantler-tech/.' 'devantler-tech/..' 'devantler-tech/../platform' 'devantler-tech/platform,ksail' $'devantler-tech/platform\nksail'; do
@@ -160,12 +184,12 @@ if CURRENT_REF=refs/tags/v1.2.3 DEFAULT_BRANCH=main REPOSITORY=devantler-tech/pl
 # Execute the shipped source retrieval with a native archive and only the HTTP
 # transport replaced. Ambient credentials and curl configuration must not cross
 # the anonymous immutable-source boundary.
-yq -r '.jobs.inspect.steps[2].run' "$workflow" > "$work/download.sh"
+yq -r '.jobs.inspect.steps[2].run' "$workflow" >"$work/download.sh"
 mkdir -p "$work/bin" "$work/archive/catalogue/.github/scripts/inspect-release-recovery" "$work/runner"
-printf 'module fixture\n\ngo 1.23.0\n' > "$work/archive/catalogue/.github/scripts/inspect-release-recovery/go.mod"
-printf 'package main\nfunc main() {}\n' > "$work/archive/catalogue/.github/scripts/inspect-release-recovery/main.go"
+printf 'module fixture\n\ngo 1.23.0\n' >"$work/archive/catalogue/.github/scripts/inspect-release-recovery/go.mod"
+printf 'package main\nfunc main() {}\n' >"$work/archive/catalogue/.github/scripts/inspect-release-recovery/main.go"
 tar -czf "$work/valid.tar.gz" -C "$work/archive" catalogue
-cat > "$work/bin/curl" <<'CURL'
+cat >"$work/bin/curl" <<'CURL'
 #!/usr/bin/env bash
 set -euo pipefail
 fixture="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -198,7 +222,7 @@ for invalid in source repository; do
   if (
     cd "$work/invalid-$invalid"
     PATH="$work/bin:$PATH" RUNNER_TEMP="$work/runner" CATALOGUE_REPOSITORY="$catalogue_repository" \
-      CATALOGUE_SHA="$catalogue_sha" bash -euo pipefail "$work/download.sh" > "$work/refused-source" 2>&1
+      CATALOGUE_SHA="$catalogue_sha" bash -euo pipefail "$work/download.sh" >"$work/refused-source" 2>&1
   ); then fail 'untrusted inspector source accepted'; fi
   [[ ! -e "$work/transport-used" ]] || fail 'invalid catalogue source reached the network'
 done
@@ -208,7 +232,7 @@ mkdir "$work/incomplete"
 if (
   cd "$work/incomplete"
   PATH="$work/bin:$PATH" RUNNER_TEMP="$work/runner" CATALOGUE_REPOSITORY=devantler-tech/.github \
-    CATALOGUE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bash -euo pipefail "$work/download.sh" > "$work/refused-download" 2>&1
+    CATALOGUE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bash -euo pipefail "$work/download.sh" >"$work/refused-download" 2>&1
 ); then fail 'incomplete immutable source accepted'; fi
 [[ "${3:-}" != --guard-only ]] || exit 0
 GOWORK=off GOFLAGS='' GOTOOLCHAIN=local go -C "$root/.github/scripts/inspect-release-recovery" test -race -count=1 ./...

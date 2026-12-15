@@ -338,11 +338,11 @@ jq -n --arg sha "$released" --arg digest "${image_digest#sha256:}" --arg public 
 
 # ---- the composite simulation ----------------------------------------------------------------
 
-calls="$scratch/calls"     # every registry/API contact, in order
-log="$scratch/log"         # the output of every step that ran
-state="$scratch/state"     # stub markers (built, verified)
-inputs="$scratch/inputs"   # one file per input the caller passes, holding its raw value
-outputs="$scratch/outputs" # <step-id>/<name>, from GITHUB_OUTPUT
+calls="$scratch/calls"       # every registry/API contact, in order
+log="$scratch/log"           # the output of every step that ran
+state="$scratch/state"       # stub markers (built, verified)
+inputs="$scratch/inputs"     # one file per input the caller passes, holding its raw value
+outputs="$scratch/outputs"   # <step-id>/<name>, from GITHUB_OUTPUT
 argv_log="$scratch/argv"     # every program a step ran, with its arguments
 argv_all="$scratch/argv-all" # every argv of every unmutated case
 
@@ -387,21 +387,21 @@ input_value() {
 resolve_expr() { # <expression> — what GitHub substitutes for ${{ <expression> }}
   local id name
   case "$1" in
-    github.actor) printf bot ;;
-    "inputs.prebuilt-ci-auth-mode == 'job-token' && github.token || ''")
-      if [[ "$(input_value prebuilt-ci-auth-mode)" == job-token ]]; then printf '%s' "$ci_token"; fi
-      ;;
-    inputs.*) input_value "${1#inputs.}" ;;
-    steps.*.outputs.*)
-      id="${1#steps.}"
-      id="${id%%.outputs.*}"
-      name="${1##*.outputs.}"
-      if [[ -f "$outputs/$id/$name" ]]; then cat "$outputs/$id/$name"; fi
-      ;;
-    *)
-      echo "unmodelled expression: $1" >&2
-      return 1
-      ;;
+  github.actor) printf bot ;;
+  "inputs.prebuilt-ci-auth-mode == 'job-token' && github.token || ''")
+    if [[ "$(input_value prebuilt-ci-auth-mode)" == job-token ]]; then printf '%s' "$ci_token"; fi
+    ;;
+  inputs.*) input_value "${1#inputs.}" ;;
+  steps.*.outputs.*)
+    id="${1#steps.}"
+    id="${id%%.outputs.*}"
+    name="${1##*.outputs.}"
+    if [[ -f "$outputs/$id/$name" ]]; then cat "$outputs/$id/$name"; fi
+    ;;
+  *)
+    echo "unmodelled expression: $1" >&2
+    return 1
+    ;;
   esac
 }
 
@@ -437,7 +437,10 @@ run_steps() {
   local -a env_args step_env
   sim_json="$scratch/action.json"
   yq -o=json '.' "$dir/action.yaml" >"$sim_json"
-  [[ "$(jq -r '.runs.using' "$sim_json")" == composite ]] || { echo 'not a composite action' >>"$log"; return 1; }
+  [[ "$(jq -r '.runs.using' "$sim_json")" == composite ]] || {
+    echo 'not a composite action' >>"$log"
+    return 1
+  }
   [[ -n "$sim_workflow_ref" ]] || sim_workflow_ref="$sim_repository/.github/workflows/release.yaml@$sim_ref"
   env_args=(
     "PATH=$scratch/bin:$scratch/tools" "HOME=$scratch/home"
@@ -475,7 +478,10 @@ run_steps() {
       fi
     fi
     if [[ "$(jq -r 'has("run")' <<<"$step")" == true ]]; then
-      [[ "$(jq -r '.shell // ""' <<<"$step")" == bash ]] || { echo "unmodelled shell in $name" >>"$log"; return 1; }
+      [[ "$(jq -r '.shell // ""' <<<"$step")" == bash ]] || {
+        echo "unmodelled shell in $name" >>"$log"
+        return 1
+      }
       step_env=()
       while IFS= read -r key; do
         [[ -n "$key" ]] || continue
@@ -497,49 +503,61 @@ run_steps() {
       if [[ -n "$id" ]]; then
         mkdir -p "$outputs/$id"
         while IFS= read -r line; do
-          [[ "$line" == *=* && "$line" != *'<<'* ]] || { echo "unmodelled output line in $name" >>"$log"; return 1; }
+          [[ "$line" == *=* && "$line" != *'<<'* ]] || {
+            echo "unmodelled output line in $name" >>"$log"
+            return 1
+          }
           printf '%s' "${line#*=}" >"$outputs/$id/${line%%=*}"
         done <"$out_file"
       fi
       continue
     fi
     uses="$(jq -r '.uses' <<<"$step")"
-    [[ "$uses" =~ ^([a-z0-9/._-]+)@[0-9a-f]{40}$ ]] || { echo "unpinned action in $name" >>"$log"; return 1; }
+    [[ "$uses" =~ ^([a-z0-9/._-]+)@[0-9a-f]{40}$ ]] || {
+      echo "unpinned action in $name" >>"$log"
+      return 1
+    }
     case "${BASH_REMATCH[1]}" in
-      fluxcd/flux2/action)
-        if ! jq -e '.with.version | strings | test("^[0-9]+[.][0-9]+[.][0-9]+$")' <<<"$step" >/dev/null; then
-          echo 'Flux CLI installation must pin a stable version' >>"$log"
-          return 1
-        fi
-        flux_ready=true
-        ;;
-      sigstore/cosign-installer) ;;
-      docker/login-action)
-        if ! "$flux_ready"; then
-          echo 'Registry access requires successful Flux CLI setup' >>"$log"
-          return 1
-        fi
-        [[ "$(substitute "$(jq -r '.with.password' <<<"$step")")" == "$token" &&
-          "$(substitute "$(jq -r '.with.username' <<<"$step")")" == bot ]] || { echo 'login lost its credential' >>"$log"; return 1; }
-        printf 'login %s\n' "$(jq -r '.with.registry' <<<"$step")" >>"$calls"
-        ;;
-      docker/metadata-action)
-        mkdir -p "$outputs/$id"
-        printf 'org.opencontainers.image.source=%s' "$(substitute "$(jq -r '.with.images' <<<"$step")")" >"$outputs/$id/labels"
-        ;;
-      docker/build-push-action)
-        [[ "$(jq -r '.with.push' <<<"$step")" == true && "$(jq -r '.with.context' <<<"$step")" == . ]] ||
-          { echo 'unmodelled build' >>"$log"; return 1; }
-        printf 'image push %s labels=%s\n' "$(substitute "$(jq -r '.with.tags' <<<"$step")")" \
-          "$(substitute "$(jq -r '.with.labels' <<<"$step")")" >>"$calls"
-        : >"$state/built"
-        mkdir -p "$outputs/$id"
-        printf '%s' "$image_digest" >"$outputs/$id/digest"
-        ;;
-      *)
-        echo "unmodelled action ${BASH_REMATCH[1]}" >>"$log"
+    fluxcd/flux2/action)
+      if ! jq -e '.with.version | strings | test("^[0-9]+[.][0-9]+[.][0-9]+$")' <<<"$step" >/dev/null; then
+        echo 'Flux CLI installation must pin a stable version' >>"$log"
         return 1
-        ;;
+      fi
+      flux_ready=true
+      ;;
+    sigstore/cosign-installer) ;;
+    docker/login-action)
+      if ! "$flux_ready"; then
+        echo 'Registry access requires successful Flux CLI setup' >>"$log"
+        return 1
+      fi
+      [[ "$(substitute "$(jq -r '.with.password' <<<"$step")")" == "$token" &&
+      "$(substitute "$(jq -r '.with.username' <<<"$step")")" == bot ]] || {
+        echo 'login lost its credential' >>"$log"
+        return 1
+      }
+      printf 'login %s\n' "$(jq -r '.with.registry' <<<"$step")" >>"$calls"
+      ;;
+    docker/metadata-action)
+      mkdir -p "$outputs/$id"
+      printf 'org.opencontainers.image.source=%s' "$(substitute "$(jq -r '.with.images' <<<"$step")")" >"$outputs/$id/labels"
+      ;;
+    docker/build-push-action)
+      [[ "$(jq -r '.with.push' <<<"$step")" == true && "$(jq -r '.with.context' <<<"$step")" == . ]] ||
+        {
+          echo 'unmodelled build' >>"$log"
+          return 1
+        }
+      printf 'image push %s labels=%s\n' "$(substitute "$(jq -r '.with.tags' <<<"$step")")" \
+        "$(substitute "$(jq -r '.with.labels' <<<"$step")")" >>"$calls"
+      : >"$state/built"
+      mkdir -p "$outputs/$id"
+      printf '%s' "$image_digest" >"$outputs/$id/digest"
+      ;;
+    *)
+      echo "unmodelled action ${BASH_REMATCH[1]}" >>"$log"
+      return 1
+      ;;
     esac
   done
   while IFS= read -r key; do
@@ -551,7 +569,10 @@ run_steps() {
 
 writes() { grep -E '^(image push|flux push|flux tag|cosign sign|docker buildx imagetools create)' "$calls" || true; }
 exposed() { grep -E '^flux tag |^docker buildx imagetools create' "$calls" | grep -v ':verified-' || true; }
-snapshot() { (cd "$ws" && find . -path ./.git -prune -o -type f -print | sort | while IFS= read -r f; do printf '== %s\n' "$f"; cat "$f"; done) >"$scratch/snapshot-$1"; }
+snapshot() { (cd "$ws" && find . -path ./.git -prune -o -type f -print | sort | while IFS= read -r f; do
+  printf '== %s\n' "$f"
+  cat "$f"
+done) >"$scratch/snapshot-$1"; }
 action_output() { cat "$scratch/action-outputs/$1"; }
 
 # admission_refusal <action-dir> <reason> — refused by admission, before any registry contact,
@@ -867,9 +888,9 @@ case_manifest() { # <action-dir> <mode> <app-manifest or a layout name> <reason>
   cp "$ws/deploy/$file" "$ws/deploy/.hidden/$file"
   cp "$ws/deploy/$file" "$ws/$file"
   case "$manifest" in
-    linked-dir) mv "$ws/deploy/base" "$ws/outside" && ln -s ../outside "$ws/deploy/base" ;;
-    linked-file) mv "$ws/deploy/base/$file" "$ws/outside.yaml" && ln -s ../../outside.yaml "$ws/deploy/base/$file" ;;
-    missing) rm "$ws/deploy/base/$file" ;;
+  linked-dir) mv "$ws/deploy/base" "$ws/outside" && ln -s ../outside "$ws/deploy/base" ;;
+  linked-file) mv "$ws/deploy/base/$file" "$ws/outside.yaml" && ln -s ../../outside.yaml "$ws/deploy/base/$file" ;;
+  missing) rm "$ws/deploy/base/$file" ;;
   esac
   case "$manifest" in linked-dir | linked-file | missing) manifest="base/$file" ;; esac
   set_input app-manifest "$manifest"
@@ -908,7 +929,10 @@ linked_reason='deploy-path must hold only regular files and directories (no link
 case_linked_contents() { # <action-dir> <mode>
   setup_case "$released"
   set_input deploy-path ./linked
-  if [[ "$2" == manifests ]]; then set_input mode manifests; unset_input app-name; fi
+  if [[ "$2" == manifests ]]; then
+    set_input mode manifests
+    unset_input app-name
+  fi
   admission_refusal "$1" "$linked_reason"
 }
 for mode in deployment manifests; do
@@ -923,11 +947,11 @@ admission_refusal "$action_dir" "$linked_reason" || fail "accepted a special fil
 case_source() { # <action-dir> <change> <reason>
   setup_case "$released"
   case "$2" in
-    modified) printf 'patched: true\n' >>"$ws/deploy/kustomization.yaml" ;;
-    staged) printf 'patched: true\n' >>"$ws/deploy/kustomization.yaml" && git -C "$ws" add deploy/kustomization.yaml ;;
-    removed) rm "$ws/deploy/webapp.yaml" ;;
-    untracked) printf 'kind: Secret\n' >"$ws/deploy/extra.yaml" ;;
-    ignored) printf 'kind: Secret\n' >"$ws/deploy/values.local" ;;
+  modified) printf 'patched: true\n' >>"$ws/deploy/kustomization.yaml" ;;
+  staged) printf 'patched: true\n' >>"$ws/deploy/kustomization.yaml" && git -C "$ws" add deploy/kustomization.yaml ;;
+  removed) rm "$ws/deploy/webapp.yaml" ;;
+  untracked) printf 'kind: Secret\n' >"$ws/deploy/extra.yaml" ;;
+  ignored) printf 'kind: Secret\n' >"$ws/deploy/values.local" ;;
   esac
   admission_refusal "$1" "$3"
 }
@@ -948,7 +972,10 @@ echo 'ok   deploy-path, app-manifest and the app container are refused before an
 case_occupied() { # <action-dir> <fault> [mode]
   setup_case "$released"
   FAULT="$2"
-  if [[ "${3:-}" == manifests ]]; then set_input mode manifests; unset_input app-name; fi
+  if [[ "${3:-}" == manifests ]]; then
+    set_input mode manifests
+    unset_input app-name
+  fi
   run_action "$1" && return 1
   grep -qF 'FAILED at 🔒 Refuse an occupied release version' "$log" || return 1
   grep -qF 'already exists' "$log" || return 1
@@ -1113,7 +1140,10 @@ echo 'ok   manifests mode publishes only the signed manifests, under oci-name wh
 case_fault() { # <action-dir> <fault> <reason> [mode]
   setup_case "$released"
   FAULT="$2"
-  if [[ "${4:-}" == manifests ]]; then set_input mode manifests; unset_input app-name; fi
+  if [[ "${4:-}" == manifests ]]; then
+    set_input mode manifests
+    unset_input app-name
+  fi
   nothing_exposed "$1" || return 1
   grep -qF -- "$3" "$log"
 }
@@ -1223,7 +1253,7 @@ must_catch 'a reusable workflow admitted' admit.sh 's/\[\[ "\$job_ref" == "\$GIT
 must_catch 'a job without id-token: write passing the precondition' admit.sh \
   "s/^    fail 'cannot read the signing workflow: grant the job id-token: write'$/    :/" case_no_id_token
 must_catch 'a failed OIDC token request ignored' admit.sh \
-  's/^  \[\[ "\$status" == 0 \]\] || { rm -rf "\$work"; fail .*/  :/' case_oidc_fault oidc-unavailable 'the OIDC token request failed'
+  's/^  \[\[ "\$status" == 0 \]\] ||/  true ||/' case_oidc_fault oidc-unavailable 'the OIDC token request failed'
 must_catch 'an unreadable OIDC token ignored' admit.sh 's/\[\[ "\$status" == 0 && -n "\$job_ref" \]\] || fail/true || fail/' \
   case_oidc_fault oidc-garbage 'cannot read the signing workflow from the OIDC token'
 must_catch 'the OIDC request token on the curl arguments' admit.sh \
@@ -1231,11 +1261,11 @@ must_catch 'the OIDC request token on the curl arguments' admit.sh \
 must_catch 'a different checkout admitted' admit.sh 's/^check_checkout$/:/' case_head_moved
 must_catch 'a checkout below the workspace root admitted' admit.sh 's/\[\[ "\$(git rev-parse --show-toplevel 2>\/dev\/null)" -ef \. \]\] ||/true ||/' \
   case_outer
-must_catch 'a persisted checkout credential admitted' admit.sh "s/    0) fail 'the checkout persisted/    0) : 'the checkout persisted/" \
+must_catch 'a persisted checkout credential admitted' admit.sh "s/0) fail 'the checkout persisted/0) : 'the checkout persisted/" \
   case_persisted direct
 must_catch 'a header for every host passing the persisted-credential check' admit.sh \
   's/\^http\\\.(\.\*\\\.)?extraheader\$/^http\\\..*\\\.extraheader$/' case_persisted any-host
-must_catch 'tags outside the default branch admitted' admit.sh 's/    1) fail "tag/    1) : "tag/' case_not_on_default
+must_catch 'tags outside the default branch admitted' admit.sh 's/1) fail "tag/1) : "tag/' case_not_on_default
 must_catch 'the default-branch check removed' admit.sh 's/^check_default_branch$/:/' case_not_on_default
 must_catch 'an undeterminable default branch admitted' admit.sh 's/fail "cannot determine/: "cannot determine/g' \
   case_undeterminable "file://$scratch/nowhere"
@@ -1243,7 +1273,7 @@ must_catch 'a fetched default branch without a commit passed' admit.sh \
   's/    fail "cannot determine whether \$GITHUB_SHA is on the default branch: no default branch commit was fetched"/    : no commit/' \
   case_no_commit
 must_catch 'an unanswered ancestry check passed' admit.sh \
-  's/    \*) fail "cannot determine whether \$GITHUB_SHA is on the default branch (git exit \$status)" ;;/    *) ;;/' \
+  's/\*) fail "cannot determine whether \$GITHUB_SHA is on the default branch (git exit \$status)" ;;/\*) ;;/' \
   case_ancestry_error
 must_catch 'the inherited fetch header not reset' admit.sh \
   '/GIT_CONFIG_VALUE_0=.. \\$/s/_0=/_9=/g; s/GIT_CONFIG_KEY_1=/GIT_CONFIG_KEY_0=/; s/GIT_CONFIG_VALUE_1=/GIT_CONFIG_VALUE_0=/; s/GIT_CONFIG_COUNT=2/GIT_CONFIG_COUNT=1/' \
@@ -1253,7 +1283,7 @@ must_catch 'a linked app-manifest admitted' admit.sh 's/\[\[ ! -L "\$cursor" \]\
   case_manifest deployment linked-file 'app-manifest passes through a link'
 must_catch 'links inside deploy-path admitted' admit.sh 's/^check_deploy_contents$/:/' case_linked_contents deployment
 must_catch 'links inside a manifests-only deploy-path admitted' admit.sh 's/^check_deploy_contents$/:/' case_linked_contents manifests
-must_catch 'a changed deploy-path admitted' admit.sh 's/    1) fail "deploy-path/    1) : "deploy-path/' case_source modified "$differs"
+must_catch 'a changed deploy-path admitted' admit.sh 's/1) fail "deploy-path/1) : "deploy-path/' case_source modified "$differs"
 must_catch 'untracked deploy-path files admitted' admit.sh 's/\[\[ -z "\$untracked" \]\] || fail/true || fail/' \
   case_source untracked "$untracked"
 must_catch 'an unsafe app-manifest admitted' admit.sh 's/^  \[\[ "\$manifest" =~ .* \]\] ||$/  true ||/' \

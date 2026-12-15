@@ -91,7 +91,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
 ## `deploy/` layout
 
 | Path | Contents |
-|---|---|
+| --- | --- |
 | `deploy/repositories/<repo>.yaml` | one `Repository` per managed repo (settings, merge/signoff, metadata) |
 | `deploy/teams/` | one `Team` per file; includes the active Maintainers and Admins teams |
 | `deploy/team-memberships/` | one explicit user-to-team membership per file |
@@ -269,7 +269,7 @@ The shared actions and reusable workflows are governed by this core and the topi
 Read each guide before doing the work its row names.
 
 | Guide | Read before |
-|---|---|
+| --- | --- |
 | [Catalogue layout and references](.github/agent-guides/catalogue.md) | Adding or moving components, self-references, release conventions |
 | [Workflow and CI contracts](.github/agent-guides/workflows.md) | Any catalogue implementation, test or workflow change, including feature flags |
 | [Validation and publication contracts](.github/agent-guides/validation.md) | Any catalogue validation, to-do forwarding, publication or release-recovery change |
@@ -282,7 +282,7 @@ The [catalogue layout](.github/agent-guides/catalogue.md#layout) lists component
 ### Key configuration files
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `.releaserc` | This repository's semantic-release configuration. The `create-release` self-test dry-run reads it too. A `fix(deps)` bump of this repository's own `.github/` or `actions/` pins does not release; it ships with the next real release. |
 | `.mega-linter.yml` | MegaLinter config (disables SPELL_CSPELL) |
 | `.yamllint.yml` | YAML linting rules |

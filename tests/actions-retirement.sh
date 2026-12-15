@@ -6,7 +6,10 @@ validator="$root/scripts/validate-actions-retirement.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 # Fail at the first incorrect observation rather than accepting a partial inventory.
-fail() { printf 'actions-retirement test: %s\n' "$*" >&2; exit 1; }
+fail() {
+  printf 'actions-retirement test: %s\n' "$*" >&2
+  exit 1
+}
 # Keep withdrawn, still-managed and unreadable outcomes distinct for every control.
 check() {
   local expected="$1" input="$2" rc=0

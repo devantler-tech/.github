@@ -5,14 +5,14 @@ Setup Go with private module discovery for devantler-tech repositories.
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ---------------- | ---------------------------------------------------- | ---------- | ---------- |
 | `go-version` | Go version to install | ❌ | `stable` |
 | `github-token` | Deprecated and ignored; retained for compatibility | ❌ | - |
 
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| -------------- | -------------------------------------------- |
 | `go-version` | The resolved Go version that was installed |
 
 ## Usage

@@ -2,7 +2,10 @@
 # Select a tracked module without executing consumer code or trusting partial Git output.
 set -euo pipefail
 export LC_ALL=C
-fail() { printf '::error::Go module selection: %s\n' "$1" >&2; exit 2; }
+fail() {
+  printf '::error::Go module selection: %s\n' "$1" >&2
+  exit 2
+}
 requested=${MODULE_DIRECTORY:-}
 direct=${DIRECT_REQUIRED_RUN:-false}
 [[ "$direct" == true || "$direct" == false ]] || fail 'invalid invocation identity'
@@ -15,16 +18,21 @@ trap 'rm -f -- "$index"' EXIT
 if ! git ls-files --stage -z -- 'go.mod' '*/go.mod' >"$index"; then
   fail 'tracked module inventory is incomplete'
 fi
-paths=(); modes=(); stages=()
+paths=()
+modes=()
+stages=()
 record=''
 while IFS= read -r -d '' record; do
   [[ "$record" == *$'\t'* ]] || fail 'invalid tracked module record'
   metadata=${record%%$'\t'*}
   filename=${record#*$'\t'}
   [[ "$metadata" =~ ^([0-9]{6})\ ([0-9a-f]{40}|[0-9a-f]{64})\ ([0-3])$ ]] || fail 'invalid tracked module metadata'
-  mode=${BASH_REMATCH[1]}; stage=${BASH_REMATCH[3]}
+  mode=${BASH_REMATCH[1]}
+  stage=${BASH_REMATCH[3]}
   [[ "$filename" == go.mod || "$filename" == */go.mod ]] || fail 'unexpected tracked module path'
-  paths+=("$filename"); modes+=("$mode"); stages+=("$stage")
+  paths+=("$filename")
+  modes+=("$mode")
+  stages+=("$stage")
 done <"$index"
 [[ -z "$record" ]] || fail 'tracked module inventory has an unterminated record'
 selected=''
@@ -60,7 +68,7 @@ else
   wanted=go.mod
 fi
 found=0
-for ((i=0; i<${#paths[@]}; i++)); do
+for ((i = 0; i < ${#paths[@]}; i++)); do
   [[ "${paths[i]}" == "$wanted" ]] || continue
   [[ "${modes[i]}" == 100644 || "${modes[i]}" == 100755 ]] || fail 'module manifest is not a tracked regular file'
   [[ "${stages[i]}" == 0 ]] || fail 'module manifest is conflicted'
