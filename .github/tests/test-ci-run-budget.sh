@@ -26,6 +26,7 @@ jq -e '
   .runs.steps[3].id == "check" and
   .runs.steps[3].env.GH_TOKEN == "${{ inputs.github-token || github.token }}" and
   .runs.steps[3].env.WORKFLOW_URL == "${{ inputs.workflow-url }}" and
+  .runs.steps[3].env.WORKFLOW_SOURCE_URL == "${{ inputs.workflow-source-url }}" and
   ([.runs.steps[] | .["continue-on-error"]] | all(. == null or . == false))
 ' "$work/action.json" >/dev/null
 for id in admit build check; do
@@ -46,6 +47,11 @@ go -C "$root/.github/scripts/check-ci-run-budget" vet ./...
 cat >"$work/bin/gh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "$#" == 8 && "$1" == api && "$2" == --hostname && "$3" == github.com && "$4" == graphql ]]; then
+  [[ "$5" == -f && "$6" == 'query=query($run: ID!)'* && "$7" == -f && "$8" == run=WFR_test-123 ]] || exit 99
+  cat "$BUDGET_FIXTURE/source.json"
+  exit
+fi
 [[ "$#" == 7 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
   "$4" == --method && "$5" == GET && "$6" == -- ]] || exit 99
 case "$7" in
@@ -69,11 +75,19 @@ SH
 chmod +x "$work/bin/jq"
 export PATH="$work/bin:$PATH" BUDGET_FIXTURE="$work"
 head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-printf '%s\n' '{"id":42,"run_attempt":1,"repository":{"full_name":"example/repo"},"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","path":".github/workflows/ci.yaml","workflow_id":123,"workflow_url":"https://api.github.com/repos/example/repo/actions/required_workflows/123","event":"pull_request","status":"completed","conclusion":"success","created_at":"2020-01-01T00:00:00Z","updated_at":"2020-01-02T00:00:00Z"}' >"$work/run.json"
-for scenario in below bound wrong-origin at above failed-read failed-serialization; do
+source_url=https://github.com/example/.github/blob/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/.github/workflows/ci.yaml
+printf '%s\n' '{"id":42,"run_attempt":1,"node_id":"WFR_test-123","check_suite_id":17,"repository":{"full_name":"example/repo"},"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","path":".github/workflows/ci.yaml","workflow_id":123,"workflow_url":"https://api.github.com/repos/example/repo/actions/required_workflows/123","event":"pull_request","status":"completed","conclusion":"success","created_at":"2020-01-01T00:00:00Z","updated_at":"2020-01-02T00:00:00Z"}' >"$work/run.json"
+cat >"$work/source-complete.json" <<JSON
+{"data":{"node":{"id":"WFR_test-123","databaseId":42,"event":"pull_request","runAttempt":1,
+"file":{"path":".github/workflows/ci.yaml","repositoryName":"example/.github","repositoryFileUrl":"$source_url"},
+"workflow":{"databaseId":123},"checkSuite":{"databaseId":17,"repository":{"nameWithOwner":"example/repo"},"commit":{"oid":"$head"}}}}}
+JSON
+for scenario in below bound wrong-origin bound-source partial-source at above failed-read failed-serialization; do
   workflow_url=
+  workflow_source_url=
+  rm -f "$work/source.json"
   case "$scenario" in
-  below | bound | wrong-origin | failed-read | failed-serialization)
+  below | bound | wrong-origin | bound-source | partial-source | failed-read | failed-serialization)
     end=00:14:59
     expected=within_budget
     code=0
@@ -91,10 +105,19 @@ for scenario in below bound wrong-origin at above failed-read failed-serializati
   esac
   fail_metadata=false
   fail_serialization=false
-  if [[ "$scenario" == bound ]]; then
+  if [[ "$scenario" == bound || "$scenario" == bound-source || "$scenario" == partial-source ]]; then
     workflow_url=https://api.github.com/repos/example/repo/actions/required_workflows/123
   elif [[ "$scenario" == wrong-origin ]]; then
     workflow_url=https://api.github.com/repos/example/repo/actions/workflows/123
+    expected=unknown
+    code=2
+  fi
+  if [[ "$scenario" == bound-source || "$scenario" == partial-source ]]; then
+    workflow_source_url="$source_url"
+    cp "$work/source-complete.json" "$work/source.json"
+  fi
+  if [[ "$scenario" == partial-source ]]; then
+    jq '.errors = [{"message":"fixture partial response"}]' "$work/source-complete.json" >"$work/source.json"
     expected=unknown
     code=2
   fi
@@ -118,6 +141,7 @@ for scenario in below bound wrong-origin at above failed-read failed-serializati
   actual=0
   BINARY="$binary" REPOSITORY=example/repo RUN_ID=42 RUN_ATTEMPT=1 HEAD_SHA="$head" \
     WORKFLOW_PATH=.github/workflows/ci.yaml WORKFLOW_URL="$workflow_url" EVENT_NAME=pull_request FAIL_METADATA="$fail_metadata" \
+    WORKFLOW_SOURCE_URL="$workflow_source_url" \
     FAIL_RECEIPT_SERIALIZATION="$fail_serialization" \
     RUNNER_TEMP="$work/runner" GITHUB_OUTPUT="$work/validated" \
     bash "$work/check.sh" >"$work/receipt.json" || actual=$?
@@ -132,10 +156,11 @@ for scenario in below bound wrong-origin at above failed-read failed-serializati
     grep -qx 'validated=true' "$work/validated"
     published_receipt="$(sed -n 's/^receipt=//p' "$work/validated")"
     [[ -n "$published_receipt" && "$published_receipt" == "$(jq -c . "$work/receipt.json")" ]]
-    jq -e --arg url "$workflow_url" '(.workflow_url // "") == $url' <<<"$published_receipt" >/dev/null
+    jq -e --arg url "$workflow_url" --arg source "$workflow_source_url" \
+      '(.workflow_url // "") == $url and (.workflow_source_url // "") == $source' <<<"$published_receipt" >/dev/null
     rm "$work/validated"
   else
     [[ ! -e "$work/validated" ]]
   fi
 done
-echo 'PASS: disabled, enabled, exact deadline, workflow identity, native read-failure and output-serialization paths'
+echo 'PASS: disabled, enabled, exact deadline, workflow identity and source, native read-failure and output-serialization paths'

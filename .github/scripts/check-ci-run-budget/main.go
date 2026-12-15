@@ -18,7 +18,7 @@ import (
 type options struct {
 	repository, head, workflow, event string
 	runID, attempt                    uint64
-	workflowURL                       string
+	workflowURL, workflowSourceURL    string
 }
 
 type reader interface {
@@ -26,26 +26,29 @@ type reader interface {
 }
 
 type receipt struct {
-	Schema         int      `json:"schema"`
-	State          string   `json:"state"`
-	Scope          string   `json:"scope"`
-	Reason         string   `json:"reason"`
-	Repository     string   `json:"repository,omitempty"`
-	RunID          uint64   `json:"run_id,omitempty"`
-	Attempt        uint64   `json:"attempt,omitempty"`
-	Head           string   `json:"head_sha,omitempty"`
-	WorkflowURL    string   `json:"workflow_url,omitempty"`
-	CreatedAt      string   `json:"created_at,omitempty"`
-	CompletedAt    string   `json:"completed_at,omitempty"`
-	Jobs           int      `json:"jobs,omitempty"`
-	BudgetSeconds  int      `json:"budget_seconds"`
-	ElapsedSeconds *float64 `json:"elapsed_seconds"`
+	Schema            int      `json:"schema"`
+	State             string   `json:"state"`
+	Scope             string   `json:"scope"`
+	Reason            string   `json:"reason"`
+	Repository        string   `json:"repository,omitempty"`
+	RunID             uint64   `json:"run_id,omitempty"`
+	Attempt           uint64   `json:"attempt,omitempty"`
+	Head              string   `json:"head_sha,omitempty"`
+	WorkflowURL       string   `json:"workflow_url,omitempty"`
+	WorkflowSourceURL string   `json:"workflow_source_url,omitempty"`
+	CreatedAt         string   `json:"created_at,omitempty"`
+	CompletedAt       string   `json:"completed_at,omitempty"`
+	Jobs              int      `json:"jobs,omitempty"`
+	BudgetSeconds     int      `json:"budget_seconds"`
+	ElapsedSeconds    *float64 `json:"elapsed_seconds"`
 }
 
 type workflowRun struct {
-	ID         uint64 `json:"id"`
-	Attempt    uint64 `json:"run_attempt"`
-	Repository struct {
+	ID           uint64 `json:"id"`
+	Attempt      uint64 `json:"run_attempt"`
+	NodeID       string `json:"node_id"`
+	CheckSuiteID uint64 `json:"check_suite_id"`
+	Repository   struct {
 		Name string `json:"full_name"`
 	} `json:"repository"`
 	Head        string `json:"head_sha"`
@@ -80,12 +83,14 @@ var workflowPattern = regexp.MustCompile(`^\.github/workflows/[A-Za-z0-9_-][A-Za
 
 // valid admits only complete native identities and supported CI events.
 func (o options) valid() bool {
-	return repositoryPattern.MatchString(o.repository) &&
-		o.repository[len(o.repository)-1:] != "/" &&
-		o.repository[len(o.repository)-2:] != "/." &&
-		o.repository[len(o.repository)-3:] != "/.." &&
+	return validRepository(o.repository) &&
 		shaPattern.MatchString(o.head) && workflowPattern.MatchString(o.workflow) &&
 		(o.event == "pull_request" || o.event == "merge_group") && o.runID > 0 && o.attempt > 0
+}
+
+func validRepository(repository string) bool {
+	return repositoryPattern.MatchString(repository) &&
+		!strings.HasSuffix(repository, "/.") && !strings.HasSuffix(repository, "/..")
 }
 
 // expectedWorkflowID validates the native repository or ruleset workflow URL as identity data.
@@ -129,6 +134,10 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	if !valid {
 		return result, 2
 	}
+	sourceRepo, valid := o.expectedSourceRepository()
+	if !valid {
+		return result, 2
+	}
 	result.Repository = o.repository
 	result.RunID = o.runID
 	result.Attempt = o.attempt
@@ -144,6 +153,9 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	}
 	if workflowID != 0 && (run.WorkflowID != workflowID || run.WorkflowURL != o.workflowURL) {
 		return unknown("workflow_identity_mismatch")
+	}
+	if sourceRepo != "" && !verifyWorkflowSource(ctx, api, o, run, sourceRepo) {
+		return unknown("workflow_source_unverified")
 	}
 	created, err := time.Parse(time.RFC3339Nano, run.CreatedAt)
 	if err != nil || created.Year() < 2008 || created.After(now.Add(5*time.Second)) {
@@ -221,6 +233,9 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	if uint64(len(seen)) != expected || ended.IsZero() || !successful {
 		return unknown("incomplete_jobs")
 	}
+	if sourceRepo != "" && !verifyWorkflowSource(ctx, api, o, run, sourceRepo) {
+		return unknown("final_workflow_source_unverified")
+	}
 	var final workflowRun
 	if err := readJSON(ctx, api, path, &final); err != nil {
 		return unknown("final_run_read_failed")
@@ -233,6 +248,7 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	result.CreatedAt = created.UTC().Format(time.RFC3339Nano)
 	result.CompletedAt = ended.UTC().Format(time.RFC3339Nano)
 	result.WorkflowURL = o.workflowURL
+	result.WorkflowSourceURL = o.workflowSourceURL
 	result.Jobs = len(seen)
 	result.ElapsedSeconds = &seconds
 	result.State = "within_budget"
@@ -259,9 +275,13 @@ func (b *boundedBuffer) Write(p []byte) (int, error) {
 
 // read performs a bounded GitHub-only GET and discards incomplete or failed output.
 func (a commandAPI) read(ctx context.Context, path string) ([]byte, error) {
+	return a.request(ctx, "--method", "GET", "--", path)
+}
+
+func (a commandAPI) request(ctx context.Context, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, a.program, "api", "--hostname", "github.com", "--method", "GET", "--", path)
+	cmd := exec.CommandContext(ctx, a.program, append([]string{"api", "--hostname", "github.com"}, args...)...)
 	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_DEBUG=")
 	cmd.WaitDelay = 2 * time.Second
 	var output boundedBuffer
@@ -286,6 +306,7 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 	flags.StringVar(&o.head, "head-sha", "", "")
 	flags.StringVar(&o.workflow, "workflow-path", "", "")
 	flags.StringVar(&o.workflowURL, "workflow-url", "", "")
+	flags.StringVar(&o.workflowSourceURL, "workflow-source-url", "", "")
 	flags.StringVar(&o.event, "event", "", "")
 	flags.Uint64Var(&o.runID, "run-id", 0, "")
 	flags.Uint64Var(&o.attempt, "attempt", 0, "")

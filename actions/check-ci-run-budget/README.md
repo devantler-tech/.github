@@ -9,16 +9,17 @@ required workflows must also be assessed. It is disabled unless explicitly enabl
 
 ## Inputs
 
-| Name            | Description                                       | Required     | Default             |
-|-----------------|---------------------------------------------------|--------------|---------------------|
-| `enabled`       | Enable metadata reads and validation              | No           | `false`             |
-| `run-id`        | Completed run in the calling repository           | When enabled | —                   |
-| `run-attempt`   | Expected current attempt                          | When enabled | —                   |
-| `head-sha`      | Full lowercase source commit SHA                  | When enabled | —                   |
-| `workflow-path` | Expected path such as `.github/workflows/ci.yaml` | When enabled | —                   |
-| `workflow-url`  | Expected canonical GitHub REST workflow identity  | No           | —                   |
-| `event`         | `pull_request` or `merge_group`                   | When enabled | —                   |
-| `github-token`  | Token with `actions: read`                        | No           | Calling job's token |
+| Name                  | Description                                       | Required     | Default             |
+|-----------------------|---------------------------------------------------|--------------|---------------------|
+| `enabled`             | Enable metadata reads and validation              | No           | `false`             |
+| `run-id`              | Completed run in the calling repository           | When enabled | —                   |
+| `run-attempt`         | Expected current attempt                          | When enabled | —                   |
+| `head-sha`            | Full lowercase source commit SHA                  | When enabled | —                   |
+| `workflow-path`       | Expected workflow file path                       | When enabled | —                   |
+| `workflow-url`        | Expected canonical GitHub REST workflow identity  | No           | —                   |
+| `workflow-source-url` | Expected immutable GitHub workflow file URL       | No           | —                   |
+| `event`               | `pull_request` or `merge_group`                   | When enabled | —                   |
+| `github-token`        | Token with `actions: read`                        | No           | Calling job's token |
 
 The caller needs GitHub CLI, `jq` and a Bash-capable Linux or macOS runner.
 The action sets up the Go version declared by its inspector module. Keep job
@@ -44,7 +45,12 @@ workflow. Resolve the expected identity from a trusted observation, not a PR com
 Set `workflow-url` from trusted enrollment evidence to distinguish a repository
 workflow from a ruleset workflow with the same path. The check compares the URL
 and its numeric ID to the run metadata and includes the bound URL in the receipt.
-The metadata reads still target only the specified run and its jobs.
+To also verify the workflow file that ran, supply `workflow-source-url` in the
+form `https://github.com/OWNER/REPO/blob/FULL_SHA/.github/workflows/ci.yaml`.
+This also requires `workflow-url`. Take the expected source commit from the
+trusted enrollment evidence for the inspected event. GitHub may have advanced the
+source branch since the event. The inspector binds the source file to the native
+run and check suite, and records the verified URL in `workflow_source_url`.
 
 ```yaml
 permissions:
