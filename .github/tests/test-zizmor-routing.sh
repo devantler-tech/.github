@@ -14,6 +14,11 @@ standalone_triggers="$(yq -r '.on | keys | .[]' "$standalone" | sort | paste -sd
 [[ "$standalone_triggers" == "merge_group,pull_request,workflow_call" ]] ||
   fail "standalone Zizmor gate must keep workflow_call, pull_request, and merge_group only; got: $standalone_triggers"
 
+public_arm_runner="\${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}"
+runner_labels="$(yq -r '.jobs.eligibility."runs-on", .jobs.zizmor."runs-on"' "$standalone")"
+[[ "$runner_labels" == "$public_arm_runner"$'\n'"$public_arm_runner" ]] ||
+  fail 'standalone Zizmor jobs must use Arm64 for public repositories and retain x64 otherwise'
+
 standalone_scan_count="$(
   yq -r \
     '[.jobs[].steps[]? | select((.uses // "") | test("^zizmorcore/zizmor-action@"))] | length' \
