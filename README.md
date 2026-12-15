@@ -1090,9 +1090,9 @@ Before SQL, the provisioner verifies the bound container's fixed image, environm
 and state. A cleanly stopped service is started once, then checked for TCP readiness;
 failed or unproven states fail without fixture URLs or a replayed SQL batch.
 After successful provisioning, tests receive `EXAMPLE_TEST_DATABASE_URL` and
-`EXAMPLE_TEST_MIGRATION_DATABASE_URL` for `127.0.0.1:5432`, with the synthetic
-fixture password. Consumers that leave this unset start no service. Opted-in test runs
-disable cached verdicts with `-count=1`, retaining full scope and race/coverage
+`EXAMPLE_TEST_MIGRATION_DATABASE_URL` for `127.0.0.1:5432`, using the fixture password
+supplied by the workflow. Opted-in test runs disable cached verdicts with
+`-count=1`, retaining full scope and race/coverage
 settings. This is disposable CI infrastructure, never a production connection.
 Pilot adoption and release-gate retirement remain in [#573](https://github.com/devantler-tech/.github/issues/573).
 
