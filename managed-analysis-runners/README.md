@@ -22,7 +22,20 @@ fields for a service that needs a change. A null body means the observed runner
 already matches the requested mode. An unavailable or inconsistent observation
 exits with status 2 and publishes no plan.
 
-Applying the trial requires a reviewed reconciler. Use the same observation
-checks before a write, and verify both services and the active branch rules
-after GitHub finishes any validation run. Then compare a real pull-request
-cohort for runner wait, analysis time, and coverage.
+The reconciler runs from the current protected catalogue `main` checkout.
+Authenticate GitHub CLI with repository administration authority scoped to
+KHoist. Each invocation applies the reviewed runner settings for one service.
+Pass the KHoist base and `observation_sha256` from a fresh plan for that mode.
+
+```bash
+bash scripts/reconcile-managed-analysis-runner-trial.sh \
+  trial code_scanning "$KHOIST_MAIN_SHA" "$OBSERVATION_SHA256"
+```
+
+The other service is `code_quality`. Use `rollback` and an observation from
+the rollback plan to restore the standard runner. A stale base, local edit,
+or drift in coverage, rules, or the other service stops verification. A
+submitted validation with exit status 3 includes the native run ID. Follow it
+to completion and rerun the read-only plan to verify the configured runner,
+the unchanged analysis settings, and the active branch requirements. Compare
+the same measurements on a real pull-request cohort after validation.

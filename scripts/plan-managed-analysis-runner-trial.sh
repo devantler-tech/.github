@@ -77,11 +77,14 @@ snapshot() {
 snapshot "$scratch/first"
 snapshot "$scratch/final"
 cmp -s "$scratch/first" "$scratch/final" || fail 'live repository policy or runner settings changed during observation'
-policy_hash="$(shasum -a 256 <"$scratch/final")"
+observation_hash="$(shasum -a 256 <"$scratch/final")"
+jq -cS 'del(.services)' "$scratch/final" >"$scratch/policy"
+policy_hash="$(shasum -a 256 <"$scratch/policy")"
 
 jq -ce -L "$root/scripts" \
   --slurpfile declaration "$scratch/declaration" \
-  --arg mode "$mode" --arg base "$base" --arg fingerprint "${policy_hash%% *}" '
+  --arg mode "$mode" --arg base "$base" \
+  --arg observation_hash "${observation_hash%% *}" --arg policy_hash "${policy_hash%% *}" '
     include "managed-analysis-runner-trial";
     ($declaration | single) as $d |
     (if $mode == "trial" then trial_runner($d) else standard_runner end) as $target |
@@ -93,7 +96,8 @@ jq -ce -L "$root/scripts" \
       repository,
       base_branch: $d.base_branch,
       base_sha: $base,
-      observation_sha256: $fingerprint,
+      observation_sha256: $observation_hash,
+      policy_sha256: $policy_hash,
       services: (.services | map_values(runner_proposal($target)))
     }
   ' "$scratch/final"
