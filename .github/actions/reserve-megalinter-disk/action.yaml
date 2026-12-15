@@ -1,0 +1,44 @@
+name: Reserve MegaLinter disk space
+description: Reclaim runner disk for the scanner when available space is low or unknown
+runs:
+  using: composite
+  steps:
+    - name: Check capacity and reclaim disk if needed
+      shell: bash
+      run: |
+        set -euo pipefail
+        # 64 GiB leaves room for cold scanner databases and repository files.
+        readonly minimum_kib=67108864
+        has_capacity() {
+          timeout --kill-after=1s 2s env LC_ALL=C df -Pk -- "$1" |
+            awk -v minimum="$minimum_kib" '
+              NR == 1 { header = ($1 == "Filesystem" && $2 == "1024-blocks" && $4 == "Available") }
+              NR == 2 && NF >= 6 &&
+                $2 ~ /^[0-9]+$/ && length($2) <= 13 &&
+                $3 ~ /^[0-9]+$/ && length($3) <= 13 &&
+                $4 ~ /^[0-9]+$/ && length($4) <= 13 {
+                sufficient = ($2 > 0 && $3 <= $2 && $4 <= $2 - $3 && $4 >= minimum)
+              }
+              END { exit !(NR == 2 && header && sufficient) }
+            '
+        }
+
+        has_scanner_headroom() {
+          local docker_root path
+          docker_root="$(timeout --kill-after=1s 5s docker info --format '{{.DockerRootDir}}')" || return 1
+          [[ "$docker_root" == /* && -d "$docker_root" ]] || return 1
+          for path in / "${GITHUB_WORKSPACE:-}" "${RUNNER_TEMP:-}" "$docker_root"; do
+            if ! [[ "$path" == /* && -d "$path" ]] || ! has_capacity "$path"; then
+              return 1
+            fi
+          done
+        }
+
+        if has_scanner_headroom; then
+          echo 'MegaLinter disk preflight: verified at least 64 GiB free on each required path.'
+        else
+          echo 'MegaLinter disk preflight: reclaiming space because capacity is low or unknown.'
+          timeout --kill-after=1s 2s df -h / || echo 'The initial root filesystem report is unavailable.'
+          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet
+          timeout --kill-after=1s 2s df -h /
+        fi

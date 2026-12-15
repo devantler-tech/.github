@@ -2423,6 +2423,9 @@ jobs:
       - name: Verify the zero-findings report gate
         run: bash .github/tests/test-megalinter-report.sh
 
+      - name: Verify the MegaLinter disk preflight and cleanup fallback
+        run: bash .github/tests/test-megalinter-disk-preflight.sh
+
       - name: Guard the compatible linter against its real Go 1.27 finding fixture
         run: bash .github/tests/test-go-linter-toolchain.sh
 
