@@ -23,6 +23,7 @@ resources:
   - require-workflows-dotnet.yaml
   - require-workflows-go.yaml # Full policy adopted: Observe + Update only.
   # Net-new, managed (Create).
+  - require-current-ci.yaml
   - protect-release-tags.yaml
   - restrict-release-tag-creation.yaml
   - require-world-at-ruin-trusted-regressions.yaml
