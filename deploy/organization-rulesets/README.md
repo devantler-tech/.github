@@ -53,6 +53,7 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 | `require-monorepo-ci-aggregate-contract.yaml`                         | **Require workflow - Monorepo CI aggregate contract** (retired)                  | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
 | `require-repository-pr-admission.yaml`                                | **Require workflow - Repository PR admission**                                   | Managed (Create) — target monorepo, this catalogue and World at Ruin; trusted shared source runs each product-owned base-revision action, with a repository-bound executed result required for each                            |
 | `require-workflows-github-broker-policies.yaml`                       | **Require workflow - GitHub token broker policies** (net-new, adopted by its ID) | Managed (Create) — every repository's default branch must pass `check-github-broker-policies.yaml`: each token broker trust policy pins its callers and names no App; organization admin bypass only, no repository opt-out    |
+| `require-current-ci.yaml`                                             | **Require CI on the current base**                                               | Managed (Create) — require current-base GitHub Actions CI on active default branches with direct pull request merges                                                                                                           |
 | `require-dotgithub-deploy-guards.yaml`                                | **Require workflow - .github deploy guards** (retired)                           | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
 | `require-metadata-code-scanning-results.yaml`                         | **Require code scanning results - Metadata** (net-new)                           | Managed (Create) — centrally require CodeQL with both finding thresholds at all on `.github` and `monorepo`; no bypass actors                                                                                                  |
 | (in `../repository-rulesets/`) `require-merge-queue-on-platform.yaml` | `platform` "Require merge queue"                                                 | Observe + Update (managed import, full ruleset backfilled)                                                                                                                                                                     |
@@ -62,6 +63,15 @@ merging · Require conversation resolution before merging · Require code scanni
 Require signed commits · Require status checks to pass · Restrict deletions · Restrict
 branch names · Restrict commit metadata · Require workflows (DependencyReview) · Require workflows (Go) ·
 Require workflows (EnableAutoMerge) · Require workflows (ScanGitHubActions) · Require workflows (.NET).
+
+### Current-base CI
+
+The rule requires the existing GitHub Actions `CI - Required Checks` context on a
+branch that includes the current default branch. Platform and Agent Plugins validate
+merge candidates in their queues. Healthchecks uses its repository-level rule.
+`tests/current-base-ci-ruleset.sh` checks the organization rule's repository scope
+against the rendered catalogue, so a repository adoption or protection change updates
+the selection in the same pull request.
 
 ### Legacy required-workflow source migration
 
