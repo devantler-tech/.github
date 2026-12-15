@@ -6,7 +6,7 @@ Crossplane managed resources, via
 Org-wide `OrganizationRuleset` resources live in the sibling
 [`../organization-rulesets/`](../organization-rulesets/), whose
 [`README.md`](../organization-rulesets/README.md) documents the shared **Observe-first**
-adoption convention and the provider importability matrix.
+adoption convention and the provider’s matrix of importable resources.
 
 **One `RepositoryRuleset` per file**, named `<verb>-on-<repo>.yaml` so the rule and its
 target repo are clear from the filename. external-name = the **bare numeric ruleset id**
