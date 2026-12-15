@@ -13,24 +13,24 @@ Each toolchain is removed by default and can be kept by setting its input to
 
 ## Inputs
 
-| Name | Description | Required | Default |
-| -------------- | ------------------------------------------------------------ | ---------- | --------- |
-| `android` | Remove the Android SDK (/usr/local/lib/android, ~9 GB) | ❌ | `true` |
-| `dotnet` | Remove the .NET SDK (/usr/share/dotnet) | ❌ | `true` |
-| `haskell` | Remove GHC / Haskell (/opt/ghc) | ❌ | `true` |
-| `boost` | Remove the Boost C++ libraries (/usr/local/share/boost) | ❌ | `true` |
-| `swift` | Remove the Swift toolchain (/usr/share/swift) | ❌ | `true` |
-| `codeql` | Remove the CodeQL tool cache (/opt/hostedtoolcache/CodeQL) | ❌ | `true` |
-| `pypy` | Remove the PyPy tool cache (/opt/hostedtoolcache/PyPy) | ❌ | `true` |
-| `powershell` | Remove PowerShell (/usr/local/share/powershell) | ❌ | `true` |
-| `miniconda` | Remove Miniconda (/usr/share/miniconda) | ❌ | `true` |
+| Name         | Description                                                | Required | Default |
+|--------------|------------------------------------------------------------|----------|---------|
+| `android`    | Remove the Android SDK (/usr/local/lib/android, ~9 GB)     | No       | `true`  |
+| `dotnet`     | Remove the .NET SDK (/usr/share/dotnet)                    | No       | `true`  |
+| `haskell`    | Remove GHC / Haskell (/opt/ghc)                            | No       | `true`  |
+| `boost`      | Remove the Boost C++ libraries (/usr/local/share/boost)    | No       | `true`  |
+| `swift`      | Remove the Swift toolchain (/usr/share/swift)              | No       | `true`  |
+| `codeql`     | Remove the CodeQL tool cache (/opt/hostedtoolcache/CodeQL) | No       | `true`  |
+| `pypy`       | Remove the PyPy tool cache (/opt/hostedtoolcache/PyPy)     | No       | `true`  |
+| `powershell` | Remove PowerShell (/usr/local/share/powershell)            | No       | `true`  |
+| `miniconda`  | Remove Miniconda (/usr/share/miniconda)                    | No       | `true`  |
 
 ## Outputs
 
-| Name | Description |
-| ------------- | ---------------------------------------------------- |
-| `freed` | Approximate gigabytes of disk space reclaimed on / |
-| `available` | Gigabytes available on / after reclaiming |
+| Name        | Description                                        |
+|-------------|----------------------------------------------------|
+| `freed`     | Approximate gigabytes of disk space reclaimed on / |
+| `available` | Gigabytes available on / after reclaiming          |
 
 ## Usage
 
