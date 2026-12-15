@@ -5,6 +5,12 @@ head commit, workflow path, event and attempt. It reads GitHub metadata only.
 It does not certify an entire pull request: independent required workflows and
 current-head reporting are separate concerns tracked in issue #654.
 
+When a caller supplies the expected native workflow URL, the check requires an
+exact match for its repository, workflow type and numeric ID. Repository-owned
+and ruleset-injected executions can share a workflow file path. A strict receipt
+includes the bound URL. Obtain the expected identity from reviewed enrollment
+evidence.
+
 The clock starts at the original workflow creation and ends at the latest actual
 job completion. Runner waits, setup, job dependencies and teardown count. Workflow
 update times do not determine completion. A rerun retains its original creation

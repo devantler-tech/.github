@@ -10,12 +10,15 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 )
 
 type options struct {
 	repository, head, workflow, event string
 	runID, attempt                    uint64
+	workflowURL                       string
 }
 
 type reader interface {
@@ -31,6 +34,7 @@ type receipt struct {
 	RunID          uint64   `json:"run_id,omitempty"`
 	Attempt        uint64   `json:"attempt,omitempty"`
 	Head           string   `json:"head_sha,omitempty"`
+	WorkflowURL    string   `json:"workflow_url,omitempty"`
 	CreatedAt      string   `json:"created_at,omitempty"`
 	CompletedAt    string   `json:"completed_at,omitempty"`
 	Jobs           int      `json:"jobs,omitempty"`
@@ -44,12 +48,14 @@ type workflowRun struct {
 	Repository struct {
 		Name string `json:"full_name"`
 	} `json:"repository"`
-	Head       string `json:"head_sha"`
-	Path       string `json:"path"`
-	Event      string `json:"event"`
-	Status     string `json:"status"`
-	Conclusion string `json:"conclusion"`
-	CreatedAt  string `json:"created_at"`
+	Head        string `json:"head_sha"`
+	Path        string `json:"path"`
+	WorkflowID  uint64 `json:"workflow_id"`
+	WorkflowURL string `json:"workflow_url"`
+	Event       string `json:"event"`
+	Status      string `json:"status"`
+	Conclusion  string `json:"conclusion"`
+	CreatedAt   string `json:"created_at"`
 }
 
 type job struct {
@@ -82,6 +88,20 @@ func (o options) valid() bool {
 		(o.event == "pull_request" || o.event == "merge_group") && o.runID > 0 && o.attempt > 0
 }
 
+// expectedWorkflowID validates the native repository or ruleset workflow URL as identity data.
+func (o options) expectedWorkflowID() (uint64, bool) {
+	if o.workflowURL == "" {
+		return 0, true
+	}
+	path, matched := strings.CutPrefix(o.workflowURL, "https://api.github.com/repos/"+o.repository+"/actions/")
+	kind, id, separated := strings.Cut(path, "/")
+	if !matched || !separated || (kind != "workflows" && kind != "required_workflows") {
+		return 0, false
+	}
+	workflowID, err := strconv.ParseUint(id, 10, 64)
+	return workflowID, err == nil && workflowID > 0 && strconv.FormatUint(workflowID, 10) == id
+}
+
 // readJSON rejects failed, oversized or malformed metadata without exposing it.
 func readJSON(ctx context.Context, api reader, path string, out any) error {
 	data, err := api.read(ctx, path)
@@ -105,6 +125,10 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	if !o.valid() {
 		return result, 2
 	}
+	workflowID, valid := o.expectedWorkflowID()
+	if !valid {
+		return result, 2
+	}
 	result.Repository = o.repository
 	result.RunID = o.runID
 	result.Attempt = o.attempt
@@ -117,6 +141,9 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	if run.ID != o.runID || run.Attempt != o.attempt || run.Repository.Name != o.repository ||
 		run.Head != o.head || run.Path != o.workflow || run.Event != o.event || run.Status != "completed" {
 		return unknown("run_identity_or_state_mismatch")
+	}
+	if workflowID != 0 && (run.WorkflowID != workflowID || run.WorkflowURL != o.workflowURL) {
+		return unknown("workflow_identity_mismatch")
 	}
 	created, err := time.Parse(time.RFC3339Nano, run.CreatedAt)
 	if err != nil || created.Year() < 2008 || created.After(now.Add(5*time.Second)) {
@@ -205,6 +232,7 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	seconds := elapsed.Seconds()
 	result.CreatedAt = created.UTC().Format(time.RFC3339Nano)
 	result.CompletedAt = ended.UTC().Format(time.RFC3339Nano)
+	result.WorkflowURL = o.workflowURL
 	result.Jobs = len(seen)
 	result.ElapsedSeconds = &seconds
 	result.State = "within_budget"
@@ -257,6 +285,7 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 	flags.StringVar(&o.repository, "repository", "", "")
 	flags.StringVar(&o.head, "head-sha", "", "")
 	flags.StringVar(&o.workflow, "workflow-path", "", "")
+	flags.StringVar(&o.workflowURL, "workflow-url", "", "")
 	flags.StringVar(&o.event, "event", "", "")
 	flags.Uint64Var(&o.runID, "run-id", 0, "")
 	flags.Uint64Var(&o.attempt, "attempt", 0, "")

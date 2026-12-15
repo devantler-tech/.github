@@ -18,6 +18,9 @@ inputs:
   workflow-path:
     description: Expected repository-root workflow path
     required: false
+  workflow-url:
+    description: Optional canonical REST workflow URL from trusted enrollment evidence
+    required: false
   event:
     description: Expected pull_request or merge_group event
     required: false
@@ -79,6 +82,7 @@ runs:
         RUN_ATTEMPT: ${{ inputs.run-attempt }}
         HEAD_SHA: ${{ inputs.head-sha }}
         WORKFLOW_PATH: ${{ inputs.workflow-path }}
+        WORKFLOW_URL: ${{ inputs.workflow-url }}
         EVENT_NAME: ${{ inputs.event }}
         BINARY: ${{ steps.build.outputs.binary }}
       run: |
@@ -88,7 +92,7 @@ runs:
         trap 'rm -rf "$scratch"' EXIT
         status=0
         "$BINARY" --repository "$REPOSITORY" --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT" \
-          --head-sha "$HEAD_SHA" --workflow-path "$WORKFLOW_PATH" --event "$EVENT_NAME" \
+          --head-sha "$HEAD_SHA" --workflow-path "$WORKFLOW_PATH" --workflow-url "$WORKFLOW_URL" --event "$EVENT_NAME" \
           > "$scratch/receipt.json" || status=$?
         cat "$scratch/receipt.json"
         if [[ "$status" != 0 ]]; then exit "$status"; fi

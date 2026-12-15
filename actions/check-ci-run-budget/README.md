@@ -16,6 +16,7 @@ required workflows must also be assessed. It is disabled unless explicitly enabl
 | `run-attempt`   | Expected current attempt                          | When enabled | —                   |
 | `head-sha`      | Full lowercase source commit SHA                  | When enabled | —                   |
 | `workflow-path` | Expected path such as `.github/workflows/ci.yaml` | When enabled | —                   |
+| `workflow-url`  | Expected canonical GitHub REST workflow identity  | No           | —                   |
 | `event`         | `pull_request` or `merge_group`                   | When enabled | —                   |
 | `github-token`  | Token with `actions: read`                        | No           | Calling job's token |
 
@@ -39,6 +40,11 @@ evidence cannot support validation.
 
 Inspect an already completed run; do not point this action at its own running
 workflow. Resolve the expected identity from a trusted observation, not a PR comment.
+
+Set `workflow-url` from trusted enrollment evidence to distinguish a repository
+workflow from a ruleset workflow with the same path. The check compares the URL
+and its numeric ID to the run metadata and includes the bound URL in the receipt.
+The metadata reads still target only the specified run and its jobs.
 
 ```yaml
 permissions:
