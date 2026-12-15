@@ -38,13 +38,13 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 [`../repository-rulesets/`](../repository-rulesets/) as `<verb>-on-<repo>.yaml`.
 
 | Files | Rulesets | Policy |
-|---|---|---|
+| --- | --- | --- |
 | 7 `OrganizationRuleset` files | the imported org rulesets without a managed policy in this table | Observe (read-only import) |
 | `require-signed-commits.yaml` | **Require signed commits** (existing, staged) | Observe + Update — enforce on agent branches in monorepo (#929); never create or delete |
 | `restrict-branch-names.yaml` | **Restrict branch names** (retired) | Observe + Update — disabled with one inert rule after GitHub branch-creation evaluations omitted the Enterprise-only name pattern on Team |
 | `restrict-commit-metadata.yaml` | **Restrict commit metadata** (retired) | Observe + Update — disabled with one inert rule because default-branch evaluations on Team omit the Enterprise-only message pattern |
 | `require-workflows-go.yaml` | **Require workflows to pass before merging for Go** (existing, adopted) | Observe + Update — preserve the complete observed policy and require the maintained Go workflow; never create or delete |
-| `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`, excluding detected Go repositories; never delete |
+| `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`; never delete |
 | 3 `require-workflows-*.yaml` imports | **DependencyReview**, **EnableAutoMerge** and **ScanGitHubActions** | Observe + Update — preserve the observed policy and maintained source; never create or delete |
 | `require-workflows-dotnet.yaml` | language-selected **.NET** (retired) | Observe + Update — disabled with one inert rule (no required workflow; the provider requires a rules block) after a complete effective-policy census found no consumers; retain identity and selectors, never create or delete |
 | `protect-release-tags.yaml` | **Protect release tags** | Managed (Create) — reconcile the declared protection against tag deletion and force moves for every actor |
@@ -129,9 +129,10 @@ catalogue, repository `933213756`, at the same path and `refs/heads/main`.
 The complete policy is backfilled before permitting Update; Create, Delete and
 LateInitialize remain excluded. ID-less OrganizationAdmin actors omit `actorId`
 as required by the provider schema. `tests/go-workflow-observation.sh` compares
-the real rendered policy with an integrity-bound complete pre-migration snapshot,
-allowing only that source replacement and the ID-less representation. It rejects
-selector, bypass, workflow and authority drift, as well as duplicate adoption.
+the rendered policy with an integrity-bound pre-migration snapshot. The comparison
+allows the catalogue source, the opt-in exclusion, and the provider's required
+encodings. It rejects selector, bypass, workflow and authority drift, as well as
+duplicate adoption.
 
 Native inherited-rule and qualifying consumer CI readback remain on
 [#645](https://github.com/devantler-tech/.github/issues/645). Source adoption alone
@@ -141,14 +142,17 @@ writer and remaining migration families stay separate under #237/#565.
 The language selector alone cannot hold a repository whose Go and Shell byte counts
 are close: GitHub moves it in and out of the rule as ordinary changes land
 ([platform#5852](https://github.com/devantler-tech/platform/issues/5852)).
-`require-workflows-go-by-property.yaml` is the opt-in companion. It requires the same
-workflow, with the same enforcement, bypass and creation behaviour, on default branches
-of repositories whose `AlwaysValidateGoProject` custom property is `true`. Repositories
-GitHub detects as Go are excluded, so the language rule stays the only one that applies
-to them and the workflow never runs twice. The property defaults to `false`; only
-`platform` sets it (see [`custom-properties/`](../../custom-properties/README.md)).
-`tests/go-workflow-property-ruleset.sh` pins this policy and its parity with the
-language rule.
+`require-workflows-go-by-property.yaml` requires the same workflow, with the same
+enforcement, bypass and creation behaviour, on the default branch of every repository
+whose `AlwaysValidateGoProject` property is `true`. Only Platform opts in. The property
+defaults to `false`. [Repository properties](../../custom-properties/README.md)
+
+The language rule selects Go repositories outside this explicit enrollment. The
+selectors give opted-in repositories one organization rule for the shared Go
+workflow regardless of their detected language. `tests/go-workflow-property-ruleset.sh`
+checks the selector split and the workflow required by both rules. Verify effective
+protection in GitHub before removing Platform's local call in
+[platform#6204](https://github.com/devantler-tech/platform/issues/6204).
 
 ### Organization CodeQL observation
 
@@ -203,7 +207,7 @@ reconciliation or effective protection. Each adoption still needs Observe-first
 inventory, a reviewed full resource and live readback.
 
 | Capability | Reviewed schema | Remaining gate |
-|---|---|---|
+| --- | --- | --- |
 | Custom-property scoping | `conditions.repositoryProperty` is present | Existing workflow-rule observation and adoption are recorded in [#674](https://github.com/devantler-tech/.github/issues/674); new rules still require their own selector readback |
 | Copilot review | `rules.copilotCodeReview` is present | Not adopted: the maintainer's standing direction excludes Copilot review requests |
 | Push-file restrictions | All four restriction types and target `push` are present | Not adopted for public repositories; an eligible private/internal policy needs a separate scoped decision |
@@ -297,7 +301,7 @@ No release may create its tag with the workflow token: GitHub refuses the built-
 Actions integration as a bypass actor in an organization ruleset.
 
 | Who may create a `v*` tag | How each one creates it today |
-|---|---|
+| --- | --- |
 | botantler-1 (App `1025824`) and botantler-2 (App `4126012`) | `create-release.yaml` in every repository (ksail included since ksail-bot was deleted), and agent-plugins' `release-please.yaml`. The two Apps are interchangeable: the GitHub token broker mints from whichever has more rate limit left ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)) |
 | Organization admins | A release cut by hand |
 

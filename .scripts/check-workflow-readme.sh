@@ -2,7 +2,10 @@
 # Check each reusable workflow's inputs and secrets in its own README section.
 # Dependencies: Mike Farah yq v4, jq, awk (the same tools used by CI's parity checks).
 set -euo pipefail
-[[ $# -le 1 ]] || { echo 'Usage: check-workflow-readme.sh [repository-root]' >&2; exit 2; }
+[[ $# -le 1 ]] || {
+  echo 'Usage: check-workflow-readme.sh [repository-root]' >&2
+  exit 2
+}
 cd "${1:-.}"
 [[ -f README.md && -d .github/workflows ]] || {
   echo 'Cannot check workflow documentation: README.md or .github/workflows is missing.' >&2
@@ -33,27 +36,30 @@ workflows=0
 declarations=0
 shopt -s nullglob
 files=(.github/workflows/*.yaml .github/workflows/*.yml)
-[[ ${#files[@]} -gt 0 ]] || { echo 'No workflow files found.' >&2; exit 2; }
+[[ ${#files[@]} -gt 0 ]] || {
+  echo 'No workflow files found.' >&2
+  exit 2
+}
 for workflow in "${files[@]}"; do
   # Never turn failed YAML parsing, multiple documents, or a malformed interface into
   # an empty set of declarations and a successful check.
-  if ! yq -o=json -I=0 '.' "$workflow" > "$tmp/workflow.json" ||
-    ! jq -se 'length == 1 and (.[0] | type == "object")' "$tmp/workflow.json" > /dev/null; then
+  if ! yq -o=json -I=0 '.' "$workflow" >"$tmp/workflow.json" ||
+    ! jq -se 'length == 1 and (.[0] | type == "object")' "$tmp/workflow.json" >/dev/null; then
     echo "Cannot parse a single workflow mapping: $workflow" >&2
     exit 2
   fi
-  if ! jq -e '(.on | type == "object") and (.on | has("workflow_call"))' "$tmp/workflow.json" > /dev/null; then
+  if ! jq -e '(.on | type == "object") and (.on | has("workflow_call"))' "$tmp/workflow.json" >/dev/null; then
     continue
   fi
   if ! jq -e '.on.workflow_call | . == null or
       (type == "object" and (.inputs | . == null or type == "object") and
-       (.secrets | . == null or type == "object"))' "$tmp/workflow.json" > /dev/null; then
+       (.secrets | . == null or type == "object"))' "$tmp/workflow.json" >/dev/null; then
     echo "Invalid workflow_call inputs/secrets mapping: $workflow" >&2
     exit 2
   fi
   jq -r '.on.workflow_call | ((.inputs // {} | keys[]) as $key | ["input", $key]),
       ((.secrets // {} | keys[]) as $key | ["secret", $key]) | @tsv' \
-    "$tmp/workflow.json" > "$tmp/declared"
+    "$tmp/workflow.json" >"$tmp/declared"
   workflows=$((workflows + 1))
   [[ -s "$tmp/declared" ]] || continue
 
@@ -117,7 +123,7 @@ for workflow in "${files[@]}"; do
       if (kind != "") rows=rows kind "\t" name "\n"
     }
     END { flush(); if (sections != 1) exit 1 }
-  ' README.md > "$tmp/documented"; then
+  ' README.md >"$tmp/documented"; then
     echo "$workflow: add exactly one level-three README section linked to this workflow." >&2
     failures=$((failures + 1))
     continue
@@ -128,8 +134,11 @@ for workflow in "${files[@]}"; do
       echo "$workflow: $kind '$name' is undocumented. Add its row to this workflow's Secrets and Inputs table in README.md." >&2
       failures=$((failures + 1))
     fi
-  done < "$tmp/declared"
+  done <"$tmp/declared"
 done
-[[ "$workflows" -gt 0 ]] || { echo 'No reusable workflows found.' >&2; exit 2; }
+[[ "$workflows" -gt 0 ]] || {
+  echo 'No reusable workflows found.' >&2
+  exit 2
+}
 [[ "$failures" == 0 ]] || exit 1
 echo "Workflow README parity OK: $declarations inputs/secrets across $workflows reusable workflows."

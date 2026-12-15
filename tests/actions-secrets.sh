@@ -173,14 +173,20 @@ check() {
   PATH="$work/bin:$PATH" FIXTURES="$work/api" GH_TOKEN=fixture-names READ_TOKEN=fixture-read GITHUB_ACTIONS=true \
     ACTIONS_SECRETS_DECLARED="$work/declared.yaml" ACTIONS_SECRETS_MANIFESTS="$work/manifests" "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" "${@:4}" \
     >"$work/out" 2>&1 || status=$?
-  [[ "$status" == "$1" ]] || { cat "$work/out" >&2; fail "$3: expected exit $1, got $status"; }
-  grep -Fxq -- "$2" "$work/out" || { cat "$work/out" >&2; fail "$3: missing '$2'"; }
+  [[ "$status" == "$1" ]] || {
+    cat "$work/out" >&2
+    fail "$3: expected exit $1, got $status"
+  }
+  grep -Fxq -- "$2" "$work/out" || {
+    cat "$work/out" >&2
+    fail "$3: missing '$2'"
+  }
   if grep -Eq 'DEPLOY_KEY|DNS_TOKEN|REGISTRY_TOKEN|SHARED_TOKEN|SITE_FLAG|PAGES_HOST|SHARED_USER|STRAGGLER|LEAKED' "$work/out"; then
     cat "$work/out" >&2
     fail "$3: printed a name or a value"
   fi
   [[ ! -e "$work/api.value" ]] || fail "$3: wrote a variable's value to a file"
-  if [[ "$status" != 0 ]] && grep -q 'are declared, exist and are read' "$work/out"; then
+  if [[ "$status" != 0 ]] && grep -q 'the inventory and declared workflow readers match' "$work/out"; then
     fail "$3: reported success with status $status"
   fi
   cases=$((cases + 1))
@@ -195,7 +201,7 @@ mv "$work/api" "$work/api.base"
 mv "$work/declared.yaml" "$work/declared.base"
 repositories="$(wc -l <"$work/names" | tr -d ' ')"
 unknown='actions-secrets: UNKNOWN, the check did not finish'
-matches="actions-secrets: all 7 secrets and variables in $repositories active repositories are declared, exist and are read"
+matches="actions-secrets: the inventory and declared workflow readers match across $repositories active repositories (7 live secrets and variables)"
 
 reset
 check 0 "$matches" 'everything matches'
@@ -236,6 +242,23 @@ check 1 'actions-secrets: unread 1' 'a longer name is another secret'
 reset
 listing secrets | put repos/devantler-tech/cloudflare/actions/secrets
 check 1 'actions-secrets: missing 1' 'a declared secret that does not exist'
+
+# A temporary environment secret is present only while its workflow is in use.
+reset
+edit '.secrets[0].lifecycle = "temporary"'
+listing secrets | put repos/devantler-tech/platform/environments/prod/secrets
+check 0 'actions-secrets: missing 0' 'a temporary environment secret is absent'
+listing secrets DEPLOY_KEY | put repos/devantler-tech/platform/environments/prod/secrets
+check 0 'actions-secrets: missing 0' 'a temporary environment secret is present'
+listing secrets | put repos/devantler-tech/platform/environments/prod/secrets
+printf '%s\n' 'jobs: {}' | put repos/devantler-tech/platform/contents/.github/workflows/deploy.yaml
+check 1 'actions-secrets: unread 2' 'an absent temporary secret still needs its reader'
+reset
+edit '.secrets[1].lifecycle = "temporary"'
+check 2 "$unknown" 'a repository secret cannot be temporary' --validate
+reset
+edit '.variables[1].lifecycle = "temporary"'
+check 2 "$unknown" 'an environment variable cannot be temporary' --validate
 
 # A reader that no longer reads the name.
 dns=repos/devantler-tech/cloudflare/contents/.github/workflows/dns.yaml
@@ -467,8 +490,14 @@ locally() {
   PATH="$work/bin:$PATH" FIXTURES="$work/api" GH_TOKEN=fixture-names READ_TOKEN=fixture-read GITHUB_ACTIONS='' \
     ACTIONS_SECRETS_DECLARED="$work/declared.yaml" ACTIONS_SECRETS_MANIFESTS="$work/manifests" \
     "${BASH:-bash}" "$root/scripts/check-actions-secrets.sh" --names >"$work/out" 2>&1 || status=$?
-  [[ "$status" == "$1" ]] || { cat "$work/out" >&2; fail "$3: expected exit $1, got $status"; }
-  grep -Fq -- "$2" "$work/out" || { cat "$work/out" >&2; fail "$3: missing '$2'"; }
+  [[ "$status" == "$1" ]] || {
+    cat "$work/out" >&2
+    fail "$3: expected exit $1, got $status"
+  }
+  grep -Fq -- "$2" "$work/out" || {
+    cat "$work/out" >&2
+    fail "$3: missing '$2'"
+  }
   if grep -q LEAKED_VALUE "$work/out" || [[ -e "$work/api.value" ]]; then fail "$3: kept a variable's value"; fi
   cases=$((cases + 1))
 }
@@ -487,7 +516,7 @@ local_base() {
   done
 }
 local_base
-locally 0 'are declared, exist and are read' 'a local run that matches'
+locally 0 'the inventory and declared workflow readers match' 'a local run that matches'
 local_base
 listing secrets STRAGGLER | put repos/devantler-tech/platform/actions/secrets
 locally 1 '"name":"STRAGGLER"' 'a local run names an undeclared secret'

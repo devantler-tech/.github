@@ -7,7 +7,7 @@ Test .NET solutions or projects across multiple platforms with code coverage rep
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------- |
 | `github-token` | GitHub token for authenticated GitHub Packages restore and Code Quality upload. Omit it when testing untrusted pull-request code. | ❌ | `""` |
 | `working-directory` | Directory to run the tests in | ❌ | `.` |
 

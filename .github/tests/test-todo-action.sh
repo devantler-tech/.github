@@ -7,7 +7,10 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 yq -o=json '.' "$action" >"$work/action.json"
 # Stop the fixture with a focused diagnostic when an observed result differs.
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 condition="\${{ inputs.project != '' }}"
 # The project token comes from the GitHub token broker under the to-do scanner's
 # trust policy (devantler-tech/monorepo ADR 0020), so the action takes no App
@@ -64,10 +67,10 @@ run_case() (
   # The guarded expressions above bind these two states to the hosted action.
   if [[ -n "$project" ]]; then app_token=offline-project-token; fi
   local ignore=$'^ignored/|path with spaces/\\nquoted"pattern'
-  if (( $# >= 10 )); then ignore="${10}"; fi
+  if (($# >= 10)); then ignore="${10}"; fi
   local expected_ignore="$ignore" resolved_ignore
   if [[ -z "$ignore" ]]; then expected_ignore='^(vendor|third_party)/'; fi
-  if (( $# >= 11 )); then expected_ignore="${11}"; fi
+  if (($# >= 11)); then expected_ignore="${11}"; fi
   jq -n --arg ignore "$ignore" '{Ignore:$ignore}' >"$work/ignore-input.json"
   resolved_ignore="$(bash "$root/.github/tests/todo-ignore-resolution.sh" "$work/action.json" "$work/ignore-input.json")"
   export RUNNER_TEMP="$work/$label/temp" GITHUB_WORKSPACE="$work/$label/workspace with spaces"

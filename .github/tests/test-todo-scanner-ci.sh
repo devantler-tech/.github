@@ -40,9 +40,13 @@ guard "$work/ci.json"
 while IFS=$'\t' read -r label mutation diagnostic; do
   jq "$mutation" "$work/ci.json" >"$work/mutated.json"
   if guard "$work/mutated.json" >"$work/result" 2>&1; then
-    echo "FAIL: $label was accepted" >&2; exit 1
+    echo "FAIL: $label was accepted" >&2
+    exit 1
   fi
-  grep -qF "$diagnostic" "$work/result" || { cat "$work/result"; exit 1; }
+  grep -qF "$diagnostic" "$work/result" || {
+    cat "$work/result"
+    exit 1
+  }
 done <<'CASES'
 write permission	.jobs["test-todo-scanner"].permissions.issues="write"	contents-read-only
 live credential	.jobs["test-todo-scanner"].env.TOKEN="${{ secrets.APP_PRIVATE_KEY }}"	live credentials

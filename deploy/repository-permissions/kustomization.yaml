@@ -40,6 +40,7 @@ resources:
   - kyverno-policies.yaml
   - anthropic.yaml
   - provider-anthropic.yaml
+  - provider-cloudflare.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-umami.yaml

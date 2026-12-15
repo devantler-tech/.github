@@ -12,6 +12,8 @@ Read this guide before changing catalogue implementations or tests. Commands and
 
 **Shared Go fix exporter (tested invariant):** The three Go fixer lanes resolve `.github/actions/prepare-fixes` from the workflow's exact commit. Native callers need no helper checkout. Legacy workspace-bound use removes only its own reserved helper checkout before capturing a complete, root-relative patch. Each caller supplies its existing upload eligibility decision once and reuses the returned decision for read-only failure. Keep the real-Git patch replay, recovery-gate mutations, and hosted `test-prepare-fixes` scenarios green when changing this boundary. Manual workflow patches remain complete and never authorize a signing job.
 
+**Required MegaLinter verdict.** The direct organization Go workflow runs a full MegaLinter scan on every pull request for an enrolled repository. KSail is the first enrollee. The verdict job requires a clean native report and an unchanged checkout. Patch export and signed application still depend on the lint job and existing signer admission. This lets a fixable finding fail the required check for the original commit while the signer prepares a new commit. Standalone validation and the Go workflow read the same native report format through the shared verdict action.
+
 **Catalogue self-test credentials:** Required CI follows every declared CI job through its
 reusable workflows and local composite actions. A possibly reached leaf has no repository-write
 authority or external secret; reporting permissions and read-only OIDC proofs remain classified
@@ -53,6 +55,6 @@ Each standalone skill installer owns its digest updater and its source, credenti
 
 - **Triage** new issues/PRs; one insightful comment on the oldest un-commented item.
 - **Action/version hygiene:** keep remote actions pinned & aligned; bundle Dependabot `github_actions` PRs; flag majors. Native `$/` self-references need no pin updates because they bind to the defining file’s exact repository commit. Deliberate remote first-party references still need pin maintenance, including the reviewed `apply-signed-fixes.yaml` exception described in the catalogue guide.
-- **Workflow health & dedup:** consolidate duplicated steps, split overgrown jobs, improve caching, remove dead workflows — backward-compatible, one concern per draft PR, `actionlint`-clean.
+- **Workflow health and duplication:** consolidate duplicated steps, split overgrown jobs, improve caching, remove dead workflows — backward-compatible, one concern per draft PR, `actionlint`-clean.
 - **Consistency** between actions and reusable workflows and with how consumer repos call them.
 - **Maintain your own PRs:** fix CI you caused, resolve conflicts.

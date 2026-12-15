@@ -72,7 +72,11 @@ assert.deepEqual(Object.keys(w.jobs).sort(), retained, 'validation removed or si
 const scalars = value => typeof value === 'string' ? [value] :
   value && typeof value === 'object' ? Object.values(value).flatMap(scalars) : [];
 for (const [id, job] of Object.entries(w.jobs)) {
-  assert.equal(job.permissions?.contents, 'read', `${id}: contents is not read-only`);
+  if (id === 'require-clean-megalinter') {
+    assert.deepEqual(job.permissions, {}, 'report verdict job must have no repository permissions');
+  } else {
+    assert.equal(job.permissions?.contents, 'read', `${id}: contents is not read-only`);
+  }
   for (const [scope, grant] of Object.entries(job.permissions)) {
     assert.ok(grant !== 'write' || (id === 'coverage' && scope === 'code-quality'), `${id}: unsafe write ${scope}`);
   }
@@ -105,9 +109,45 @@ for (const event of ['pull_request', 'push', 'merge_group']) {
   assert.equal(evaluate(production.jobs.changes.if, {'inputs.working-directory': '', 'github.repository': 'devantler-tech/.github', 'github.event_name': event}), false, 'production interface became executable');
 }
 for (const go of ['true', 'false']) for (const lintable of ['true', 'false']) {
-  const values = {'needs.changes.outputs.go': go, 'needs.changes.outputs.lintable': lintable};
+  const values = {
+    'needs.changes.outputs.go': go,
+    'needs.changes.outputs.lintable': lintable,
+    'needs.changes.outputs.require-clean-megalinter': 'false',
+  };
   const changed = go === 'true' || lintable === 'true';
   assert.equal(evaluate(safe.if, values), changed, 'read-only lint admission');
+  values['needs.changes.outputs.require-clean-megalinter'] = 'true';
+  assert.equal(evaluate(production.jobs.lint.if, values), true, 'enrolled PR must run a full lint scan');
+}
+const enrollmentOutput = '${{ env.REQUIRE_CLEAN_MEGALINTER }}';
+assert.equal(production.jobs.changes.outputs['require-clean-megalinter'], enrollmentOutput, 'module resolution and scan admission must share enrollment');
+assert.equal(w.jobs.changes.outputs['require-clean-megalinter'], enrollmentOutput, 'module resolution and scan admission must share enrollment');
+assert.equal(w.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER, 'false', 'read-only projection must keep the original lint scope');
+const requireClean = production.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER;
+const enrolled = [
+  'devantler-tech/bookkeeper',
+  'devantler-tech/business-site',
+  'devantler-tech/ksail',
+  'devantler-tech/provider-anthropic',
+  'devantler-tech/provider-cloudflare',
+  'devantler-tech/provider-healthchecks',
+  'devantler-tech/provider-umami',
+  'devantler-tech/provider-upjet-unifi',
+];
+for (const repository of [...enrolled, 'devantler-tech/platform', 'devantler-tech/ksail-preview']) {
+  for (const event of ['pull_request', 'merge_group', 'push']) {
+    for (const hasInputs of [false, true]) for (const directRef of [false, true]) {
+      const values = {
+        'github.repository': repository,
+        'github.event_name': event,
+        'toJSON(inputs)': hasInputs ? '{"apply-signed-fixes":true}' : '{}',
+        "contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')": directRef,
+      };
+      assert.equal(evaluate(requireClean, values),
+        enrolled.includes(repository) && event === 'pull_request' && !hasInputs && directRef,
+        'strict lint must be restricted to the enrolled organization PR workflow');
+    }
+  }
 }
 const signed = w.jobs.changes.outputs['signed-fixes'];
 for (const enabled of [false, true]) for (const direct of [false, true]) {
@@ -122,7 +162,7 @@ assert.ok(w.jobs.test.steps.some(s => s.run?.includes('go test')), 'real tests r
 assert.ok(w.jobs.coverage.steps.some(s => s.run?.includes('go test "$@" -race -coverprofile=coverage.txt -covermode=atomic ./...')), 'real coverage removed');
 assert.ok(w.jobs.coverage.steps.some(s => s.uses?.endsWith('/actions/upload-coverage')), 'coverage upload removed');
 assert.equal(w.jobs.coverage.permissions['code-quality'], 'write', 'coverage upload permission missing');
-console.log('PASS: five credential-safe callers; bounded fixture admissions; four signed-fix denials; normal reporting and real validation retained');
+console.log('PASS: five credential-safe callers, bounded report and fixture admission, and normal reporting');
 JS
 # Execute the actual dirty-tree gate from the read-only job.
 yq -r '.jobs.lint.steps[] | select(.name == "❌ Fail if uncommitted changes remain (read-only mode)") | .run' "$workflow" >"$work/dirty-gate.sh"

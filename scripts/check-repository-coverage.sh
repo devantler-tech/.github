@@ -79,8 +79,8 @@ if [[ -z "$live" ]]; then
   [[ "$owner" == devantler-tech ]] || abort "unsupported installation owner"
   command -v jq >/dev/null || abort "required tool 'jq' not found"
   mode=installation
-  # shellcheck source=lib/repository-census.sh
-  source "$repo_root/lib/repository-census.sh"
+  # shellcheck source=lib/repository-census.shlib
+  source "$repo_root/lib/repository-census.shlib"
   prepare_installation_proof
   capture 'installation/repositories?per_page=100' "$work/repositories.json"
   validate_repositories "$work/repositories.json"

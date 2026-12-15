@@ -25,7 +25,7 @@ fail() {
 test_root="$(mktemp -d)"
 trap 'rm -rf "$test_root"' EXIT
 
-branch="chore/template-sync_deadbee"
+branch="chore/template-sync_0123456"
 newer="1111111111111111111111111111111111111111"
 older="2222222222222222222222222222222222222222"
 export SIGNED_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -84,14 +84,14 @@ case "$method $endpoint" in
   "GET repos/devantler-tech/.github/compare/1111111111111111111111111111111111111111...2222222222222222222222222222222222222222")
     echo '{"status":"behind"}'
     ;;
-  "GET repos/example/consumer/git/ref/heads/chore/template-sync_deadbee")
+  "GET repos/example/consumer/git/ref/heads/chore/template-sync_0123456")
     if [[ -f "$FAKE_GH_UPDATED" ]]; then
       jq -n --arg sha "$SIGNED_SHA" '{object:{sha:$sha}}'
     else
       jq -n --arg sha "$REMOTE_SHA" '{object:{sha:$sha}}'
     fi
     ;;
-  "GET repos/example/consumer/pulls?state=open&head=example:chore/template-sync_deadbee&per_page=100")
+  "GET repos/example/consumer/pulls?state=open&head=example:chore/template-sync_0123456&per_page=100")
     printf '%s\n' "$FAKE_PULLS"
     ;;
   "POST repos/example/consumer/issues/41/comments")
@@ -135,7 +135,7 @@ case "$method $endpoint" in
       *) exit 1 ;;
     esac
     ;;
-  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_deadbee")
+  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456")
     payload="$(cat)"
     if jq -e --arg sha "$BASE_SHA" '. == {sha:$sha,force:true}' <<<"$payload" >/dev/null; then
       printf 'PATCH-REF base\n' >>"$FAKE_GH_LOG"
@@ -193,13 +193,13 @@ FAKE_GH
 sync_commit() {
   git -C "$1/repo" switch -q -c "$2"
   case "$3" in
-    downgrade) caller "$1/repo/.github/workflows/release.yaml" "$older" ;;
-    mixed)
-      caller "$1/repo/.github/workflows/release.yaml" "$older"
-      printf 'synced\n' >"$1/repo/file.txt"
-      ;;
-    empty) ;;
-    *) fail "unknown sync kind $3" ;;
+  downgrade) caller "$1/repo/.github/workflows/release.yaml" "$older" ;;
+  mixed)
+    caller "$1/repo/.github/workflows/release.yaml" "$older"
+    printf 'synced\n' >"$1/repo/file.txt"
+    ;;
+  empty) ;;
+  *) fail "unknown sync kind $3" ;;
   esac
   git -C "$1/repo" add -A
   git -C "$1/repo" commit -q --allow-empty -m "chore: sync changes from the upstream template"
@@ -261,8 +261,7 @@ grep -q '^::warning file=\.github/workflows/release\.yaml' "$fixture/error" ||
   fail "downgrade — the omitted pin was not reported"
 
 # The branch is read immediately before it is moved: GitHub offers no conditional ref update.
-[[ "$(grep -B1 -x "PATCH repos/example/consumer/git/refs/heads/$branch" "$fixture/gh.log" | head -n 1)" == \
-  "GET repos/example/consumer/git/ref/heads/$branch" ]] ||
+[[ "$(grep -B1 -x "PATCH repos/example/consumer/git/refs/heads/$branch" "$fixture/gh.log" | head -n 1)" == "GET repos/example/consumer/git/ref/heads/$branch" ]] ||
   fail "downgrade — the branch was not re-read immediately before the move"
 
 # A pull request from a fork under the same owner, even with the same branch name and commit,

@@ -8,7 +8,8 @@ work="$(mktemp)"
 trap 'rm -f "$work"' EXIT
 # Selected catalogue fixtures must exercise Go on workflow-only changes too.
 # Other read-only consumers keep the production path-filter result.
-GO_FIXTURE_ADMISSION="$(cat <<'EXPR'
+GO_FIXTURE_ADMISSION="$(
+  cat <<'EXPR'
 ${{ (github.repository == 'devantler-tech/.github' && (inputs.working-directory == '.github/tests/go-valid-fixture' || inputs.working-directory == '.github/tests/go-parallelism-fixture' || inputs.working-directory == 'tests/go-postgresql-fixture')) && 'true' || steps.filter.outputs.go }}
 EXPR
 )"
@@ -18,6 +19,7 @@ yq '
   del(.on.pull_request, .on.merge_group, .on.workflow_call.secrets) |
   del(.jobs.apply-tidy-fixes, .jobs.apply-golangci-lint-fixes, .jobs.apply-fixes) |
   .jobs.changes.outputs.signed-fixes = "false" |
+  .jobs.changes.env.REQUIRE_CLEAN_MEGALINTER = "false" |
   .jobs.changes.outputs.go = strenv(GO_FIXTURE_ADMISSION) |
   .on.workflow_call.inputs.apply-signed-fixes.default = false |
   .on.workflow_call.inputs.apply-signed-fixes.description = "Ignored: this entrypoint never exports or applies signed fixes." |

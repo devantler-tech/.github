@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 
-
 set -euo pipefail
 
 # Usage: validate-deploy-deletions.sh <base-render> <head-render> <pr-body-file>

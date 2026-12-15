@@ -3,11 +3,14 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 action="$root/actions/check-ci-run-budget/action.yaml"
-[[ -f "$action" ]] || { echo 'CI run budget action is missing' >&2; exit 1; }
+[[ -f "$action" ]] || {
+  echo 'CI run budget action is missing' >&2
+  exit 1
+}
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/runner"
-yq -o=json . "$action" > "$work/action.json"
+yq -o=json . "$action" >"$work/action.json"
 jq -e '
   .inputs.enabled.default == "false" and
   .outputs.validated.value == "${{ steps.check.outputs.validated }}" and
@@ -25,7 +28,7 @@ jq -e '
   ([.runs.steps[] | .["continue-on-error"]] | all(. == null or . == false))
 ' "$work/action.json" >/dev/null
 for id in admit build check; do
-  yq -r ".runs.steps[] | select(.id == \"$id\") | .run" "$action" > "$work/$id.sh"
+  yq -r ".runs.steps[] | select(.id == \"$id\") | .run" "$action" >"$work/$id.sh"
 done
 for enabled in '' false; do
   ENABLED="$enabled" GITHUB_OUTPUT="$work/off" bash "$work/admit.sh"
@@ -33,12 +36,13 @@ for enabled in '' false; do
   rm "$work/off"
 done
 if ENABLED=invalid GITHUB_OUTPUT="$work/invalid" bash "$work/admit.sh" >/dev/null 2>&1; then
-  echo 'invalid flag was admitted' >&2; exit 1
+  echo 'invalid flag was admitted' >&2
+  exit 1
 fi
 [[ ! -e "$work/invalid" ]]
 go -C "$root/.github/scripts/check-ci-run-budget" test -race -cover ./...
 go -C "$root/.github/scripts/check-ci-run-budget" vet ./...
-cat > "$work/bin/gh" <<'SH'
+cat >"$work/bin/gh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$#" == 7 && "$1" == api && "$2" == --hostname && "$3" == github.com &&
@@ -53,7 +57,7 @@ SH
 chmod +x "$work/bin/gh"
 REAL_JQ="$(command -v jq)"
 export REAL_JQ
-cat > "$work/bin/jq" <<'SH'
+cat >"$work/bin/jq" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "${FAIL_RECEIPT_SERIALIZATION:-false}" == true && "$#" == 3 && "$1" == -c && "$2" == . ]]; then
@@ -64,18 +68,37 @@ SH
 chmod +x "$work/bin/jq"
 export PATH="$work/bin:$PATH" BUDGET_FIXTURE="$work"
 head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-printf '%s\n' '{"id":42,"run_attempt":1,"repository":{"full_name":"example/repo"},"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","path":".github/workflows/ci.yaml","event":"pull_request","status":"completed","conclusion":"success","created_at":"2020-01-01T00:00:00Z","updated_at":"2020-01-02T00:00:00Z"}' > "$work/run.json"
+printf '%s\n' '{"id":42,"run_attempt":1,"repository":{"full_name":"example/repo"},"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","path":".github/workflows/ci.yaml","event":"pull_request","status":"completed","conclusion":"success","created_at":"2020-01-01T00:00:00Z","updated_at":"2020-01-02T00:00:00Z"}' >"$work/run.json"
 for scenario in below at above failed-read failed-serialization; do
   case "$scenario" in
-    below|failed-read|failed-serialization) end=00:14:59; expected=within_budget; code=0 ;;
-    at) end=00:15:00; expected=over_budget; code=1 ;;
-    above) end=00:15:01; expected=over_budget; code=1 ;;
+  below | failed-read | failed-serialization)
+    end=00:14:59
+    expected=within_budget
+    code=0
+    ;;
+  at)
+    end=00:15:00
+    expected=over_budget
+    code=1
+    ;;
+  above)
+    end=00:15:01
+    expected=over_budget
+    code=1
+    ;;
   esac
   fail_metadata=false
   fail_serialization=false
-  if [[ "$scenario" == failed-read ]]; then fail_metadata=true; expected=unknown; code=2; fi
-  if [[ "$scenario" == failed-serialization ]]; then fail_serialization=true; code=17; fi
-  printf '{"total_count":1,"jobs":[{"id":1,"run_id":42,"run_attempt":1,"head_sha":"%s","status":"completed","conclusion":"success","started_at":"2020-01-01T00:01:00Z","completed_at":"2020-01-01T%sZ"}]}\n' "$head" "$end" > "$work/jobs.json"
+  if [[ "$scenario" == failed-read ]]; then
+    fail_metadata=true
+    expected=unknown
+    code=2
+  fi
+  if [[ "$scenario" == failed-serialization ]]; then
+    fail_serialization=true
+    code=17
+  fi
+  printf '{"total_count":1,"jobs":[{"id":1,"run_id":42,"run_attempt":1,"head_sha":"%s","status":"completed","conclusion":"success","started_at":"2020-01-01T00:01:00Z","completed_at":"2020-01-01T%sZ"}]}\n' "$head" "$end" >"$work/jobs.json"
   ENABLED=true GITHUB_OUTPUT="$work/on" bash "$work/admit.sh"
   [[ "$(cat "$work/on")" == enabled=true ]]
   rm "$work/on"
@@ -88,7 +111,7 @@ for scenario in below at above failed-read failed-serialization; do
     WORKFLOW_PATH=.github/workflows/ci.yaml EVENT_NAME=pull_request FAIL_METADATA="$fail_metadata" \
     FAIL_RECEIPT_SERIALIZATION="$fail_serialization" \
     RUNNER_TEMP="$work/runner" GITHUB_OUTPUT="$work/validated" \
-    bash "$work/check.sh" > "$work/receipt.json" || actual=$?
+    bash "$work/check.sh" >"$work/receipt.json" || actual=$?
   if [[ "$actual" != "$code" ]]; then
     printf '%s: expected action exit %s, got %s\n' "$scenario" "$code" "$actual" >&2
     exit 1

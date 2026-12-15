@@ -7,7 +7,7 @@ GitHub Code Quality requires the org/repo to be on a **Team** or **Enterprise Cl
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ------ | ------------- | ---------- | --------- |
 | `file` | Path to the Cobertura XML coverage report to upload | ✅ | - |
 | `language` | Linguist language name for the report (e.g. `Go`, `C#`) | ✅ | - |
 | `label` | Label for the coverage report (e.g. `code-coverage/go`) | ❌ | `code-coverage` |

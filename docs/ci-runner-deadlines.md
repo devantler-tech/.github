@@ -12,7 +12,7 @@ The complete job graphs of three successful native CI attempts supplied executio
 
 Existing five- and ten-minute budgets are retained. Newly bounded jobs use five minutes when the observed maximum is at most two minutes, otherwise ten minutes. The longest baseline is 308 seconds, leaving 292 seconds of headroom in its ten-minute budget. All 88 jobs have a successful observation; the rule for a genuinely new, unmeasured job is to start conservatively within the 15-minute self-test ceiling, then inspect its native result. Do not describe an unmeasured duration as evidence.
 
-The required guard rejects missing, nonnumeric, fractional, nonpositive and greater-than-15-minute direct-job limits. Its negative controls exercise the shipping graph, including removal of the native .NET job’s limit and addition of an unbounded runner. Scanner step deadlines, retries, permissions, selection and scenario coverage are unchanged.
+The required guard rejects missing, nonnumeric, fractional, zero or negative and greater-than-15-minute direct-job limits. Its negative controls exercise the shipping graph, including removal of the native .NET job’s limit and addition of an unbounded runner. Scanner step deadlines, retries, permissions, selection and scenario coverage are unchanged.
 
 GitHub does not support `timeout-minutes` on [jobs that call reusable workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#supported-keywords-for-jobs-that-call-a-reusable-workflow). The 31 reusable callsites therefore retain callee ownership. The direct-runner table proves nothing about them; the local callee baseline below covers their source. Immutable-pin adoption remains on #749. GitHub’s [runner-job timeout setting](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes) limits execution rather than organization runner queues.
 
@@ -23,7 +23,7 @@ The required guard also inventories every local YAML workflow with a `workflow_c
 The following limits replace the six-hour default. The deadcode limit is 30 minutes. Existing govulncheck (60 minutes, including its separate step timeout/retry contract), and release-recovery fixture (10 minutes) remain unchanged. Generated read-only Go and TODO fixtures inherit the canonical source limits through their generators.
 
 | Workflow | Runner jobs and limits in minutes | Evidence and remaining uncertainty |
-|---|---|---|
+| --- | --- | --- |
 | `apply-signed-fixes` | apply-fixes: 5 | Two native fixture jobs; maximum 19 seconds. |
 | `create-release` | release: 15; offline-test: 10 | Offline fixture maximum 56 seconds. A [KSail release](https://github.com/devantler-tech/ksail/actions/runs/40248945111) executed for 72 seconds after 428 seconds queued. |
 | `dependency-review` | dependency-review: 10 | Two native fixture jobs; maximum 19 seconds. |
@@ -50,7 +50,7 @@ The portfolio's whole-PR fifteen-minute objective remains [#654](https://github.
 ## Baseline by direct runner job
 
 | Job ID | Successful samples | Maximum seconds | Limit minutes |
-|---|---:|---:|---:|
+| --- | ---: | ---: | ---: |
 | `select-ci-tests` | 3 | 27 | 5 (retained) |
 | `test-validate-retired-repo-links` | 6 | 90 | 5 |
 | `test-validate-retired-repo-links-disabled` | 3 | 28 | 5 |

@@ -14,3 +14,7 @@ DISABLE_LINTERS:
 # the fixture. Keep the exclusion this narrow — never widen it to the whole tests folder,
 # which would silently stop linting real fixtures.
 FILTER_REGEX_EXCLUDE: (\.github/tests/megalinter-bad-fixture/.*)
+
+# Shell libraries are sourced by entrypoints and still need syntax and style checks.
+BASH_SHELLCHECK_FILE_EXTENSIONS: [".sh", ".bash", ".dash", ".ksh", ".shlib"]
+BASH_SHFMT_FILE_EXTENSIONS: [".sh", ".bash", ".dash", ".ksh", ".shlib"]

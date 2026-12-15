@@ -17,7 +17,7 @@ check() {
   local name="$1" expected="$2" output before after
   shift 2
   mkdir "$tmp/$name"
-  while (( $# )); do
+  while (($#)); do
     printf '%s' "$2" >"$tmp/$name/$1"
     shift 2
   done
@@ -37,7 +37,10 @@ check() {
     exit 1
   fi
   after="$(cd "$tmp/$name" && find . -type f -exec shasum {} \; | sort)"
-  [[ "$before" == "$after" ]] || { echo "FAIL $name: changed consumer files" >&2; exit 1; }
+  [[ "$before" == "$after" ]] || {
+    echo "FAIL $name: changed consumer files" >&2
+    exit 1
+  }
   cases=$((cases + 1))
 }
 

@@ -2420,6 +2420,9 @@ jobs:
       - name: Reject incomplete or unrelated native configuration/checker receipts
         run: bash .github/tests/test-megalinter-config-receipts.sh
 
+      - name: Verify the zero-findings report gate
+        run: bash .github/tests/test-megalinter-report.sh
+
       - name: Guard the compatible linter against its real Go 1.27 finding fixture
         run: bash .github/tests/test-go-linter-toolchain.sh
 
@@ -3972,14 +3975,14 @@ jobs:
         with:
           seconds: "150"
 
-      # The step timeout signals only the step's shell, so its scan-standin child is left running;
+      # The step timeout signals only the step's shell, so its scan-stand-in child is left running;
       # the real scan's govulncheck would be too, beside the retry. This pins that behaviour, which
       # is why the classifier stops the scanner before it retries.
       - name: 🔎 Confirm the timed-out attempt's scanner outlived its step
         shell: bash
         run: |
-          if ! pgrep -x scan-standin >/dev/null; then
-            echo "::error::The timed-out step's scan-standin child is gone before the classifier ran. If GitHub now stops a timed-out step's children itself, the classifier's stop is redundant but harmless: update this assertion."
+          if ! pgrep -x scan-stand-in >/dev/null; then
+            echo "::error::The timed-out step's scan-stand-in child is gone before the classifier ran. If GitHub now stops a timed-out step's children itself, the classifier's stop is redundant but harmless: update this assertion."
             exit 1
           fi
           echo "The timed-out attempt's scanner is still running after its step ended ✅"
@@ -3992,7 +3995,7 @@ jobs:
           OUTCOME: ${{ steps.slow.outcome }}
           STARTED: ${{ steps.slow-clock.outputs.started }}
           TIMEOUT_MINUTES: 1
-          SCAN_PROCESS: scan-standin
+          SCAN_PROCESS: scan-stand-in
         run: bash "$RUNNER_TEMP/classify.sh"
 
       - name: ✅ Assert the timed-out attempt is retried
@@ -4010,7 +4013,7 @@ jobs:
             exit 1
           fi
           # A killed orphan may linger as a zombie until its new parent reaps it; only a live one counts.
-          for pid in $(pgrep -x scan-standin || true); do
+          for pid in $(pgrep -x scan-stand-in || true); do
             state="$(ps -o stat= -p "$pid" 2>/dev/null || true)"
             if [[ -n "$state" && "$state" != Z* ]]; then
               echo "::error::The classifier requested a retry while the timed-out scanner (pid $pid) was still running."
@@ -4042,7 +4045,7 @@ jobs:
           OUTCOME: ${{ steps.fast.outcome }}
           STARTED: ${{ steps.fast-clock.outputs.started }}
           TIMEOUT_MINUTES: 1
-          SCAN_PROCESS: scan-standin
+          SCAN_PROCESS: scan-stand-in
         # Kept for the assertion below, so the classifier must fail for the not-a-timeout reason.
         run: bash "$RUNNER_TEMP/classify.sh" 2>&1 | tee "$RUNNER_TEMP/fast-classify.log"
 
@@ -4522,6 +4525,146 @@ jobs:
             exit 1
           fi
           echo "validate-go-project.yaml concurrency group is invocation-aware ✅"
+
+  test-validate-megalinter-workflow:
+    name: "[Test] MegaLinter - Clean repository (${{ matrix.flavor }})"
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-validate-megalinter-workflow') }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [cupcake, go]
+    permissions:
+      contents: read
+    uses: $/.github/workflows/validate-megalinter.yaml
+    with:
+      catalogue-fixture: true
+      flavor: ${{ matrix.flavor }}
+
+  test-megalinter-advisory:
+    name: "[Test] MegaLinter - Reject advisory findings and applied fixes"
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-megalinter-advisory') }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare an untyped Markdown code block
+        shell: bash
+        run: |
+          fixture="$RUNNER_TEMP/megalinter-advisory"
+          mkdir -p "$fixture"
+          printf '# Fixture\n\n~~~\nexample\n~~~\n' > "$fixture/untagged-fence.md"
+          cat > "$fixture/.mega-linter.yml" <<'YAML'
+          ENABLE_LINTERS: [MARKDOWN_MARKDOWNLINT]
+          MARKDOWN_MARKDOWNLINT_DISABLE_ERRORS: true
+          YAML
+
+      - name: Run MegaLinter on the advisory fixture
+        id: scan
+        uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: /github/runner_temp/megalinter-advisory
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-advisory/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          FAIL_IF_UPDATED_SOURCES: true
+          ERROR_ON_MISSING_EXEC_BIT: true
+          FORMATTERS_DISABLE_ERRORS: false
+          FLAVOR_SUGGESTIONS: false
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          TEXT_REPORTER: true
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Read the native advisory verdict
+        id: guard
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Assert the guard rejected the expected finding
+        shell: bash
+        env:
+          FINDINGS_CLEAN: ${{ steps.guard.outputs.clean }}
+        run: |
+          report="$RUNNER_TEMP/megalinter-report"
+          test "$FINDINGS_CLEAN" = false
+          jq -e '
+            .status == "warning" and .return_code == 0 and .has_updated_sources == 0 and
+            (.linters | length == 1 and (.[0] |
+              .name == "MARKDOWN_MARKDOWNLINT" and .files_number == 1 and
+              .total_number_errors == 1 and (.files[0] | split("/") | last) == "untagged-fence.md"
+            ))
+          ' "$report/mega-linter-report.json" >/dev/null
+          grep -F 'MD040/fenced-code-language' "$report/linters_logs/MARKDOWN_MARKDOWNLINT-WARNING.log"
+
+      - name: Prepare an unformatted JSON fixture
+        shell: bash
+        run: |
+          mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-advisory-report"
+          # MegaLinter detects fixes in the GitHub checkout. Commit the input
+          # locally so the formatter's patch is measured against a clean index.
+          fixture=megalinter-fixable-fixture.json
+          test ! -e "$GITHUB_WORKSPACE/$fixture"
+          printf '{"value":1}\n' > "$GITHUB_WORKSPACE/$fixture"
+          cat > "$RUNNER_TEMP/megalinter-fixable.yml" <<'YAML'
+          ENABLE_LINTERS: [JSON_PRETTIER]
+          FILTER_REGEX_INCLUDE: '(^|/)megalinter-fixable-fixture\.json$'
+          FLAVOR_SUGGESTIONS: false
+          YAML
+          git -C "$GITHUB_WORKSPACE" add -- "$fixture"
+          git -C "$GITHUB_WORKSPACE" -c user.name=Fixture -c user.email=fixture@example.invalid \
+            -c commit.gpgsign=false commit -qm fixture
+
+      - name: Run MegaLinter with automatic formatting
+        id: scan-fixable
+        uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: /github/workspace
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-fixable.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: all
+          APPLY_FIXES_EVENT: all
+          APPLY_FIXES_MODE: commit
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Read the original commit's verdict
+        id: fixable-verdict
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Confirm the formatter produced a patch and the verdict rejected the original commit
+        shell: bash
+        env:
+          FINDINGS_CLEAN: ${{ steps.fixable-verdict.outputs.clean }}
+        run: |
+          test "$FINDINGS_CLEAN" = false
+          test "$(git -C "$GITHUB_WORKSPACE" diff --name-only)" = megalinter-fixable-fixture.json
+          jq -e '
+            .status == "success" and .return_code == 0 and .has_updated_sources == 1 and
+            (.linters | length == 1 and (.[0] |
+              .name == "JSON_PRETTIER" and .files_number == 1 and
+              .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 1 and
+              (.files[0] | split("/") | last) == "megalinter-fixable-fixture.json"
+            ))
+          ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
   test-lint-blocks:
     timeout-minutes: 5
@@ -5319,6 +5462,8 @@ jobs:
       - test-validate-go-test-blocks
       - test-validate-go-gate-lockstep
       - test-validate-go-project-concurrency-key
+      - test-validate-megalinter-workflow
+      - test-megalinter-advisory
       - test-lint-blocks
       - test-lint-gate-lockstep
       - test-prepare-fixes
@@ -5438,6 +5583,8 @@ jobs:
             ${{ needs.test-validate-go-test-blocks.result }}
             ${{ needs.test-validate-go-gate-lockstep.result }}
             ${{ needs.test-validate-go-project-concurrency-key.result }}
+            ${{ needs.test-validate-megalinter-workflow.result }}
+            ${{ needs.test-megalinter-advisory.result }}
             ${{ needs.test-lint-blocks.result }}
             ${{ needs.test-lint-gate-lockstep.result }}
             ${{ needs.test-prepare-fixes.result }}

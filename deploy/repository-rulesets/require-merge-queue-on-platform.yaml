@@ -16,9 +16,10 @@
 # this promotion (evidence on platform#3097). Per the provider CRD, `actorId` is
 # left unset for OrganizationAdmin.
 #
-# A hosted-runner queue delayed a successful required check to 111 minutes
-# (platform#3097). A bounded 120-minute response window absorbs that measured
-# admission delay while preserving every required check.
+# Hosted-runner waits pushed two merge groups past the 120-minute response
+# window (#1189). One deployment job started after 138 minutes, before doing
+# any production work. A 210-minute window covers that wait, the observed
+# deploy and final-check timings, and about 28 minutes of headroom.
 # Catalogue runner demand remains a separate root-cause repair in .github#475.
 #
 # Build two candidates so validation can overlap. Platform's production
@@ -58,7 +59,7 @@ spec:
         update: false
         updateAllowsFetchAndMerge: false
         mergeQueue:
-          - checkResponseTimeoutMinutes: 120
+          - checkResponseTimeoutMinutes: 210
             groupingStrategy: ALLGREEN
             maxEntriesToBuild: 2
             maxEntriesToMerge: 1

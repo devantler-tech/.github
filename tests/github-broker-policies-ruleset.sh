@@ -7,7 +7,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { printf 'github-broker-policies-ruleset: %s\n' "$*" >&2; return 1; }
+fail() {
+  printf 'github-broker-policies-ruleset: %s\n' "$*" >&2
+  return 1
+}
 expected="$(jq -cn '{
   managementPolicies: ["Observe", "Create", "Update", "LateInitialize"],
   forProvider: {
@@ -25,7 +28,10 @@ expected="$(jq -cn '{
 }')"
 check_rules() {
   local observed
-  observed="$(yq -o=json -I=0 '.' "$1" | jq -s '[.[] | select(.kind == "OrganizationRuleset")]')" || { fail 'unreadable render'; return 1; }
+  observed="$(yq -o=json -I=0 '.' "$1" | jq -s '[.[] | select(.kind == "OrganizationRuleset")]')" || {
+    fail 'unreadable render'
+    return 1
+  }
   jq -e --argjson expected "$expected" '
     # One object, however another might claim the ruleset: by its ID, its display name or the object name.
     [.[] | select(.metadata.annotations["crossplane.io/external-name"] == "28047878"
@@ -37,19 +43,34 @@ check_rules() {
       and .[0].metadata.name == "require-workflows-github-broker-policies"
       and .[0].metadata.annotations == {"crossplane.io/external-name": "28047878"}
       and (.[0].metadata | keys) == ["annotations", "name"]
-  ' <<<"$observed" >/dev/null || { fail 'unexpected broker policy ruleset'; return 1; }
+  ' <<<"$observed" >/dev/null || {
+    fail 'unexpected broker policy ruleset'
+    return 1
+  }
 }
 check_ci() {
   local steps
-  steps="$(yq -o=json -I=0 '.jobs["validate-manifests"].steps' "$1")" || { fail 'unreadable CI'; return 1; }
+  steps="$(yq -o=json -I=0 '.jobs["validate-manifests"].steps' "$1")" || {
+    fail 'unreadable CI'
+    return 1
+  }
   jq -e '[.[] | select(.run == "bash tests/github-broker-policies-ruleset.sh")]
     | length == 1 and (.[0] | has("if") | not) and (.[0] | has("continue-on-error") | not)' <<<"$steps" >/dev/null ||
-    { fail 'missing unconditional CI guard'; return 1; }
+    {
+      fail 'missing unconditional CI guard'
+      return 1
+    }
 }
-kubectl kustomize "$root/deploy" >"$work/render.yaml" || { fail 'render failed'; exit 1; }
+kubectl kustomize "$root/deploy" >"$work/render.yaml" || {
+  fail 'render failed'
+  exit 1
+}
 check_rules "$work/render.yaml"
 check_ci "$root/.github/workflows/ci.yaml"
-[[ -f "$root/.github/workflows/check-github-broker-policies.yaml" ]] || { fail 'the required workflow is missing'; exit 1; }
+[[ -f "$root/.github/workflows/check-github-broker-policies.yaml" ]] || {
+  fail 'the required workflow is missing'
+  exit 1
+}
 
 # Every way the ruleset could stop covering a repository, or cover it less, fails.
 selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-workflows-github-broker-policies")'
@@ -82,7 +103,10 @@ mutations=(
 )
 for change in "${mutations[@]}"; do
   yq "(${selector}) |= (${change})" "$work/render.yaml" >"$work/bad.yaml"
-  if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then fail "accepted mutation ${change}"; exit 1; fi
+  if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
+    fail "accepted mutation ${change}"
+    exit 1
+  fi
   grep -qF 'unexpected broker policy ruleset' "$work/diagnostic"
 done
 # A second object would leave two identities managing one policy, whichever way it claims the ruleset.
@@ -95,11 +119,25 @@ seconds=(
   "${other} | .apiVersion = \"enterprise.github.upbound.io/v1alpha1\""
 )
 for second in "${seconds[@]}"; do
-  { cat "$work/render.yaml"; printf -- '---\n'; yq "${selector} | ${second}" "$work/render.yaml"; } >"$work/bad.yaml"
-  if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then fail "accepted a second ruleset ${second}"; exit 1; fi
+  {
+    cat "$work/render.yaml"
+    printf -- '---\n'
+    yq "${selector} | ${second}" "$work/render.yaml"
+  } >"$work/bad.yaml"
+  if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
+    fail "accepted a second ruleset ${second}"
+    exit 1
+  fi
   grep -qF 'unexpected broker policy ruleset' "$work/diagnostic"
 done
 # Control: a second object that claims another ruleset is fine.
-{ cat "$work/render.yaml"; printf -- '---\n'; yq "${selector} | ${other} | .metadata.annotations.\"crossplane.io/external-name\" = \"1\"" "$work/render.yaml"; } >"$work/good.yaml"
-check_rules "$work/good.yaml" || { fail 'refused an unrelated ruleset'; exit 1; }
+{
+  cat "$work/render.yaml"
+  printf -- '---\n'
+  yq "${selector} | ${other} | .metadata.annotations.\"crossplane.io/external-name\" = \"1\"" "$work/render.yaml"
+} >"$work/good.yaml"
+check_rules "$work/good.yaml" || {
+  fail 'refused an unrelated ruleset'
+  exit 1
+}
 printf 'github-broker-policies-ruleset: %d mutations and %d second objects refused\n' "${#mutations[@]}" "${#seconds[@]}"

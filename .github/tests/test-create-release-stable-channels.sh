@@ -5,14 +5,17 @@ root="$(git rev-parse --show-toplevel)"
 fixture="$root/.github/tests/create-release-stable-channel-fixture.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-[[ -f "$fixture" ]] || { echo 'FAIL: maintained stable-channel fixture is missing' >&2; exit 1; }
+[[ -f "$fixture" ]] || {
+  echo 'FAIL: maintained stable-channel fixture is missing' >&2
+  exit 1
+}
 real_npx="$(command -v npx)"
 mkdir -p "$work/bin" "$work/template/hooks"
-printf '#!/bin/sh\nexit 99\n' > "$work/template/hooks/pre-commit"
+printf '#!/bin/sh\nexit 99\n' >"$work/template/hooks/pre-commit"
 chmod +x "$work/template/hooks/pre-commit"
 if ! env GIT_DIR="$work/foreign-git" GIT_WORK_TREE="$work/foreign-tree" GIT_INDEX_FILE="$work/foreign-index" \
   GIT_TEMPLATE_DIR="$work/template" GIT_CONFIG_PARAMETERS="'core.hooksPath'='$work/template/hooks'" \
-  bash "$fixture" > "$work/output" 2>&1; then
+  bash "$fixture" >"$work/output" 2>&1; then
   cat "$work/output" >&2
   exit 1
 fi
@@ -25,8 +28,8 @@ for kind in lightweight annotated; do
   done
 done
 cat "$work/output"
-printf '%s\n' "$real_npx" > "$work/real-npx"
-cat > "$work/bin/npx" <<'WRAPPER'
+printf '%s\n' "$real_npx" >"$work/real-npx"
+cat >"$work/bin/npx" <<'WRAPPER'
 #!/usr/bin/env bash
 set -euo pipefail
 work="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
@@ -55,12 +58,15 @@ WRAPPER
 chmod +x "$work/bin/npx"
 controls=0
 while IFS=$'\t' read -r fault diagnostic; do
-  printf '%s\n' "$fault" > "$work/fault"
-  if PATH="$work/bin:$PATH" bash "$fixture" > "$work/output" 2>&1; then
+  printf '%s\n' "$fault" >"$work/fault"
+  if PATH="$work/bin:$PATH" bash "$fixture" >"$work/output" 2>&1; then
     echo "FAIL: $fault was accepted" >&2
     exit 1
   fi
-  grep -qF "$diagnostic" "$work/output" || { cat "$work/output" >&2; exit 1; }
+  grep -qF "$diagnostic" "$work/output" || {
+    cat "$work/output" >&2
+    exit 1
+  }
   controls=$((controls + 1))
   printf 'PASS: rejected %s after native release decision\n' "$fault"
 done <<'CASES'
@@ -80,12 +86,18 @@ mkdir -p "$work/mutated/.github/tests"
 original="$(cat "$fixture")"
 needle="notes add -m '{\"channels\":[null]}' \"\$stranded\""
 replacement="notes add -m '{\"channels\":[null]}' v1.2.4"
-[[ "$original" == *"$needle"* ]] || { echo 'FAIL: note-target mutation did not apply' >&2; exit 1; }
-printf '%s\n' "${original/"$needle"/"$replacement"}" > "$work/mutated/.github/tests/fixture.sh"
-if bash "$work/mutated/.github/tests/fixture.sh" "$root/.github/workflows/create-release.yaml" "$root/.releaserc" > "$work/output" 2>&1; then
+[[ "$original" == *"$needle"* ]] || {
+  echo 'FAIL: note-target mutation did not apply' >&2
+  exit 1
+}
+printf '%s\n' "${original/"$needle"/"$replacement"}" >"$work/mutated/.github/tests/fixture.sh"
+if bash "$work/mutated/.github/tests/fixture.sh" "$root/.github/workflows/create-release.yaml" "$root/.releaserc" >"$work/output" 2>&1; then
   echo 'FAIL: annotated tag-object note was accepted as a matching commit note' >&2
   exit 1
 fi
-grep -qF 'FAIL: annotated-matching incorrect channel-note projection' "$work/output" || { cat "$work/output" >&2; exit 1; }
+grep -qF 'FAIL: annotated-matching incorrect channel-note projection' "$work/output" || {
+  cat "$work/output" >&2
+  exit 1
+}
 echo 'PASS: native projection rejects an annotated tag-object note'
 echo 'PASS: stable-channel observation controls reject incorrect decisions, tag/notes changes and consumer-file mutations'

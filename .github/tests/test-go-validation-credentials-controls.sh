@@ -51,6 +51,10 @@ projection	.jobs.build.steps[0].env.TOKEN="${{\n GITHUB [ \"TOKEN\" ]\n}}"	build
 projection	.jobs.build.steps[0].env.TOKEN="${{\n toJson(\n Secrets\n )\n}}"	build: forwarded secret or reporter token
 projection	.jobs.lint.if="always()"	production reporter overrides skipped prerequisite
 workflow	.jobs.build.permissions.contents="write"	build: contents is not read-only
+projection	.jobs["require-clean-megalinter"].permissions.contents="read"	report verdict job must have no repository permissions
+workflow	.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER="true"	read-only projection must keep the original lint scope
+projection	.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER="${{ github.event_name == 'pull_request' }}"	strict lint must be restricted to the enrolled organization PR workflow
+workflow	.jobs.changes.outputs["require-clean-megalinter"]="true"	module resolution and scan admission must share enrollment
 workflow	.jobs.coverage.permissions.issues="write"	coverage: unsafe write issues
 workflow	.jobs.extra={"permissions":{"contents":"read","issues":"write"},"steps":[]}	validation removed or signer remains reachable
 workflow	.jobs.lint.if="true"	read-only lint admission

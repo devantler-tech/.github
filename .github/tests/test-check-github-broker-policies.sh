@@ -49,8 +49,14 @@ expect() {
     printf '%s\n' "$4" >"$tmp/repo/.github/chainguard/${identity:-case}.sts.yaml"
   fi
   (cd "$tmp/repo" && GITHUB_REPOSITORY="${repository:-devantler-tech/platform}" bash "$tmp/check.sh") >"$tmp/out" 2>&1 || status=$?
-  [[ "$status" == "$want" ]] || { cat "$tmp/out" >&2; fail "$name: expected exit $want, got $status"; }
-  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || { cat "$tmp/out" >&2; fail "$name: missing '$message'"; }
+  [[ "$status" == "$want" ]] || {
+    cat "$tmp/out" >&2
+    fail "$name: expected exit $want, got $status"
+  }
+  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || {
+    cat "$tmp/out" >&2
+    fail "$name: missing '$message'"
+  }
   cases=$((cases + 1))
 }
 
@@ -89,7 +95,10 @@ expect 1 'outside the reviewed allowlist' 'repository administration outside dev
 expect 1 'outside the reviewed allowlist' 'organization administration outside devantler-tech/.github' \
   "$(policy "$issuer" "$owner" $'permissions:\n  organization_administration: write' 'app: botantler-2')"
 expect 1 'holds 2 YAML documents' 'a second document' \
-  "$(policy "$issuer" "$owner" "$read_only"; policy 'issuer: https://issuer.example.com' '' "$read_only")"
+  "$(
+    policy "$issuer" "$owner" "$read_only"
+    policy 'issuer: https://issuer.example.com' '' "$read_only"
+  )"
 expect 1 'is not valid YAML' 'invalid YAML' 'issuer: [unclosed'
 # The broker decodes through JSON with case-insensitive field matching, so any
 # spelling but the exact one could set a field unseen.
@@ -114,7 +123,6 @@ expect 1 'is not a mapping' 'a list instead of a policy' $'---\n- issuer: https:
 expect 1 'must name at least one permission' 'no permissions at all' "$(policy "$issuer" "$owner" '')"
 expect 1 'must name at least one permission' 'an empty permission set' "$(policy "$issuer" "$owner" 'permissions: {}')"
 expect 1 'must name at least one permission' 'permissions that are not a mapping' "$(policy "$issuer" "$owner" 'permissions: read-all')"
-
 
 # Privileged permissions: only devantler-tech/.github's own policies, for a
 # listed workflow on main, each with exactly its listed set.
@@ -272,7 +280,7 @@ repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the
 readonly platform_issuer=https://oidc.platform.devantler.tech
 workload() { printf '%s\n' '---' "issuer: ${workload_issuer:-$platform_issuer}" "subject: $1" 'permissions:' "$2" "${3:-}"; }
 readonly agents=system:serviceaccount:kagent-credentials:github-token-refresher
-readonly agents_grant=$'  actions: write\n  checks: read\n  contents: write\n  issues: write\n  members: read\n  merge_queues: write\n  metadata: read\n  organization_projects: write\n  pull_requests: write\n  repository_advisories: write\n  secret_scanning_alerts: read\n  security_events: read\n  statuses: read\n  vulnerability_alerts: read\n  workflows: write'
+readonly agents_grant=$'  actions: write\n  checks: read\n  contents: write\n  deployments: read\n  issues: write\n  members: read\n  merge_queues: write\n  metadata: read\n  organization_projects: write\n  pull_requests: write\n  repository_advisories: write\n  secret_scanning_alerts: read\n  security_events: read\n  statuses: read\n  vulnerability_alerts: read\n  workflows: write'
 readonly crossplane=system:serviceaccount:github-config:github-token-refresher
 readonly crossplane_grant=$'  actions_variables: write\n  administration: write\n  contents: read\n  issues: write\n  members: write\n  metadata: read\n  organization_actions_variables: write\n  organization_administration: write\n  repository_custom_properties: write'
 readonly claude=system:serviceaccount:claude-credentials:github-token-refresher
@@ -303,6 +311,8 @@ done
 dotgithub_expect agentic-engineer 1 "$not_reviewed" 'one permission more' "$(workload "$agents" "$agents_grant"$'\n  administration: write')"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" 'one permission less' "$(workload "$agents" "$(grep -v workflows <<<"$agents_grant")")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" 'a permission raised' "$(workload "$agents" "${agents_grant/members: read/members: write}")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'deployment read missing' "$(workload "$agents" "$(grep -v deployments <<<"$agents_grant")")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'deployment write instead of read' "$(workload "$agents" "${agents_grant/deployments: read/deployments: write}")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" 'no permissions' "$(workload "$agents" '' | sed 's/^permissions:$/permissions: {}/')"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" "a GitHub workflow's claims under the cluster's issuer" \
   "$(policy "issuer: $platform_issuer" "$owner" "$read_only")"
@@ -328,7 +338,6 @@ if [[ "$status" != 1 ]] || ! grep -Fq 'file=.github/chainguard/b.sts.yaml' "$tmp
   fail 'a bad policy after a good one must still fail'
 fi
 cases=$((cases + 1))
-
 
 # A policy whose identity starts with a dot is still read by the broker, so it is checked.
 rm -rf "$tmp/repo"
@@ -377,8 +386,14 @@ pins_expect() {
   for spec in "$@"; do printf '%s\n' "${spec#*=}" >"$tmp/repo/.github/workflows/${spec%%=*}"; done
   : >"$tmp/gh-calls"
   (cd "$tmp/repo" && PATH="$tmp/bin:$PATH" GH_CALLS="$tmp/gh-calls" bash "$tmp/pins.sh") >"$tmp/out" 2>&1 || status=$?
-  [[ "$status" == "$want" ]] || { cat "$tmp/out" >&2; fail "pins: $name: expected exit $want, got $status"; }
-  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || { cat "$tmp/out" >&2; fail "pins: $name: missing '$message'"; }
+  [[ "$status" == "$want" ]] || {
+    cat "$tmp/out" >&2
+    fail "pins: $name: expected exit $want, got $status"
+  }
+  [[ -z "$message" ]] || grep -Fq -- "$message" "$tmp/out" || {
+    cat "$tmp/out" >&2
+    fail "pins: $name: missing '$message'"
+  }
   cases=$((cases + 1))
 }
 pins_expect 0 '0 pinned shared workflow call(s)' 'a repository without workflows'

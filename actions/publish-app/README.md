@@ -1,7 +1,7 @@
 # Publish App
 
 Publish a product release to GHCR from the product's own release workflow. The image and the
-manifests artifact are keylessly signed **as the calling workflow on its release tag**, so the
+manifests artifact are signed without a stored key **as the calling workflow on its release tag**, so the
 signature names the product's own repository and tag:
 
 ```text
@@ -35,7 +35,7 @@ every revision of a shared publisher.
    authenticated, definitive registry read, before the first write.
 3. **Builds or verifies the image.**
    - `deployment`: builds the repository root's `Dockerfile` with `docker/build-push-action` and
-     pushes it to an unselectable `staging-<run>-<attempt>` tag.
+     pushes it to a `staging-<run>-<attempt>` tag that deployment cannot select.
    - `prebuilt-webapp`: verifies the caller's own public main-CI image signature and SLSA
      provenance (`ci.yaml@refs/heads/main`) and the CI run evidence, then pins that image into the
      WebApp. No image is built.
@@ -56,7 +56,7 @@ version check gives curl its login and bearer token in private config files.
 ## Inputs
 
 | Name | Description | Required | Default |
-|------|-------------|----------|---------|
+| ------ | ------------- | ---------- | --------- |
 | `mode` | `deployment`, `prebuilt-webapp` or `manifests` | No | `deployment` |
 | `app-name` | Container name in the Deployment, or the WebApp name, namespace and spec name in `prebuilt-webapp` mode. A DNS label. Must be empty in `manifests` mode | In `deployment` and `prebuilt-webapp` modes | `""` |
 | `deploy-path` | Relative directory of plain names, published whole as the manifests artifact | No | `./deploy` |
@@ -81,7 +81,7 @@ or a prerelease tag is refused.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ------ | ------------- |
 | `version` | The published version: the tag without its `v` |
 | `image-digest` | The signed image digest (empty in `manifests` mode) |
 | `manifests-digest` | The signed manifests artifact digest |

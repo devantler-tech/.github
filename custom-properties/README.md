@@ -5,7 +5,7 @@ The catalogue owns four properties. Every active managed repository has an expli
 private intake repository.
 
 | Property | Purpose |
-|---|---|
+| --- | --- |
 | `Type` | Portfolio purpose: application, infrastructure, library, marketplace, metadata or documentation. Existing templates retain their native application/infrastructure classifications so the legacy CodeQL selector continues to cover them. |
 | `EnableAutoMerge` | Select the existing organization automatic-merge workflow policy. This does not grant approval or bypass any readiness, review or branch-protection requirement. |
 | `ScanGitHubActions` | Select the existing organization workflow-vulnerability scanning policy; explicitly enabled everywhere. |

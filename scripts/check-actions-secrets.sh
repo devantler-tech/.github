@@ -17,7 +17,7 @@
 #
 # A finding is one of:
 #   undeclared  a secret or variable exists that the file does not declare
-#   missing     the file declares one that does not exist
+#   missing     the file requires one that does not exist
 #   unread      a listed reader is gone, is a disabled workflow, or no longer reads the name
 #   shared      one at organization level reaches other repositories than the file lists
 #
@@ -131,8 +131,9 @@ if ! jq -e --arg owner "$owner" '
     elif .level == "repository" then
       keys == ["level", "name", "readers", "replace", "repository", "store", "why"] and (.repository | repo)
     elif .level == "environment" then
-      keys == ["environment", "level", "name", "readers", "replace", "repository", "store", "why"] and
+      (keys - ["lifecycle"]) == ["environment", "level", "name", "readers", "replace", "repository", "store", "why"] and
       (.repository | repo) and .store != "dependabot" and
+      (if has("lifecycle") then .store == "actions" and .lifecycle == "temporary" else true end) and
       (.environment | type == "string" and test("^[A-Za-z0-9._-]([A-Za-z0-9._ -]*[A-Za-z0-9._-])?$"))
     else false end;
   keys == ["secrets"] and (.secrets | type == "array" and length > 0 and all(.[]; entry) and
@@ -299,11 +300,15 @@ if [[ "$incomplete" == true ]]; then
   jq 'del(.secrets[] | select(.level == "organization" and .store == "dependabot"))' \
     "$work/declared.json" >"$compared"
 fi
-jq -cS '.secrets[] | {level, store, repository: (.repository // ""), environment: (.environment // ""), name}' \
-  "$compared" | sort -u >"$work/declared.keys"
+jq -cS '.secrets[] | {
+  key: {level, store, repository: (.repository // ""), environment: (.environment // ""), name},
+  required: (.lifecycle != "temporary")
+}' "$compared" >"$work/declared.entries"
+jq -cS '.key' "$work/declared.entries" | sort -u >"$work/declared.keys"
+jq -cS 'select(.required) | .key' "$work/declared.entries" | sort -u >"$work/required.keys"
 jq -cS . "$work/live.jsonl" | sort -u >"$work/live.keys"
 comm -13 "$work/declared.keys" "$work/live.keys" >"$work/undeclared"
-comm -23 "$work/declared.keys" "$work/live.keys" >"$work/missing"
+comm -23 "$work/required.keys" "$work/live.keys" >"$work/missing"
 
 : >"$work/unread"
 jq -c '.secrets[] | .name as $name | (if .store == "variables" then "vars" else "secrets" end) as $context |
@@ -382,4 +387,4 @@ if ((total > 0)); then
   echo "actions-secrets: $total finding(s): $live_count live and $declared_count declared secrets and variables in $active_count active repositories" >&2
   exit 1
 fi
-echo "actions-secrets: all $live_count secrets and variables in $active_count active repositories are declared, exist and are read"
+echo "actions-secrets: the inventory and declared workflow readers match across $active_count active repositories ($live_count live secrets and variables)"

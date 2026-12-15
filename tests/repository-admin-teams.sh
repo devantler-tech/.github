@@ -95,16 +95,22 @@ check() {
       bash "$guard" >"$work/result" 2>&1 || code=$?
   fi
   if grep -Eq 'fixture_(public|private|archived)|maintainers|repos/|18573307' "$work/result"; then
-    echo "FAIL: $label exposed source details" >&2; exit 1
+    echo "FAIL: $label exposed source details" >&2
+    exit 1
   fi
-  [[ "$code" == "$expected" ]] || { echo "FAIL: $label expected $expected, got $code" >&2; exit 1; }
+  [[ "$code" == "$expected" ]] || {
+    echo "FAIL: $label expected $expected, got $code" >&2
+    exit 1
+  }
   echo "PASS: $label"
 }
-reset_case; check 0 'complete paginated census and effective permissions'
+reset_case
+check 0 'complete paginated census and effective permissions'
 grep -qFx 'repos/devantler-tech/fixture_private_sentinel/teams?per_page=100' "$work/requests"
 grep -qFx 'repos/devantler-tech/actions/teams?per_page=100' "$work/requests"
 if grep -q 'fixture_archived/teams' "$work/requests"; then
-  echo 'FAIL: archived repository was queried' >&2; exit 1
+  echo 'FAIL: archived repository was queried' >&2
+  exit 1
 fi
 documented_teams_case() {
   reset_case
@@ -112,7 +118,8 @@ documented_teams_case() {
     mutate "$work/fixtures/teams/$repo.json" 'map(map(del(.permissions) | .permission=(if .slug == "admins" then "admin" else "pull" end)))'
   done
 }
-documented_teams_case; check 0 'documented singular permission response preserves complete audit'
+documented_teams_case
+check 0 'documented singular permission response preserves complete audit'
 for permission in maintain push pull triage; do
   documented_teams_case
   mutate "$work/fixtures/teams/fixture_public.json" ".[0][1].permission=\"$permission\""
@@ -121,10 +128,18 @@ done
 documented_teams_case
 mutate "$work/fixtures/teams/fixture_private_sentinel.json" '.[1]=[{id:13,slug:"fixture_private_sentinel",privacy:"closed",permission:"admin"}]'
 check 1 'documented singular admin on a later page is a finding'
-documented_teams_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][1].permission="custom-admin"'; check 2 'custom role without effective metadata is unknown'
-documented_teams_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].permissions={admin:"true"}'; check 2 'malformed effective metadata cannot be hidden by singular permission'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].permissions.admin=false'; check 2 'conflicting known admin permission is unknown'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][1].permission="pull" | .[0][1].permissions.admin=true'; check 2 'conflicting known non-admin permission is unknown'
+documented_teams_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][1].permission="custom-admin"'
+check 2 'custom role without effective metadata is unknown'
+documented_teams_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].permissions={admin:"true"}'
+check 2 'malformed effective metadata cannot be hidden by singular permission'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].permissions.admin=false'
+check 2 'conflicting known admin permission is unknown'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][1].permission="pull" | .[0][1].permissions.admin=true'
+check 2 'conflicting known non-admin permission is unknown'
 documented_teams_case
 jq '.[0][1].permission="admin"' "$work/fixtures/teams/fixture_public.json" >"$work/fixtures/team-after.json"
 export AUDIT_TEAM_CHANGED=true
@@ -132,26 +147,66 @@ check 2 'documented role change invalidates the repeated join'
 reset_case
 mutate "$work/fixtures/teams/fixture_private_sentinel.json" '.[1]=[{id:13,slug:"fixture_private_sentinel",privacy:"closed",permissions:{admin:true}}]'
 check 1 'extra effective admin on a later page'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].slug="other-admin"'; check 1 'wrong sole admin team'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].permission="pull" | .[0][0].permissions.admin=false'; check 1 'no effective admin team'
-reset_case; printf '%s\n' '[[]]' >"$work/fixtures/teams/fixture_public.json"; check 1 'empty team membership'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].role_name="custom" | .[0][0].permission="custom-admin"'; check 0 'custom role retains effective admin semantics'
-reset_case; mutate "$work/fixtures/installations.json" '.[0].installations[0].repository_selection="selected"'; check 2 'selected installation cannot prove a census'
-reset_case; mutate "$work/fixtures/repositories.json" '.[1].total_count=5'; check 2 'unstable repository total'
-reset_case; mutate "$work/fixtures/repositories.json" '.[1].repositories=[]'; check 2 'truncated repository enumeration'
-reset_case; mutate "$work/fixtures/repositories.json" '.[1].repositories[0].id=1'; check 2 'duplicate repository identity'
-reset_case; mutate "$work/fixtures/repositories.json" '.[0].repositories[0].owner.login="other"'; check 2 'foreign repository owner'
-reset_case; mutate "$work/fixtures/repositories.json" '.[0].repositories[0].private="false"'; check 2 'unknown privacy data'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[1]=[.[0][0]]'; check 2 'duplicate team across pages'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][1] |= del(.permissions.admin)'; check 2 'missing effective permission'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][1].permissions.admin="false"'; check 2 'unknown effective permission'
-reset_case; printf '%s\n' '{}' >"$work/fixtures/teams/fixture_public.json"; check 2 'malformed team page wrapper'
-reset_case; printf '%s\n' '[]' >>"$work/fixtures/teams/fixture_public.json"; check 2 'multiple JSON documents'
-reset_case; rm "$work/fixtures/teams/fixture_private_sentinel.json"; check 2 'missing response never falls back to live API'
-reset_case; export AUDIT_FAILURE='installation/repositories?per_page=100'; check 2 'partial census output followed by API failure'
-reset_case; export AUDIT_FAILURE='repos/devantler-tech/fixture_public/teams?per_page=100'; check 2 'partial team output followed by API failure'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].privacy="closed"'; check 1 'canonical admin cannot be an inheritable parent'
-reset_case; mutate "$work/fixtures/teams/fixture_public.json" '.[0][0] |= del(.privacy)'; check 2 'unknown team visibility'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].slug="other-admin"'
+check 1 'wrong sole admin team'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].permission="pull" | .[0][0].permissions.admin=false'
+check 1 'no effective admin team'
+reset_case
+printf '%s\n' '[[]]' >"$work/fixtures/teams/fixture_public.json"
+check 1 'empty team membership'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].role_name="custom" | .[0][0].permission="custom-admin"'
+check 0 'custom role retains effective admin semantics'
+reset_case
+mutate "$work/fixtures/installations.json" '.[0].installations[0].repository_selection="selected"'
+check 2 'selected installation cannot prove a census'
+reset_case
+mutate "$work/fixtures/repositories.json" '.[1].total_count=5'
+check 2 'unstable repository total'
+reset_case
+mutate "$work/fixtures/repositories.json" '.[1].repositories=[]'
+check 2 'truncated repository enumeration'
+reset_case
+mutate "$work/fixtures/repositories.json" '.[1].repositories[0].id=1'
+check 2 'duplicate repository identity'
+reset_case
+mutate "$work/fixtures/repositories.json" '.[0].repositories[0].owner.login="other"'
+check 2 'foreign repository owner'
+reset_case
+mutate "$work/fixtures/repositories.json" '.[0].repositories[0].private="false"'
+check 2 'unknown privacy data'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[1]=[.[0][0]]'
+check 2 'duplicate team across pages'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][1] |= del(.permissions.admin)'
+check 2 'missing effective permission'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][1].permissions.admin="false"'
+check 2 'unknown effective permission'
+reset_case
+printf '%s\n' '{}' >"$work/fixtures/teams/fixture_public.json"
+check 2 'malformed team page wrapper'
+reset_case
+printf '%s\n' '[]' >>"$work/fixtures/teams/fixture_public.json"
+check 2 'multiple JSON documents'
+reset_case
+rm "$work/fixtures/teams/fixture_private_sentinel.json"
+check 2 'missing response never falls back to live API'
+reset_case
+export AUDIT_FAILURE='installation/repositories?per_page=100'
+check 2 'partial census output followed by API failure'
+reset_case
+export AUDIT_FAILURE='repos/devantler-tech/fixture_public/teams?per_page=100'
+check 2 'partial team output followed by API failure'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][0].privacy="closed"'
+check 1 'canonical admin cannot be an inheritable parent'
+reset_case
+mutate "$work/fixtures/teams/fixture_public.json" '.[0][0] |= del(.privacy)'
+check 2 'unknown team visibility'
 admin_case() {
   reset_case
   audit_arg=--organization-admin
@@ -159,17 +214,33 @@ admin_case() {
   printf '%s\n' '[{"state":"active","role":"admin","organization":{"id":99,"login":"devantler-tech"}}]' >"$work/fixtures/membership.json"
   jq 'map(.repositories)' "$work/fixtures/repositories.json" >"$work/fixtures/organization-repositories.json"
 }
-admin_case; check 0 'explicit admin mode with independently complete public and private counts'
-admin_case; mutate "$work/fixtures/org.json" '.[0] |= del(.total_private_repos)'; check 2 'missing private count is unknown'
-admin_case; mutate "$work/fixtures/org.json" '.[0].total_private_repos=0'; check 2 'incomplete private census'
-admin_case; mutate "$work/fixtures/membership.json" '.[0].role="member"'; check 2 'ordinary member cannot assert complete visibility'
-admin_case; mutate "$work/fixtures/membership.json" '.[0].organization.id=100'; check 2 'membership belongs to another organization identity'
-admin_case; mutate "$work/fixtures/organization-repositories.json" '.[0][0].owner.id=100'; check 2 'repository belongs to another organization identity'
-admin_case; mutate "$work/fixtures/organization-repositories.json" '.[1].[] |= select(.private == false)'; check 2 'private repository omission'
-admin_case; export AUDIT_FAILURE='orgs/devantler-tech/repos?type=all&per_page=100'; check 2 'partial admin census never reports success'
+admin_case
+check 0 'explicit admin mode with independently complete public and private counts'
+admin_case
+mutate "$work/fixtures/org.json" '.[0] |= del(.total_private_repos)'
+check 2 'missing private count is unknown'
+admin_case
+mutate "$work/fixtures/org.json" '.[0].total_private_repos=0'
+check 2 'incomplete private census'
+admin_case
+mutate "$work/fixtures/membership.json" '.[0].role="member"'
+check 2 'ordinary member cannot assert complete visibility'
+admin_case
+mutate "$work/fixtures/membership.json" '.[0].organization.id=100'
+check 2 'membership belongs to another organization identity'
+admin_case
+mutate "$work/fixtures/organization-repositories.json" '.[0][0].owner.id=100'
+check 2 'repository belongs to another organization identity'
+admin_case
+mutate "$work/fixtures/organization-repositories.json" '.[1].[] |= select(.private == false)'
+check 2 'private repository omission'
+admin_case
+export AUDIT_FAILURE='orgs/devantler-tech/repos?type=all&per_page=100'
+check 2 'partial admin census never reports success'
 reset_case
 sed 's/--paginate --slurp/--slurp/' "$guard" >"$work/no-pagination.sh"
-original_guard="$guard"; guard="$work/no-pagination.sh"
+original_guard="$guard"
+guard="$work/no-pagination.sh"
 check 2 'omitted pagination is rejected by the API fixture'
 guard="$original_guard"
 reset_case
@@ -200,23 +271,46 @@ reset_case
 jq 'map(reverse) | reverse' "$work/fixtures/teams/fixture_public.json" >"$work/fixtures/team-after.json"
 export AUDIT_TEAM_CHANGED=true
 check 0 'pagination and team order changes preserve a stable canonical join'
-reset_case; mutate "$work/fixtures/installations.json" 'del(.[0].installations[1].suspended_at)'; check 2 'missing installation suspension evidence'
-reset_case; mutate "$work/fixtures/installations.json" '.[0].installations[1].suspended_at="2026-10-01T00:00:00Z"'; check 2 'suspended installation cannot prove coverage'
-reset_case; mutate "$work/fixtures/installations.json" '.[0].installations |= map(select(.app_slug != "botantler-2"))'; check 2 'both broker Apps must be installed'
-reset_case; mutate "$work/fixtures/installations.json" '.[0].installations[0].target_id=100'; check 2 'installation target and account identity must match'
-reset_case; mutate "$work/fixtures/installations.json" '.[0].installations |= map(.account.id=100 | .target_id=100)'; check 2 'repository census must match authenticated installation owner'
-reset_case; export AUDIT_PROOF_FAILURE=true; check 2 'partial installation proof followed by HTTP failure'
+reset_case
+mutate "$work/fixtures/installations.json" 'del(.[0].installations[1].suspended_at)'
+check 2 'missing installation suspension evidence'
+reset_case
+mutate "$work/fixtures/installations.json" '.[0].installations[1].suspended_at="2026-10-01T00:00:00Z"'
+check 2 'suspended installation cannot prove coverage'
+reset_case
+mutate "$work/fixtures/installations.json" '.[0].installations |= map(select(.app_slug != "botantler-2"))'
+check 2 'both broker Apps must be installed'
+reset_case
+mutate "$work/fixtures/installations.json" '.[0].installations[0].target_id=100'
+check 2 'installation target and account identity must match'
+reset_case
+mutate "$work/fixtures/installations.json" '.[0].installations |= map(.account.id=100 | .target_id=100)'
+check 2 'repository census must match authenticated installation owner'
+reset_case
+export AUDIT_PROOF_FAILURE=true
+check 2 'partial installation proof followed by HTTP failure'
 reset_case
 jq '.[0].installations[1].repository_selection="selected"' "$work/fixtures/installations.json" >"$work/fixtures/installations-after.json"
 export AUDIT_SELECTION_CHANGED=true
 check 2 'installation selection change invalidates the join'
-reset_case; GITHUB_REF=refs/heads/fixture check 2 'installation mode requires reviewed main context'
-reset_case; GITHUB_EVENT_NAME=pull_request check 2 'installation mode rejects a PR context'
-reset_case; GH_TOKEN='' check 2 'missing broker token cannot prove selection'
-reset_case; mutate "$work/fixtures/installations.json" '.[0].installations |= map(.app_slug = "other-app")'; check 2 'an unrelated App cannot prove selection'
-reset_case; mutate "$work/fixtures/installations.json" '.[0].installations += [.[0].installations[0]]'; check 2 'duplicate botantler installation'
-reset_case; GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/governance-audits.yaml@refs/heads/main GITHUB_EVENT_NAME=workflow_dispatch check 0 'combined manual governance workflow is admitted'
-reset_case; GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/governance-audits.yaml@refs/heads/main GITHUB_EVENT_NAME=schedule check 0 'combined scheduled governance workflow is admitted'
-reset_case; GITHUB_EVENT_NAME=schedule check 2 'manual-only audit cannot gain a scheduled execution path'
-reset_case; GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/governance-audits.yaml@refs/heads/candidate GITHUB_EVENT_NAME=schedule check 2 'combined workflow rejects candidate source'
+reset_case
+GITHUB_REF=refs/heads/fixture check 2 'installation mode requires reviewed main context'
+reset_case
+GITHUB_EVENT_NAME=pull_request check 2 'installation mode rejects a PR context'
+reset_case
+GH_TOKEN='' check 2 'missing broker token cannot prove selection'
+reset_case
+mutate "$work/fixtures/installations.json" '.[0].installations |= map(.app_slug = "other-app")'
+check 2 'an unrelated App cannot prove selection'
+reset_case
+mutate "$work/fixtures/installations.json" '.[0].installations += [.[0].installations[0]]'
+check 2 'duplicate botantler installation'
+reset_case
+GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/governance-audits.yaml@refs/heads/main GITHUB_EVENT_NAME=workflow_dispatch check 0 'combined manual governance workflow is admitted'
+reset_case
+GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/governance-audits.yaml@refs/heads/main GITHUB_EVENT_NAME=schedule check 0 'combined scheduled governance workflow is admitted'
+reset_case
+GITHUB_EVENT_NAME=schedule check 2 'manual-only audit cannot gain a scheduled execution path'
+reset_case
+GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/governance-audits.yaml@refs/heads/candidate GITHUB_EVENT_NAME=schedule check 2 'combined workflow rejects candidate source'
 echo 'PASS: live admin-team audit accepts complete evidence and fails closed without exposing private details'

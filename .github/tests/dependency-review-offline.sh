@@ -56,7 +56,10 @@ check() ( # <scenario-file> <request-record> <blocked-hosts-file> <action-log>
 
   # Snapshot every input once. Semantic checks and the completion digests must
   # examine the same bytes even if another process replaces an original path.
-  evidence="$(umask 077; mktemp -d)" || fail "could not snapshot offline evidence"
+  evidence="$(
+    umask 077
+    mktemp -d
+  )" || fail "could not snapshot offline evidence"
   trap 'rm -rf "$evidence"' EXIT
   cat <"$scenario" >"$evidence/scenario.json" || fail "the scenario is unreadable"
   cat <"$record" >"$evidence/record.jsonl" || fail "the request record is unreadable"

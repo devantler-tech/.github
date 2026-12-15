@@ -6,8 +6,8 @@ workflow="${1:-.github/workflows/validate-go-project.yaml}"
 ci="${2:-.github/workflows/ci.yaml}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-yq -o=json '.' "$workflow" > "$tmp/workflow.json"
-yq -o=json '.' "$ci" > "$tmp/ci.json"
+yq -o=json '.' "$workflow" >"$tmp/workflow.json"
+yq -o=json '.' "$ci" >"$tmp/ci.json"
 node - "$tmp/workflow.json" "$tmp/ci.json" <<'JS'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

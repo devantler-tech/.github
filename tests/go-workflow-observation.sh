@@ -8,8 +8,9 @@ fail() {
   return 1
 }
 # The captured complete live policy is independent of the desired manifest.
-# Permit only its reviewed source-repository replacement and provider-required
-# encodings of an ID-less bypass and the observed absence of ref exclusions.
+# Apply the maintained workflow source and the enrollment exclusion to that
+# baseline. Encode the ID-less bypass and absent ref exclusions for the
+# provider.
 fixture="$root/tests/fixtures/go-workflow-ruleset-observed.json"
 fixture_hash="$(sha256sum "$fixture" | cut -d ' ' -f 1)"
 [[ "$fixture_hash" == 70b116550ab2adaf1d55a5e8a622536e12245ea65387817713045f3adfc44c66 ]] || {
@@ -25,6 +26,8 @@ expected="$(jq -ce '
     forProvider:(.forProvider
       | .bypassActors |= map(if .actorType == "OrganizationAdmin" and .actorId == 0 then del(.actorId) else . end)
       | .conditions[0].refName[0].exclude = []
+      | .conditions[0].repositoryProperty[0].exclude =
+          [{name:"AlwaysValidateGoProject",propertyValues:["true"],source:"custom"}]
       | .rules[0].requiredWorkflows[0].requiredWorkflow[0].repositoryId = 933213756),
     providerConfigRef:{kind:"ProviderConfig",name:"default"}
   } end' "$fixture")"
@@ -95,6 +98,10 @@ mutations=(
   '.spec.forProvider.conditions[0].repositoryProperty[0].include[0].name = "other"'
   '.spec.forProvider.conditions[0].repositoryProperty[0].include[0].propertyValues = ["Rust"]'
   '.spec.forProvider.conditions[0].repositoryProperty[0].include[0].source = "custom"'
+  'del(.spec.forProvider.conditions[0].repositoryProperty[0].exclude)'
+  '.spec.forProvider.conditions[0].repositoryProperty[0].exclude[0].name = "ScanGitHubActions"'
+  '.spec.forProvider.conditions[0].repositoryProperty[0].exclude[0].propertyValues = ["false"]'
+  '.spec.forProvider.conditions[0].repositoryProperty[0].exclude[0].source = "system"'
   '.spec.forProvider.bypassActors = []'
   '.spec.forProvider.bypassActors[0].actorId = 0'
   '.spec.forProvider.bypassActors[0].actorType = "Team"'

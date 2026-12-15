@@ -6,7 +6,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 
 yq -r '.jobs.lint-ci-coverage-parity.steps[] | select(.name == "📋 Check ci.yaml test wiring is complete") | .run' \
   "$root/.github/workflows/ci.yaml" >"$work/guard.sh"
@@ -161,9 +164,9 @@ for scope in step job workflow; do
   for runner_shell in '"true"' 'true' '"true {0}"' '"echo {0}"'; do
     yq '.jobs.tests.steps += [{"run": "bash .github/tests/test-sentinel.sh"}]' "$work/base.yaml" >"$ci"
     case "$scope" in
-      step) RUNNER_SHELL="$runner_shell" yq -i '.jobs.tests.steps[-1].shell = env(RUNNER_SHELL)' "$ci" ;;
-      job) RUNNER_SHELL="$runner_shell" yq -i '.jobs.tests.defaults.run.shell = env(RUNNER_SHELL)' "$ci" ;;
-      workflow) RUNNER_SHELL="$runner_shell" yq -i '.defaults.run.shell = env(RUNNER_SHELL)' "$ci" ;;
+    step) RUNNER_SHELL="$runner_shell" yq -i '.jobs.tests.steps[-1].shell = env(RUNNER_SHELL)' "$ci" ;;
+    job) RUNNER_SHELL="$runner_shell" yq -i '.jobs.tests.defaults.run.shell = env(RUNNER_SHELL)' "$ci" ;;
+    workflow) RUNNER_SHELL="$runner_shell" yq -i '.defaults.run.shell = env(RUNNER_SHELL)' "$ci" ;;
     esac
     blocked "$scope custom shell: $runner_shell"
   done
@@ -187,9 +190,9 @@ fi
 for scope in step job workflow; do
   yq '.jobs.tests.steps += [{"run": "bash .github/tests/test-sentinel.sh"}]' "$work/base.yaml" >"$ci"
   case "$scope" in
-    step) yq -i '.jobs.tests.steps[-1].working-directory = "fixture"' "$ci" ;;
-    job) yq -i '.jobs.tests.defaults.run.working-directory = "fixture"' "$ci" ;;
-    workflow) yq -i '.defaults.run.working-directory = "fixture"' "$ci" ;;
+  step) yq -i '.jobs.tests.steps[-1].working-directory = "fixture"' "$ci" ;;
+  job) yq -i '.jobs.tests.defaults.run.working-directory = "fixture"' "$ci" ;;
+  workflow) yq -i '.defaults.run.working-directory = "fixture"' "$ci" ;;
   esac
   blocked "$scope working directory executes a shadow script"
 done
@@ -257,7 +260,10 @@ for scope in step job; do
   done
 done
 yq '.jobs.tests.continue-on-error = false | .jobs.tests.needs = [] | .jobs.tests.steps += [{"continue-on-error": false, "run": "bash .github/tests/test-sentinel.sh"}]' "$work/base.yaml" >"$ci"
-run_guard || { cat "$work/result"; fail 'explicit false failure tolerance or empty dependencies rejected'; }
+run_guard || {
+  cat "$work/result"
+  fail 'explicit false failure tolerance or empty dependencies rejected'
+}
 echo 'PASS: explicit false failure tolerance and empty dependencies'
 
 for dependency in '"prerequisite"' '["prerequisite"]'; do

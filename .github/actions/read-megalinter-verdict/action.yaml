@@ -1,0 +1,28 @@
+name: Read MegaLinter verdict
+description: Report whether MegaLinter scanned files and found zero findings or fixes
+outputs:
+  clean:
+    description: Whether the native report proves a complete zero-findings scan
+    value: ${{ steps.report.outputs.clean }}
+runs:
+  using: composite
+  steps:
+    - name: Read the native report
+      id: report
+      shell: bash
+      run: |
+        report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+        if jq -es '
+          length == 1 and (.[0] |
+            type == "object" and
+            .status == "success" and .return_code == 0 and .has_updated_sources == 0 and
+            (.linters | type == "array" and length > 0 and
+              any(.[]; (.files_number | type == "number") and (.files_number > 0)) and
+              all(.[]; .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 0)
+            )
+          )
+        ' "$report" >/dev/null; then
+          echo 'clean=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'clean=false' >> "$GITHUB_OUTPUT"
+        fi

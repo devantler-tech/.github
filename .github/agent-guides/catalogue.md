@@ -219,7 +219,7 @@ runtime target (#1495 in that repository). Keep that performance issue open unti
 pass; the generic budget bound is not permission to omit tests or declare that outcome fixed.
 
 | Workflow | Ownership |
-|---|---|
+| --- | --- |
 | `apply-workflow-execution-policies.yaml` | This repository |
 | `check-github-broker-policies.yaml` | Shared organization-required check of every repository's token broker trust policies; each repository owns its policies |
 | `actions-secrets-check.yaml` | This repository |
@@ -241,3 +241,4 @@ pass; the generic budget bound is not permission to omit tests or declare that o
 | `repository-pr-admission.yaml` | Shared read-only organization admission plumbing; product validators remain local |
 | `stale-repository-identifier.yaml` | This repository |
 | `stale-issues.yaml` | This repository; scheduled/manual pilot of the shared inactive-issue policy |
+| `verify-broker-deployment-read.yaml` | This repository. The manual check verifies access to deployment records in a private repository. |

@@ -54,7 +54,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   once `LateInitialize` is gone **no newly observed field is ever copied in again** — so a resource
   adopted without a given field never acquires it, and nothing but the config can supply it. A
   field the org already enforces, such as `webCommitSignoffRequired`, must be **declared in
-  `forProvider` at the value the org enforces** — never left unconfigured and never seeded through
+  `forProvider` at the value the org enforces** — never left unset and never seeded through
   the create-only `initProvider`. upjet builds the Terraform configuration from `forProvider`, an
   absent optional bool takes the provider's zero value of `false`, and `false` against a live `true`
   is a permanent diff, so every update PATCH carries `web_commit_signoff_required: false` and GitHub
@@ -91,7 +91,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
 ## `deploy/` layout
 
 | Path | Contents |
-|---|---|
+| --- | --- |
 | `deploy/repositories/<repo>.yaml` | one `Repository` per managed repo (settings, merge/signoff, metadata) |
 | `deploy/teams/` | one `Team` per file; includes the active Maintainers and Admins teams |
 | `deploy/team-memberships/` | one explicit user-to-team membership per file |
@@ -222,10 +222,12 @@ Repo-specific watch-list for the daily engineer:
   remove one only with a change there. A variable's value and sharing are Crossplane resources in
   `deploy/actions-variables/`, kept in step with that file by `tests/actions-secrets.sh`. `actions-secrets-check.yaml` runs
   [`scripts/check-actions-secrets.sh`](scripts/check-actions-secrets.sh) daily at 05:41 UTC, after a
-  change to the file and on `workflow_dispatch`. It fails on one that is undeclared, missing, no
-  longer read, or shared with other repositories than listed. It compares names only and changes
-  nothing. Its log is public, so it prints counts: run it locally with `--names` to see which, and keep
-  undeclared names out of public artifacts. A failing run on `main` opens the issue
+  change to the file and on `workflow_dispatch`. It fails on undeclared entries, missing required
+  entries, inactive readers, or excess sharing. An Actions environment secret with
+  `lifecycle: temporary` may be absent between runs and still needs an active workflow reader.
+  The check compares names only and changes nothing. The public log prints counts. Run the check
+  locally with `--names` to identify findings and keep undeclared names out of public artifacts.
+  A failing run on `main` opens the issue
   *Scheduled Actions secrets check is failing on main*, and the next passing run closes it. To remove a
   name the maintainer has confirmed, list it under `remove`: `actions-secrets-apply.yaml` deletes it,
   and takes an organization name away from repositories its entry does not list. Read the header of
@@ -267,7 +269,7 @@ The shared actions and reusable workflows are governed by this core and the topi
 Read each guide before doing the work its row names.
 
 | Guide | Read before |
-|---|---|
+| --- | --- |
 | [Catalogue layout and references](.github/agent-guides/catalogue.md) | Adding or moving components, self-references, release conventions |
 | [Workflow and CI contracts](.github/agent-guides/workflows.md) | Any catalogue implementation, test or workflow change, including feature flags |
 | [Validation and publication contracts](.github/agent-guides/validation.md) | Any catalogue validation, to-do forwarding, publication or release-recovery change |
@@ -280,7 +282,7 @@ The [catalogue layout](.github/agent-guides/catalogue.md#layout) lists component
 ### Key configuration files
 
 | File | Purpose |
-|---|---|
+| --- | --- |
 | `.releaserc` | This repository's semantic-release configuration. The `create-release` self-test dry-run reads it too. A `fix(deps)` bump of this repository's own `.github/` or `actions/` pins does not release; it ships with the next real release. |
 | `.mega-linter.yml` | MegaLinter config (disables SPELL_CSPELL) |
 | `.yamllint.yml` | YAML linting rules |

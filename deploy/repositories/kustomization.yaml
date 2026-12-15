@@ -20,6 +20,7 @@ resources:
   - agent-plugins.yaml
   - anthropic.yaml
   - provider-anthropic.yaml
+  - provider-cloudflare.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-umami.yaml

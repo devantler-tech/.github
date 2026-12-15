@@ -61,7 +61,7 @@ case "$method $endpoint" in
     [[ -n "$status" ]] || exit 97
     jq -n --arg s "$status" '{status:$s}'
     ;;
-  "GET repos/example/consumer/git/ref/heads/chore/template-sync_deadbee")
+  "GET repos/example/consumer/git/ref/heads/chore/template-sync_0123456")
     if [[ -f "$FAKE_GH_UPDATED" ]]; then
       jq -n --arg sha "$SIGNED_SHA" '{object:{sha:$sha}}'
     else
@@ -93,7 +93,7 @@ case "$method $endpoint" in
     }
     jq -n --arg sha "$SIGNED_SHA" '{sha:$sha,verification:{verified:true,reason:"valid"}}'
     ;;
-  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_deadbee")
+  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456")
     : >"$FAKE_GH_UPDATED"
     jq -n --arg sha "$SIGNED_SHA" '{object:{sha:$sha}}'
     ;;
@@ -189,7 +189,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
   for f in cd release template-sync; do cp "$r/.github/workflows/$f.yaml" "$dir/keep-$f.yaml"; done
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   workflow "$r/.github/workflows/cd.yaml" "$v1351" v13.5.1 "a new step from the template"
   workflow "$r/.github/workflows/release.yaml" "$v1351" v13.5.1
   workflow "$r/.github/workflows/template-sync.yaml" "$v1351" v13.5.1
@@ -221,7 +221,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   workflow "$r/.github/workflows/release.yaml" "$v1360" v13.6.0
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   workflow "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0
   workflow "$r/.github/workflows/release.yaml" "$v1360" v13.6.0 "an unrelated template edit"
   commit_all "$r" "chore: sync template"
@@ -241,7 +241,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
   cp "$r/.github/workflows/cd.yaml" "$dir/keep-cd.yaml"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   workflow "$r/.github/workflows/cd.yaml" "$fork" v13.7.0
   printf 'more\n' >"$r/extra.txt"
   commit_all "$r" "chore: sync template"
@@ -257,7 +257,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   workflow "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   workflow "$r/.github/workflows/cd.yaml" "$v1351" v13.5.1
   commit_all "$r" "chore: sync template"
   run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
@@ -273,7 +273,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   workflow "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   sed "s|^    uses: $COMPARE_REPO/.github/workflows/cd.yaml@$v1360 # v13.6.0|      uses: $COMPARE_REPO/.github/workflows/cd.yaml@$v1351 # v13.5.1|" \
     "$r/.github/workflows/cd.yaml" >"$dir/moved.yaml"
   mv "$dir/moved.yaml" "$r/.github/workflows/cd.yaml"
@@ -305,7 +305,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   mixed "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0 "$v1351" v13.5.1
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   mixed "$r/.github/workflows/cd.yaml" "$v1351" v13.5.1 "$v1351" v13.5.1
   commit_all "$r" "chore: sync template"
   printf '%s...%s behind\n' "$v1360" "$v1351" >"$dir/compare"
@@ -321,7 +321,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   mixed "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0 "$v1351" v13.5.1
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   mixed "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0 "$v1351" v13.5.1 "an unrelated template edit"
   commit_all "$r" "chore: sync template"
   run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
@@ -334,7 +334,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   mixed "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0 "$v1351" v13.5.1
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   mixed "$r/.github/workflows/cd.yaml" "$v1360" v13.6.0 "$v1360" v13.6.0
   commit_all "$r" "chore: sync template"
   printf '%s...%s ahead\n' "$v1351" "$v1360" >"$dir/compare"
@@ -354,7 +354,7 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   mixed "$r/.github/workflows/cd.yaml" "$newest" v3 "$middle" v2
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   mixed "$r/.github/workflows/cd.yaml" "$oldest" v1 "$oldest" v1
   commit_all "$r" "chore: sync template"
   printf '%s...%s behind\n' "$middle" "$oldest" "$newest" "$oldest" >"$dir/compare"
@@ -380,8 +380,8 @@ references() {
       job=$((job + 1))
       printf '  job%s:\n' "$job"
       case "$ref" in
-        */.github/workflows/*) printf '    uses: %s\n' "$ref" ;;
-        *) printf '    runs-on: ubuntu-latest\n    steps:\n      - uses: %s\n' "$ref" ;;
+      */.github/workflows/*) printf '    uses: %s\n' "$ref" ;;
+      *) printf '    runs-on: ubuntu-latest\n    steps:\n      - uses: %s\n' "$ref" ;;
       esac
     done
   } >"$file"
@@ -409,7 +409,7 @@ for component in workflow action; do
   references "$r/.github/workflows/cd.yaml" "$legacy@$v1360"
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   references "$r/.github/workflows/cd.yaml" "$current@$fork"
   commit_all "$r" "chore: sync template"
   run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
@@ -423,7 +423,7 @@ for component in workflow action; do
   references "$r/.github/workflows/cd.yaml" "$current@$v1360"
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   references "$r/.github/workflows/cd.yaml" "$legacy@$v1360"
   commit_all "$r" "chore: sync template"
   run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
@@ -435,7 +435,7 @@ for component in workflow action; do
   references "$r/.github/workflows/cd.yaml" "$legacy@$v1351" "$current@$v1360"
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   references "$r/.github/workflows/cd.yaml" "$legacy@$v1351" "$legacy@$v1351"
   commit_all "$r" "chore: sync template"
   run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
@@ -447,7 +447,7 @@ for component in workflow action; do
   references "$r/.github/workflows/cd.yaml" "$legacy@$v1351" "$current@$v1360"
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   references "$r/.github/workflows/cd.yaml" "$current@$v1360" "$current@$v1360"
   commit_all "$r" "chore: sync template"
   run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
@@ -460,7 +460,7 @@ for component in workflow action; do
   references "$r/.github/workflows/cd.yaml" "$legacy@$fork" "$current@$v1360"
   commit_all "$r" base
   base="$(git -C "$r" rev-parse HEAD)"
-  git -C "$r" switch -q -c chore/template-sync_deadbee
+  git -C "$r" switch -q -c chore/template-sync_0123456
   references "$r/.github/workflows/cd.yaml" "$current@$v1351" "$current@$v1351"
   commit_all "$r" "chore: sync template"
   printf '%s...%s behind\n' "$v1360" "$v1351" >"$dir/compare"
@@ -478,40 +478,40 @@ for component in workflow action; do
     old_file="$r/.github/workflows/old name.yaml"
     new_file="$r/.github/workflows/new name.yaml"
     case "$move" in
-      forward) references "$old_file" "$legacy@$v1360" ;;
-      consolidate) references "$old_file" "$current@$v1360" "$current@$v1360" ;;
-      *) references "$old_file" "$current@$v1360" ;;
+    forward) references "$old_file" "$legacy@$v1360" ;;
+    consolidate) references "$old_file" "$current@$v1360" "$current@$v1360" ;;
+    *) references "$old_file" "$current@$v1360" ;;
     esac
     case "$move" in
-      consolidate | coexist | delete) references "$new_file" "$legacy@$v1351" ;;
+    consolidate | coexist | delete) references "$new_file" "$legacy@$v1351" ;;
     esac
     commit_all "$r" base
     base="$(git -C "$r" rev-parse HEAD)"
-    git -C "$r" switch -q -c chore/template-sync_deadbee
+    git -C "$r" switch -q -c chore/template-sync_0123456
     case "$move" in
-      coexist)
-        printf '# unrelated template edit\n' >>"$old_file"
-        printf '# unrelated template edit\n' >>"$new_file"
-        ;;
-      add-retired) references "$new_file" "$legacy@$v1351" ;;
-      *)
-        rm "$old_file"
-        case "$move" in
-          rollback) references "$new_file" "$legacy@$v1360" ;;
-          consolidate) references "$new_file" "$legacy@$v1351" "$legacy@$v1351" "$legacy@$v1351" ;;
-          forward | current) references "$new_file" "$current@$v1360" ;;
-          delete) printf '# unrelated template edit\n' >>"$new_file" ;;
-        esac
-        ;;
+    coexist)
+      printf '# unrelated template edit\n' >>"$old_file"
+      printf '# unrelated template edit\n' >>"$new_file"
+      ;;
+    add-retired) references "$new_file" "$legacy@$v1351" ;;
+    *)
+      rm "$old_file"
+      case "$move" in
+      rollback) references "$new_file" "$legacy@$v1360" ;;
+      consolidate) references "$new_file" "$legacy@$v1351" "$legacy@$v1351" "$legacy@$v1351" ;;
+      forward | current) references "$new_file" "$current@$v1360" ;;
+      delete) printf '# unrelated template edit\n' >>"$new_file" ;;
+      esac
+      ;;
     esac
     commit_all "$r" "chore: sync template"
     run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
     case "$move" in
-      rollback | consolidate) assert_unsigned "$component-cross-file-$move" ;;
-      *)
-        [[ "$rc" -eq 0 ]] || fail "$component-cross-file-$move — safe change refused: $(cat "$dir/error")"
-        ! grep -qE '/compare/|git/trees' "$dir/gh.log" || fail "$component-cross-file-$move — histories compared or tree rewritten"
-        ;;
+    rollback | consolidate) assert_unsigned "$component-cross-file-$move" ;;
+    *)
+      [[ "$rc" -eq 0 ]] || fail "$component-cross-file-$move — safe change refused: $(cat "$dir/error")"
+      ! grep -qE '/compare/|git/trees' "$dir/gh.log" || fail "$component-cross-file-$move — histories compared or tree rewritten"
+      ;;
     esac
     echo "ok: $component cross-file $move"
   done
@@ -526,7 +526,7 @@ for component in workflow action; do
       references "$r/.github/workflows/legacy.yaml" "$legacy@$fork"
       commit_all "$r" base
       base="$(git -C "$r" rev-parse HEAD)"
-      git -C "$r" switch -q -c chore/template-sync_deadbee
+      git -C "$r" switch -q -c chore/template-sync_0123456
       rm "$r/.github/workflows/current.yaml"
       new_file="$r/.github/workflows/legacy.yaml"
       if [[ "$destination" == renamed ]]; then
@@ -540,15 +540,15 @@ for component in workflow action; do
       fi
       run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
       case "$ordering" in
-        ahead | identical)
-          [[ "$rc" -eq 0 ]] || fail "$component-migrate-$destination-$ordering — safe migration refused: $(cat "$dir/error")"
-          ! grep -q 'git/trees' "$dir/gh.log" || fail "$component-migrate-$destination-$ordering — safe tree rewritten"
-          ;;
-        *)
-          [[ "$rc" -ne 0 ]] || fail "$component-migrate-$destination-$ordering — unverified replacement signed"
-          ! grep -qE '^(POST|PATCH) ' "$dir/gh.log" || fail "$component-migrate-$destination-$ordering — a write was attempted"
-          grep -q 'refusing to sign' "$dir/error" || fail "$component-migrate-$destination-$ordering — wrong refusal: $(cat "$dir/error")"
-          ;;
+      ahead | identical)
+        [[ "$rc" -eq 0 ]] || fail "$component-migrate-$destination-$ordering — safe migration refused: $(cat "$dir/error")"
+        ! grep -q 'git/trees' "$dir/gh.log" || fail "$component-migrate-$destination-$ordering — safe tree rewritten"
+        ;;
+      *)
+        [[ "$rc" -ne 0 ]] || fail "$component-migrate-$destination-$ordering — unverified replacement signed"
+        ! grep -qE '^(POST|PATCH) ' "$dir/gh.log" || fail "$component-migrate-$destination-$ordering — a write was attempted"
+        grep -q 'refusing to sign' "$dir/error" || fail "$component-migrate-$destination-$ordering — wrong refusal: $(cat "$dir/error")"
+        ;;
       esac
       grep -qx "GET repos/devantler-tech/.github/compare/$v1360...$v1351" "$dir/gh.log" ||
         fail "$component-migrate-$destination-$ordering — removed current pin was never compared"
@@ -567,7 +567,7 @@ for component in workflow action; do
       references "$r/.github/workflows/old.yaml" "$ref@$v1360"
       commit_all "$r" base
       base="$(git -C "$r" rev-parse HEAD)"
-      git -C "$r" switch -q -c chore/template-sync_deadbee
+      git -C "$r" switch -q -c chore/template-sync_0123456
       rm "$r/.github/workflows/old.yaml"
       references "$r/.github/workflows/new.yaml" "$ref@$v1351"
       commit_all "$r" "chore: sync template"
@@ -576,15 +576,15 @@ for component in workflow action; do
       fi
       run_case "$dir" "$(git -C "$r" rev-parse 'HEAD^{tree}')"
       case "$ordering" in
-        ahead | identical)
-          [[ "$rc" -eq 0 ]] || fail "$component-renamed-version-$ordering — safe rename refused: $(cat "$dir/error")"
-          ! grep -q 'git/trees' "$dir/gh.log" || fail "$component-renamed-version-$ordering — safe tree rewritten"
-          ;;
-        *)
-          [[ "$rc" -ne 0 ]] || fail "$component-renamed-version-$ordering — unverified rename signed"
-          ! grep -qE '^(POST|PATCH) ' "$dir/gh.log" || fail "$component-renamed-version-$ordering — a write was attempted"
-          grep -q 'refusing to sign' "$dir/error" || fail "$component-renamed-version-$ordering — wrong refusal: $(cat "$dir/error")"
-          ;;
+      ahead | identical)
+        [[ "$rc" -eq 0 ]] || fail "$component-renamed-version-$ordering — safe rename refused: $(cat "$dir/error")"
+        ! grep -q 'git/trees' "$dir/gh.log" || fail "$component-renamed-version-$ordering — safe tree rewritten"
+        ;;
+      *)
+        [[ "$rc" -ne 0 ]] || fail "$component-renamed-version-$ordering — unverified rename signed"
+        ! grep -qE '^(POST|PATCH) ' "$dir/gh.log" || fail "$component-renamed-version-$ordering — a write was attempted"
+        grep -q 'refusing to sign' "$dir/error" || fail "$component-renamed-version-$ordering — wrong refusal: $(cat "$dir/error")"
+        ;;
       esac
       grep -qx "GET repos/$COMPARE_REPO/compare/$v1360...$v1351" "$dir/gh.log" ||
         fail "$component-renamed-version-$ordering — moved pin was never compared"
