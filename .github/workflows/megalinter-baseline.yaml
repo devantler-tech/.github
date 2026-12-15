@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   verify-main:
     name: Require protected main
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
       - name: Harden runner
