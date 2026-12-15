@@ -1,5 +1,6 @@
 name: Require zero copy-paste findings
 description: Run the bundled copy-paste detector with a zero threshold
+author: devantler-tech
 runs:
   using: composite
   steps:
