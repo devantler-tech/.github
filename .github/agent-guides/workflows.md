@@ -9,7 +9,7 @@ Read this guide before changing catalogue implementations, tests or workflows. R
 Choose the ownership boundary before adding a workflow. Organization-required workflows are
 PR-only, cross-product concerns such as scanning and linting. A reusable workflow needs more
 than one real job-level consumer; fixture-only calls do not establish that need. A single-product
-pipeline or reusable-workflow callsite belongs in its consuming repository, using local actions
+pipeline or reusable workflow invocation belongs in its consuming repository, using local actions
 for manageable step groups. Retired Pages, policy-sync and run-cleanup exports must not be
 restored without a new ownership decision; immutable historical releases remain available.
 
@@ -65,7 +65,7 @@ attempt. Invalid or incomplete evidence fails immediately; recovery requires a
 full CI rerun. The behavioral fixture and its mutation controls execute the actual
 inline observer from `ci.yaml` without network access.
 
-Actions and reusable workflows are exercised as jobs inside [`ci.yaml`](../../.github/workflows/ci.yaml): `test-<action>` jobs call the action via `uses: $/actions/<action>`; `[Test] <Workflow> - <Scenario>` jobs call the workflow via `uses: $/.github/workflows/<x>.yaml` with safe parameters (dry-run, fixtures from `.github/tests/` or `.github/fixtures/` — never destructive). Every new action/workflow gets a job, wired into the `ci-required-checks` job (display `CI - Required Checks`) in **two** places: the `needs:` list **and** `${{ needs.<job-id>.result }}` in the inline summary step's `JOB_RESULTS` value. `ci-required-checks` runs `if: ${{ always() }}`, holds `permissions: {}`, executes no checked-out action, and fails if any listed result is not `success` or `skipped`, so it is the single required status check — a job added to `needs:` but omitted from `JOB_RESULTS` would have its failure silently ignored. The `lint-ci-coverage-parity` job **guards this**: it fails the PR if any composite action lacks an exact native or classic action step in a test job, if any reusable workflow (`workflow_call`) lacks a `uses: $/.github/workflows/<x>.yaml` test job, if `ci-required-checks.needs` and `JOB_RESULTS` name different sets of jobs, or if the gate regains a workspace-dependent step (so the silent-ignore and candidate-code footguns cannot recur). When a reusable-workflow test-job id would collide with an action's (for example, `test-dependency-review`), the workflow job carries a `-workflow` suffix.
+Actions and reusable workflows are exercised as jobs inside [`ci.yaml`](../../.github/workflows/ci.yaml): `test-<action>` jobs call the action via `uses: $/actions/<action>`; `[Test] <Workflow> - <Scenario>` jobs call the workflow via `uses: $/.github/workflows/<x>.yaml` with safe parameters (dry-run, fixtures from `.github/tests/` or `.github/fixtures/` — never destructive). Every new action/workflow gets a job, wired into the `ci-required-checks` job (display `CI - Required Checks`) in **two** places: the `needs:` list **and** `${{ needs.<job-id>.result }}` in the inline summary step's `JOB_RESULTS` value. `ci-required-checks` runs `if: ${{ always() }}`, holds `permissions: {}`, executes no checked-out action, and fails if any listed result is not `success` or `skipped`, so it is the single required status check — a job added to `needs:` but omitted from `JOB_RESULTS` would have its failure silently ignored. The `lint-ci-coverage-parity` job **guards this**: it fails the PR if any composite action lacks an exact native or classic action step in a test job, if any reusable workflow (`workflow_call`) lacks a `uses: $/.github/workflows/<x>.yaml` test job, if `ci-required-checks.needs` and `JOB_RESULTS` name different sets of jobs, or if the gate regains a workspace-dependent step (so the silent-ignore and risks from executing candidate code cannot recur). When a reusable-workflow test-job id would collide with an action's (for example, `test-dependency-review`), the workflow job carries a `-workflow` suffix.
 
 `ci-required-checks` must stay action-free to preserve its workspace-independent trust boundary. `lint-ci-coverage-parity` verifies that every other step-bearing CI job starts with SHA-pinned `step-security/harden-runner`. The release egress fixture must use exactly its block and audit matrix. The other jobs that harden the runner directly use audit mode.
 
@@ -290,7 +290,7 @@ Renames retain both old and new owners. Main keeps full
 coverage, and existing merge-group/release exclusions, credential-specific and
 independently admitted offline caller jobs
 remain unchanged. Eight interface-only callers whose callee jobs intentionally
-skip, plus two PR-only callees with event, actor or fork exclusions, retain their
+skip, plus two called PR-only workflows with event, actor or fork exclusions, retain their
 original admission outside the execution selection. Their failures still reach
 the global reducer; selected execution jobs must succeed. The credential graph, test-wiring, shell,
 documentation and manifest
@@ -329,7 +329,7 @@ A new job/step/behaviour must not go live for every consumer the moment it merge
 
 1. **Declare the gate** on the reusable workflow / composite action: `inputs.<enable-x>: { type: boolean, default: false }` (composite-action inputs are always strings, so use `default: 'false'`).
 2. **Guard the new job/step** with `if: ${{ inputs.<enable-x> }}`. Existing callers that omit the input get `false` → **zero behaviour change**; only callers that pass `true` opt in.
-3. **Roll out caller-by-caller**, then **flip the default to `true`** once proven, then **remove the input** when the capability is unconditional. A release flag is short-lived — no permanent dead inputs (file the removal when the flag is born; long-lived is only for kill-switch/permissioning gates).
+3. **Roll out caller-by-caller**, then **flip the default to `true`** once proven, then **remove the input** when the capability is unconditional. A release flag is short-lived — no permanent dead inputs (file the removal when the flag is born; long-lived is only for kill switches or permission gates).
 
 **Gotchas:**
 

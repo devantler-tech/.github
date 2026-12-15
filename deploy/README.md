@@ -43,7 +43,7 @@ out-of-band changes made in the GitHub UI.
   Unadopted org rulesets remain outside managed updates;
   schema-supported adoption work is distinct from remaining provider gaps — see
   [`organization-rulesets/README.md`](organization-rulesets/README.md) for the full
-  importability matrix and the push/tag/Actions-policy analysis.
+  matrix of importable resources and the push/tag/Actions-policy analysis.
 - `repository-rulesets/` — one `RepositoryRuleset` per file (`<verb>-on-<repo>.yaml`),
   each a repo-scoped rule adopted Observe-first.
 - `environments/` — repository deployment environments and their branch policies.
@@ -169,7 +169,7 @@ An archive stays outside the active shared merge-policy patch, in
 `archived-repositories/`, and becomes Observe-only once archived. That directory's
 `kustomization.yaml` documents the three steps: withdraw the repository's active
 management, make one Observe and Update change that sets `archived: true` with every
-other defaultable setting declared at its live value (the provider would otherwise
+other setting that can take a default declared at its live value (the provider would otherwise
 send each omitted one as its default), then return to Observe-only once GitHub
 reports the repository archived. `tests/repository-update-policy.sh` admits that
 update only for the repositories it lists as being archived, bound to their external

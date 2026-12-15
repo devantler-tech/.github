@@ -1,7 +1,7 @@
 # Publish App
 
 Publish a product release to GHCR from the product's own release workflow. The image and the
-manifests artifact are keylessly signed **as the calling workflow on its release tag**, so the
+manifests artifact are signed without a stored key **as the calling workflow on its release tag**, so the
 signature names the product's own repository and tag:
 
 ```text
@@ -35,7 +35,7 @@ every revision of a shared publisher.
    authenticated, definitive registry read, before the first write.
 3. **Builds or verifies the image.**
    - `deployment`: builds the repository root's `Dockerfile` with `docker/build-push-action` and
-     pushes it to an unselectable `staging-<run>-<attempt>` tag.
+     pushes it to a `staging-<run>-<attempt>` tag that deployment cannot select.
    - `prebuilt-webapp`: verifies the caller's own public main-CI image signature and SLSA
      provenance (`ci.yaml@refs/heads/main`) and the CI run evidence, then pins that image into the
      WebApp. No image is built.

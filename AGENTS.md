@@ -54,7 +54,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   once `LateInitialize` is gone **no newly observed field is ever copied in again** — so a resource
   adopted without a given field never acquires it, and nothing but the config can supply it. A
   field the org already enforces, such as `webCommitSignoffRequired`, must be **declared in
-  `forProvider` at the value the org enforces** — never left unconfigured and never seeded through
+  `forProvider` at the value the org enforces** — never left unset and never seeded through
   the create-only `initProvider`. upjet builds the Terraform configuration from `forProvider`, an
   absent optional bool takes the provider's zero value of `false`, and `false` against a live `true`
   is a permanent diff, so every update PATCH carries `web_commit_signoff_required: false` and GitHub
