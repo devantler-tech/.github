@@ -69,7 +69,8 @@ yq -o=json . "$workflow" | jq -e '
         index("workflow-queues") < index("scan") and index("scan") < index("report")) and
       (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
         (has("continue-on-error") | not))) and
-      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
+      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict" and
+        .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}"))))
 ' >/dev/null
 (
   # Execute the shipped step with offline transport and checksum controls.
@@ -164,6 +165,22 @@ jq '.linters[0].number_fixed = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "an applied fix with exit zero"
 jq '.has_updated_sources = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "a checkout changed by the scan"
+
+annotations="$(yq -er '.runs.steps[] | select(.name == "Annotate linter findings").run' "$verdict_action")"
+jq '.linters[0] += {name: "YAML_YAMLLINT"}' "$scratch/clean.json" >"$report"
+[[ -z "$(bash -euo pipefail -c "$annotations")" ]]
+jq '.linters[0] += {total_number_errors: 2, total_number_warnings: 3, number_fixed: 1}' "$report" >"$scratch/findings.json"
+cp "$scratch/findings.json" "$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter findings::YAML_YAMLLINT: errors=2, warnings=3, fixes=1' ]]
+jq '[range(11) as $index | .linters[0] | .name = "LINTER_\($index)"] as $linters | .linters = $linters' \
+  "$scratch/findings.json" >"$report"
+bash -euo pipefail -c "$annotations" >"$scratch/annotations"
+[[ "$(wc -l <"$scratch/annotations")" -eq 10 ]]
+grep -Fq 'LINTER_9: errors=2, warnings=3, fixes=1; LINTER_10: errors=2, warnings=3, fixes=1' "$scratch/annotations"
+jq '.linters[0].name = "YAML_YAMLLINT\n::error::injected"' "$scratch/findings.json" >"$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
+rm "$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
 
 LINT_RESULT=success FINDINGS_CLEAN=true bash -euo pipefail -c "$go_gate"
 for pair in 'success false' 'success' 'skipped true' 'failure true'; do
