@@ -4,7 +4,10 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 work="${RUNNER_TEMP:?}/stale-issues-offline"
-fail() { echo "stale-issues test: $*" >&2; exit 1; }
+fail() {
+  echo "stale-issues test: $*" >&2
+  exit 1
+}
 
 case "${1:-}" in
 automation)
@@ -41,9 +44,13 @@ BASH
     PATH="$automation_work/bin:$PATH" REPOSITORY=offline/fixture GH_TOKEN=offline-fixture \
       AUTOMATION_FIXTURE="$fixture" bash "$automation_work/guard" >"$automation_work/result" 2>&1 || rc=$?
     case "$fixture" in
-      empty|human|fresh|untyped|blocked|keep-open)
-        [[ "$rc" == 0 ]] || { cat "$automation_work/result" >&2; fail "safe census refused: $fixture"; } ;;
-      *) [[ "$rc" != 0 ]] || fail "unsafe automation-owned census accepted: $fixture" ;;
+    empty | human | fresh | untyped | blocked | keep-open)
+      [[ "$rc" == 0 ]] || {
+        cat "$automation_work/result" >&2
+        fail "safe census refused: $fixture"
+      }
+      ;;
+    *) [[ "$rc" != 0 ]] || fail "unsafe automation-owned census accepted: $fixture" ;;
     esac
   done
   echo 'PASS: automation-owned issues and incomplete census cannot enter live stale triage'
@@ -76,7 +83,10 @@ BASH
     PATH="$label_work/bin:$PATH" REPOSITORY=offline/fixture GH_TOKEN=offline-fixture \
       LABEL_FIXTURE="$fixture" bash "$label_work/guard" >"$label_work/result" 2>&1 || rc=$?
     if [[ "$fixture" == good ]]; then
-      [[ "$rc" == 0 ]] || { cat "$label_work/result" >&2; fail 'valid deployed labels were refused'; }
+      [[ "$rc" == 0 ]] || {
+        cat "$label_work/result" >&2
+        fail 'valid deployed labels were refused'
+      }
     else
       [[ "$rc" != 0 ]] || fail "accepted unproven label readiness: $fixture"
     fi
@@ -155,7 +165,10 @@ BASH
   printf '%s\n' "$!" >"$work/pid"
   for _ in {1..100}; do
     [[ -s "$work/address" ]] && break
-    kill -0 "$(cat "$work/pid")" 2>/dev/null || { cat "$work/api.log" >&2; fail 'API fixture stopped'; }
+    kill -0 "$(cat "$work/pid")" 2>/dev/null || {
+      cat "$work/api.log" >&2
+      fail 'API fixture stopped'
+    }
     sleep 0.05
   done
   [[ -s "$work/address" ]] || fail 'API fixture did not start'

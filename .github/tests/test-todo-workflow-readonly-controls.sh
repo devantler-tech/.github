@@ -16,13 +16,13 @@ while IFS=$'\t' read -r scope mutation diagnostic; do
   production="$work/production.json"
   jq "$mutation" "$work/$scope.json" >"$work/mutated.json"
   case "$scope" in
-    workflow) workflow="$work/mutated.json" ;;
-    ci) ci="$work/mutated.json" ;;
-    production)
-      production="$work/mutated.json"
-      workflow="$work/regenerated.yaml"
-      bash "$root/.github/scripts/generate-todo-readonly.sh" "$production" "$workflow"
-      ;;
+  workflow) workflow="$work/mutated.json" ;;
+  ci) ci="$work/mutated.json" ;;
+  production)
+    production="$work/mutated.json"
+    workflow="$work/regenerated.yaml"
+    bash "$root/.github/scripts/generate-todo-readonly.sh" "$production" "$workflow"
+    ;;
   esac
   if bash "$check" "$workflow" "$ci" "$production" >"$work/result" 2>&1; then
     echo "FAIL: TODO regression accepted: $mutation" >&2

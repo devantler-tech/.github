@@ -6,7 +6,10 @@ helper="$root/.github/scripts/go-postgresql-fixture.sh"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 # Stop the regression immediately when a fixture boundary is not preserved.
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+fail() {
+  printf 'FAIL: %s\n' "$*" >&2
+  exit 1
+}
 git -C "$scratch" init -q
 mkdir -p "$scratch/server"
 fixture="$scratch/server/.go-test-fixture.json"
@@ -14,7 +17,10 @@ good='{"kind":"postgresql17","namespace":"fixture","database":"fixture_workflow_
 # Invoke the shipped reader at the disposable repository's actual root.
 run_reader() { (cd "$scratch" && bash "$helper" resolve server "$1"); }
 # Keep each positive or refusal fixture in the Git inventory the reader checks.
-write_tracked() { printf '%s\n' "$1" >"$fixture"; git -C "$scratch" add -- server/.go-test-fixture.json; }
+write_tracked() {
+  printf '%s\n' "$1" >"$fixture"
+  git -C "$scratch" add -- server/.go-test-fixture.json
+}
 [[ "$(run_reader optional)" == '{"enabled":false}' ]] || fail 'absent declaration is not disabled'
 [[ "$(run_reader disabled)" == '{"enabled":false}' ]] || fail 'explicit disable is not inert'
 rc=0
@@ -178,43 +184,43 @@ for failure in state-read malformed-state missing-state recorded-error-running r
   rm -f "$FIXTURE_START_CALLS" "$FIXTURE_SQL_CALLS" "$FIXTURE_READY_CALLS" "$FIXTURE_WAIT_CALLS"
   touch "$FIXTURE_STOPPED"
   case "$failure" in
-    state-read) STATE_FAIL=1 ;;
-    malformed-state) STATE_JSON='not-json' ;;
-    missing-state) STATE_JSON='{}' ;;
-    recorded-error-running) STATE_JSON='{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":"recorded failure"}' ;;
-    recorded-error-stopped) STATE_JSON='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":"recorded failure"}' ;;
-    multiple-state)
-      STATE_JSON='{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}'
-      STATE_JSON="$STATE_JSON $STATE_JSON"
-      ;;
-    empty-state) STATE_JSON=' ' ;;
-    multiple-config)
-      CONFIG_JSON='{"Image":"postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826","Env":["POSTGRES_USER=fixture_fixture_owner","POSTGRES_PASSWORD=fixture-only","POSTGRES_DB=postgres"]}'
-      CONFIG_JSON="$CONFIG_JSON $CONFIG_JSON"
-      ;;
-    paused) STATE_JSON='{"Status":"paused","Running":true,"Paused":true,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
-    restarting) STATE_JSON='{"Status":"restarting","Running":true,"Paused":false,"Restarting":true,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
-    oom) STATE_JSON='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":true,"Dead":false,"ExitCode":0,"Error":""}' ;;
-    dead) STATE_JSON='{"Status":"dead","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":true,"ExitCode":0,"Error":""}' ;;
-    crashed) STATE_JSON='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":1,"Error":""}' ;;
-    wrong-user) CONFIG_JSON='{"Image":"postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826","Env":["POSTGRES_USER=unbound","POSTGRES_PASSWORD=fixture-only","POSTGRES_DB=postgres"]}' ;;
-    start-failed) START_FAIL=1 ;;
-    start-identity) START_ID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ;;
+  state-read) STATE_FAIL=1 ;;
+  malformed-state) STATE_JSON='not-json' ;;
+  missing-state) STATE_JSON='{}' ;;
+  recorded-error-running) STATE_JSON='{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":"recorded failure"}' ;;
+  recorded-error-stopped) STATE_JSON='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":"recorded failure"}' ;;
+  multiple-state)
+    STATE_JSON='{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}'
+    STATE_JSON="$STATE_JSON $STATE_JSON"
+    ;;
+  empty-state) STATE_JSON=' ' ;;
+  multiple-config)
+    CONFIG_JSON='{"Image":"postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826","Env":["POSTGRES_USER=fixture_fixture_owner","POSTGRES_PASSWORD=fixture-only","POSTGRES_DB=postgres"]}'
+    CONFIG_JSON="$CONFIG_JSON $CONFIG_JSON"
+    ;;
+  paused) STATE_JSON='{"Status":"paused","Running":true,"Paused":true,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
+  restarting) STATE_JSON='{"Status":"restarting","Running":true,"Paused":false,"Restarting":true,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
+  oom) STATE_JSON='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":true,"Dead":false,"ExitCode":0,"Error":""}' ;;
+  dead) STATE_JSON='{"Status":"dead","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":true,"ExitCode":0,"Error":""}' ;;
+  crashed) STATE_JSON='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":1,"Error":""}' ;;
+  wrong-user) CONFIG_JSON='{"Image":"postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826","Env":["POSTGRES_USER=unbound","POSTGRES_PASSWORD=fixture-only","POSTGRES_DB=postgres"]}' ;;
+  start-failed) START_FAIL=1 ;;
+  start-identity) START_ID=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ;;
   esac
   rc=0
   bash "$helper" provision fixture fixture_workflow_test "$FIXTURE_ID" >"$scratch/env" 2>"$scratch/error" || rc=$?
   [[ "$rc" == 2 && ! -s "$scratch/env" && ! -e "$FIXTURE_SQL_CALLS" && ! -e "$FIXTURE_READY_CALLS" ]] || fail "unsafe recovery ($failure) reached readiness, SQL or URLs"
   case "$failure" in
-    start-failed|start-identity) [[ "$(wc -l <"$FIXTURE_START_CALLS" | tr -d '[:space:]')" == 1 ]] || fail 'failed service start was retried' ;;
-    *) [[ ! -e "$FIXTURE_START_CALLS" ]] || fail "unsafe recovery ($failure) started a service" ;;
+  start-failed | start-identity) [[ "$(wc -l <"$FIXTURE_START_CALLS" | tr -d '[:space:]')" == 1 ]] || fail 'failed service start was retried' ;;
+  *) [[ ! -e "$FIXTURE_START_CALLS" ]] || fail "unsafe recovery ($failure) started a service" ;;
   esac
 done
 # Every field used for admission must be observed with its native JSON type in
 # both lifecycle states. An omitted field is not a healthy value.
 for lifecycle in running exited; do
   case "$lifecycle" in
-    running) complete_state='{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
-    exited) complete_state='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
+  running) complete_state='{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
+  exited) complete_state='{"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"ExitCode":0,"Error":""}' ;;
   esac
   for field in Status Running Paused Restarting OOMKilled Dead ExitCode Error; do
     for observation in missing null mistyped; do
@@ -224,9 +230,9 @@ for lifecycle in running exited; do
         STATE_JSON="$(jq --arg field "$field" '.[$field] = null' <<<"$complete_state")"
       else
         case "$field" in
-          Status|Error) STATE_JSON="$(jq --arg field "$field" '.[$field] = false' <<<"$complete_state")" ;;
-          ExitCode) STATE_JSON="$(jq --arg field "$field" '.[$field] = "0"' <<<"$complete_state")" ;;
-          *) STATE_JSON="$(jq --arg field "$field" '.[$field] = "false"' <<<"$complete_state")" ;;
+        Status | Error) STATE_JSON="$(jq --arg field "$field" '.[$field] = false' <<<"$complete_state")" ;;
+        ExitCode) STATE_JSON="$(jq --arg field "$field" '.[$field] = "0"' <<<"$complete_state")" ;;
+        *) STATE_JSON="$(jq --arg field "$field" '.[$field] = "false"' <<<"$complete_state")" ;;
         esac
       fi
       export STATE_FAIL=0 STATE_JSON CONFIG_JSON='' START_FAIL=0 START_ID="$FIXTURE_ID"
@@ -249,11 +255,11 @@ for failure in inspect provision image stopped rejecting readiness-command; do
   bash "$helper" provision fixture fixture_workflow_test "$FIXTURE_ID" >"$scratch/env" 2>"$scratch/error" || rc=$?
   [[ "$rc" != 0 && ! -s "$scratch/env" ]] || fail 'failed or unproven provisioning published URLs'
   case "$failure" in
-    stopped|rejecting)
-      [[ "$(<"$FIXTURE_READY_CALLS")" == 30 && "$(wc -l <"$FIXTURE_WAIT_CALLS" | tr -d '[:space:]')" == 29 && ! -e "$FIXTURE_SQL_CALLS" ]] || fail 'unready service exceeded its wait bound or received SQL'
-      ;;
-    readiness-command) [[ "$(<"$FIXTURE_READY_CALLS")" == 1 && ! -e "$FIXTURE_WAIT_CALLS" && ! -e "$FIXTURE_SQL_CALLS" ]] || fail 'readiness command failure was retried or received SQL' ;;
-    provision) [[ "$(wc -l <"$FIXTURE_SQL_CALLS" | tr -d '[:space:]')" == 1 ]] || fail 'failed SQL batch was retried' ;;
+  stopped | rejecting)
+    [[ "$(<"$FIXTURE_READY_CALLS")" == 30 && "$(wc -l <"$FIXTURE_WAIT_CALLS" | tr -d '[:space:]')" == 29 && ! -e "$FIXTURE_SQL_CALLS" ]] || fail 'unready service exceeded its wait bound or received SQL'
+    ;;
+  readiness-command) [[ "$(<"$FIXTURE_READY_CALLS")" == 1 && ! -e "$FIXTURE_WAIT_CALLS" && ! -e "$FIXTURE_SQL_CALLS" ]] || fail 'readiness command failure was retried or received SQL' ;;
+  provision) [[ "$(wc -l <"$FIXTURE_SQL_CALLS" | tr -d '[:space:]')" == 1 ]] || fail 'failed SQL batch was retried' ;;
   esac
   FIXTURE_IMAGE="$saved_image"
 done

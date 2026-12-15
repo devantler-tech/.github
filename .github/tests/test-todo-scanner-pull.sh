@@ -27,8 +27,8 @@ for failures in 2 -1; do
     RETRY_MAX_ATTEMPTS=3 RETRY_BASE_DELAY=0 \
     bash "$root/.github/tests/test-todo-scanner.sh" >"$work/output" 2>&1 || status=$?
   attempts="$(wc -l <"$calls")"
-  if (( attempts != 3 )) || { (( failures == 2 )) && { [[ "$status" != 91 ]] || [[ ! -f "$gate" ]]; }; } ||
-    { (( failures < 0 )) && { [[ "$status" != 73 ]] || [[ -f "$gate" ]]; }; }; then
+  if ((attempts != 3)) || { ((failures == 2)) && { [[ "$status" != 91 ]] || [[ ! -f "$gate" ]]; }; } ||
+    { ((failures < 0)) && { [[ "$status" != 73 ]] || [[ -f "$gate" ]]; }; }; then
     echo "FAIL: registry retry boundary (failures=$failures, attempts=$attempts, status=$status)" >&2
     cat "$work/output"
     exit 1

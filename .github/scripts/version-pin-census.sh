@@ -21,7 +21,10 @@ manifest=.github/version-pins.json
 dependabot=.github/dependabot.yml
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
-unreadable() { echo "::error::version-pin census: $*" >&2; exit 2; }
+unreadable() {
+  echo "::error::version-pin census: $*" >&2
+  exit 2
+}
 
 [[ -f "$manifest" && -f "$dependabot" ]] || unreadable 'the manifest or dependabot.yml is missing'
 jq -e '
@@ -33,37 +36,39 @@ jq -e '
     (.files | type == "array" and length > 0 and all(.[]; type == "string" and length > 0)) and
     (.refresh | type == "string" and length >= 20))
 ' "$manifest" >/dev/null 2>&1 || unreadable "$manifest does not match its schema"
-yq -o=json '.updates' "$dependabot" > "$scratch/updates.json" 2>/dev/null || unreadable "$dependabot is unreadable"
+yq -o=json '.updates' "$dependabot" >"$scratch/updates.json" 2>/dev/null || unreadable "$dependabot is unreadable"
 # An entry that ignores every dependency or may open no pull request updates nothing.
 updating='select(([.ignore[]?."dependency-name"] | index("*") | not) and ((."open-pull-requests-limit" // 5) > 0))'
 jq -r "[.[] | select(.\"package-ecosystem\" == \"github-actions\") | $updating | (.directories // [.directory])[]] | .[]" \
-  "$scratch/updates.json" > "$scratch/action-dirs" || unreadable 'github-actions directories are unreadable'
+  "$scratch/updates.json" >"$scratch/action-dirs" || unreadable 'github-actions directories are unreadable'
 jq -r "[.[] | select(.\"package-ecosystem\" == \"gomod\") | $updating | (.directories // [.directory])[]] | .[]" \
-  "$scratch/updates.json" > "$scratch/gomod-dirs" || unreadable 'gomod directories are unreadable'
-jq -r '.pins[] | .kind as $k | .pin as $p | .files[] | [$k, ., $p] | @tsv' "$manifest" > "$scratch/listed"
+  "$scratch/updates.json" >"$scratch/gomod-dirs" || unreadable 'gomod directories are unreadable'
+jq -r '.pins[] | .kind as $k | .pin as $p | .files[] | [$k, ., $p] | @tsv' "$manifest" >"$scratch/listed"
 
 # Dependabot's github-actions updater reads .github/workflows for "/" and action
 # metadata in each listed directory ("*" matches exactly one path segment).
 actions_tracked() {
   local file="$1" dir pattern regex
   case "$file" in
-    .github/workflows/*) dir=/ ;;
-    *) dir="/$(dirname "$file")" ;;
+  .github/workflows/*) dir=/ ;;
+  *) dir="/$(dirname "$file")" ;;
   esac
   while IFS= read -r pattern; do
     regex="${pattern//./\\.}"
     regex="^${regex//\*/[^/]+}$"
     [[ "$dir" =~ $regex ]] && return 0
-  done < "$scratch/action-dirs"
+  done <"$scratch/action-dirs"
   return 1
 }
 
-: > "$scratch/found"
-emit() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >> "$scratch/found"; }
+: >"$scratch/found"
+emit() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" >>"$scratch/found"; }
 listed() { grep -qxF "$(printf '%s\t%s\t%s' "$1" "$2" "$3")" "$scratch/listed"; }
 classify() { # kind file line pin [tracked]
-  if [[ "${5:-}" == tracked ]]; then emit tracked "$1" "$2:$3" "$4"
-  elif listed "$1" "$2" "$4"; then emit manifest "$1" "$2:$3" "$4"
+  if [[ "${5:-}" == tracked ]]; then
+    emit tracked "$1" "$2:$3" "$4"
+  elif listed "$1" "$2" "$4"; then
+    emit manifest "$1" "$2:$3" "$4"
   else emit violation "$1" "$2:$3" "$4"; fi
 }
 
@@ -73,9 +78,9 @@ for dir in actions .github/actions .github/fixtures; do [[ ! -d "$dir" ]] || act
 workflow_roots=(.github/workflows)
 # Organization workflow templates are copied into consumers with their pins.
 [[ ! -d workflow-templates ]] || workflow_roots+=(workflow-templates)
-find "${workflow_roots[@]}" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) > "$scratch/files.raw"
-((${#action_roots[@]} == 0)) || find "${action_roots[@]}" -type f \( -name action.yml -o -name action.yaml \) >> "$scratch/files.raw"
-sed 's#^\./##' "$scratch/files.raw" | LC_ALL=C sort > "$scratch/files"
+find "${workflow_roots[@]}" -maxdepth 1 -type f \( -name '*.yml' -o -name '*.yaml' \) >"$scratch/files.raw"
+((${#action_roots[@]} == 0)) || find "${action_roots[@]}" -type f \( -name action.yml -o -name action.yaml \) >>"$scratch/files.raw"
+sed 's#^\./##' "$scratch/files.raw" | LC_ALL=C sort >"$scratch/files"
 [[ -s "$scratch/files" ]] || unreadable 'no workflow or action files found'
 
 digest_re='[a-z0-9][a-z0-9._/-]*(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}'
@@ -143,60 +148,72 @@ extract='
   }'
 while IFS= read -r file; do
   [[ -r "$file" ]] || unreadable "$file is unreadable"
-  awk "$extract" "$file" > "$scratch/records" || unreadable "$file could not be scanned"
+  awk "$extract" "$file" >"$scratch/records" || unreadable "$file could not be scanned"
   while IFS=$'\t' read -r type line value comment; do
     case "$type" in
-      U)
-        case "$value" in
-          ./* | \$/*) ;;
-          docker://*)
-            image="${value#docker://}"
-            if [[ "$image" =~ ^${digest_re}$ ]]; then classify image "$file" "$line" "$image"
-            else emit violation image "$file:$line" "$image (mutable: no digest)"; fi ;;
-          *@*)
-            if [[ ! "${value##*@}" =~ ^[0-9a-f]{40}$ ]]; then
-              emit violation action "$file:$line" "$value (mutable: not a full SHA)"
-            elif actions_tracked "$file" && [[ "$comment" =~ ^[[:space:]]*v?[0-9]+(\.[0-9]+)* ]]; then
-              classify action "$file" "$line" "$value" tracked
-            else
-              classify action "$file" "$line" "$value"
-            fi ;;
-          *) emit violation action "$file:$line" "$value (mutable: no ref)" ;;
-        esac ;;
-      I)
-        if [[ "$value" == *"$expression_marker"* ]]; then
-          # Every branch of an expression must be a digest-pinned literal or empty.
-          # Only result branches count: a literal after ${{, && or ||, not a comparison operand.
-          literals="$(grep -oE "(\\$\\{\\{|&&|\\|\\|)[[:space:]]*'[^']*'" <<< "$value" | grep -oE "'[^']*'" || true)"
-          if [[ -z "$literals" ]]; then
-            emit violation image "$file:$line" "$value (unverifiable expression)"
+    U)
+      case "$value" in
+      ./* | \$/*) ;;
+      docker://*)
+        image="${value#docker://}"
+        if [[ "$image" =~ ^${digest_re}$ ]]; then
+          classify image "$file" "$line" "$image"
+        else emit violation image "$file:$line" "$image (mutable: no digest)"; fi
+        ;;
+      *@*)
+        if [[ ! "${value##*@}" =~ ^[0-9a-f]{40}$ ]]; then
+          emit violation action "$file:$line" "$value (mutable: not a full SHA)"
+        elif actions_tracked "$file" && [[ "$comment" =~ ^[[:space:]]*v?[0-9]+(\.[0-9]+)* ]]; then
+          classify action "$file" "$line" "$value" tracked
+        else
+          classify action "$file" "$line" "$value"
+        fi
+        ;;
+      *) emit violation action "$file:$line" "$value (mutable: no ref)" ;;
+      esac
+      ;;
+    I)
+      if [[ "$value" == *"$expression_marker"* ]]; then
+        # Every branch of an expression must be a digest-pinned literal or empty.
+        # Only result branches count: a literal after ${{, && or ||, not a comparison operand.
+        literals="$(grep -oE "(\\$\\{\\{|&&|\\|\\|)[[:space:]]*'[^']*'" <<<"$value" | grep -oE "'[^']*'" || true)"
+        if [[ -z "$literals" ]]; then
+          emit violation image "$file:$line" "$value (unverifiable expression)"
+          continue
+        fi
+        while IFS= read -r literal; do
+          literal="${literal#\'}"
+          literal="${literal%\'}"
+          if [[ -z "$literal" ]]; then
             continue
-          fi
-          while IFS= read -r literal; do
-            literal="${literal#\'}"; literal="${literal%\'}"
-            if [[ -z "$literal" ]]; then continue
-            elif [[ "$literal" =~ ^${digest_re}$ ]]; then classify image "$file" "$line" "$literal"
-            else emit violation image "$file:$line" "$literal (mutable: no digest)"; fi
-          done <<< "$literals"
-        elif [[ "$value" =~ ^[\"\']?(${digest_re})[\"\']?$ ]]; then
-          classify image "$file" "$line" "${BASH_REMATCH[1]}"
-        elif [[ "$value" != Dockerfile ]]; then
-          emit violation image "$file:$line" "$value (mutable: no digest)"
-        fi ;;
-      D)
-        if [[ "$value" =~ ^${digest_re}$ ]]; then classify image "$file" "$line" "$value"
-        else emit violation image "$file:$line" "$value (malformed digest)"; fi ;;
-      K | R)
-        # A variable reference is checked where the variable is assigned.
-        if [[ "$value" == *\$* || "$value" =~ ^${digest_re}$ ]]; then :
-        else emit violation image "$file:$line" "$value (mutable: no digest)"; fi ;;
-      T) classify tool "$file" "$line" "$value" ;;
+          elif [[ "$literal" =~ ^${digest_re}$ ]]; then
+            classify image "$file" "$line" "$literal"
+          else emit violation image "$file:$line" "$literal (mutable: no digest)"; fi
+        done <<<"$literals"
+      elif [[ "$value" =~ ^[\"\']?(${digest_re})[\"\']?$ ]]; then
+        classify image "$file" "$line" "${BASH_REMATCH[1]}"
+      elif [[ "$value" != Dockerfile ]]; then
+        emit violation image "$file:$line" "$value (mutable: no digest)"
+      fi
+      ;;
+    D)
+      if [[ "$value" =~ ^${digest_re}$ ]]; then
+        classify image "$file" "$line" "$value"
+      else emit violation image "$file:$line" "$value (malformed digest)"; fi
+      ;;
+    K | R)
+      # A variable reference is checked where the variable is assigned.
+      if [[ "$value" == *\$* || "$value" =~ ^${digest_re}$ ]]; then
+        :
+      else emit violation image "$file:$line" "$value (mutable: no digest)"; fi
+      ;;
+    T) classify tool "$file" "$line" "$value" ;;
     esac
-  done < "$scratch/records"
-done < "$scratch/files"
+  done <"$scratch/records"
+done <"$scratch/files"
 
-find . -name go.mod -not -path './.git/*' > "$scratch/gomods.raw"
-LC_ALL=C sort "$scratch/gomods.raw" > "$scratch/gomods"
+find . -name go.mod -not -path './.git/*' >"$scratch/gomods.raw"
+LC_ALL=C sort "$scratch/gomods.raw" >"$scratch/gomods"
 # A module that requires other modules must receive updates or be listed (frozen).
 # Requirements replaced by a local path are part of this repository, not versions.
 while IFS= read -r gomod; do
@@ -216,7 +233,7 @@ while IFS= read -r gomod; do
   else
     classify module "$gomod" 1 "$module"
   fi
-done < "$scratch/gomods"
+done <"$scratch/gomods"
 
 cat "$scratch/found"
 status=0
@@ -232,5 +249,5 @@ while IFS=$'\t' read -r kind file pin; do
     echo "::error::version-pin census: stale manifest entry $kind $pin in $file" >&2
     status=1
   fi
-done < "$scratch/listed"
+done <"$scratch/listed"
 exit "$status"

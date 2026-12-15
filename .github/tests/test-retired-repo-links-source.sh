@@ -71,13 +71,22 @@ for expression in \
   '.jobs.test-validate-retired-repo-links-disabled.steps[] | select(.env.OMITTED_SOURCE != null) | .run'; do
   yq -er "$expression" "$root/.github/workflows/ci.yaml" >"$scratch/consumer-assertion.sh"
   assert_source() {
-    (cd "${1:-$root}"; env VALIDATED=true VIOLATION=failure INVALID_VALIDATED='' INVALID_SOURCE='' \
-      MISSING_CONFIG=failure MISSING_VALIDATED='' MISSING_SOURCE='' SOURCE="$native_source" \
-      OMITTED=true OMITTED_SOURCE="$native_source" OMITTED_VIOLATION=failure OMITTED_VIOLATION_VALIDATED='' \
-      DISABLED='' DISABLED_SOURCE='' INVALID=failure bash -euo pipefail "$scratch/consumer-assertion.sh")
+    (
+      cd "${1:-$root}"
+      env VALIDATED=true VIOLATION=failure INVALID_VALIDATED='' INVALID_SOURCE='' \
+        MISSING_CONFIG=failure MISSING_VALIDATED='' MISSING_SOURCE='' SOURCE="$native_source" \
+        OMITTED=true OMITTED_SOURCE="$native_source" OMITTED_VIOLATION=failure OMITTED_VIOLATION_VALIDATED='' \
+        DISABLED='' DISABLED_SOURCE='' INVALID=failure bash -euo pipefail "$scratch/consumer-assertion.sh"
+    )
   }
-  assert_source || { echo 'TEST FAIL -- hosted assertion rejects identical native action source outside the checkout' >&2; exit 1; }
-  assert_source "$scratch/windows-checkout" || { echo 'TEST FAIL -- native source comparison rejects Windows checkout line endings' >&2; exit 1; }
+  assert_source || {
+    echo 'TEST FAIL -- hosted assertion rejects identical native action source outside the checkout' >&2
+    exit 1
+  }
+  assert_source "$scratch/windows-checkout" || {
+    echo 'TEST FAIL -- native source comparison rejects Windows checkout line endings' >&2
+    exit 1
+  }
   printf '\n// deliberately different source\n' >>"$native_source/main.go"
   if assert_source >"$scratch/mismatch.log" 2>&1; then
     echo 'TEST FAIL -- hosted assertion accepted different implementation bytes' >&2

@@ -25,17 +25,29 @@ check() {
   jq -S 'del(.name, .jobs.release.permissions)' "$1" >"$work/expected.json"
   jq -S 'del(.name, .jobs.release.permissions)' "$2" >"$work/actual.json"
   cmp -s "$work/expected.json" "$work/actual.json" ||
-    { echo 'the release projection changed production behaviour; regenerate it'; return 1; }
+    {
+      echo 'the release projection changed production behaviour; regenerate it'
+      return 1
+    }
   jq -e '.jobs.release.permissions == {"id-token":"write"}' "$1" >/dev/null ||
-    { echo 'the production release job must ask for id-token: write and nothing else'; return 1; }
+    {
+      echo 'the production release job must ask for id-token: write and nothing else'
+      return 1
+    }
   jq -e '.name == "🎉 Create Release (Offline CI)" and .jobs.release.permissions == {} and
     ([.. | objects | select(has("id-token"))] | length) == 0' "$2" >/dev/null ||
-    { echo 'the release projection must hold no id-token grant anywhere'; return 1; }
+    {
+      echo 'the release projection must hold no id-token grant anywhere'
+      return 1
+    }
   jq -e '[.jobs | to_entries[] | select((.value.uses // "") | test("/\\.github/workflows/create-release(-offline)?\\.yaml"))] |
     (map(.key) | sort) == ["test-create-release", "test-create-release-no-issue-side-effects"] and
     all(.[]; .value.uses == "$/.github/workflows/create-release-offline.yaml" and
       (.value.permissions // {} | has("id-token") | not))' "$3" >/dev/null ||
-    { echo 'catalogue CI must call the release workflow only through its broker-free projection'; return 1; }
+    {
+      echo 'catalogue CI must call the release workflow only through its broker-free projection'
+      return 1
+    }
 }
 result="$(check "$work/production.json" "$work/projection.json" "$work/ci.json")" || fail "$result"
 

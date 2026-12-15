@@ -4,10 +4,14 @@ set -euo pipefail
 export LC_ALL=C
 image='postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826'
 # Refuse invalid or unproven fixture data without publishing connection URLs.
-fail() { printf 'go-postgresql-fixture: %s\n' "$*" >&2; exit 2; }
+fail() {
+  printf 'go-postgresql-fixture: %s\n' "$*" >&2
+  exit 2
+}
 # Validate the closed identity grammar and derive the fixed role and env names.
 identities() {
-  namespace="$1"; database="$2"
+  namespace="$1"
+  database="$2"
   [[ "$namespace" =~ ^[a-z][a-z0-9_]{0,31}$ ]] || fail 'invalid fixture namespace'
   [[ "$namespace" != pg && "$namespace" != pg_* ]] || fail 'fixture namespace uses PostgreSQL reserved roles'
   [[ "$database" =~ ^[a-z][a-z0-9_]{0,47}_test$ && "$database" == "${namespace}_"* ]] || fail 'invalid fixture database'
@@ -19,11 +23,15 @@ identities() {
 # Normalize one tracked declaration; an explicit disabled mode reads no file.
 resolve() {
   [[ "$#" == 2 ]] || fail 'resolve needs a module and mode'
-  module="$1"; mode="$2"
+  module="$1"
+  mode="$2"
   case "$mode" in
-    disabled) printf '{"enabled":false}\n'; return ;;
-    optional|enabled) ;;
-    *) fail 'invalid fixture mode' ;;
+  disabled)
+    printf '{"enabled":false}\n'
+    return
+    ;;
+  optional | enabled) ;;
+  *) fail 'invalid fixture mode' ;;
   esac
   top="$(git rev-parse --show-toplevel)" || fail 'cannot read repository identity'
   [[ "$(pwd -P)" == "$(cd "$top" && pwd -P)" ]] || fail 'reader must run at the repository root'
@@ -43,7 +51,8 @@ resolve() {
   inventory="$(mktemp)"
   trap 'rm -f -- "$inventory"' EXIT
   git ls-files --stage -z -- "$file" >"$inventory" || fail 'cannot read declaration inventory'
-  records=0; record=''
+  records=0
+  record=''
   while IFS= read -r -d '' record; do
     records=$((records + 1))
     [[ "$records" == 1 && "$record" == *$'\t'* ]] || fail 'declaration inventory is conflicted'
@@ -117,9 +126,12 @@ provision() {
     rc=0
     docker exec "$container" pg_isready -h 127.0.0.1 -p 5432 -U "$owner" -d postgres -t 1 >/dev/null 2>&1 || rc=$?
     case "$rc" in
-      0) ready=true; break ;;
-      1|2) ;; # Restarting/stopped container, or server not accepting connections.
-      *) fail 'service readiness command failed' ;;
+    0)
+      ready=true
+      break
+      ;;
+    1 | 2) ;; # Restarting/stopped container, or server not accepting connections.
+    *) fail 'service readiness command failed' ;;
     esac
     [[ "$attempt" == 30 ]] || sleep 2
   done
@@ -142,7 +154,7 @@ SQL
 command="${1:-}"
 shift || true
 case "$command" in
-  resolve) resolve "$@" ;;
-  provision) provision "$@" ;;
-  *) fail 'expected resolve or provision' ;;
+resolve) resolve "$@" ;;
+provision) provision "$@" ;;
+*) fail 'expected resolve or provision' ;;
 esac

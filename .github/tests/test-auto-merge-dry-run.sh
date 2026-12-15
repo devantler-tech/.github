@@ -124,9 +124,9 @@ echo "PASS: auto-merge dry-run boundary rejects $count independent regressions"
 # Exercise the real no-op reporter; the public revision binds hosted empty-input
 # proof to the changed workflow rather than a ruleset still reading older main.
 yq -r '.jobs.eligibility.steps[] | select(.id == "ineligible") | .run' \
-  "${1:-$root/.github/workflows/enable-auto-merge.yaml}" > "$work/complete.sh"
+  "${1:-$root/.github/workflows/enable-auto-merge.yaml}" >"$work/complete.sh"
 WORKFLOW_SOURCE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
-  bash -euo pipefail "$work/complete.sh" > "$work/receipt"
+  bash -euo pipefail "$work/complete.sh" >"$work/receipt"
 grep -qxF 'Eligibility workflow source SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "$work/receipt"
 grep -qxF '::notice::This event is not eligible for privileged bot auto-merge; completing the required workflow as a safe no-op.' "$work/receipt"
 echo 'PASS: native ineligible reporter preserves successful completion and exposes its public source revision'

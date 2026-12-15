@@ -5,22 +5,25 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 workflow="${1:-$root/.github/workflows/validate-go-project.yaml}"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
-fail() { echo "::error::$*" >&2; exit 1; }
+fail() {
+  echo "::error::$*" >&2
+  exit 1
+}
 mkdir "$scratch/bin"
 cp "$root/.github/scripts/measure-go-disk.sh" "$scratch/measure-go-disk.sh"
-cat > "$scratch/bin/go" <<'GO'
+cat >"$scratch/bin/go" <<'GO'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DISK_COMMAND_ARGS"
 exit "${GO_FIXTURE_EXIT:-0}"
 GO
-cat > "$scratch/bin/sudo" <<'SUDO'
+cat >"$scratch/bin/sudo" <<'SUDO'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >> "$DISK_CLEANUP_ARGS"
 [[ "${CLEANUP_FIXTURE_EXIT:-0}" == 0 ]] || exit "$CLEANUP_FIXTURE_EXIT"
 touch "$DISK_CLEANUP_FINISHED"
 SUDO
 # These are the only external boundaries: no real privileged deletion is allowed.
-cat > "$scratch/bin/df" <<'DF'
+cat >"$scratch/bin/df" <<'DF'
 #!/usr/bin/env bash
 case "$*" in
   '-Pk .')
@@ -58,30 +61,32 @@ for job in build test coverage; do
   ' >/dev/null || fail "$job must install its opt-in observer before cleanup with bound identities"
 done
 for enabled in false true; do
-  : > "$scratch/args"
+  : >"$scratch/args"
   for job in build test coverage; do
     export GO_DISK_CLEANUP_PHASE="cleanup-$job"
-    yq -r ".jobs.$job.steps[] | select(.name == \"🛠️ Build\" or .name == \"🧪 Test\" or .name == \"📄 Generate coverage\") | .run" "$workflow" > "$scratch/step"
+    yq -r ".jobs.$job.steps[] | select(.name == \"🛠️ Build\" or .name == \"🧪 Test\" or .name == \"📄 Generate coverage\") | .run" "$workflow" >"$scratch/step"
     [[ -s "$scratch/step" ]] || fail "Missing $job command"
-    MEASURE_DISK_USAGE="$enabled" bash -euo pipefail "$scratch/step" > /dev/null
+    MEASURE_DISK_USAGE="$enabled" bash -euo pipefail "$scratch/step" >/dev/null
     rc=0
-    MEASURE_DISK_USAGE="$enabled" GO_FIXTURE_EXIT=19 bash -euo pipefail "$scratch/step" > /dev/null || rc=$?
+    MEASURE_DISK_USAGE="$enabled" GO_FIXTURE_EXIT=19 bash -euo pipefail "$scratch/step" >/dev/null || rc=$?
     [[ "$rc" == 19 ]] || fail "$job $enabled concealed the Go failure"
-    yq -r ".jobs.$job.steps[] | select(.name == \"🧹 Free disk space\") | .run" "$workflow" > "$scratch/cleanup-step"
+    yq -r ".jobs.$job.steps[] | select(.name == \"🧹 Free disk space\") | .run" "$workflow" >"$scratch/cleanup-step"
     for outcome in reclaimed deletion-failed read-failed; do
       rm -f "$scratch/cleaned"
-      : > "$scratch/cleanup-args"
-      cleanup_exit=0; df_exit=0; want=0
+      : >"$scratch/cleanup-args"
+      cleanup_exit=0
+      df_exit=0
+      want=0
       [[ "$outcome" != deletion-failed ]] || cleanup_exit=17
       [[ "$outcome" != read-failed ]] || df_exit=31
       rc=0
-      MEASURE_DISK_USAGE="$enabled" CLEANUP_FIXTURE_EXIT="$cleanup_exit" CLEANUP_DF_EXIT="$df_exit" bash -euo pipefail "$scratch/cleanup-step" > "$scratch/cleanup-result" || rc=$?
+      MEASURE_DISK_USAGE="$enabled" CLEANUP_FIXTURE_EXIT="$cleanup_exit" CLEANUP_DF_EXIT="$df_exit" bash -euo pipefail "$scratch/cleanup-step" >"$scratch/cleanup-result" || rc=$?
       [[ "$rc" == "$want" ]] || fail "$job $enabled $outcome changed cleanup exit $want to $rc"
       if [[ "$outcome" == read-failed ]]; then
         sed -n 's/^GO_DISK_CLEANUP //p' "$scratch/cleanup-result" | jq -e --arg job "$job" '.status == "unknown" and .decision == "reclaim" and .before_available_kib == null and .after_available_kib == null' >/dev/null || fail 'unreadable capacity did not retain production protection'
       fi
       diff -u <(printf '%s\n' rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/PyPy /usr/local/share/powershell /usr/share/miniconda) "$scratch/cleanup-args" || fail "$job $enabled changed cleanup targets"
-      sed -n 's/^GO_DISK_USAGE //p' "$scratch/cleanup-result" > "$scratch/receipt"
+      sed -n 's/^GO_DISK_USAGE //p' "$scratch/cleanup-result" >"$scratch/receipt"
       if [[ "$enabled" == false ]]; then
         [[ ! -s "$scratch/receipt" ]] || fail 'disabled cleanup unexpectedly sampled disk'
       else

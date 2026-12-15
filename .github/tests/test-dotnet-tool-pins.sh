@@ -125,8 +125,8 @@ scan_yaml() {
 # scan_file <file>: YAML goes through the parser, shell scripts are scanned as they are.
 scan_file() {
   case "$1" in
-    *.yaml | *.yml) scan_yaml "$1" ;;
-    *) scan_installs "$1" ;;
+  *.yaml | *.yml) scan_yaml "$1" ;;
+  *) scan_installs "$1" ;;
   esac
 }
 

@@ -33,24 +33,24 @@ branch_prefix=""
 tree_sha=""
 while (($#)); do
   case "$1" in
-    --base-sha)
-      [[ $# -ge 2 ]] || usage
-      base_sha="$2"
-      shift 2
-      ;;
-    --branch-prefix)
-      [[ $# -ge 2 ]] || usage
-      branch_prefix="$2"
-      shift 2
-      ;;
-    --tree)
-      [[ $# -ge 2 ]] || usage
-      tree_sha="$2"
-      shift 2
-      ;;
-    *)
-      usage
-      ;;
+  --base-sha)
+    [[ $# -ge 2 ]] || usage
+    base_sha="$2"
+    shift 2
+    ;;
+  --branch-prefix)
+    [[ $# -ge 2 ]] || usage
+    branch_prefix="$2"
+    shift 2
+    ;;
+  --tree)
+    [[ $# -ge 2 ]] || usage
+    tree_sha="$2"
+    shift 2
+    ;;
+  *)
+    usage
+    ;;
   esac
 done
 

@@ -5,7 +5,10 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 workflow="${2:-$root/.github/workflows/validate-go-project.yaml}"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
-fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+fail() {
+  printf 'FAIL: %s\n' "$*" >&2
+  exit 1
+}
 export FIXTURE_GUARD="\${{ needs.changes.outputs.fixture-enabled == 'true' }}"
 export FIXTURE_IMAGE_BINDING="\${{ needs.changes.outputs.fixture-enabled == 'true' && 'postgres:17.11-bookworm@sha256:3645570cccdfa447589da9f57dd740faa29b30938e861289a5574b6ca6b03826' || '' }}"
 export FIXTURE_OWNER_BINDING="\${{ needs.changes.outputs.fixture-owner }}"
@@ -37,9 +40,9 @@ for state in absent valid malformed untracked linked removed; do
   git -C "$scratch" rm --cached -q --ignore-unmatch -- server/.go-test-fixture.json
   rm -f "$declaration"
   case "$state" in
-    valid|untracked|removed) printf '%s\n' '{"kind":"postgresql17","namespace":"fixture","database":"fixture_workflow_test"}' >"$declaration" ;;
-    malformed) printf 'not-json\n' >"$declaration" ;;
-    linked) ln -s "$scratch/nonexistent" "$declaration" ;;
+  valid | untracked | removed) printf '%s\n' '{"kind":"postgresql17","namespace":"fixture","database":"fixture_workflow_test"}' >"$declaration" ;;
+  malformed) printf 'not-json\n' >"$declaration" ;;
+  linked) ln -s "$scratch/nonexistent" "$declaration" ;;
   esac
   if [[ "$state" == valid || "$state" == malformed || "$state" == removed ]]; then git -C "$scratch" add -- server/.go-test-fixture.json; fi
   [[ "$state" != removed ]] || rm "$declaration"
@@ -49,13 +52,16 @@ for state in absent valid malformed untracked linked removed; do
       : >"$GITHUB_OUTPUT"
       (cd "$scratch" && bash "$scratch/mode.sh")
       expected=disabled
-      if [[ "$opt" == true ]]; then expected=enabled
+      if [[ "$opt" == true ]]; then
+        expected=enabled
       elif [[ "$direct" == true && "$state" != absent ]]; then expected=optional; fi
       [[ "$(<"$GITHUB_OUTPUT")" == "mode=$expected" ]] || fail "actual fixture admission changed: $state/$direct/$opt"
       rc=0
       (cd "$scratch" && bash "$root/.github/scripts/go-postgresql-fixture.sh" resolve server "$expected") >"$scratch/result" 2>"$scratch/error" || rc=$?
-      if [[ "$expected" == disabled ]]; then [[ "$rc" == 0 && "$(<"$scratch/result")" == '{"enabled":false}' ]] || fail 'called disable inspected consumer data'
-      elif [[ "$state" == valid ]]; then [[ "$rc" == 0 ]] || fail 'valid tracked opt-in failed'
+      if [[ "$expected" == disabled ]]; then
+        [[ "$rc" == 0 && "$(<"$scratch/result")" == '{"enabled":false}' ]] || fail 'called disable inspected consumer data'
+      elif [[ "$state" == valid ]]; then
+        [[ "$rc" == 0 ]] || fail 'valid tracked opt-in failed'
       else [[ "$rc" != 0 && ! -s "$scratch/result" ]] || fail 'invalid admitted data published fixture outputs'; fi
     done
   done
@@ -114,7 +120,8 @@ HELPER
     rc=0
     bash "$scratch/provision.sh" >"$scratch/out" 2>"$scratch/error" || rc=$?
     [[ ! -e "$helper_dir" ]] || fail 'provisioner checkout survived into consumer tests'
-    if [[ "$failure" == 0 ]]; then [[ "$rc" == 0 && "$(<"$GITHUB_ENV")" == FIXTURE_TEST_DATABASE_URL=fictional ]] || fail 'successful provision outputs absent'
+    if [[ "$failure" == 0 ]]; then
+      [[ "$rc" == 0 && "$(<"$GITHUB_ENV")" == FIXTURE_TEST_DATABASE_URL=fictional ]] || fail 'successful provision outputs absent'
     else [[ "$rc" == 23 && ! -s "$GITHUB_ENV" ]] || fail 'partial failed provisioning published environment'; fi
   done
 done
@@ -135,8 +142,15 @@ exec "$@"
 MEASURE
 export PATH="$scratch/bin:$PATH" RUNNER_TEMP="$scratch/runner" FIXTURE_COMMAND_LOG="$scratch/commands"
 for job in test coverage; do
-  if [[ "$job" == test ]]; then name='🧪 Test'; base='test ./...'; measured='test'
-  else name='📄 Generate coverage'; base='test -race -coverprofile=coverage.txt -covermode=atomic ./...'; measured=coverage; fi
+  if [[ "$job" == test ]]; then
+    name='🧪 Test'
+    base='test ./...'
+    measured='test'
+  else
+    name='📄 Generate coverage'
+    base='test -race -coverprofile=coverage.txt -covermode=atomic ./...'
+    measured=coverage
+  fi
   step "$job" "$name" >"$scratch/command.sh"
   for enabled in '' false true; do
     for measurement in false true; do

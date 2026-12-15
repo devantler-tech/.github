@@ -4,7 +4,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 production="$root/actions/create-issues-from-todos/action.yaml"
 fixture="$root/.github/actions/test-todo-default-fixture/action.yaml"
 yq -o=json '.' "$production" >"$work/source.json"

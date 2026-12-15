@@ -114,8 +114,14 @@ cat >"$work/bin/yq" <<'STUB'
 PATH="${PATH#*:}" exec yq "$@"
 STUB
 chmod +x "$work/bin/gh" "$work/bin/grep" "$work/bin/yq"
-put() { local tilde='~'; cat >"$work/api/${1//\//$tilde}"; }
-file_of() { local tilde='~'; printf '%s/%s' "$work/api" "${1//\//$tilde}"; }
+put() {
+  local tilde='~'
+  cat >"$work/api/${1//\//$tilde}"
+}
+file_of() {
+  local tilde='~'
+  printf '%s/%s' "$work/api" "${1//\//$tilde}"
+}
 repositories=(.github cloudflare fleet-gitops homebrew-tap khoist ksail monorepo platform unifi wedding-app)
 # shares <path> <repository>...: the repositories an organization name is shared with.
 shares() {
@@ -203,11 +209,20 @@ run() {
   local status=0 writes=''
   PATH="$work/bin:$PATH" FIXTURES="$work" GH_TOKEN=fixture ACTIONS_SECRETS_DECLARED="$work/declared.yaml" \
     ACTIONS_SECRETS_MANIFESTS="$work/manifests" "${BASH:-bash}" "$root/scripts/apply-actions-secrets.sh" >"$work/out" 2>&1 || status=$?
-  [[ "$status" == "$1" ]] || { cat "$work/out" >&2; fail "$4: expected exit $1, got $status"; }
-  grep -Fxq -- "apply-actions-secrets: $2" "$work/out" || { cat "$work/out" >&2; fail "$4: missing '$2'"; }
+  [[ "$status" == "$1" ]] || {
+    cat "$work/out" >&2
+    fail "$4: expected exit $1, got $status"
+  }
+  grep -Fxq -- "apply-actions-secrets: $2" "$work/out" || {
+    cat "$work/out" >&2
+    fail "$4: missing '$2'"
+  }
   [[ ! -e "$work/writes" ]] || writes="$(paste -sd ';' "$work/writes")"
   [[ "$writes" == "$3" ]] || fail "$4: expected the writes '$3', got '$writes'"
-  if grep -Eq 'LEAKED|fleet-gitops' "$work/out"; then cat "$work/out" >&2; fail "$4: printed a value, an error or a private repository"; fi
+  if grep -Eq 'LEAKED|fleet-gitops' "$work/out"; then
+    cat "$work/out" >&2
+    fail "$4: printed a value, an error or a private repository"
+  fi
   cases=$((cases + 1))
 }
 refused() { run 1 "REFUSED, $1" '' "$2"; }
@@ -539,7 +554,10 @@ for text in $'remove:\n  - <<: {level: organization}\n    name: X_X\n    confirm
   $'remove:\n  - {&k name: X_X, *k : Y_Y, level: organization, confirmed: "2026-11-29", why: Its last reader is gone.}' \
   $'remove:\n  - name: X_X\n    name: Y_Y\n    level: organization\n    confirmed: "2026-11-29"\n    why: Its last reader is gone.'; do
   reset
-  { sed '/^remove:/,$d' "$work/declared.yaml"; printf '%s\n' "$text"; } >"$work/changed.yaml"
+  {
+    sed '/^remove:/,$d' "$work/declared.yaml"
+    printf '%s\n' "$text"
+  } >"$work/changed.yaml"
   mv "$work/changed.yaml" "$work/declared.yaml"
   stopped 'the declared file is not valid' "a declared file with $text"
 done

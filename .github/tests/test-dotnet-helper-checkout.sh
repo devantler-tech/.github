@@ -7,7 +7,10 @@ workflow="${1:-$root/.github/actions/test-dotnet-fixture/action.yaml}"
 mode="${2:-offline}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 [[ "$mode" == offline || "$mode" == hosted ]] || fail 'unknown test mode'
 
 yq -o=json . "$workflow" | jq -e '

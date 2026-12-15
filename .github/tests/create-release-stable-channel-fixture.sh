@@ -6,24 +6,27 @@ workflow="${1:-$root/.github/workflows/create-release.yaml}"
 config="${2:-$root/.releaserc}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
+fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  exit 1
+}
 # Require the shipped production stack, removing only its authenticated publisher.
 jq -e '.branches == ["main"] and
   ([.plugins[] | if type == "array" then .[0] else . end] ==
   ["@semantic-release/commit-analyzer","@semantic-release/release-notes-generator","@semantic-release/github"])' \
   "$config" >/dev/null || fail 'unsupported stable/default-branch release configuration'
 jq '.plugins |= map(select((if type == "array" then .[0] else . end) != "@semantic-release/github"))' \
-  "$config" > "$work/config.json"
+  "$config" >"$work/config.json"
 run="$(yq -r '.jobs.release.steps[] | select(.name == "🎉 Release") | .run' "$workflow")"
 hooks="\${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }}"
 dry="\${{ inputs.dry-run && '--dry-run' || '' }}"
 [[ "$run" == "npx semantic-release@25.0.9 $hooks $dry" ]] || fail 'unsupported shipped release command'
 run="${run//"$hooks"/}"
 run="${run//"$dry"/--dry-run}"
-read -r -a command_parts <<< "$run"
+read -r -a command_parts <<<"$run"
 cache="$(npm config get cache)"
-: > "$work/npm.conf"
-: > "$work/npm-global.conf"
+: >"$work/npm.conf"
+: >"$work/npm-global.conf"
 fixture_git() {
   env -i PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 \
     GIT_ALLOW_PROTOCOL=file git -c core.hooksPath=/dev/null -c init.templateDir= "$@"
@@ -42,7 +45,7 @@ run_decision() {
   if ! (cd "$repo" && env -i PATH="$PATH" npm_config_cache="$cache" npm_config_offline=true \
     npm_config_yes=true npm_config_userconfig="$work/npm.conf" npm_config_globalconfig="$work/npm-global.conf" \
     GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 GIT_ALLOW_PROTOCOL=file \
-    "${command_parts[@]}" --no-ci --repository-url "file://$remote") > "$work/output" 2>&1; then
+    "${command_parts[@]}" --no-ci --repository-url "file://$remote") >"$work/output" 2>&1; then
     cat "$work/output" >&2
     fail "$mode release command failed"
   fi
@@ -58,7 +61,7 @@ run_decision() {
   [[ "$(fixture_git --git-dir="$remote" show-ref)" == "$remote_before" ]] || fail "$mode changed remote refs"
   [[ "$(fixture_git -C "$repo" rev-parse 'refs/tags/v1.2.4^{commit}')" == "$stranded" ]] || fail "$mode changed tag source"
   [[ "$(fixture_git -C "$repo" hash-object .releaserc)" == "$config_before" &&
-    -z "$(fixture_git -C "$repo" status --porcelain --untracked-files=all)" ]] || fail "$mode changed consumer files"
+  -z "$(fixture_git -C "$repo" status --porcelain --untracked-files=all)" ]] || fail "$mode changed consumer files"
   decisions=$((decisions + 1))
   printf 'PASS: %s -> %s; files and local/remote refs unchanged\n' "$mode" "$expected"
 }
