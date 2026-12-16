@@ -97,6 +97,21 @@ func TestPRFeedbackJoinsAllRequirementKinds(t *testing.T) {
 	}
 }
 
+func TestPRFeedbackMeasuresSettledStatusWhileItsParentRuns(t *testing.T) {
+	o := statusFixtureOptions()
+	api := feedbackFixture(t, o)
+	activate := func(raw string) string {
+		return strings.Replace(raw, `"status":"completed","conclusion":"success"`, `"status":"queued","conclusion":null`, 1)
+	}
+	api.responses[statusRunPath] = activate(api.responses[statusRunPath])
+	api.responses[feedbackPRRuns] = activate(api.responses[feedbackPRRuns])
+
+	got, code := inspectPRFeedback(context.Background(), &api, o, time.Now())
+	if code != 1 || got.State != "over_budget" || got.ElapsedSeconds == nil || *got.ElapsedSeconds != 974 || got.LastRunID != 42 {
+		t.Fatalf("successful status was held by unrelated parent jobs: %+v code=%d", got, code)
+	}
+}
+
 func TestPRFeedbackRefusesIncompleteOrChangedEvidence(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, old, replacement, reason string
@@ -106,6 +121,7 @@ func TestPRFeedbackRefusesIncompleteOrChangedEvidence(t *testing.T) {
 		{name: "workflow linked to other PR", path: feedbackPRRuns, old: `"number":71`, replacement: `"number":72`, reason: "required_statuses_unverified"},
 		{name: "unprotected source ref", path: feedbackSourcePath, old: `"protected":true`, replacement: `"protected":false`, reason: "required_workflows_unverified"},
 		{name: "required workflow did not run", path: "repos/example/repo/actions/runs/44", old: `"conclusion":"success"`, replacement: `"conclusion":"skipped"`, reason: "required_workflows_unverified"},
+		{name: "required workflow is still running", path: "repos/example/repo/actions/runs/44", old: `"status":"completed","conclusion":"success"`, replacement: `"status":"in_progress","conclusion":null`, reason: "required_workflows_unverified"},
 		{name: "missing managed analysis", path: feedbackDynamicRuns, old: "github-code-quality", replacement: "other-service", reason: "managed_outcomes_unverified"},
 		{name: "managed attempt changes", path: feedbackDynamicRuns, old: `"run_attempt":1`, replacement: `"run_attempt":2`, reason: "managed_runs_changed", late: true},
 		{name: "source branch moves", path: feedbackSourcePath, old: feedbackNewSource, replacement: feedbackOldSource, reason: "workflow_source_ref_changed", late: true},

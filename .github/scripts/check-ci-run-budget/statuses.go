@@ -206,8 +206,21 @@ func verifyStatusJob(ctx context.Context, api reader, o statusOptions, repoID ui
 	if err := readJSON(ctx, api, runPath, &run); err != nil || run.ID != runID ||
 		run.Repository.ID != repoID || run.Repository.Name != o.repository || run.Head != o.head ||
 		run.Event != "pull_request" || run.Attempt != nativeJob.Attempt || run.CheckSuiteID != check.CheckSuite.ID ||
-		run.Status != "completed" || run.Conclusion != "success" || !workflowPattern.MatchString(run.Path) ||
-		run.WorkflowID == 0 {
+		!workflowPattern.MatchString(run.Path) || run.WorkflowID == 0 {
+		return result, false
+	}
+	// This rule requires a named job. Other jobs in its workflow may still
+	// be running. Workflow rules are verified as complete runs separately.
+	switch run.Status {
+	case "completed":
+		if run.Conclusion != "success" {
+			return result, false
+		}
+	case "requested", "queued", "pending", "waiting", "in_progress":
+		if run.Conclusion != "" {
+			return result, false
+		}
+	default:
 		return result, false
 	}
 	// The native workflow URL may use a repository-owned or ruleset workflow ID.

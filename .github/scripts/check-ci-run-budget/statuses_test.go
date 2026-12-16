@@ -111,6 +111,8 @@ func TestStatusesRejectUncertainOrChangedEvidence(t *testing.T) {
 		{name: "skipped result", path: checkPath, old: `"success"`, replacement: `"skipped"`, reason: lacksStatus},
 		{name: "fake run link", path: checkPath, old: "github.com/example/repo/actions", replacement: "github.com/example/other/actions", reason: lacksStatus},
 		{name: "wrong suite", path: statusRunPath, old: `"check_suite_id":17`, replacement: `"check_suite_id":18`, reason: lacksStatus},
+		{name: "active parent reports terminal outcome", path: statusRunPath, old: `"status":"completed"`, replacement: `"status":"in_progress"`, reason: lacksStatus},
+		{name: "failed parent run", path: statusRunPath, old: `"conclusion":"success"`, replacement: `"conclusion":"failure"`, reason: lacksStatus},
 		{name: "job points to another check", path: statusJobPath, old: "/check-runs/101", replacement: "/check-runs/104", reason: lacksStatus},
 		{name: "job times conflict", path: statusJobPath, old: "00:16:14Z", replacement: "00:16:21Z", reason: lacksStatus},
 		{name: "reversed queue time", path: statusJobPath, old: "00:15:25Z", replacement: "00:16:12Z", reason: lacksStatus},

@@ -67,8 +67,10 @@ The receipt binds each exact context to its configured integration when the
 policy names one. The inspector compares the Actions check, job, workflow run,
 suite and latest attempt, then observes the status set, pull request and policy
 again. It records the workflow's original creation time and the job's creation,
-start and completion times. Its credential needs read access to repository
-metadata, contents, checks, statuses, Actions and pull requests.
+start and completion times. A successful required job can settle while other
+jobs in its parent workflow are still running. A workflow independently named
+by branch policy requires a complete verdict. The credential needs read access
+to repository metadata, contents, checks, statuses, Actions and pull requests.
 
 An absent or ambiguous native check, an overlapping legacy commit status, a
 non-successful outcome, or a head, attempt or policy change yields `unknown`.
