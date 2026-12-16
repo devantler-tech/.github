@@ -47,18 +47,32 @@ func fixture(t *testing.T) catalogue {
 	return c
 }
 
+func organizationSchema(c catalogue, retired ...property) *fakeAPI {
+	schema := make([]property, 0, len(c.Properties)+len(retired))
+	schema = append(schema, c.Properties...)
+	schema = append(schema, retired...)
+	for i := range schema {
+		schema[i].Source = "organization"
+	}
+	return &fakeAPI{schema: schema}
+}
+
+func schemaWithRequiredRetirements(c catalogue, defaultValue string) *fakeAPI {
+	retired := make([]property, 0, len(c.Retire))
+	for _, name := range c.Retire {
+		retired = append(retired, property{
+			Name: name, Type: "true_false", Required: true, Explicit: true, Default: defaultValue,
+		})
+	}
+	return organizationSchema(c, retired...)
+}
+
 const legacyReviewPolicyFixture = `{"id":14426508,"name":"Automatically request Copilot code review","target":"branch","enforcement":"disabled","source_type":"Organization","source":"devantler-tech","bypass_actors":[],"conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]},"repository_property":{"include":[{"name":"AutomaticallyRequestCopilotCodeReview","property_values":["true"],"source":"custom"}],"exclude":[]}},"rules":[{"type":"copilot_code_review"}]}`
 
 func TestUnusedPropertiesAndDisabledConsumerAreFullyRetired(t *testing.T) {
 	c := fixture(t)
 	c.Retire = []string{"LintDocumentation", "AutomaticallyRequestCopilotCodeReview"}
-	f := &fakeAPI{schema: append([]property{}, c.Properties...)}
-	for i := range f.schema {
-		f.schema[i].Source = "organization"
-	}
-	for _, name := range c.Retire {
-		f.schema = append(f.schema, property{Name: name, Type: "true_false", Required: true, Explicit: true, Default: "false", Source: "organization"})
-	}
+	f := schemaWithRequiredRetirements(c, "false")
 	legacy := []byte(legacyReviewPolicyFixture)
 	present, deleted := true, 0
 	api := func(method, path string, body []byte) ([]byte, error) {
@@ -160,13 +174,7 @@ func TestLegacyReviewRetirementPreservesPropertiesOnLateFailures(t *testing.T) {
 	for _, failure := range []string{"changed-policy", "missing-readback", "delete-failed", "delete-not-applied"} {
 		t.Run(failure, func(t *testing.T) {
 			c := fixture(t)
-			f := &fakeAPI{schema: append([]property{}, c.Properties...)}
-			for i := range f.schema {
-				f.schema[i].Source = "organization"
-			}
-			for _, name := range c.Retire {
-				f.schema = append(f.schema, property{Name: name, Type: "true_false", Source: "organization", Required: true, Explicit: true})
-			}
+			f := schemaWithRequiredRetirements(c, "")
 			reads := 0
 			api := func(method, path string, body []byte) ([]byte, error) {
 				if method == "GET" && path == "orgs/devantler-tech/rulesets?per_page=100&page=1" {
@@ -207,13 +215,7 @@ func TestLegacyReviewRetirementPreservesPropertiesOnLateFailures(t *testing.T) {
 
 func TestFinalPortfolioReadbackCannotBeSkippedAfterRetirement(t *testing.T) {
 	c := fixture(t)
-	f := &fakeAPI{schema: append([]property{}, c.Properties...)}
-	for i := range f.schema {
-		f.schema[i].Source = "organization"
-	}
-	for _, name := range c.Retire {
-		f.schema = append(f.schema, property{Name: name, Type: "true_false", Source: "organization", Required: true, Explicit: true})
-	}
+	f := schemaWithRequiredRetirements(c, "")
 	finalRead := false
 	api := func(method, path string, body []byte) ([]byte, error) {
 		if method == "GET" && strings.HasPrefix(path, "orgs/devantler-tech/properties/values?") && len(f.schema) == len(names) {
@@ -403,13 +405,7 @@ func TestBootstrapBeforeRetirement(t *testing.T) {
 	for _, failure := range []string{"", "write", "readback", "wrong-value", "duplicate", "missing-private"} {
 		t.Run(failure, func(t *testing.T) {
 			c := fixture(t)
-			f := &fakeAPI{schema: append([]property{}, c.Properties...)}
-			for i := range f.schema {
-				f.schema[i].Source = "organization"
-			}
-			for _, name := range c.Retire {
-				f.schema = append(f.schema, property{Name: name, Type: "true_false", Source: "organization", Required: true, Explicit: true, Default: "false"})
-			}
+			f := schemaWithRequiredRetirements(c, "false")
 			patched := map[string]bool{}
 			deleted := false
 			api := func(method, path string, body []byte) ([]byte, error) {
@@ -515,11 +511,7 @@ func TestReadbackRequiresCompleteOrganizationInventory(t *testing.T) {
 	for _, failure := range []string{"", "unavailable-page", "duplicate-id", "duplicate-name", "foreign-owner"} {
 		t.Run(failure, func(t *testing.T) {
 			c := fixture(t)
-			f := &fakeAPI{schema: append([]property{}, c.Properties...)}
-			for i := range f.schema {
-				f.schema[i].Source = "organization"
-			}
-			f.schema = append(f.schema, property{Name: "LintDocumentation", Type: "true_false", Source: "organization"})
+			f := organizationSchema(c, property{Name: "LintDocumentation", Type: "true_false"})
 			secondPage := false
 			api := func(method, path string, body []byte) ([]byte, error) {
 				if method == "GET" && path == "orgs/devantler-tech/properties/values?per_page=100&page=1" {
@@ -586,11 +578,7 @@ func TestReadbackRequiresCompleteOrganizationInventory(t *testing.T) {
 
 func TestSchemaReconciliationAndRetry(t *testing.T) {
 	c := fixture(t)
-	f := &fakeAPI{schema: append([]property{}, c.Properties...)}
-	for i := range f.schema {
-		f.schema[i].Source = "organization"
-	}
-	f.schema = append(f.schema, property{Name: "LintDocumentation", Type: "true_false", Source: "organization"})
+	f := organizationSchema(c, property{Name: "LintDocumentation", Type: "true_false"})
 	if err := reconcile(c, f.call); err != nil {
 		t.Fatal(err)
 	}
