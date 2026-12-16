@@ -12,15 +12,16 @@ concurrency:
 
 jobs:
   release:
+    name: Release obsolete PR verdicts
     if: >-
       github.repository == 'devantler-tech/.github' &&
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 4
     permissions:
-      actions: write
+      actions: write # Read attempts and cancel a revalidated superseded run.
       contents: read
-      pull-requests: read
+      pull-requests: read # Recheck the open PR head immediately before cancellation.
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
