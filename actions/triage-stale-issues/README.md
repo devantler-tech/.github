@@ -24,7 +24,7 @@ deliberately deferred external-availability tracking such as
 
 Renovate and Dependabot-owned issues retain their own lifecycle. Before a live
 pass, the action reads the complete repository issue census and refuses to run
-if an unexempted automation-owned issue could enter triage. It does not edit bot
+if an automation-owned issue without an exemption could enter triage. It does not edit bot
 issues to manufacture an exemption. Failed, incomplete or ambiguous reads also
 refuse the pass. A one-day margin protects the boundary while the action runs.
 
@@ -40,10 +40,10 @@ must disable their caller or choose the permanent read-only preview before upgra
 
 ## Inputs
 
-| Name | Description | Required | Default |
-| --- | --- | --- | --- |
-| `dry-run` | Preview proposed actions without issue or cursor changes | No | `false` |
-| `github-token` | Repository-scoped token; read-only for preview, issues/actions write for live triage | No | `github.token` |
+| Name           | Description                                                                          | Required | Default        |
+|----------------|--------------------------------------------------------------------------------------|----------|----------------|
+| `dry-run`      | Preview proposed actions without issue or cursor changes                             | No       | `false`        |
+| `github-token` | Repository-scoped token; read-only for preview, issues/actions write for live triage | No       | `github.token` |
 
 There are no action outputs. Read the upstream statistics and job logs for the
 processed batch; a preview is not evidence of completed mutations.

@@ -55,6 +55,6 @@ Each standalone skill installer owns its digest updater and its source, credenti
 
 - **Triage** new issues/PRs; one insightful comment on the oldest un-commented item.
 - **Action/version hygiene:** keep remote actions pinned & aligned; bundle Dependabot `github_actions` PRs; flag majors. Native `$/` self-references need no pin updates because they bind to the defining file’s exact repository commit. Deliberate remote first-party references still need pin maintenance, including the reviewed `apply-signed-fixes.yaml` exception described in the catalogue guide.
-- **Workflow health & dedup:** consolidate duplicated steps, split overgrown jobs, improve caching, remove dead workflows — backward-compatible, one concern per draft PR, `actionlint`-clean.
+- **Workflow health and duplication:** consolidate duplicated steps, split overgrown jobs, improve caching, remove dead workflows — backward-compatible, one concern per draft PR, `actionlint`-clean.
 - **Consistency** between actions and reusable workflows and with how consumer repos call them.
 - **Maintain your own PRs:** fix CI you caused, resolve conflicts.

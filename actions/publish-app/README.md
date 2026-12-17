@@ -1,7 +1,7 @@
 # Publish App
 
 Publish a product release to GHCR from the product's own release workflow. The image and the
-manifests artifact are keylessly signed **as the calling workflow on its release tag**, so the
+manifests artifact are signed without a stored key **as the calling workflow on its release tag**, so the
 signature names the product's own repository and tag:
 
 ```text
@@ -35,7 +35,7 @@ every revision of a shared publisher.
    authenticated, definitive registry read, before the first write.
 3. **Builds or verifies the image.**
    - `deployment`: builds the repository root's `Dockerfile` with `docker/build-push-action` and
-     pushes it to an unselectable `staging-<run>-<attempt>` tag.
+     pushes it to a `staging-<run>-<attempt>` tag that deployment cannot select.
    - `prebuilt-webapp`: verifies the caller's own public main-CI image signature and SLSA
      provenance (`ci.yaml@refs/heads/main`) and the CI run evidence, then pins that image into the
      WebApp. No image is built.
@@ -55,20 +55,20 @@ version check gives curl its login and bearer token in private config files.
 
 ## Inputs
 
-| Name | Description | Required | Default |
-| ------ | ------------- | ---------- | --------- |
-| `mode` | `deployment`, `prebuilt-webapp` or `manifests` | No | `deployment` |
-| `app-name` | Container name in the Deployment, or the WebApp name, namespace and spec name in `prebuilt-webapp` mode. A DNS label. Must be empty in `manifests` mode | In `deployment` and `prebuilt-webapp` modes | `""` |
-| `deploy-path` | Relative directory of plain names, published whole as the manifests artifact | No | `./deploy` |
-| `app-manifest` | Path, relative to `deploy-path`, of the manifest holding the app. Empty means `deployment.yaml` (`webapp.yaml` in `prebuilt-webapp` mode). Must be empty in `manifests` mode | No | `""` |
-| `oci-name` | `manifests` mode only: `<owner>/<name>` to publish under, in the caller's own namespace, for a repository whose name is not a valid OCI path (for example `.github`) | No | `""` |
-| `prebuilt-image-digest` | `prebuilt-webapp` mode only: the original main-CI image `sha256:` digest | In `prebuilt-webapp` mode | `""` |
-| `prebuilt-public-digest` | `prebuilt-webapp` mode only: the public artifact SHA-256 recorded by the image producer | In `prebuilt-webapp` mode | `""` |
-| `prebuilt-ci-run-id` | `prebuilt-webapp` mode only: the successful public main-push CI run ID | In `prebuilt-webapp` mode | `""` |
-| `prebuilt-ci-run-attempt` | `prebuilt-webapp` mode only: that run's successful, still current attempt | In `prebuilt-webapp` mode | `""` |
-| `prebuilt-ci-auth-mode` | Authentication for GitHub Actions evidence reads. `job-token` is available in `prebuilt-webapp` mode | No | `anonymous` |
-| `prebuilt-webapp-release-version` | Append `--release-version` and the admitted stable version to the verified prebuilt WebApp's arguments | No | `"false"` |
-| `github-token` | Token for the default-branch fetch, registry reads and GHCR writes | No | `${{ github.token }}` |
+| Name                              | Description                                                                                                                                                                  | Required                                    | Default               |
+|-----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|-----------------------|
+| `mode`                            | `deployment`, `prebuilt-webapp` or `manifests`                                                                                                                               | No                                          | `deployment`          |
+| `app-name`                        | Container name in the Deployment, or the WebApp name, namespace and spec name in `prebuilt-webapp` mode. A DNS label. Must be empty in `manifests` mode                      | In `deployment` and `prebuilt-webapp` modes | `""`                  |
+| `deploy-path`                     | Relative directory of plain names, published whole as the manifests artifact                                                                                                 | No                                          | `./deploy`            |
+| `app-manifest`                    | Path, relative to `deploy-path`, of the manifest holding the app. Empty means `deployment.yaml` (`webapp.yaml` in `prebuilt-webapp` mode). Must be empty in `manifests` mode | No                                          | `""`                  |
+| `oci-name`                        | `manifests` mode only: `<owner>/<name>` to publish under, in the caller's own namespace, for a repository whose name is not a valid OCI path (for example `.github`)         | No                                          | `""`                  |
+| `prebuilt-image-digest`           | `prebuilt-webapp` mode only: the original main-CI image `sha256:` digest                                                                                                     | In `prebuilt-webapp` mode                   | `""`                  |
+| `prebuilt-public-digest`          | `prebuilt-webapp` mode only: the public artifact SHA-256 recorded by the image producer                                                                                      | In `prebuilt-webapp` mode                   | `""`                  |
+| `prebuilt-ci-run-id`              | `prebuilt-webapp` mode only: the successful public main-push CI run ID                                                                                                       | In `prebuilt-webapp` mode                   | `""`                  |
+| `prebuilt-ci-run-attempt`         | `prebuilt-webapp` mode only: that run's successful, still current attempt                                                                                                    | In `prebuilt-webapp` mode                   | `""`                  |
+| `prebuilt-ci-auth-mode`           | Authentication for GitHub Actions evidence reads. `job-token` is available in `prebuilt-webapp` mode                                                                         | No                                          | `anonymous`           |
+| `prebuilt-webapp-release-version` | Append `--release-version` and the admitted stable version to the verified prebuilt WebApp's arguments                                                                       | No                                          | `"false"`             |
+| `github-token`                    | Token for the default-branch fetch, registry reads and GHCR writes                                                                                                           | No                                          | `${{ github.token }}` |
 
 `deploy-path` and `app-manifest` must be plain names joined by `/` (letters, digits, `.`, `_`
 and `-`; no leading `/`, no empty, `.`, `..` or hidden component, no line break), and no
@@ -80,11 +80,11 @@ or a prerelease tag is refused.
 
 ## Outputs
 
-| Name | Description |
-| ------ | ------------- |
-| `version` | The published version: the tag without its `v` |
-| `image-digest` | The signed image digest (empty in `manifests` mode) |
-| `manifests-digest` | The signed manifests artifact digest |
+| Name               | Description                                         |
+|--------------------|-----------------------------------------------------|
+| `version`          | The published version: the tag without its `v`      |
+| `image-digest`     | The signed image digest (empty in `manifests` mode) |
+| `manifests-digest` | The signed manifests artifact digest                |
 
 ## Usage
 

@@ -19,7 +19,7 @@ jobs:
   select-ci-tests:
     name: Select affected catalogue tests
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
@@ -3103,7 +3103,7 @@ jobs:
     needs: [select-ci-tests]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-enable-auto-merge-queue') }}"
     name: "[Test] Enable Auto-Merge - Queue Slot ${{ matrix.slot }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     strategy:
       fail-fast: false
@@ -3975,14 +3975,14 @@ jobs:
         with:
           seconds: "150"
 
-      # The step timeout signals only the step's shell, so its scan-standin child is left running;
+      # The step timeout signals only the step's shell, so its scan-stand-in child is left running;
       # the real scan's govulncheck would be too, beside the retry. This pins that behaviour, which
       # is why the classifier stops the scanner before it retries.
       - name: 🔎 Confirm the timed-out attempt's scanner outlived its step
         shell: bash
         run: |
-          if ! pgrep -x scan-standin >/dev/null; then
-            echo "::error::The timed-out step's scan-standin child is gone before the classifier ran. If GitHub now stops a timed-out step's children itself, the classifier's stop is redundant but harmless: update this assertion."
+          if ! pgrep -x scan-stand-in >/dev/null; then
+            echo "::error::The timed-out step's scan-stand-in child is gone before the classifier ran. If GitHub now stops a timed-out step's children itself, the classifier's stop is redundant but harmless: update this assertion."
             exit 1
           fi
           echo "The timed-out attempt's scanner is still running after its step ended ✅"
@@ -3995,7 +3995,7 @@ jobs:
           OUTCOME: ${{ steps.slow.outcome }}
           STARTED: ${{ steps.slow-clock.outputs.started }}
           TIMEOUT_MINUTES: 1
-          SCAN_PROCESS: scan-standin
+          SCAN_PROCESS: scan-stand-in
         run: bash "$RUNNER_TEMP/classify.sh"
 
       - name: ✅ Assert the timed-out attempt is retried
@@ -4013,7 +4013,7 @@ jobs:
             exit 1
           fi
           # A killed orphan may linger as a zombie until its new parent reaps it; only a live one counts.
-          for pid in $(pgrep -x scan-standin || true); do
+          for pid in $(pgrep -x scan-stand-in || true); do
             state="$(ps -o stat= -p "$pid" 2>/dev/null || true)"
             if [[ -n "$state" && "$state" != Z* ]]; then
               echo "::error::The classifier requested a retry while the timed-out scanner (pid $pid) was still running."
@@ -4045,7 +4045,7 @@ jobs:
           OUTCOME: ${{ steps.fast.outcome }}
           STARTED: ${{ steps.fast-clock.outputs.started }}
           TIMEOUT_MINUTES: 1
-          SCAN_PROCESS: scan-standin
+          SCAN_PROCESS: scan-stand-in
         # Kept for the assertion below, so the classifier must fail for the not-a-timeout reason.
         run: bash "$RUNNER_TEMP/classify.sh" 2>&1 | tee "$RUNNER_TEMP/fast-classify.log"
 
@@ -5272,6 +5272,12 @@ jobs:
       - name: 🧪 Test platform merge-queue ruleset
         run: bash tests/platform-merge-queue-ruleset.sh
 
+      - name: Test current-base lint enforcement for Healthchecks
+        run: bash tests/healthchecks-lint-ruleset.sh
+
+      - name: Test current-base CI enforcement across the portfolio
+        run: bash tests/current-base-ci-ruleset.sh
+
       - name: 🧪 Test organization CodeQL observation
         run: bash tests/code-scanning-ruleset.sh
 
@@ -5474,7 +5480,7 @@ jobs:
       - test-run-dotnet-tests-coverage-inline-lockstep
       - validate-manifests
       - test-declared-names
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     steps:
       # Keep the required gate inline: checked-out pull request actions are attacker-controlled.

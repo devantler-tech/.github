@@ -25,7 +25,7 @@ fail() {
 test_root="$(mktemp -d)"
 trap 'rm -rf "$test_root"' EXIT
 
-branch="chore/template-sync_deadbee"
+branch="chore/template-sync_0123456"
 newer="1111111111111111111111111111111111111111"
 older="2222222222222222222222222222222222222222"
 export SIGNED_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -84,14 +84,14 @@ case "$method $endpoint" in
   "GET repos/devantler-tech/.github/compare/1111111111111111111111111111111111111111...2222222222222222222222222222222222222222")
     echo '{"status":"behind"}'
     ;;
-  "GET repos/example/consumer/git/ref/heads/chore/template-sync_deadbee")
+  "GET repos/example/consumer/git/ref/heads/chore/template-sync_0123456")
     if [[ -f "$FAKE_GH_UPDATED" ]]; then
       jq -n --arg sha "$SIGNED_SHA" '{object:{sha:$sha}}'
     else
       jq -n --arg sha "$REMOTE_SHA" '{object:{sha:$sha}}'
     fi
     ;;
-  "GET repos/example/consumer/pulls?state=open&head=example:chore/template-sync_deadbee&per_page=100")
+  "GET repos/example/consumer/pulls?state=open&head=example:chore/template-sync_0123456&per_page=100")
     printf '%s\n' "$FAKE_PULLS"
     ;;
   "POST repos/example/consumer/issues/41/comments")
@@ -135,7 +135,7 @@ case "$method $endpoint" in
       *) exit 1 ;;
     esac
     ;;
-  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_deadbee")
+  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456")
     payload="$(cat)"
     if jq -e --arg sha "$BASE_SHA" '. == {sha:$sha,force:true}' <<<"$payload" >/dev/null; then
       printf 'PATCH-REF base\n' >>"$FAKE_GH_LOG"

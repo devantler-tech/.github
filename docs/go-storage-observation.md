@@ -110,7 +110,7 @@ was under the system temporary directory: the Go linker's output and
 `vet.cfg`/`importcfg` in the go command's work directory, then the tests' own
 fixtures. Writes to the module and build caches on the runner disk never
 failed. The error was `disk quota exceeded`, which a size-limited tmpfs
-reports and an unquota'd runner disk does not. An instrumented passing run on
+reports and a runner disk without a quota does not. An instrumented passing run on
 image `20261026.180.1` found the system temporary directory on the same
 filesystem as the runner disk. Its peak use during `go test ./...` was about
 19.8 GiB: 6.5 GiB of module cache, 6.2 GiB of build cache and a transient

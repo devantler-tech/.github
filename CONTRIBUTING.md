@@ -45,12 +45,12 @@ advertised workflows, deploy manifests, contact the organization, or prove crede
 
 ## Choose the right source and checks
 
-| Change | Guidance |
-| --- | --- |
-| Composite action or reusable workflow | [Catalogue conventions](actions/CONTRIBUTING.md), including backward-compatible interfaces, pinned references, and required CI test wiring |
-| Declarative organization configuration | [Authoring and local render checks](deploy/README.md#authoring-changes); keep Observe-first adoption and the no-Delete boundary |
-| Organization community defaults | Files under `.github/` can be inherited by other repositories. Keep them repository-neutral, and check existing target-specific policies |
-| Generated workflow projection | Change its production workflow or named generator and regenerate; never hand-edit the projection |
+| Change                                 | Guidance                                                                                                                                   |
+|----------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| Composite action or reusable workflow  | [Catalogue conventions](actions/CONTRIBUTING.md), including backward-compatible interfaces, pinned references, and required CI test wiring |
+| Declarative organization configuration | [Authoring and local render checks](deploy/README.md#authoring-changes); keep Observe-first adoption and the no-Delete boundary            |
+| Organization community defaults        | Files under `.github/` can be inherited by other repositories. Keep them repository-neutral, and check existing target-specific policies   |
+| Generated workflow projection          | Change its production workflow or named generator and regenerate; never hand-edit the projection                                           |
 
 The catalogue was imported once; its documentation and components are authored here now.
 The obsolete, destructive importer has been removed; Git history retains that migration procedure
