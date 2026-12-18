@@ -23,6 +23,7 @@ resources:
   - provider-cloudflare.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
+  - provider-stalwart.yaml
   - provider-umami.yaml
   - provider-upjet-unifi.yaml
   - unifi.yaml

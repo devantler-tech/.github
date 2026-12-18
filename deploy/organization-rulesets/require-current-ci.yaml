@@ -39,6 +39,7 @@ spec:
               - provider-anthropic
               - provider-cloudflare
               - provider-healthchecks
+              - provider-stalwart
               - provider-umami
               - provider-upjet-unifi
               - setup-agent-skills-action

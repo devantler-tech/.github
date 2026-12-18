@@ -117,6 +117,7 @@ jobs:
         || github.repository == 'devantler-tech/provider-anthropic'
         || github.repository == 'devantler-tech/provider-cloudflare'
         || github.repository == 'devantler-tech/provider-healthchecks'
+        || github.repository == 'devantler-tech/provider-stalwart'
         || github.repository == 'devantler-tech/provider-umami'
         || github.repository == 'devantler-tech/provider-upjet-unifi')
         && github.event_name == 'pull_request'
