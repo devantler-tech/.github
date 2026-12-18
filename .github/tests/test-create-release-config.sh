@@ -440,7 +440,7 @@ if (
 fi
 
 # The release job always blocks unlisted egress. CI exercises both policies
-# with the same runner action and allow-list as the release.
+# with the same runner image, hardening action and allow-list as the release.
 check_block_egress() {
   local wf="$1" ci_file="$2" policy endpoints probe_run refusal probe
   probe='.jobs."test-create-release-egress"'
@@ -452,7 +452,7 @@ check_block_egress() {
   [[ "$policy" == "block" && "$endpoints" == "$expected_endpoints" ]] || return 1
   [[ "$(yq -o=json -I=0 '.jobs."offline-test".steps[0].with' "$wf")" == '{"egress-policy":"audit"}' ]] || return 1
   # Only the release job contacts the GitHub token broker.
-  local hardening='.steps[0] | [.uses, .with."allowed-endpoints"]' hosts="${expected_endpoints//:443/}"
+  local hardening='[."runs-on", .steps[0].uses, .steps[0].with."allowed-endpoints"]' hosts="${expected_endpoints//:443/}"
   hosts="${hosts% sts.platform.devantler.tech}"
   [[ "$(yq -o=json -I=0 "$probe | $hardening" "$ci_file")" == "$(yq -o=json -I=0 ".jobs.release | $hardening" "$wf")" ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe.strategy" "$ci_file")" == '{"fail-fast":false,"matrix":{"policy":["block","audit"]}}' ]] || return 1
@@ -565,6 +565,7 @@ retired input returns|workflow|.on.workflow_call.inputs."block-egress".default =
 offline fixture job blocks too|workflow|.jobs["offline-test"].steps[0].with."egress-policy" = "block"
 probe drops audit mode|ci|.jobs["test-create-release-egress"].strategy.matrix.policy = ["block"]
 probe hardening ignores the matrix|ci|.jobs["test-create-release-egress"].steps[0].with."egress-policy" = "audit"
+probe runner differs from the release job|ci|.jobs["test-create-release-egress"]."runs-on" = "ubuntu-latest"
 probe allow-list drifts from the release job|ci|.jobs["test-create-release-egress"].steps[0].with."allowed-endpoints" += " example.com:443"
 probe is skipped|ci|.jobs["test-create-release-egress"].if = "false"
 probe result omitted from required CI|ci|(.jobs["ci-required-checks"].steps[].env.JOB_RESULTS | select(. != null)) |= sub("needs.test-create-release-egress.result"; "needs.other.result")

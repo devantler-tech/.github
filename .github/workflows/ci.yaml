@@ -3194,7 +3194,7 @@ jobs:
     # then needs harden-runner's denial for its own attempt. Neither leg needs credentials.
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     strategy:
       fail-fast: false
