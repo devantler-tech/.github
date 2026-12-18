@@ -72,7 +72,7 @@ jobs:
     # Editing those blocks means re-auditing and updating the pin (devantler-tech/actions#1019).
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       # Runs on EVERY call, including the ones where the fixer produced nothing, and needs
