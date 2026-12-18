@@ -280,13 +280,13 @@ arbitrary commands, so it never runs in a job holding a write-scoped token. Call
 auto-fixing is enabled; everything visible from the pull request itself — event type, forks, and
 dependency-bot branches — is gated here, so a caller cannot omit it.
 
-Whether a patch is eligible for automatic commitment is passed in as `fixes-created` (boolean,
-default `true`) rather than used by the caller to skip the call. Committing raises `synchronize`,
-which can start a replacement run and cancel the committing one before it verifies its own commit; the replacement
-run's fixer then finds the work already done and reports no patch. The branch-tip signature check
-therefore runs on every call, before the App token is minted and independently of `fixes-created`,
-while every step that needs write access is skipped when it is `false`. A caller that omits the input
-keeps its previous behaviour.
+The branch-tip signature check runs on every call before the App token is minted.
+The `fixes-created` input defaults to `true` and controls whether the signer applies a patch.
+Committing raises `synchronize`, which can start a replacement run before the committing run
+verifies its own commit. For every eligible pull request, `validate-go-project` verifies the
+triggering head for all three fixers in a single read-only job, including when path filters skip
+all fixers. The Go workflow calls the signer only for successful fixers that produced an eligible
+patch.
 
 Both MegaLinter workflows keep the signer's token limited to file contents. Opt in with
 `manual-workflow-fixes: true` to recover workflow-file edits manually. The option defaults to `false`,
