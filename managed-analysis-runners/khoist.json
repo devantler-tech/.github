@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "repository": {
+    "full_name": "devantler-tech/khoist",
+    "id": 1350892700
+  },
+  "base_branch": "main",
+  "trial_runner": "ubuntu-24.04-arm",
+  "organization_configuration": {
+    "id": 242309,
+    "status": "enforced",
+    "default_setup": "enabled",
+    "runner_type": "not_set",
+    "runner_label": null
+  },
+  "services": {
+    "code_scanning": {
+      "state": "configured",
+      "languages": ["actions", "go", "java-kotlin", "javascript-typescript"],
+      "query_suite": "extended",
+      "schedule": "weekly",
+      "threat_model": "remote"
+    },
+    "code_quality": {
+      "state": "configured",
+      "languages": ["go", "java-kotlin", "javascript-typescript"],
+      "ai_findings_option": "disabled",
+      "schedule": "weekly"
+    }
+  },
+  "required_rules": [
+    {
+      "type": "code_quality",
+      "ruleset_id": 16885082,
+      "ruleset_source": "devantler-tech",
+      "ruleset_source_type": "Organization",
+      "parameters": {"severity": "all"}
+    },
+    {
+      "type": "code_scanning",
+      "ruleset_id": 6455804,
+      "ruleset_source": "devantler-tech",
+      "ruleset_source_type": "Organization",
+      "parameters": {
+        "code_scanning_tools": [
+          {"tool": "CodeQL", "alerts_threshold": "all", "security_alerts_threshold": "all"}
+        ]
+      }
+    }
+  ]
+}
