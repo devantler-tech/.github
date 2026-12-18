@@ -2393,6 +2393,10 @@ jobs:
         shell: bash
         run: bash .github/tests/test-ci-catalogue-scope.sh
 
+      - name: Verify superseded catalogue CI cancellation boundaries
+        shell: bash
+        run: bash .github/tests/test-release-superseded-ci.sh
+
       - name: 🔒 Assert native fixture OS, credential and source-state boundaries
         shell: bash
         run: bash .github/tests/test-dotnet-native-fixtures.sh
