@@ -1,0 +1,38 @@
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Environment
+metadata:
+  name: monorepo-kagent-review-pilot
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repositoryRef:
+      name: monorepo
+    environment: kagent-review-pilot
+    deploymentBranchPolicy:
+      - customBranchPolicies: true
+        protectedBranches: false
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: EnvironmentDeploymentPolicy
+metadata:
+  name: monorepo-kagent-review-pilot-main
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repositoryRef:
+      name: monorepo
+    environment: kagent-review-pilot
+    branchPattern: main
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
