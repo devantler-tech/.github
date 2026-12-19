@@ -46,7 +46,6 @@ resources:
   - grant-admins-on-agent-plugins.yaml
   - grant-admins-on-ascoachingogvaner.yaml
   - grant-admins-on-aws.yaml
-  - grant-admins-on-fleet-gitops.yaml
   - grant-admins-on-fleetdm.yaml
   - grant-admins-on-application-template.yaml
   - grant-admins-on-homebrew-tap.yaml
