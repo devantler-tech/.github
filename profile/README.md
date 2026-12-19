@@ -13,6 +13,13 @@ We focus on creating innovative solutions in the cloud-native ecosystem, with pa
 - 🤝 **Open-Source Collaboration** — Sharing knowledge and code with the community
 - ⚡ **Automation & Simplification** — Making complex processes simple and efficient
 
+## Work With Us
+
+Devantler Tech also builds websites, web apps and web services for customers at a fixed price,
+and can host and maintain them afterwards.
+[See the services and prices](https://devantler.tech/#services) or
+[get in touch](https://devantler.tech/#contact). The first conversation is free.
+
 ## Our Stack
 
 We work primarily with **Go**, **AI**, **Kubernetes**, and various cloud-native tools, always with a focus on quality, simplicity, and agile development practices.
