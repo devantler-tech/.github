@@ -21,6 +21,7 @@ resources:
   - organization-rulesets/
   - repository-rulesets/
   - environments/fleet-production.yaml
+  - environments/fleetdm-production.yaml
   # Requires the provider's RepositoryPermissions resource definition to be
   # active in the platform: without it these resources never become ready, and
   # the tenant's health check stalls every prod deploy behind them.
