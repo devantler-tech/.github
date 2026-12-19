@@ -175,7 +175,8 @@ reports the repository archived. `tests/repository-update-policy.sh` admits that
 update only for the repositories it lists as being archived, bound to their external
 names. `go-template` and `dotnet-template` (ADR 0018, devantler-tech/monorepo#5062),
 `zitadel` and `provider-upjet-zitadel` (devantler-tech/monorepo#5328) were archived
-this way, and then deleted on 2026-12-08, so no repository is archived now.
+this way, and then deleted on 2026-12-08. `fleet-gitops` (devantler-tech/monorepo#5509) was
+archived this way on 2026-12-19 and is the one archived repository now.
 
 Archived repository mirrors are withdrawn before explicit repository deletion
 ([#679](https://github.com/devantler-tech/.github/issues/679)). Removing a mirror
