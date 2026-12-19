@@ -39,6 +39,7 @@ repositories=(
   aws
   business-site
   fleet-gitops
+  fleetdm
   application-template
   homebrew-tap
   ksail

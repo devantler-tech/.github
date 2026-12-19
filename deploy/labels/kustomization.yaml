@@ -53,6 +53,7 @@ resources:
   - ascoachingogvaner.yaml
   - wedding-app.yaml
   - fleet-gitops.yaml
+  - fleetdm.yaml
   - world-at-ruin.yaml
   # Observe-first adoption; existing labels remain read-only (#556).
 # Canonical org-wide label taxonomy, appended to EVERY IssueLabels (single source
