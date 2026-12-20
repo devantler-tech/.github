@@ -13,6 +13,35 @@ fail() {
 prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
 head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 key="go-mod-v1-Linux-X64-tests/go-postgresql-fixture-$(printf '%064d' 1)"
+
+# The observer reads the fixture's cache namespace, independently of its runner.
+yq -o=json '.' "$root/.github/workflows/ci.yaml" | jq -e \
+  --arg key "go-mod-v1-Linux-X64-tests/go-postgresql-fixture-\${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}" '
+    .jobs["test-go-cache-native-observer"] as $observer |
+    .jobs["test-validate-go-postgresql-fixture"] as $fixture |
+    $observer["runs-on"] == "ubuntu-24.04-arm" and
+    $observer.needs == ["select-ci-tests", "test-validate-go-postgresql-fixture"] and
+    $fixture.uses == "$/.github/workflows/validate-go-project-readonly.yaml" and
+    $fixture.with["working-directory"] == "tests/go-postgresql-fixture" and
+    ([$observer.steps[] | select(.run == "bash .github/scripts/observe-go-cache.sh observe") |
+      .env.MODULE_CACHE_KEY] == [$key])
+  ' >/dev/null || fail 'the observer must use the exact x64 fixture cache key from Arm64'
+
+fixture_cache_runners_are_x64() {
+  jq -e '
+    .jobs as $jobs |
+    all("build", "golangci-lint", "deadcode", "tidy", "test", "coverage", "lint", "govulncheck";
+      . as $id | $jobs[$id]["runs-on"] == "ubuntu-latest")
+  ' >/dev/null
+}
+yq -o=json '.' "$root/.github/workflows/validate-go-project-readonly.yaml" >"$scratch/fixture-workflow.json"
+fixture_cache_runners_are_x64 <"$scratch/fixture-workflow.json" ||
+  fail 'the observer must follow any architecture change in the fixture cache jobs'
+jq '.jobs.test["runs-on"] = "ubuntu-24.04-arm"' "$scratch/fixture-workflow.json" >"$scratch/wrong-architecture.json"
+if fixture_cache_runners_are_x64 <"$scratch/wrong-architecture.json"; then
+  fail 'a change to the fixture cache architecture was accepted without changing the observer'
+fi
+
 mkdir "$scratch/logs"
 jq -n --arg head "$head" '{id:23,run_attempt:2,head_sha:$head,event:"pull_request",repository:{full_name:"devantler-tech/.github"}}' >"$scratch/run.json"
 jq -n --arg prefix "$prefix" --arg head "$head" '
@@ -37,6 +66,14 @@ done
 check() { bash "$helper" check "$1" 23 2 "$head" "$key" "$scratch/run.json" "$scratch/jobs.json" "$scratch/caches.json" "$scratch/logs"; }
 check pr >"$scratch/out" 2>"$scratch/error" || fail "complete PR evidence must pass: $(cat "$scratch/error")"
 grep -q 'PASS: native Go cache policy' "$scratch/out" || fail 'observer did not publish a positive verdict'
+if bash "$helper" check pr 23 2 "$head" "${key/Linux-X64/Linux-ARM64}" \
+  "$scratch/run.json" "$scratch/jobs.json" "$scratch/caches.json" "$scratch/logs" \
+  >"$scratch/out" 2>"$scratch/error"; then
+  fail 'the observer accepted an Arm64 cache key for the x64 fixture'
+fi
+if [[ -s "$scratch/out" ]] || ! grep -q 'invalid exact fixture cache key' "$scratch/error"; then
+  fail 'the observer did not reject the key for the wrong fixture architecture'
+fi
 cp "$scratch/jobs.json" "$scratch/good-jobs.json"
 # reject_jobs — Mutate the known-good jobs and require refusal without any positive verdict.
 reject_jobs() {
