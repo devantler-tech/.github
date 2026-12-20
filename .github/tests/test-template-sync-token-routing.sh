@@ -32,9 +32,9 @@ app_token_guard="$(
 )"
 # GitHub evaluates this expression; the shell compares it as a literal contract.
 # shellcheck disable=SC2016
-expected_app_token_guard='${{ inputs.use-app-token }}'
+expected_app_token_guard='${{ inputs.use-app-token && !inputs.preview }}'
 [[ "$app_token_guard" == "$expected_app_token_guard" ]] ||
-  fail "the App-token path must run only when use-app-token is explicitly enabled"
+  fail "the App-token path must run only when explicitly enabled outside preview"
 
 source_token="$(
   yq -r \
@@ -65,4 +65,31 @@ deprecated_token="$(
 [[ -z "$deprecated_token" ]] ||
   fail "deprecated github_token input must not mask missing source/target routing"
 
-echo "PASS: Template Sync defaults to GITHUB_TOKEN and routes the App token only when explicitly enabled"
+# The preview uses the same preparation and merge checks through YAML aliases. Its
+# effective token stays read-only even when the caller sets use-app-token.
+# shellcheck disable=SC2016
+publish_guard='${{ !inputs.dry-run && !inputs.preview }}'
+# shellcheck disable=SC2016
+preview_guard='${{ !inputs.dry-run && inputs.preview }}'
+# shellcheck disable=SC2016
+preview_mode='${{ inputs.preview }}'
+# shellcheck disable=SC2016
+preview_branch="\${{ inputs.preview && format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) || inputs.pr-branch-name-prefix }}"
+yq -o=json 'explode(.)' "$workflow" |
+  jq -e --arg publish_guard "$publish_guard" --arg preview_guard "$preview_guard" \
+    --arg preview_mode "$preview_mode" --arg preview_branch "$preview_branch" '
+      .jobs["template-sync"] as $publish |
+      .jobs.preview as $preview |
+      .on.workflow_call.inputs.preview.default == false and
+      $publish.if == $publish_guard and
+      $preview.if == $preview_guard and
+      $preview.permissions == {"contents":"read"} and
+      ($preview.steps | length) == 8 and
+      $preview.steps[0:7] == $publish.steps[0:7] and
+      ($preview.steps[6] | (.uses | startswith("AndreasAugustin/actions-template-sync@"))
+        and .with.is_dry_run == $preview_mode and .with.pr_branch_name_prefix == $preview_branch) and
+      $preview.steps[7].name == "Report the proposed template changes"
+    ' >/dev/null ||
+  fail "preview must share the sync checks with read-only permissions, dry-run publishing disabled, and a distinct branch prefix"
+
+echo "PASS: Template Sync preserves publish routing and runs preview with read-only access"

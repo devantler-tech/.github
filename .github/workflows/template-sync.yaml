@@ -62,6 +62,11 @@ on:
         required: false
         default: false
         type: boolean
+      preview:
+        description: Run the template pull and conflict checks with a read-only token. Requires dry-run to be false.
+        required: false
+        default: false
+        type: boolean
       use-app-token:
         description: >-
           When `true`, open the sync PR with a botantler App token from the
@@ -78,7 +83,7 @@ permissions: {}
 jobs:
   template-sync:
     name: Template sync
-    if: ${{ !inputs.dry-run }}
+    if: ${{ !inputs.dry-run && !inputs.preview }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
     permissions:
@@ -89,7 +94,8 @@ jobs:
       # startup.
       id-token: write
     steps:
-      - name: 🛡️ Harden runner
+      - &harden-runner
+        name: 🛡️ Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
@@ -105,16 +111,18 @@ jobs:
       # can never push workflow files, so a template carrying workflow changes
       # needs `use-app-token: true`. The template itself is read without this
       # token: templates are public.
-      - name: 🔑 Get a sync token from the token broker
+      - &app-token
+        name: 🔑 Get a sync token from the token broker
         id: app-token
-        if: ${{ inputs.use-app-token }}
+        if: ${{ inputs.use-app-token && !inputs.preview }}
         uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
         with:
           domain: sts.platform.devantler.tech
           scope: devantler-tech
           identity: template-sync
 
-      - name: 📑 Checkout
+      - &checkout
+        name: 📑 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # actions-template-sync needs full history to compute and merge the
@@ -128,7 +136,8 @@ jobs:
       # pulling the template, so the template's list never decides what the caller receives. With
       # the flag on, commit the merged list locally first: the action then restores and applies
       # it, and the signing step folds this commit into the one signed sync commit.
-      - name: 📑 Checkout shared ignore-merge helper
+      - &checkout-ignore-helper
+        name: 📑 Checkout shared ignore-merge helper
         if: ${{ inputs.merge-template-ignore-entries }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,7 +146,8 @@ jobs:
           path: .devantler-tech-actions
           persist-credentials: false
 
-      - name: 🧩 Merge the template's ignore entries
+      - &merge-ignore
+        name: 🧩 Merge the template's ignore entries
         id: merge-ignore
         if: ${{ inputs.merge-template-ignore-entries }}
         shell: bash
@@ -156,12 +166,14 @@ jobs:
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
       # The action stages the whole workspace, so the helper checkout must be gone before it runs.
-      - name: 🧹 Remove shared ignore-merge helper
+      - &cleanup-ignore-helper
+        name: 🧹 Remove shared ignore-merge helper
         if: ${{ always() && inputs.merge-template-ignore-entries }}
         shell: bash
         run: rm -rf -- .devantler-tech-actions
 
-      - name: 🔄 Sync from template
+      - &sync
+        name: 🔄 Sync from template
         uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
         with:
           source_repo_path: ${{ inputs.source-repo-path }}
@@ -171,7 +183,9 @@ jobs:
           pr_title: ${{ inputs.pr-title }}
           pr_commit_msg: ${{ inputs.pr-commit-msg }}
           pr_labels: ${{ inputs.pr-labels }}
-          pr_branch_name_prefix: ${{ inputs.pr-branch-name-prefix }}
+          # A preview must exercise the pull even when a scheduled sync already opened a PR.
+          pr_branch_name_prefix: ${{ inputs.preview && format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) || inputs.pr-branch-name-prefix }}
+          is_dry_run: ${{ inputs.preview }}
           template_sync_ignore_file_path: ${{ inputs.template-sync-ignore-file-path }}
           # The action always pulls with `--tags`, so a caller that releases its own tags with the
           # template's version numbers gets "would clobber existing tag", the fetch fails, nothing
@@ -250,3 +264,30 @@ jobs:
         if: ${{ always() && inputs.use-app-token }}
         shell: bash
         run: rm -rf -- .devantler-tech-actions
+
+  preview:
+    name: Template sync preview
+    if: ${{ !inputs.dry-run && inputs.preview }}
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - *harden-runner
+      - *app-token
+      - *checkout
+      - *checkout-ignore-helper
+      - *merge-ignore
+      - *cleanup-ignore-helper
+      - *sync
+      - name: Report the proposed template changes
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.sha }}
+        run: |
+          git cat-file -e "$BASE_SHA^{commit}"
+          if git diff --quiet "$BASE_SHA" HEAD; then
+            echo "Template sync preview found no changes."
+          else
+            git diff --stat "$BASE_SHA" HEAD
+          fi

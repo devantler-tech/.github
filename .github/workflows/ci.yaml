@@ -3443,6 +3443,22 @@ jobs:
       merge-template-ignore-entries: true
       dry-run: true
 
+  # GitHub validates the publish job's permission declarations even for a preview.
+  # As with the interface checks, call it only from protected push CI.
+  test-template-sync-preview:
+    if: "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    name: "[Test] Template Sync - Preview"
+    uses: $/.github/workflows/template-sync.yaml
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    with:
+      source-repo-path: devantler-tech/.github
+      use-app-token: true
+      merge-template-ignore-entries: true
+      preview: true
+
   # ── Govulncheck allowlist self-test (regression guard for #282/#283) ──────────
   # validate-go-project.yaml's vuln-scan gate honors a `.govulncheck-allow.txt`
   # allowlist so consumers can risk-accept a reachable advisory with no upstream
@@ -5461,6 +5477,7 @@ jobs:
       - test-scan-for-todo-comments-default-control
       - test-template-sync
       - test-template-sync-merge-ignore
+      - test-template-sync-preview
       - test-govulncheck-allowlist-honored
       - test-govulncheck-strict-blocks
       - test-govulncheck-action-lockstep
@@ -5582,6 +5599,7 @@ jobs:
             ${{ needs.test-scan-for-todo-comments-default-control.result }}
             ${{ needs.test-template-sync.result }}
             ${{ needs.test-template-sync-merge-ignore.result }}
+            ${{ needs.test-template-sync-preview.result }}
             ${{ needs.test-govulncheck-allowlist-honored.result }}
             ${{ needs.test-govulncheck-strict-blocks.result }}
             ${{ needs.test-govulncheck-action-lockstep.result }}
