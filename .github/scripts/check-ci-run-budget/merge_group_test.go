@@ -308,6 +308,8 @@ func TestMergeGroupAcceptsOnlyAnExplicitlyReviewedSkip(t *testing.T) {
 			"skipped", "over_budget"},
 		{"reviewed protected workflow", fmt.Sprintf(`{"type":"file","path":%q,"sha":"d7d931710a9f4f75bba0569ab6658e5eab1f0275"}`, feedbackWorkflow),
 			"skipped", "over_budget"},
+		{"reviewed workflow with shared signature verification", fmt.Sprintf(`{"type":"file","path":%q,"sha":"4449455a760d3a0643ef34b74ed8d3ee8215e279"}`, feedbackWorkflow),
+			"skipped", "over_budget"},
 		{"unreviewed workflow revision", fmt.Sprintf(`{"type":"file","path":%q,"sha":%q}`, feedbackWorkflow, feedbackOldSource),
 			"skipped", "unknown"},
 		{"unverified file type", fmt.Sprintf(`{"type":"symlink","path":%q,"sha":"cae4d8942d43259ca7da38e70f9ff84596178a38"}`, feedbackWorkflow),
