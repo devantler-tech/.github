@@ -53,15 +53,17 @@ var dotnetOwners = map[string]bool{
 }
 
 type inventory struct {
-	Always            []string            `json:"always"`
-	Jobs              map[string][]string `json:"jobs"`
-	Preserved         map[string]job      `json:"preserved"`
-	CatalogueOptional []string            `json:"catalogue_optional"`
+	Always            []string                   `json:"always"`
+	Jobs              map[string][]string        `json:"jobs"`
+	Preserved         map[string]job             `json:"preserved"`
+	CatalogueOptional []string                   `json:"catalogue_optional"`
+	RunnerMigrations  map[string]runnerMigration `json:"runner_migrations"`
 }
 type job struct {
-	If    string `json:"if"`
-	Needs any    `json:"needs"`
-	Uses  string `json:"uses"`
+	If              string `json:"if"`
+	Needs           any    `json:"needs"`
+	Uses            string `json:"uses"`
+	ContinueOnError any    `json:"continue-on-error"`
 }
 type workflow struct {
 	Jobs map[string]job `json:"jobs"`
@@ -82,6 +84,9 @@ func validateInventory(i inventory, w workflow) ([]string, error) {
 		return nil, err
 	}
 	if err := validateReadmeReaders(i, w); err != nil {
+		return nil, err
+	}
+	if err := validateRunnerMigrations(i, w); err != nil {
 		return nil, err
 	}
 	seen := map[string]bool{"select-ci-tests": true, "ci-required-checks": true}
@@ -245,6 +250,11 @@ func selectJobs(i inventory, event string, paths []string) []string {
 	if event != "pull_request" || len(paths) == 0 {
 		return all
 	}
+	if len(paths) == 1 {
+		if migration, ok := i.RunnerMigrations[paths[0]]; ok {
+			return []string{migration.Fixture}
+		}
+	}
 	selected := map[string]bool{}
 	// Root AGENTS.md has no gated reader. It may only accompany a recognized
 	// non-documentation change; alone or with other documents it stays full.
@@ -283,7 +293,7 @@ func isDocumentation(path string) bool {
 	return ext == ".md" || ext == ".markdown" || ext == ".mdx"
 }
 
-func changedPaths(root, base, head string) ([]string, error) {
+func changedPaths(root, base, head string, migrations map[string]runnerMigration) ([]string, error) {
 	sha := regexp.MustCompile(`^[a-f0-9]{40}$`)
 	if !sha.MatchString(base) || !sha.MatchString(head) {
 		return nil, fmt.Errorf("base and head must be immutable full commit IDs")
@@ -291,6 +301,7 @@ func changedPaths(root, base, head string) ([]string, error) {
 	git := func(args ...string) ([]byte, error) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "GIT_NO_REPLACE_OBJECTS=1")
 		out, err := cmd.Output()
 		if err != nil {
 			return nil, fmt.Errorf("incomplete Git evidence: %w", err)
@@ -325,7 +336,8 @@ func changedPaths(root, base, head string) ([]string, error) {
 	}
 	paths := strings.Split(string(out[:len(out)-1]), "\x00")
 	for _, p := range paths {
-		if !ordinarySelectiveFiles[p] {
+		migration, isMigration := migrations[p]
+		if !ordinarySelectiveFiles[p] && !isMigration {
 			continue
 		}
 		// New/deleted files and type changes are not ordinary modifications of an
@@ -341,6 +353,28 @@ func changedPaths(root, base, head string) ([]string, error) {
 			fields := strings.Fields(record[0])
 			valid = len(fields) == 5 && fields[0] == ":100644" && fields[1] == "100644" &&
 				sha.MatchString(fields[2]) && sha.MatchString(fields[3]) && fields[4] == "M"
+			if valid && isMigration {
+				valid = len(paths) == 1
+				if valid {
+					before, beforeErr := git("cat-file", "blob", fields[2])
+					after, afterErr := git("cat-file", "blob", fields[3])
+					if err := errors.Join(beforeErr, afterErr); err != nil {
+						return nil, err
+					}
+					valid = migration.admits(before, after)
+					if valid {
+						// No intermediate reusable workflow may delegate to this
+						// source. Check both immutable revisions for literal callers.
+						for _, revision := range []string{base, head} {
+							callers, err := git("grep", "-l", "-z", "-F", "-e", p, revision, "--", ".github/workflows")
+							if err != nil || string(callers) != revision+":.github/workflows/ci.yaml\x00" {
+								valid = false
+								break
+							}
+						}
+					}
+				}
+			}
 		}
 		if !valid {
 			// An unclassified marker deliberately invokes the existing full fallback.
@@ -397,7 +431,7 @@ func run() error {
 	var paths []string
 	event := os.Getenv("EVENT_NAME")
 	if event == "pull_request" {
-		paths, err = changedPaths(root, os.Getenv("BASE_SHA"), os.Getenv("HEAD_SHA"))
+		paths, err = changedPaths(root, os.Getenv("BASE_SHA"), os.Getenv("HEAD_SHA"), i.RunnerMigrations)
 		if err != nil {
 			return err
 		}
@@ -427,6 +461,13 @@ func run() error {
 			if chosen[id] {
 				result = append(result, id)
 				gatedCount++
+			}
+		}
+		if len(paths) == 1 {
+			if migration, ok := i.RunnerMigrations[paths[0]]; ok {
+				// The fixture schedules independently. Report it as selected
+				// so the required verdict still insists on its success.
+				result = append(result, migration.Fixture)
 			}
 		}
 	}
