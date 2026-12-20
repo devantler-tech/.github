@@ -16,10 +16,11 @@ const groupPRHead = "ffffffffffffffffffffffffffffffffffffffff"
 
 type groupFixtureAPI struct {
 	feedbackFixtureAPI
-	queueCalls int
-	queue      mergeQueuePage
-	finalQueue *mergeQueuePage
-	status     workflowSource
+	queueCalls          int
+	queue               mergeQueuePage
+	finalQueue          *mergeQueuePage
+	status              workflowSource
+	rerunAfterQueueRead bool
 }
 
 func (f *groupFixtureAPI) readMergeQueue(_ context.Context, _ policyOptions, _ uint64, cursor string) (mergeQueuePage, error) {
@@ -27,6 +28,11 @@ func (f *groupFixtureAPI) readMergeQueue(_ context.Context, _ policyOptions, _ u
 		return mergeQueuePage{}, fmt.Errorf("unexpected queue cursor")
 	}
 	f.queueCalls++
+	if f.queueCalls == 2 && f.rerunAfterQueueRead {
+		run := f.responses["repos/example/repo/actions/runs/44"]
+		rerun := strings.Replace(run, `"run_attempt":1`, `"run_attempt":2`, 1)
+		f.changes[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], run, rerun, 1)
+	}
 	if f.queueCalls > 1 && f.finalQueue != nil {
 		return *f.finalQueue, nil
 	}
@@ -172,6 +178,9 @@ func TestMergeGroupRefusesStaleOrIncompleteEvidence(t *testing.T) {
 		{"attempt changes", "merge_group_runs_changed", func(f *groupFixtureAPI) {
 			f.changes[groupRunsPath] = strings.ReplaceAll(f.responses[groupRunsPath], `"run_attempt":2`, `"run_attempt":3`)
 		}},
+		{"independent workflow reruns during final queue read", "merge_group_runs_changed", func(f *groupFixtureAPI) {
+			f.rerunAfterQueueRead = true
+		}},
 		{"source ref moves", "workflow_source_ref_changed", func(f *groupFixtureAPI) {
 			f.changes[feedbackSourcePath] = strings.ReplaceAll(f.responses[feedbackSourcePath], feedbackNewSource, feedbackOldSource)
 		}},
@@ -251,11 +260,34 @@ func TestMergeGroupRevalidatesFailedWorkflows(t *testing.T) {
 				tc.change(&f)
 			}
 			got, code := inspectMergeGroupFeedback(t.Context(), &f, o, groupFixtureTime())
+			wantReads := 2
+			if tc.reason == "workflow_source_ref_changed" || tc.reason == "subject_or_policy_changed" {
+				wantReads = 1
+			}
 			if code != tc.code || got.State != tc.state || got.Reason != tc.reason || got.ElapsedSeconds != nil ||
-				f.calls[groupRunsPath] != 2 || (got.Reason == "subject_or_policy_changed" && got.Queue != nil) {
-				t.Fatalf("got %+v code=%d; want %s/%s code=%d after two inventory reads", got, code, tc.state, tc.reason, tc.code)
+				f.calls[groupRunsPath] != wantReads || (got.Reason == "subject_or_policy_changed" && got.Queue != nil) {
+				t.Fatalf("got %+v code=%d; want %s/%s code=%d after %d inventory reads", got, code, tc.state, tc.reason, tc.code, wantReads)
 			}
 		})
+	}
+}
+
+func TestMergeGroupFailureCannotHideUnreadableRequiredWorkflowSource(t *testing.T) {
+	o := groupOptions()
+	f := groupFixture(t, o)
+	const runPath = "repos/example/repo/actions/runs/44"
+	before := f.responses[runPath]
+	failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
+	f.responses[runPath] = failed
+	f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+	for i := 0; i < len(f.pages); i += 2 {
+		f.pages[i] = strings.Replace(f.pages[i], fmt.Sprintf(`"path":%q}]`, feedbackWorkflow),
+			fmt.Sprintf(`"path":%q},{"repository_id":116,"ref":"refs/heads/main","path":".github/workflows/other.yaml"}]`, feedbackWorkflow), 1)
+	}
+	got, code := inspectMergeGroupFeedback(t.Context(), &f, o, groupFixtureTime())
+	if code != 2 || got.State != "unknown" || got.Reason != "required_workflows_unverified" ||
+		got.ElapsedSeconds != nil || f.calls["repositories/116"] != 1 {
+		t.Fatalf("later unreadable source was ignored: %+v code=%d", got, code)
 	}
 }
 
@@ -272,7 +304,9 @@ func TestMergeGroupAcceptsOnlyAnExplicitlyReviewedSkip(t *testing.T) {
 		name, file, conclusion string
 		want                   string
 	}{
-		{"reviewed exact workflow", fmt.Sprintf(`{"type":"file","path":%q,"sha":"cae4d8942d43259ca7da38e70f9ff84596178a38"}`, feedbackWorkflow),
+		{"earlier reviewed workflow", fmt.Sprintf(`{"type":"file","path":%q,"sha":"cae4d8942d43259ca7da38e70f9ff84596178a38"}`, feedbackWorkflow),
+			"skipped", "over_budget"},
+		{"reviewed protected workflow", fmt.Sprintf(`{"type":"file","path":%q,"sha":"d7d931710a9f4f75bba0569ab6658e5eab1f0275"}`, feedbackWorkflow),
 			"skipped", "over_budget"},
 		{"unreviewed workflow revision", fmt.Sprintf(`{"type":"file","path":%q,"sha":%q}`, feedbackWorkflow, feedbackOldSource),
 			"skipped", "unknown"},

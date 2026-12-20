@@ -138,8 +138,12 @@ check-ci-run-budget merge-group --repository OWNER/REPO --pull-request NUMBER \
 The observer verifies the live queue prefix, protected ancestry, and GitHub’s
 temporary integration ref before joining original workflow creation and required
 completion times. A status-gated workflow contributes its required job’s completion,
-so a separate recovery observer does not extend the clock. A replaced or evicted
-queue entry, moving attempt, or moving policy withholds the elapsed time.
+so a separate recovery observer does not extend the clock. Observed changes to
+the queue entry, attempts, or policy withhold the elapsed time. The observer
+revalidates the queue and policy before rereading the run inventory. GitHub
+serves these reads separately, so a change after the corresponding final read
+can make the receipt stale. A failure verdict also requires verified evidence
+for every required workflow.
 
 The recognized catalogue Dependency Review and Go validation workflow versions
 may report a native skip for this event. Their reviewed workflow contents must

@@ -303,13 +303,13 @@ func collectRequiredWorkflows(ctx context.Context, api reader, o statusOptions, 
 		measured, _ := inspect(ctx, runOptions, api, now)
 		switch measured.State {
 		case "within_budget", "over_budget", "event_skipped":
+			result.Evidence = append(result.Evidence, workflowEvidence{want, origin.Head, measured})
 		case "ci_failed":
+			// A failure cannot establish the complete verdict until the other sources are verified.
 			result.Failed = true
-			return result, true
 		default:
 			return result, false
 		}
-		result.Evidence = append(result.Evidence, workflowEvidence{want, origin.Head, measured})
 	}
 	return result, true
 }

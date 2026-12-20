@@ -78,14 +78,9 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 		}
 	}
 
-	finalRuns, err := readFeedbackRuns(ctx, api, o.statusOptions, repoID, "merge_group")
-	finalCurrentRuns, valid := currentMergeGroupRuns(finalRuns, o.statusOptions, repoID, group.EnqueuedAt)
-	if err != nil || !valid || !reflect.DeepEqual(currentRuns, finalCurrentRuns) {
-		return unknown("merge_group_runs_changed")
-	}
 	finalStatuses, valid := observeStatuses(ctx, api, o.statusOptions, repoID, required.StatusApps, now)
 	if !valid || !slices.Equal(statuses, finalStatuses) ||
-		!verifyGroupStatusSources(ctx, api, o.statusOptions, finalStatuses, finalCurrentRuns, workflows.Evidence) {
+		!verifyGroupStatusSources(ctx, api, o.statusOptions, finalStatuses, currentRuns, workflows.Evidence) {
 		return unknown("required_statuses_changed")
 	}
 	for key, initial := range workflows.Origins {
@@ -99,6 +94,11 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 	if code != 0 || finalPolicy.Fingerprint != policy.Fingerprint || !valid || finalGroup != group {
 		result.Queue = nil
 		return unknown("subject_or_policy_changed")
+	}
+	finalRuns, err := readFeedbackRuns(ctx, api, o.statusOptions, repoID, "merge_group")
+	finalCurrentRuns, valid := currentMergeGroupRuns(finalRuns, o.statusOptions, repoID, group.EnqueuedAt)
+	if err != nil || !valid || !reflect.DeepEqual(currentRuns, finalCurrentRuns) {
+		return unknown("merge_group_runs_changed")
 	}
 	if workflows.Failed {
 		result.State, result.Reason = "ci_failed", "required_workflow_failed"
@@ -193,12 +193,15 @@ func reviewedMergeGroupSkip(ctx context.Context, api reader, repository, path, r
 	if repository != "devantler-tech/.github" || !shaPattern.MatchString(revision) {
 		return false
 	}
-	var expected string
+	var allowedBlobs []string
 	switch path {
 	case ".github/workflows/dependency-review.yaml":
-		expected = "0763d09ee208c62dccf792663f9492ff727faea2"
+		allowedBlobs = []string{"0763d09ee208c62dccf792663f9492ff727faea2"}
 	case ".github/workflows/validate-go-project.yaml":
-		expected = "cae4d8942d43259ca7da38e70f9ff84596178a38"
+		allowedBlobs = []string{
+			"cae4d8942d43259ca7da38e70f9ff84596178a38",
+			"d7d931710a9f4f75bba0569ab6658e5eab1f0275",
+		}
 	default:
 		return false
 	}
@@ -208,5 +211,6 @@ func reviewedMergeGroupSkip(ctx context.Context, api reader, repository, path, r
 		SHA  string `json:"sha"`
 	}
 	route := "repos/" + repository + "/contents/" + path + "?ref=" + revision
-	return readJSON(ctx, api, route, &file) == nil && file.Type == "file" && file.Path == path && file.SHA == expected
+	return readJSON(ctx, api, route, &file) == nil && file.Type == "file" && file.Path == path &&
+		slices.Contains(allowedBlobs, file.SHA)
 }
