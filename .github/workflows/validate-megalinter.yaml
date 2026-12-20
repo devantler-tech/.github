@@ -105,6 +105,7 @@ jobs:
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
       - name: Read the MegaLinter verdict
         id: report
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         uses: $/.github/actions/read-megalinter-verdict
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
@@ -197,6 +198,7 @@ jobs:
           GOTOOLCHAIN: auto
       - name: Read the MegaLinter verdict
         id: report
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         uses: $/.github/actions/read-megalinter-verdict
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'

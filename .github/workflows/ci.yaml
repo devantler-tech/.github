@@ -1458,6 +1458,97 @@ jobs:
           fi
         shell: bash
 
+  test-setup-container-builder:
+    timeout-minutes: 10
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-container-builder') }}"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    strategy:
+      matrix:
+        cache-binary: ["true", "false"]
+    env:
+      BUILDX_VERSION: v0.34.1
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Set up container builder
+        uses: $/actions/setup-container-builder
+        with:
+          buildx-version: ${{ env.BUILDX_VERSION }}
+          cache-binary: ${{ matrix.cache-binary }}
+
+      - name: Verify the installed builder and available platforms
+        shell: bash
+        run: |
+          version="$(docker buildx version)"
+          if [[ " $version " != *" $BUILDX_VERSION "* ]]; then
+            echo "::error::Buildx did not install the requested version"
+            exit 1
+          fi
+          builder="$(docker buildx inspect --bootstrap)"
+          if [[ "$builder" != *"linux/amd64"* || "$builder" != *"linux/arm64"* ]]; then
+            echo "::error::Buildx did not report both Linux build platforms"
+            exit 1
+          fi
+
+  test-setup-container-builder-cache:
+    timeout-minutes: 5
+    needs: [select-ci-tests, test-setup-container-builder]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-container-builder-cache') }}"
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      actions: read
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Verify the effective Buildx cache setting
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/buildx-cache.XXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          # A job-only rerun can reuse successful matrix jobs from the same workflow run.
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"
+          gh api --paginate --slurp "$jobs" > "$work/jobs.json"
+          # Older runner CLIs return the log bytes without this opt-in.
+          gh api --help > "$work/gh-api-help"
+          log_args=()
+          if grep -Eq '^[[:space:]]+--allow-escape-sequences(\[=true\|false\])?([[:space:]]|$)' "$work/gh-api-help"; then
+            log_args+=(--allow-escape-sequences)
+          fi
+          for cache_binary in true false; do
+            name="test-setup-container-builder ($cache_binary)"
+            job_id=$(jq -er --arg name "$name" '
+              [.[].jobs[] | select(.name == $name)] | group_by(.run_attempt) | last // [] |
+              if length == 1 and .[0].conclusion == "success" then .[0].id
+              else error("Expected one successful matrix job named " + $name)
+              end
+            ' "$work/jobs.json")
+            gh api "${log_args[@]}" "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" > "$work/$cache_binary.log"
+          done
+
+          # The pinned toolkit populates the local tool cache in both modes.
+          # Its Actions cache reports a restore on a hit or a save on a miss.
+          cache_key='buildx-dl-bin-[0-9]+\.[0-9]+\.[0-9]+-linux-x64'
+          backend_use="(Restored $cache_key from|Caching $cache_key to) GitHub Actions cache"
+          if ! grep -Eq "$backend_use" "$work/true.log"; then
+            echo "::error::Buildx did not use the GitHub Actions cache when enabled"
+            exit 1
+          fi
+          sed -n '/##\[group\]Download buildx from GitHub Releases/,/##\[endgroup\]/p' "$work/false.log" > "$work/download.log"
+          if ! grep -Fq 'GitHub Actions cache disabled' "$work/download.log" || grep -Eq "$backend_use" "$work/false.log"; then
+            echo "::error::Buildx did not disable the GitHub Actions cache"
+            exit 1
+          fi
+
   test-setup-go-toolchain:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -2393,6 +2484,10 @@ jobs:
         shell: bash
         run: bash .github/tests/test-ci-catalogue-scope.sh
 
+      - name: Verify superseded catalogue CI cancellation boundaries
+        shell: bash
+        run: bash .github/tests/test-release-superseded-ci.sh
+
       - name: 🔒 Assert native fixture OS, credential and source-state boundaries
         shell: bash
         run: bash .github/tests/test-dotnet-native-fixtures.sh
@@ -3075,6 +3170,32 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Prepare comment payloads
+        id: comment-payloads
+        env:
+          ORDINARY_COMMENT_EVENT: '{"event_name":"issue_comment","dry_run":false,"issue":{}}'
+          PULL_REQUEST_COMMENT_EVENT: >-
+            {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}}}
+        run: |
+          echo "ordinary=$ORDINARY_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+          echo "pull_request=$PULL_REQUEST_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+
+      - name: 🧪 Evaluate comment eligibility in GitHub Actions
+        id: comment-eligibility
+        shell: bash
+        env:
+          ISSUE_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.ordinary).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.ordinary).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.ordinary).issue.pull_request)) && 'run' || 'skip' }}
+          PULL_REQUEST_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.pull_request).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.pull_request).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.pull_request).issue.pull_request)) && 'run' || 'skip' }}
+        run: |
+          test "$ISSUE_COMMENT_ROUTE" = skip
+          test "$PULL_REQUEST_COMMENT_ROUTE" = run
 
       - name: 🧪 Verify non-mutating workflow boundary
         run: bash .github/tests/test-auto-merge-dry-run.sh
@@ -5413,6 +5534,8 @@ jobs:
       - test-run-dotnet-tests
       - test-run-dotnet-tests-mtp
       - test-run-dotnet-tests-preserves-source-mapping
+      - test-setup-container-builder
+      - test-setup-container-builder-cache
       - test-setup-go-toolchain
       - test-setup-go-toolchain-private-modules
       - test-setup-ksail-cli
@@ -5534,6 +5657,8 @@ jobs:
             ${{ needs.test-run-dotnet-tests.result }}
             ${{ needs.test-run-dotnet-tests-mtp.result }}
             ${{ needs.test-run-dotnet-tests-preserves-source-mapping.result }}
+            ${{ needs.test-setup-container-builder.result }}
+            ${{ needs.test-setup-container-builder-cache.result }}
             ${{ needs.test-setup-go-toolchain.result }}
             ${{ needs.test-setup-go-toolchain-private-modules.result }}
             ${{ needs.test-setup-ksail-cli.result }}
