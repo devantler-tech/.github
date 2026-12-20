@@ -1,13 +1,13 @@
-# Actions permissions for devantler-tech/fleet-gitops — binds the org-wide
+# Actions permissions for devantler-tech/provider-stalwart — binds the org-wide
 # shaPinningRequired policy (asserted once in kustomization.yaml) to this repo.
 # Observe+LateInitialize adopts the repo's live enabled/allowedActions so turning
 # on SHA-pinning never disturbs them. See ../README.md.
 apiVersion: actions.github.m.upbound.io/v1alpha1
 kind: RepositoryPermissions
 metadata:
-  name: fleet-gitops
+  name: provider-stalwart
   annotations:
-    crossplane.io/external-name: fleet-gitops
+    crossplane.io/external-name: provider-stalwart
 spec:
   managementPolicies:
     - Observe
@@ -15,7 +15,7 @@ spec:
     - Update
     - LateInitialize
   forProvider:
-    repository: fleet-gitops
+    repository: provider-stalwart
   providerConfigRef:
     kind: ProviderConfig
     name: default
