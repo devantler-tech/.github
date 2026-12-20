@@ -152,6 +152,15 @@
     },
     {
       "kind": "tool",
+      "pin": "OSV_VERSION: v2.8.0",
+      "files": [
+        ".github/workflows/validate-go-project.yaml",
+        ".github/workflows/validate-go-project-readonly.yaml"
+      ],
+      "refresh": "Dependabot does not track the scanner version in workflow environment variables. Verify the upstream Linux x64 binary and checksum, update both together in the production workflow, and regenerate the read-only projection."
+    },
+    {
+      "kind": "tool",
       "pin": "semantic-release@25.0.9",
       "files": [
         ".github/workflows/ci.yaml",
