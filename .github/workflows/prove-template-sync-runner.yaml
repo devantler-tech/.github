@@ -1,0 +1,36 @@
+name: Qualify the template sync runner
+on:
+  push:
+    branches: [codex/prove-template-sync-runner-1282]
+permissions:
+  contents: read
+jobs:
+  template-sync-fixtures:
+    name: Template sync fixtures (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-26.04, ubuntu-latest]
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c
+        with:
+          egress-policy: audit
+      - name: Check out the signed template sync candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d81cd5a7d38bf77528e69b960f648ccf839a3575
+          persist-credentials: false
+      - name: Verify the runner and template sync fixtures
+        shell: bash
+        run: |
+          [[ "$(uname -m)" == x86_64 ]]
+          [[ "$(yq -r '.jobs.template-sync.runs-on' .github/workflows/template-sync.yaml)" == ubuntu-26.04 ]]
+          bash .github/tests/test-template-sync-token-routing.sh
+          bash .github/tests/test-template-sync-signed-commit.sh
+          bash .github/tests/test-template-sync-empty-discard.sh
+          bash .github/tests/test-template-sync-pin-monotonicity.sh
+          bash .github/tests/test-template-sync-ignore-merge.sh
+          bash .github/tests/test-template-sync-pull-verdict.sh
