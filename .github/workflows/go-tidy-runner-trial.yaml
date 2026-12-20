@@ -1,0 +1,104 @@
+name: Required Go Tidy runner trial
+
+# Branch-only qualification. The protected Go workflows remain the production checks.
+on:
+  push:
+    branches: [codex/go-tidy-runner-trial-1239]
+    paths:
+      - .github/workflows/go-tidy-runner-trial.yaml
+      - .github/scripts/go-tidy-runner-trial.sh
+
+permissions: {}
+
+jobs:
+  compare:
+    name: Go Tidy on ${{ matrix.runner }}
+    if: github.repository == 'devantler-tech/.github' && github.ref == 'refs/heads/codex/go-tidy-runner-trial-1239'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            goarch: amd64
+          - runner: ubuntu-24.04-arm
+            goarch: arm64
+    env:
+      GOTOOLCHAIN: local
+      KSAIL_SHA: 87ec19ebca89b196ac4b4315c22e9cbc7a699fc5
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out the trial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out protected KSail
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: devantler-tech/ksail
+          ref: ${{ env.KSAIL_SHA }}
+          path: ksail
+          persist-credentials: false
+
+      - name: Set up the consumer's toolchain
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ksail/go.mod
+          cache: false
+
+      - name: Verify the native compiler and start a fresh cache
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.goarch }}
+        run: |
+          test "$(git -C ksail rev-parse HEAD)" = "$KSAIL_SHA"
+          test "$(go env GOOS)" = linux
+          test "$(go env GOARCH)" = "$EXPECTED_ARCH"
+          test "$(go env GOVERSION)" = go1.27.5
+          module_cache=$(mktemp -d "$RUNNER_TEMP/tidy-modules.XXXXXX")
+          printf 'GOMODCACHE=%s\n' "$module_cache" >> "$GITHUB_ENV"
+
+      - name: Verify platform imports and nested-module patch bytes
+        shell: bash
+        run: bash .github/scripts/go-tidy-runner-trial.sh
+
+      - name: Begin measuring the cold module cache
+        shell: bash
+        run: |
+          test -z "$(find "$GOMODCACHE" -mindepth 1 -maxdepth 1 -print -quit)"
+          printf 'COLD_STARTED=%s\n' "$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Download modules into the cold cache
+        uses: devantler-tech/.github/.github/actions/download-go-modules@edf2f4f0d0736e3dd3b9dacd474ba2f8945f7d7f
+        with:
+          module-directory: ksail
+
+      - name: Check Tidy with the newly filled cache
+        shell: bash
+        run: |
+          go -C ksail mod tidy
+          git -C ksail diff --exit-code -- go.mod go.sum
+          printf 'Cold download and Tidy: %ss\n' "$(( $(date +%s) - COLD_STARTED ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'WARM_STARTED=%s\n' "$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Download modules with the warm cache
+        uses: devantler-tech/.github/.github/actions/download-go-modules@edf2f4f0d0736e3dd3b9dacd474ba2f8945f7d7f
+        with:
+          module-directory: ksail
+
+      - name: Check Tidy with the warm cache
+        shell: bash
+        run: |
+          go -C ksail mod tidy
+          git -C ksail diff --exit-code -- go.mod go.sum
+          test -z "$(git -C ksail status --porcelain --untracked-files=no)"
+          printf 'Warm download and Tidy: %ss\n' "$(( $(date +%s) - WARM_STARTED ))" | tee -a "$GITHUB_STEP_SUMMARY"
+          (cd ksail && sha256sum go.mod go.sum) | tee -a "$GITHUB_STEP_SUMMARY"
