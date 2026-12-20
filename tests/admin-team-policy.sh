@@ -38,7 +38,7 @@ repositories=(
   ascoachingogvaner
   aws
   business-site
-  fleet-gitops
+  fleetdm
   application-template
   homebrew-tap
   ksail
@@ -51,6 +51,7 @@ repositories=(
   provider-cloudflare
   healthchecks
   provider-healthchecks
+  provider-stalwart
   provider-umami
   provider-upjet-unifi
   unifi
