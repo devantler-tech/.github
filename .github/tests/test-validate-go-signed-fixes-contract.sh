@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016 # Match literal GitHub expressions and shell source.
 
-# The org-required Go workflow may export three independently produced patches and then apply
-# them serially. This guard pins the safety contract at that boundary: signed writes are opt-in,
-# read-only validation still rejects a dirty tree, artifact names are invocation-unique, and a
-# failed signer prevents every successor from writing on top of an uncertain branch tip.
+# Verify the triggering head regardless of patch production. Eligible patches use unique
+# artifacts and run through isolated writers in sequence. Any failed writer blocks its
+# successors. Read-only validation rejects a dirty tree.
 
 set -euo pipefail
 
@@ -126,44 +125,119 @@ for job in tidy golangci-lint lint; do
   rm -rf "$fixture"
 done
 
-# The caller no longer skips the signer when its fixer produced nothing. It passes that fact in
-# as `fixes-created`, because the branch tip still has to be checked in exactly that case: the
-# replacement run after a cancelled committing run finds the work already done, so a caller-side
-# skip made the called workflow's own tip check unreachable in the one scenario it was written
-# for. These assertions pin both halves — the gate that no longer mentions fixes-created, and
-# the input that now carries it — so neither can be quietly reintroduced as a skip.
+# Replacement runs must verify the head even when every producer reports no patch.
+verify='.jobs."verify-fix-head"'
+[[ "$(yq -o=json -I=0 "${verify}.needs" "$workflow")" == '["changes"]' ]] ||
+  fail "the verifier must run alongside the fix producers"
+[[ "$(yq -o=json -I=0 "${verify}.permissions" "$workflow")" == '{"contents":"read"}' ]] ||
+  fail "the verifier must have only contents read permission"
+expected_verify_runner="\${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}"
+[[ "$(yq -r "${verify}.runs-on" "$workflow")" == "$expected_verify_runner" ]] ||
+  fail "the verifier must use Arm64 for public repositories and keep the standard runner elsewhere"
+signer_if="$(yq -r '.jobs."apply-fixes".if' "$apply_workflow")"
+signer_if="${signer_if//$'\n'/ }"
+expected_verify_if="needs.changes.outputs.signed-fixes == 'true' && ${signer_if}"
+[[ "$(yq -r "${verify}.if" "$workflow")" == "$expected_verify_if" ]] ||
+  fail "the verifier must cover every signer-eligible head even when path filters skip all fixers"
+[[ "$(yq -r "${verify}.steps | length" "$workflow")" == "2" ]] ||
+  fail "the verifier must only harden the runner and verify the head"
+[[ "$(yq -r "${verify}.steps[0].uses" "$workflow")" =~ ^step-security/harden-runner@[a-f0-9]{40}$ ]] ||
+  fail "the verifier must start with a pinned harden-runner action"
+[[ "$(yq -r "${verify}.steps[0].with.egress-policy" "$workflow")" == "audit" ]] ||
+  fail "the verifier must audit runner egress"
+verify_step="${verify}.steps[1]"
+[[ "$(yq -r "${verify_step} | has(\"uses\")" "$workflow")" == "false" ]] ||
+  fail "head verification must run inline without checkout"
+[[ "$(yq -r "${verify_step}.env.HEAD_SHA" "$workflow")" == '${{ github.event.pull_request.head.sha }}' ]] ||
+  fail "the verifier must read the triggering pull request head"
+[[ "$(yq -r "${verify_step}.env.REPO" "$workflow")" == '${{ github.repository }}' ]] ||
+  fail "the verifier must use the current repository"
+[[ "$(yq -r "${verify_step}.env.GH_TOKEN" "$workflow")" == '${{ github.token }}' ]] ||
+  fail "the verifier must use the job's read-only token"
+
+earlier_writers=()
 for apply_job in apply-tidy-fixes apply-golangci-lint-fixes apply-fixes; do
   case "$apply_job" in
-  apply-tidy-fixes) source_job=tidy ;;
-  apply-golangci-lint-fixes) source_job=golangci-lint ;;
-  apply-fixes) source_job=lint ;;
+  apply-tidy-fixes) source_job=tidy; label=tidy; subject="chore: tidy go modules" ;;
+  apply-golangci-lint-fixes) source_job=golangci-lint; label=golangci; subject="chore: apply golangci-lint fixes" ;;
+  apply-fixes) source_job=lint; label=megalinter; subject="chore: Apply megalinter fixes" ;;
   esac
-  [[ "$(yq -r ".jobs.\"${apply_job}\".with.\"artifact-name\" // \"\"" "$workflow")" == "\${{ needs.${source_job}.outputs.fixes-artifact }}" ]] ||
+  apply=".jobs.\"${apply_job}\""
+  [[ "$(yq -r "${apply}.with.\"artifact-name\" // \"\"" "$workflow")" == "\${{ needs.${source_job}.outputs.fixes-artifact }}" ]] ||
     fail "${apply_job} must consume the unique artifact name exposed by ${source_job}"
-  [[ "$(yq -r ".jobs.\"${apply_job}\".needs | [.[]? | select(. == \"changes\")] | length" "$workflow")" == "1" ]] ||
-    fail "${apply_job} must list changes in needs; its gate reads needs.changes.outputs.signed-fixes and an unlisted job's outputs read as empty, which silently disables the signer"
-  apply_if="$(yq -r ".jobs.\"${apply_job}\".if // \"\"" "$workflow")"
-  case "$apply_job" in
-  apply-tidy-fixes)
-    expected_apply_if="\${{ needs.changes.outputs.signed-fixes == 'true' }}"
-    ;;
-  apply-golangci-lint-fixes)
-    expected_apply_if="\${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.golangci-lint.result == 'success' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}"
-    ;;
-  apply-fixes)
-    expected_apply_if="\${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.lint.result == 'success' && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}"
-    ;;
-  esac
-  [[ "$apply_if" == "$expected_apply_if" ]] ||
-    fail "${apply_job} must use the audited opt-in and predecessor-result gate"
+  expected_needs="$(jq -cn '$ARGS.positional' --args changes "$source_job" verify-fix-head "${earlier_writers[@]+"${earlier_writers[@]}"}")"
+  [[ "$(yq -o=json -I=0 "${apply}.needs" "$workflow")" == "$expected_needs" ]] ||
+    fail "${apply_job} must depend on changes, its producer, verification and every earlier writer"
+  expected_apply_if="\${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.verify-fix-head.result == 'success' && needs.${source_job}.result == 'success' && needs.${source_job}.outputs.fixes-created == 'true'"
+  for writer in "${earlier_writers[@]+"${earlier_writers[@]}"}"; do
+    expected_apply_if+=" && (needs.${writer}.result == 'success' || needs.${writer}.result == 'skipped')"
+  done
+  [[ "$(yq -r "${apply}.if" "$workflow")" == "$expected_apply_if }}" ]] ||
+    fail "${apply_job} must require verification, a successful producer with a patch and no failed earlier writer"
+  earlier_writers+=("$apply_job")
 
-  if grep -qF 'fixes-created' <<<"$apply_if"; then
-    fail "${apply_job} must not gate the call on fixes-created; the tip check would be unreachable on a replacement run"
-  fi
+  subject_output="\${{ needs.changes.outputs.${label}-fix-subject }}"
+  [[ "$(yq -r ".jobs.changes.outputs.\"${label}-fix-subject\"" "$workflow")" == "$subject" ]] ||
+    fail "${apply_job} must retain its established automation commit subject"
+  [[ "$(yq -r "${apply}.with.\"commit-message\"" "$workflow")" == "$subject_output" ]] ||
+    fail "${apply_job} must use the subject shared with the verifier"
+  subject_env="$(printf '%s' "$label" | tr '[:lower:]' '[:upper:]')_SUBJECT"
+  [[ "$(yq -r "${verify_step}.env.${subject_env}" "$workflow")" == "$subject_output" ]] ||
+    fail "the verifier must recognise ${apply_job}'s commit subject"
+  export "$subject_env=$subject"
 
-  [[ "$(yq -r ".jobs.\"${apply_job}\".with.\"fixes-created\" // \"\"" "$workflow")" == "\${{ needs.${source_job}.outputs.fixes-created == 'true' }}" ]] ||
+  [[ "$(yq -r "${apply}.with.\"fixes-created\" // \"\"" "$workflow")" == "\${{ needs.${source_job}.outputs.fixes-created == 'true' }}" ]] ||
     fail "${apply_job} must pass ${source_job}'s fixes-created through as an input"
 done
+
+verify_run="$(yq -r "${verify_step}.run" "$workflow")"
+export REPO="fixture/repo" HEAD_SHA="0123456789abcdef0123456789abcdef01234567"
+fixture="$(mktemp -d)"
+trap 'rm -rf "$fixture"' EXIT
+export GH_CALLS="$fixture/calls"
+gh() {
+  printf '%s\n' "$*" >>"$GH_CALLS"
+  [[ "$#" == 2 && "$1" == api && "$2" == "repos/${REPO}/commits/${HEAD_SHA}" ]] || return 1
+  [[ "$GH_RESPONSE" != api-error ]] || return 1
+  printf '%s\n' "$GH_RESPONSE"
+}
+export -f gh
+
+check_head() {
+  local name="$1" response="$2" diagnostic="${3:-}" actual=success expected=success
+  local sha="${4:-$HEAD_SHA}" expected_call="api repos/${REPO}/commits/${HEAD_SHA}"
+  [[ -z "$diagnostic" ]] || expected=failure
+  : >"$GH_CALLS"
+  HEAD_SHA="$sha" GH_RESPONSE="$response" bash -c "$verify_run" >"$fixture/log" 2>&1 || actual=failure
+  [[ "$actual" == "$expected" ]] || fail "${name} expected ${expected}, got ${actual}"
+  if [[ -n "$diagnostic" ]]; then
+    grep -qF "$diagnostic" "$fixture/log" || fail "${name} did not report ${diagnostic}"
+  fi
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || expected_call=""
+  [[ "$(cat "$GH_CALLS")" == "$expected_call" ]] ||
+    fail "${name} must read the exact valid head once and make no read for an invalid SHA"
+}
+
+head_commit() {
+  jq -cn --arg sha "${3:-$HEAD_SHA}" --arg message "$1" --argjson verified "$2" \
+    '{sha:$sha,commit:{message:$message,verification:{verified:$verified}}}'
+}
+
+for subject in "$TIDY_SUBJECT" "$GOLANGCI_SUBJECT" "$MEGALINTER_SUBJECT"; do
+  check_head "signed automation commit" "$(head_commit "$subject"$'\n\nBody' true)"
+  check_head "unsigned automation commit" "$(head_commit "$subject" false)" "lacks a verified signature"
+done
+check_head "ordinary head" "$(head_commit "fix: change output" false)"
+check_head "subject in commit body" "$(head_commit "chore: ordinary head"$'\n\n'"$TIDY_SUBJECT" false)"
+check_head "similar subject" "$(head_commit "$TIDY_SUBJECT locally" false)"
+check_head "wrong returned SHA" "$(head_commit "$TIDY_SUBJECT" true 1111111111111111111111111111111111111111)" "did not return valid commit data"
+check_head "missing commit message" "$(jq -cn --arg sha "$HEAD_SHA" '{sha:$sha,commit:{}}')" "did not return valid commit data"
+check_head "missing signature" "$(jq -cn --arg sha "$HEAD_SHA" --arg message "$TIDY_SUBJECT" '{sha:$sha,commit:{message:$message}}')" "lacks a verified signature"
+check_head "string verification result" "$(head_commit "$TIDY_SUBJECT" '"true"')" "lacks a verified signature"
+check_head "malformed response" '{incomplete' "did not return valid commit data"
+check_head "API failure" api-error "Could not read head commit"
+check_head "invalid triggering SHA" '{}' "did not contain a valid head commit" refs/heads/main
+echo "PASS: the read-only verifier accepts signed automation and ordinary heads and rejects invalid verification evidence"
 
 # The called workflow's half of the same contract: the tip check must be reachable whatever the
 # caller reports, and everything that needs the write-scoped App token must not be.
