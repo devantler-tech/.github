@@ -4,7 +4,8 @@
 # labels Dependabot applies — incl. `submodules` for the gitsubmodule ecosystem),
 # declared so the authoritative set doesn't churn against the bots, and the five
 # labels the daily maintainer ask workflows use: an ask, urgency, cap delay,
-# confirmed urgent delivery and the digest. See ../README.md (issue #629).
+# confirmed urgent delivery and the digest. The capability-gap label tracks
+# agent work blocked by a missing permission or capability. See ../README.md.
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: IssueLabels
 metadata:
@@ -28,6 +29,8 @@ spec:
         color: "168700"
       - name: "submodules"
         color: "000000"
+      - name: "capability-gap"
+        color: "5319e7"
       - name: "maintainer-ask"
         color: "fbca04"
       - name: "maintainer-ask-urgent"
