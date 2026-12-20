@@ -25,7 +25,7 @@ jobs:
   scan-cupcake:
     name: Scan with MegaLinter Cupcake
     if: inputs.flavor == 'cupcake'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
