@@ -19,6 +19,14 @@ type statusOptions struct {
 	policyOptions
 	head        string
 	pullRequest uint64
+	groupBranch string
+}
+
+func (o statusOptions) event() string {
+	if o.groupBranch != "" {
+		return "merge_group"
+	}
+	return "pull_request"
 }
 
 type statusReceipt struct {
@@ -205,7 +213,7 @@ func verifyStatusJob(ctx context.Context, api reader, o statusOptions, repoID ui
 	runPath := fmt.Sprintf("%s/actions/runs/%d", prefix, runID)
 	if err := readJSON(ctx, api, runPath, &run); err != nil || run.ID != runID ||
 		run.Repository.ID != repoID || run.Repository.Name != o.repository || run.Head != o.head ||
-		run.Event != "pull_request" || run.Attempt != nativeJob.Attempt || run.CheckSuiteID != check.CheckSuite.ID ||
+		run.Event != o.event() || run.Attempt != nativeJob.Attempt || run.CheckSuiteID != check.CheckSuite.ID ||
 		!workflowPattern.MatchString(run.Path) || run.WorkflowID == 0 {
 		return result, false
 	}

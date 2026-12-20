@@ -20,6 +20,7 @@ type options struct {
 	runID, attempt                    uint64
 	workflowURL, workflowSourceURL    string
 	managed                           *managedSubject
+	approvedEventSkip                 bool
 }
 
 type reader interface {
@@ -183,7 +184,8 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 		result.Reason = "workflow_did_not_succeed"
 		return result, 1
 	}
-	if run.Conclusion != "success" {
+	skipped := o.event == "merge_group" && o.approvedEventSkip && run.Conclusion == "skipped"
+	if run.Conclusion != "success" && !skipped {
 		return unknown("workflow_result_unknown")
 	}
 	var expected uint64
@@ -217,7 +219,7 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 				return unknown("job_identity_or_state_mismatch")
 			}
 			seen[j.ID] = true
-			if j.Conclusion != "success" && j.Conclusion != "skipped" {
+			if (j.Conclusion != "success" && j.Conclusion != "skipped") || (skipped && j.Conclusion != "skipped") {
 				return unknown("job_did_not_succeed")
 			}
 			if j.CompletedAt == nil {
@@ -247,7 +249,7 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 			break
 		}
 	}
-	if uint64(len(seen)) != expected || ended.IsZero() || !successful {
+	if uint64(len(seen)) != expected || ended.IsZero() || (!successful && !skipped) {
 		return unknown("incomplete_jobs")
 	}
 	if sourceRepo != "" && !verifyWorkflowSource(ctx, api, o, run, sourceRepo) {
@@ -277,6 +279,10 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	result.WorkflowSourceURL = o.workflowSourceURL
 	result.Jobs = len(seen)
 	result.ElapsedSeconds = &seconds
+	if skipped {
+		result.State, result.Reason = "event_skipped", "reviewed_merge_group_skip"
+		return result, 0
+	}
 	result.State = "within_budget"
 	result.Reason = "completed_workflow_below_900_seconds"
 	if elapsed >= 15*time.Minute {
@@ -334,6 +340,9 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 
 	if len(args) > 0 && args[0] == "pull-request" {
 		return executePRFeedback(args[1:], out, api, now)
+	}
+	if len(args) > 0 && args[0] == "merge-group" {
+		return executeMergeGroupFeedback(args[1:], out, api, now)
 	}
 
 	flags := flag.NewFlagSet("check-ci-run-budget", flag.ContinueOnError)

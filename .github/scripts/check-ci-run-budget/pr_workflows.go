@@ -100,6 +100,10 @@ type candidateWorkflowRun struct {
 }
 
 func (r candidateWorkflowRun) belongsTo(o statusOptions, repoID uint64) bool {
+	if o.groupBranch != "" {
+		return r.Event == "merge_group" && r.HeadBranch == o.groupBranch && r.Head == o.head &&
+			r.Repository.ID == repoID && r.Repository.Name == o.repository
+	}
 	for _, pr := range r.PullRequests {
 		if pr.Number == o.pullRequest && pr.Head.SHA == o.head && pr.Base.Ref == o.branch &&
 			pr.Base.SHA == o.baseSHA && pr.Base.Repo.ID == repoID {
@@ -291,11 +295,14 @@ func collectRequiredWorkflows(ctx context.Context, api reader, o statusOptions, 
 				proven[proof] = true
 			}
 		}
-		runOptions := options{repository: o.repository, head: o.head, workflow: want.Path, event: "pull_request",
+		runOptions := options{repository: o.repository, head: o.head, workflow: want.Path, event: o.event(),
 			runID: selected.ID, attempt: selected.Attempt, workflowURL: selected.WorkflowURL, workflowSourceURL: sourceURL}
+		if o.groupBranch != "" && selected.Conclusion == "skipped" {
+			runOptions.approvedEventSkip = reviewedMergeGroupSkip(ctx, api, origin.Repository, path, sha)
+		}
 		measured, _ := inspect(ctx, runOptions, api, now)
 		switch measured.State {
-		case "within_budget", "over_budget":
+		case "within_budget", "over_budget", "event_skipped":
 		case "ci_failed":
 			result.Failed = true
 			return result, true
