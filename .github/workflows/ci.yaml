@@ -2860,7 +2860,7 @@ jobs:
     needs: [select-ci-tests, test-validate-go-postgresql-fixture]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-go-cache-native-observer') }}"
     name: "[Test] Native Go Cache Policy"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
@@ -2879,7 +2879,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          MODULE_CACHE_KEY: go-mod-v1-${{ runner.os }}-${{ runner.arch }}-tests/go-postgresql-fixture-${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}
+          # Always read the x64 fixture's cache, even when the observer runs elsewhere.
+          MODULE_CACHE_KEY: go-mod-v1-Linux-X64-tests/go-postgresql-fixture-${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}
         run: bash .github/scripts/observe-go-cache.sh observe
 
   test-validate-go-project-manual-fixes:
