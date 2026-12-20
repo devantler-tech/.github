@@ -15,7 +15,7 @@
     "test-aggregate-job-checks-success", "test-approve-pr", "test-cleanup-ghcr-packages", "test-diagnose-flux",
     "test-enable-auto-merge-queue", "test-free-disk-space", "test-free-disk-space-keep",
     "test-govulncheck-allowlist-honored", "test-govulncheck-strict-blocks", "test-govulncheck-timeout-retry-live",
-    "test-validate-megalinter-workflow", "test-megalinter-advisory",
+    "test-validate-megalinter-workflow",
     "test-lint-blocks", "test-login-to-ghcr", "test-login-to-ghcr-empty-token",
     "test-prepare-fixes", "test-publish-app", "test-retry-script", "test-run-dotnet-tests", "test-run-dotnet-tests-blocks",
     "test-run-dotnet-tests-coverage-inline-lockstep", "test-run-dotnet-tests-gate-lockstep",
