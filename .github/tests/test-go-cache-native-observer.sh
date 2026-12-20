@@ -13,6 +13,7 @@ fail() {
 prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
 head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 key="go-mod-v1-Linux-X64-tests/go-postgresql-fixture-$(printf '%064d' 1)"
+tidy_key="${key/#go-mod-v1-Linux-X64-/go-mod-v1-Linux-ARM64-}"
 mkdir "$scratch/logs"
 jq -n --arg head "$head" '{id:23,run_attempt:2,head_sha:$head,event:"pull_request",repository:{full_name:"devantler-tech/.github"}}' >"$scratch/run.json"
 jq -n --arg prefix "$prefix" --arg head "$head" '
@@ -20,6 +21,7 @@ jq -n --arg prefix "$prefix" --arg head "$head" '
   ["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan","Require zero MegaLinter findings"] |
   to_entries | map(.key as $index | .value as $name |
     {id:(100+$index),run_id:23,run_attempt:2,head_sha:$head,name:($prefix+$name),status:"completed",
+     labels:[if $name == "📦 Tidy" then "ubuntu-24.04-arm" else "ubuntu-latest" end],
      conclusion:(if $name == "Require zero MegaLinter findings" then "skipped" else "success" end),steps:
       (if $name | IN("🔍 Detect Changes", "Require zero MegaLinter findings") then []
        elif $name == "🛡️ Vulnerability Scan" then [step("Prepare the vulnerability scanner"),step("🛡️ Scan for known vulnerabilities")]
@@ -31,7 +33,9 @@ jq -n --arg prefix "$prefix" --arg head "$head" '
 ' >"$scratch/jobs.json"
 printf '[{"total_count":0,"actions_caches":[]}]\n' >"$scratch/caches.json"
 for id in 101 102 103 104 105 106 107 108; do
-  printf '##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n  key: %s\n##[endgroup]\nCache not found for input keys: %s\n' "$key" "$key" >"$scratch/logs/$id.log"
+  restore_key="$key"
+  if [[ "$id" == 104 ]]; then restore_key="$tidy_key"; fi
+  printf '##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n  key: %s\n##[endgroup]\nCache not found for input keys: %s\n' "$restore_key" "$restore_key" >"$scratch/logs/$id.log"
 done
 # check — Run the production checker against the owned fixture evidence in PR or main mode.
 check() { bash "$helper" check "$1" 23 2 "$head" "$key" "$scratch/run.json" "$scratch/jobs.json" "$scratch/caches.json" "$scratch/logs"; }
@@ -144,6 +148,12 @@ for evidence in '' '   ' '{} {}'; do
   [[ ! -s "$scratch/out" ]] || fail 'invalid JSON stream published success'
   grep -qx 'native-go-cache: job-evidence-summary={"state":"unreadable"}' "$scratch/error" || fail 'invalid JSON stream lacks one safe diagnostic'
 done
+cp "$scratch/good-jobs.json" "$scratch/jobs.json"
+cp "$scratch/logs/104.log" "$scratch/good-tidy.log"
+cp "$scratch/logs/105.log" "$scratch/logs/104.log"
+if check pr >"$scratch/out" 2>"$scratch/error"; then fail 'Tidy restored from the x64 cache'; fi
+cp "$scratch/good-tidy.log" "$scratch/logs/104.log"
+reject_jobs '.[1].jobs[0].labels = ["ubuntu-latest"]'
 cp "$scratch/good-jobs.json" "$scratch/jobs.json"
 cp "$scratch/logs/108.log" "$scratch/good-scan.log"
 printf 'Cache saved with the key: setup-go-unsafe\n' >>"$scratch/logs/108.log"
