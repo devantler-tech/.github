@@ -41,8 +41,13 @@ jobs:
 |--------------------------|------------------------------------------------------------------------------------------------------|----------|------------------------|
 | `job-results`            | Space-separated list of job results to check                                                         | Yes      | —                      |
 | `check-name`             | Display name used in success/failure messages                                                        | No       | `CI - Required Checks` |
+| `require-complete-ci`    | Require every supplied job to succeed and verify workflow startup                                    | No       | `false`                |
 | `check-workflow-startup` | Inspect current-head workflow startup evidence                                                       | No       | `false`                |
-| `github-token`           | Token with Actions read access to the calling repository, used only when startup checking is enabled | No       | `github.token`         |
+| `github-token`           | Token with Actions read access to the calling repository for startup verification                     | No       | `github.token`         |
+
+## Require complete CI
+
+Set `require-complete-ci: "true"` when every dependency must finish successfully. This mode requires at least one result on a single line and fails when any job is skipped. It also checks native workflow startup and requires a clear snapshot. Give the calling job `actions: read`.
 
 ## Check workflow startup failures
 

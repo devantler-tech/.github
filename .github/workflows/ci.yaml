@@ -1160,11 +1160,31 @@ jobs:
           persist-credentials: false
 
       - name: Verify native workflow startup snapshot
+        id: complete-ci
+        uses: $/actions/aggregate-job-checks
+        with:
+          job-results: "success success"
+          check-name: Native startup snapshot fixture
+          require-complete-ci: "true"
+
+      - name: Reject skipped jobs in complete CI mode
+        id: skipped
+        continue-on-error: true
         uses: $/actions/aggregate-job-checks
         with:
           job-results: "success skipped"
-          check-name: Native startup snapshot fixture
-          check-workflow-startup: "true"
+          require-complete-ci: "true"
+
+      - name: Verify complete CI requires startup evidence and rejects skipped jobs
+        shell: bash
+        env:
+          STARTUP_CLEAR: ${{ steps.complete-ci.outputs.startup-clear }}
+          SKIPPED_OUTCOME: ${{ steps.skipped.outcome }}
+        run: |
+          if [[ "$STARTUP_CLEAR" != "true" || "$SKIPPED_OUTCOME" != "failure" ]]; then
+            echo "::error::Expected a clear startup snapshot and a failed aggregate for a skipped job."
+            exit 1
+          fi
 
       # Exit status alone cannot tell a failed job, a GitHub-abandoned job and a malformed input
       # apart, so this runs the action's own run block against each class and asserts the
