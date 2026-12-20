@@ -62,6 +62,8 @@ yq -o=json . "$workflow" | jq -e '
   all(.jobs | to_entries[] | select(.key | startswith("scan-"));
     (.key | sub("^scan-"; "")) as $flavor |
     .value.if == ("inputs.flavor == "+($flavor | @sh)) and
+    (any(.value.steps[]; .id == "report" and
+      .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}")) and
     (.value.steps |
       ([.[] | .uses // "" | select(startswith("oxsecurity/megalinter/flavors/"))] |
         length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
@@ -69,8 +71,7 @@ yq -o=json . "$workflow" | jq -e '
         index("workflow-queues") < index("scan") and index("scan") < index("report")) and
       (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
         (has("continue-on-error") | not))) and
-      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict" and
-        .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}"))))
+      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
 ' >/dev/null
 (
   # Execute the shipped step with offline transport and checksum controls.
