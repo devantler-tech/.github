@@ -25,6 +25,7 @@ resources:
   - grant-maintainers-on-provider-anthropic.yaml
   - grant-maintainers-on-provider-cloudflare.yaml
   - grant-maintainers-on-healthchecks.yaml
+  - grant-maintainers-on-fleetdm.yaml
   - grant-maintainers-on-provider-healthchecks.yaml
   - grant-maintainers-on-provider-stalwart.yaml
   - grant-maintainers-on-provider-umami.yaml
@@ -45,7 +46,7 @@ resources:
   - grant-admins-on-agent-plugins.yaml
   - grant-admins-on-ascoachingogvaner.yaml
   - grant-admins-on-aws.yaml
-  - grant-admins-on-fleet-gitops.yaml
+  - grant-admins-on-fleetdm.yaml
   - grant-admins-on-application-template.yaml
   - grant-admins-on-homebrew-tap.yaml
   - grant-admins-on-ksail.yaml

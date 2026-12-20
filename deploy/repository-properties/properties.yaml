@@ -544,11 +544,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-type
+  name: fleetdm-type
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: Type
     propertyType: single_select
     propertyValue: ["Infrastructure"]
@@ -559,11 +559,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-enableautomerge
+  name: fleetdm-enableautomerge
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: EnableAutoMerge
     propertyType: true_false
     propertyValue: ["true"]
@@ -574,11 +574,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-scangithubactions
+  name: fleetdm-scangithubactions
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: ScanGitHubActions
     propertyType: true_false
     propertyValue: ["true"]
@@ -589,11 +589,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-alwaysvalidategoproject
+  name: fleetdm-alwaysvalidategoproject
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: AlwaysValidateGoProject
     propertyType: true_false
     propertyValue: ["false"]

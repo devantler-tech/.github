@@ -32,7 +32,7 @@ resources:
   - platform-tenant-template.yaml
   - platform-template.yaml
   - homebrew-tap.yaml
-  - fleet-gitops.yaml
+  - fleetdm.yaml
   - cloudflare.yaml
   - data-product-controller.yaml
   # Adopted public business website: managed settings (#300).

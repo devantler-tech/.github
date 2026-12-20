@@ -28,7 +28,7 @@ spec:
               - bookkeeper
               - business-site
               - cloudflare
-              - fleet-gitops
+              - fleetdm
               - guard-installed-skill-edits-action
               - homebrew-tap
               - khoist
