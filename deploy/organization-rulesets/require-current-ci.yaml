@@ -28,7 +28,7 @@ spec:
               - bookkeeper
               - business-site
               - cloudflare
-              - fleet-gitops
+              - fleetdm
               - guard-installed-skill-edits-action
               - homebrew-tap
               - khoist
@@ -39,6 +39,7 @@ spec:
               - provider-anthropic
               - provider-cloudflare
               - provider-healthchecks
+              - provider-stalwart
               - provider-umami
               - provider-upjet-unifi
               - setup-agent-skills-action

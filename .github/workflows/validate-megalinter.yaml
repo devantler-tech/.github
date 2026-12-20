@@ -87,6 +87,9 @@ jobs:
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
           printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
+      - name: Require zero copy-paste findings
+        id: copy-paste-policy
+        uses: $/.github/actions/require-zero-jscpd
       - name: Run MegaLinter Cupcake
         id: scan
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
@@ -168,6 +171,9 @@ jobs:
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
           printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
+      - name: Require zero copy-paste findings
+        id: copy-paste-policy
+        uses: $/.github/actions/require-zero-jscpd
       - name: Run MegaLinter Go
         id: scan
         uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
