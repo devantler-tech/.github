@@ -1,0 +1,186 @@
+name: Native MegaLinter trial
+
+# Qualification only. This branch-only workflow does not provide a required verdict.
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [main]
+    paths:
+      - .github/workflows/megalinter-native-trial.yaml
+
+permissions: {}
+
+jobs:
+  compare:
+    name: Build and verify the native scanner
+    if: >-
+      github.repository == 'devantler-tech/.github' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/native-megalinter-trial-1271'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    env:
+      CATALOGUE_SHA: edf2f4f0d0736e3dd3b9dacd474ba2f8945f7d7f
+      CLOUDFLARE_SHA: fb28671c510cc49114e1d0bed3c0423ddc56f0f4
+      HEALTHCHECKS_SHA: 8b23982f0f8135434c9c7e6a6589228bdbf2784d
+      BUILDER: ghcr.io/oxsecurity/megalinter-custom-flavor-builder@sha256:8827b2297c029b079bcdde9d211206d5c739ffdda1e25ba51e7bdfa46083bf36
+      TRIAL_IMAGE: portfolio-native-megalinter
+      # Exact active inventories from the successful x64 jobs in #1271.
+      CLOUDFLARE_LINTERS: >-
+        ACTION_ACTIONLINT ACTION_ZIZMOR BASH_EXEC BASH_SHELLCHECK BASH_SHFMT COPYPASTE_JSCPD
+        GO_GOLANGCI_LINT GO_REVIVE JSON_JSONLINT JSON_PRETTIER JSON_V8R MARKDOWN_MARKDOWNLINT
+        MARKDOWN_MARKDOWN_TABLE_FORMATTER REPOSITORY_BETTERLEAKS REPOSITORY_CHECKOV
+        REPOSITORY_GIT_DIFF REPOSITORY_GRYPE REPOSITORY_OSV_SCANNER REPOSITORY_SECRETLINT
+        REPOSITORY_SYFT REPOSITORY_TRIVY REPOSITORY_TRIVY_SBOM REPOSITORY_TRUFFLEHOG
+        SPELL_CSPELL SPELL_LYCHEE YAML_PRETTIER YAML_V8R YAML_YAMLLINT
+      HEALTHCHECKS_LINTERS: >-
+        ACTION_ACTIONLINT BASH_SHELLCHECK JSON_JSONLINT JSON_PRETTIER JSON_V8R MARKDOWN_MARKDOWNLINT
+        REPOSITORY_BETTERLEAKS REPOSITORY_GIT_DIFF REPOSITORY_SECRETLINT REPOSITORY_SYFT
+        REPOSITORY_TRIVY REPOSITORY_TRIVY_SBOM REPOSITORY_TRUFFLEHOG YAML_PRETTIER YAML_V8R
+        YAML_YAMLLINT
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout the protected report validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CATALOGUE_SHA }}
+          path: catalogue
+          persist-credentials: false
+
+      - name: Checkout the Cloudflare baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: devantler-tech/cloudflare
+          ref: ${{ env.CLOUDFLARE_SHA }}
+          path: cloudflare
+          persist-credentials: false
+
+      - name: Checkout the Healthchecks baseline
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: devantler-tech/healthchecks
+          ref: ${{ env.HEALTHCHECKS_SHA }}
+          path: healthchecks
+          persist-credentials: false
+
+      - name: Build the selected upstream linters without publishing
+        shell: bash
+        run: |
+          test "$(uname -m)" = aarch64
+          test "$(git -C catalogue rev-parse HEAD)" = "$CATALOGUE_SHA"
+          test "$(git -C cloudflare rev-parse HEAD)" = "$CLOUDFLARE_SHA"
+          test "$(git -C healthchecks rev-parse HEAD)" = "$HEALTHCHECKS_SHA"
+          trial="$RUNNER_TEMP/native-megalinter"
+          mkdir "$trial"
+          curl -fsSL --retry 2 --max-time 30 --output "$trial/cupcake.json" \
+            https://raw.githubusercontent.com/oxsecurity/megalinter/f2fe8c1cba37091848df3e524066c8c23ef353ed/flavors/cupcake/flavor.json
+          printf '%s  %s\n' 6ca751117294c57a7cec3eca2dd5df8a097988832ba94960102103a8d9cf402c "$trial/cupcake.json" |
+            sha256sum --check --strict
+          jq -en --arg first "$CLOUDFLARE_LINTERS" --arg second "$HEALTHCHECKS_LINTERS" \
+            --slurpfile upstream "$trial/cupcake.json" '
+              ($first | split(" ")) as $cloudflare |
+              ($second | split(" ")) as $healthchecks |
+              ($cloudflare + $healthchecks | unique) as $requested |
+              if ($cloudflare | length) != 28 or ($healthchecks | length) != 16
+                or (($requested - $upstream[0].linters) | length) != 0
+              then error("incomplete or unknown linter inventory")
+              else {label: "Portfolio native qualification", linters: $requested}
+              end' > "$trial/megalinter-custom-flavor.yml"
+          df -h /
+          docker run --rm --platform linux/arm64 \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            --volume "$trial:/github/workspace" \
+            --env CUSTOM_FLAVOR_PLATFORM=linux/arm64 \
+            --env "CUSTOM_FLAVOR_BUILD_REPO=$TRIAL_IMAGE" \
+            --env GITHUB_TOKEN= \
+            "$BUILDER"
+          test "$(docker image inspect "$TRIAL_IMAGE" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
+
+      - name: Verify the copy-paste check accepts unique code and rejects a duplicate
+        shell: bash
+        run: |
+          trial="$RUNNER_TEMP/native-megalinter"
+          mkdir "$trial/fixtures" "$trial/clean" "$trial/duplicate"
+          cat > "$trial/fixtures/calculator.js" <<'FIXTURE'
+          export function checkout(items) {
+            const valid = items.filter(item => item.units > 0);
+            const extended = valid.map(item => item.units * item.price);
+            const net = extended.reduce((subtotal, amount) => subtotal + amount, 0);
+            const tax = net * 0.21;
+            const total = Math.round((net + tax) * 100) / 100;
+            const currency = "EUR";
+            return {total, currency, lines: valid.length};
+          }
+          FIXTURE
+          scan() {
+            local case_name="$1" expected_status="$2" expected_clones="$3" status=0
+            docker run --rm --platform linux/arm64 --network none --entrypoint jscpd \
+              --volume "$trial/fixtures:/fixtures:ro" \
+              --volume "$trial/$case_name:/reports" \
+              "$TRIAL_IMAGE" --threshold 0 --min-lines 3 --min-tokens 15 \
+              --reporters json --output /reports /fixtures || status=$?
+            test "$status" -eq "$expected_status"
+            jq -e --argjson count "$expected_clones" '.statistics.total.clones == $count' \
+              "$trial/$case_name/jscpd-report.json" >/dev/null
+          }
+          scan clean 0 0
+          cp "$trial/fixtures/calculator.js" "$trial/fixtures/repeated.js"
+          scan duplicate 1 1
+          printf '%s\n' 'Native jscpd passed the clean fixture and rejected the duplicate.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compare the two real scans with the previous x64 inventory
+        shell: bash
+        run: |
+          trial="$RUNNER_TEMP/native-megalinter"
+          validator="$trial/validate-workflow-queues.sh"
+          curl -fsSL --retry 2 --max-time 30 --output "$validator" \
+            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh
+          printf '%s  %s\n' 15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a "$validator" |
+            sha256sum --check --strict
+          yq -r '.runs.steps[0].run' catalogue/.github/actions/read-megalinter-verdict/action.yaml > "$trial/verdict.sh"
+
+          for repository in cloudflare healthchecks; do
+            case "$repository" in
+              cloudflare) keys="$CLOUDFLARE_LINTERS" ;;
+              healthchecks) keys="$HEALTHCHECKS_LINTERS" ;;
+            esac
+            read -r -a expected <<< "$keys"
+            report="$trial/$repository"
+            mkdir "$report"
+            printf '%s\n' "${expected[@]}" | LC_ALL=C sort > "$report/expected"
+            bash "$validator" "$GITHUB_WORKSPACE/$repository"
+            started=$(date +%s)
+            docker run --rm --platform linux/arm64 \
+              --volume "$GITHUB_WORKSPACE/$repository:/github/workspace" \
+              --volume "$report:/github/runner_temp" \
+              --env DEFAULT_WORKSPACE=/github/workspace \
+              --env MEGALINTER_CONFIG=/github/workspace/.mega-linter.yml \
+              --env VALIDATE_ALL_CODEBASE=true \
+              --env APPLY_FIXES=none \
+              --env FAIL_IF_UPDATED_SOURCES=true \
+              --env ERROR_ON_MISSING_EXEC_BIT=true \
+              --env FORMATTERS_DISABLE_ERRORS=false \
+              --env JSON_REPORTER=true \
+              --env JSON_REPORTER_OUTPUT_DETAIL=simple \
+              --env JSON_REPORTER_FILE_NAME=mega-linter-report.json \
+              --env REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report \
+              --env GITHUB_COMMENT_REPORTER=false \
+              --env GITHUB_STATUS_REPORTER=false \
+              --env 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' \
+              "$TRIAL_IMAGE"
+            elapsed=$(( $(date +%s) - started ))
+            RUNNER_TEMP="$report" GITHUB_OUTPUT="$report/verdict" bash "$trial/verdict.sh"
+            grep -Fxq 'clean=true' "$report/verdict"
+            jq -er '.linters[] | select(.is_active == true) | .name' \
+              "$report/megalinter-report/mega-linter-report.json" | LC_ALL=C sort > "$report/actual"
+            diff -u "$report/expected" "$report/actual"
+            test -z "$(git -C "$repository" status --porcelain --untracked-files=no)"
+            printf '%s passed the existing report gate and all %s expected linters in %ss\n' \
+              "$repository" "${#expected[@]}" "$elapsed" >> "$GITHUB_STEP_SUMMARY"
+          done
