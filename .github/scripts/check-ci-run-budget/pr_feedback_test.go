@@ -23,7 +23,7 @@ type feedbackFixtureAPI struct {
 }
 
 func (f *feedbackFixtureAPI) read(ctx context.Context, path string) ([]byte, error) {
-	if path == statusPRPath && f.finalPR != "" && f.calls[path] == 5 {
+	if path == statusPRPath && f.finalPR != "" && f.calls[feedbackPRRuns] >= 2 {
 		return []byte(f.finalPR), nil
 	}
 	return f.statusFixtureAPI.read(ctx, path)
@@ -168,5 +168,60 @@ func TestPRFeedbackRebindsPRAfterManagedVerification(t *testing.T) {
 	got, code := inspectPRFeedback(context.Background(), &api, o, time.Now())
 	if code != 2 || got.Reason != "subject_or_policy_changed" || got.ElapsedSeconds != nil {
 		t.Fatalf("changed current subject admitted: %+v code=%d", got, code)
+	}
+}
+
+func TestPRFeedbackRevalidatesFailures(t *testing.T) {
+	for _, failed := range []struct {
+		runID                          int
+		inventory, reason, changedRuns string
+		suiteID                        int
+	}{
+		{44, feedbackPRRuns, "required_workflow_failed", "pull_request_runs_changed", 0},
+		{45, feedbackDynamicRuns, "required_managed_analysis_failed", "managed_runs_changed", 20},
+	} {
+		for _, scenario := range []struct {
+			name, state, reason string
+			code                int
+		}{
+			{"stable", "ci_failed", failed.reason, 1},
+			{"head changes", "unknown", "subject_or_policy_changed", 2},
+			{"attempt changes", "unknown", failed.changedRuns, 2},
+		} {
+			t.Run(failed.reason+"/"+scenario.name, func(t *testing.T) {
+				o := statusFixtureOptions()
+				api := feedbackFixture(t, o)
+				runPath := fmt.Sprintf("repos/example/repo/actions/runs/%d", failed.runID)
+				markFailed := func(raw string) string {
+					return strings.Replace(raw, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
+				}
+				api.responses[runPath] = markFailed(api.responses[runPath])
+				if failed.suiteID != 0 {
+					suitePath := fmt.Sprintf("repos/example/repo/check-suites/%d", failed.suiteID)
+					api.responses[suitePath] = markFailed(api.responses[suitePath])
+				}
+				changeRun := func(update func(map[string]any)) string {
+					return string(change(t, []byte(api.responses[failed.inventory]), func(page map[string]any) {
+						for _, item := range page["workflow_runs"].([]any) {
+							run := item.(map[string]any)
+							if run["id"] == float64(failed.runID) {
+								update(run)
+							}
+						}
+					}))
+				}
+				api.responses[failed.inventory] = changeRun(func(run map[string]any) { run["conclusion"] = "failure" })
+				if scenario.name == "head changes" {
+					api.finalPR = strings.ReplaceAll(api.responses[statusPRPath], head, managedBase)
+				}
+				if scenario.name == "attempt changes" {
+					api.changes[failed.inventory] = changeRun(func(run map[string]any) { run["run_attempt"] = 2 })
+				}
+				got, code := inspectPRFeedback(context.Background(), &api, o, time.Now())
+				if code != scenario.code || got.State != scenario.state || got.Reason != scenario.reason || got.ElapsedSeconds != nil {
+					t.Fatalf("got %+v code=%d, want %s/%s code=%d", got, code, scenario.state, scenario.reason, scenario.code)
+				}
+			})
+		}
 	}
 }

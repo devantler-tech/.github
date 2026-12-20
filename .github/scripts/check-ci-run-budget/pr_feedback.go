@@ -180,17 +180,13 @@ func inspectPRFeedback(ctx context.Context, api reader, o statusOptions, now tim
 	if !valid {
 		return unknown("required_workflows_unverified")
 	}
-	if workflows.Failed {
-		result.State, result.Reason = "ci_failed", "required_workflow_failed"
-		return result, 1
-	}
-	managed, valid, failed := collectFeedbackManaged(ctx, api, o, required.Managed, dynamicRuns, now)
-	if !valid {
-		return unknown("managed_outcomes_unverified")
-	}
-	if failed {
-		result.State, result.Reason = "ci_failed", "required_managed_analysis_failed"
-		return result, 1
+	var managed []receipt
+	var managedFailed bool
+	if !workflows.Failed {
+		managed, valid, managedFailed = collectFeedbackManaged(ctx, api, o, required.Managed, dynamicRuns, now)
+		if !valid {
+			return unknown("managed_outcomes_unverified")
+		}
 	}
 
 	pullAfter, err := readFeedbackRuns(ctx, api, o, repoID, "pull_request")
@@ -217,6 +213,14 @@ func inspectPRFeedback(ctx context.Context, api reader, o statusOptions, now tim
 	prAfter, valid := readStatusPullRequest(ctx, api, o, repoID)
 	if code != 0 || finalPolicy.Fingerprint != policy.Fingerprint || !valid || prAfter != pr {
 		return unknown("subject_or_policy_changed")
+	}
+	switch {
+	case workflows.Failed:
+		result.State, result.Reason = "ci_failed", "required_workflow_failed"
+		return result, 1
+	case managedFailed:
+		result.State, result.Reason = "ci_failed", "required_managed_analysis_failed"
+		return result, 1
 	}
 
 	measured := result
