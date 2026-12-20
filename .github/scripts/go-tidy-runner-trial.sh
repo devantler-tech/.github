@@ -2,9 +2,9 @@
 # Exercise go mod tidy on platform-specific imports and a separate nested module.
 set -euo pipefail
 
-export GOPROXY=off GOWORK=off
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
+export GOPROXY=off GOWORK=off GOMODCACHE="$scratch/module-cache"
 cd "$scratch"
 
 mkdir -p nested armdep amddep retired
