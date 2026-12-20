@@ -366,7 +366,7 @@ done
 printf '\n# Unreviewed workflow change\n' >>"$migration_root/$migration_path"
 git -C "$migration_root" add -- "$migration_path"
 git -C "$migration_root" commit -qm 'change workflow alongside runner'
-jq -e 'length == 64' <<<"$(select_migration)" >/dev/null
+jq -e --argjson full "$full_selection" 'sort == ($full | sort)' <<<"$(select_migration)" >/dev/null
 
 git -C "$migration_root" switch -qc intermediate-caller "$migration_base"
 printf 'jobs:\n  nested:\n    uses: $/%s\n' "$migration_path" >"$migration_root/.github/workflows/nested.yaml"
@@ -376,6 +376,6 @@ migration_base="$(git -C "$migration_root" rev-parse HEAD)"
 cp "$migrated_workflow" "$migration_root/$migration_path"
 git -C "$migration_root" add -- "$migration_path"
 git -C "$migration_root" commit -qm 'move runner with an unreviewed caller'
-jq -e 'length == 64' <<<"$(select_migration)" >/dev/null
+jq -e --argjson full "$full_selection" 'sort == ($full | sort)' <<<"$(select_migration)" >/dev/null
 echo 'PASS: isolated runner migration retains its native fixture; other workflow edits retain full coverage'
 echo 'PASS: complete job inventory, owner coverage and preserved scheduling'
