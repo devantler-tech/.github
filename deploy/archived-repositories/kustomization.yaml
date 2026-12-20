@@ -23,7 +23,8 @@
 # Delete is omitted everywhere, so a Flux prune can never delete a real repository.
 #
 # No repository is archived now: go-template, dotnet-template, provider-upjet-zitadel and
-# zitadel were withdrawn here and then deleted on 2026-12-08.
+# zitadel were withdrawn here and then deleted on 2026-12-08, and fleet-gitops was withdrawn
+# on 2026-12-19 for deletion.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: []
