@@ -80,6 +80,9 @@ Every action has a `test-<action-name>` job in the consolidated
 action with `uses: ./actions/<action-name>`, starts with SHA-pinned
 `step-security/harden-runner` in audit mode, checks out with
 `persist-credentials: false`, and verifies its real behavior with safe fixtures.
+The read-only workspace fixture calls its native composite before checkout. The
+first-step guard verifies its immutable audit and checkout steps and the
+fixture's contents-read permissions.
 Reusable-workflow scenarios are jobs in that same file and call
 `uses: ./.github/workflows/<workflow>.yaml` with non-destructive parameters.
 

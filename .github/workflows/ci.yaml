@@ -1058,6 +1058,33 @@ jobs:
           GOTOOLCHAIN: local
         run: bash .github/tests/test-ci-run-budget.sh
 
+  # ── prepare-read-only-workspace ─────────────────────────────
+  test-prepare-read-only-workspace:
+    timeout-minutes: 5
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-prepare-read-only-workspace') }}"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Prepare read-only workspace
+        uses: $/actions/prepare-read-only-workspace
+
+      - name: Verify the checkout revision and credential boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --verify HEAD)" != "$GITHUB_SHA" ]]; then
+            echo '::error::Checkout must use the workflow revision.'
+            exit 1
+          fi
+          status=0
+          git config --local --name-only --get-regexp '^(http(\..+)?\.extraheader|includeif\..*\.path)$' >/dev/null || status=$?
+          if [[ "$status" != 1 ]]; then
+            echo '::error::Checkout must leave readable Git configuration without credential headers or includes.'
+            exit 1
+          fi
+
   # ── aggregate-job-checks ────────────────────────────────────
   test-aggregate-job-checks-empty:
     timeout-minutes: 5
@@ -5406,6 +5433,7 @@ jobs:
       - test-free-disk-space-keep
       - test-login-to-ghcr
       - test-check-ci-run-budget
+      - test-prepare-read-only-workspace
       - test-aggregate-job-checks-empty
       - test-aggregate-job-checks-success
       - test-aggregate-job-checks-failure
@@ -5527,6 +5555,7 @@ jobs:
             ${{ needs.test-free-disk-space-keep.result }}
             ${{ needs.test-login-to-ghcr.result }}
             ${{ needs.test-check-ci-run-budget.result }}
+            ${{ needs.test-prepare-read-only-workspace.result }}
             ${{ needs.test-aggregate-job-checks-empty.result }}
             ${{ needs.test-aggregate-job-checks-success.result }}
             ${{ needs.test-aggregate-job-checks-failure.result }}
