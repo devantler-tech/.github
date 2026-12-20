@@ -4666,6 +4666,12 @@ jobs:
             ))
           ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
+      - name: Install the production zero-threshold policy
+        uses: $/.github/actions/require-zero-jscpd
+
+      - name: Verify the native copy-paste verdict
+        run: bash .github/tests/test-megalinter-jscpd.sh
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]
