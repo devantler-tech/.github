@@ -117,6 +117,7 @@ jobs:
         || github.repository == 'devantler-tech/provider-anthropic'
         || github.repository == 'devantler-tech/provider-cloudflare'
         || github.repository == 'devantler-tech/provider-healthchecks'
+        || github.repository == 'devantler-tech/provider-stalwart'
         || github.repository == 'devantler-tech/provider-umami'
         || github.repository == 'devantler-tech/provider-upjet-unifi')
         && github.event_name == 'pull_request'
@@ -1242,7 +1243,7 @@ jobs:
     name: 📦 Tidy - apply fixes
     needs: [changes, tidy]
     if: ${{ needs.changes.outputs.signed-fixes == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@b155208c9ede77fc0da9d390c30cdf8a18c9f5f6 # v26.12.20
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1256,7 +1257,7 @@ jobs:
     name: 🧹 Lint - golangci-lint - apply fixes
     needs: [changes, golangci-lint, apply-tidy-fixes]
     if: ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.golangci-lint.result == 'success' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@b155208c9ede77fc0da9d390c30cdf8a18c9f5f6 # v26.12.20
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1270,7 +1271,7 @@ jobs:
     name: 🧹 Lint - apply fixes
     needs: [changes, lint, apply-golangci-lint-fixes]
     if: ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.lint.result == 'success' && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@b155208c9ede77fc0da9d390c30cdf8a18c9f5f6 # v26.12.20
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
