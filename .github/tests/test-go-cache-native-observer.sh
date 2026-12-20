@@ -295,6 +295,29 @@ for evidence in failed-jobs.json lagging-stale-jobs.json; do
   if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then fail "re-read admitted $evidence"; fi
   [[ "$(count_calls '/jobs?per_page=50$')" == 1 && "$(count_calls '^sleep ')" == 0 ]] || fail "$evidence was re-read instead of rejected at once"
 done
+# The run can gain a job between two pages of one read, so the pages disagree
+# on the total. That says nothing about any job: it is read again within the
+# same six-read bound, and the last read still meets the strict check.
+jq '.[0].total_count = 9' "$scratch/jobs.json" >"$scratch/torn-total-jobs.json"
+jq '.[1].jobs |= .[0:5]' "$scratch/jobs.json" >"$scratch/torn-short-jobs.json"
+jq '.[1].jobs += [.[0].jobs[0]] | .[1].jobs |= .[1:]' "$scratch/jobs.json" >"$scratch/torn-duplicate-jobs.json"
+for evidence in torn-total-jobs.json torn-short-jobs.json torn-duplicate-jobs.json; do
+  : >"$scratch/calls"
+  PATH="$scratch/bin:$PATH" LAG_READS=2 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error" ||
+    fail "collector rejected a job list that changed while it was read and then settled ($evidence): $(cat "$scratch/error")"
+  grep -q 'PASS: native Go cache policy' "$scratch/out" || fail 'settled job list did not publish a verdict'
+  [[ "$(count_calls '/jobs?per_page=50$')" == 3 && "$(count_calls '^sleep 15$')" == 2 ]] || fail "settled job list was not re-read exactly until consistent ($evidence)"
+  : >"$scratch/calls"
+  if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then fail "a job list that never settled passed ($evidence)"; fi
+  [[ ! -s "$scratch/out" ]] || fail 'unsettled job list published success'
+  [[ "$(count_calls '/jobs?per_page=50$')" == 6 && "$(count_calls '^sleep ')" == 5 ]] || fail "unsettled job list was not bounded to six reads ($evidence)"
+  grep -q 'job-evidence-summary=' "$scratch/error" || fail 'unsettled job list lacks its diagnostic'
+done
+# A malformed inventory is not a changed one, and is rejected at once.
+jq '.[0].total_count = "private-response-sentinel"' "$scratch/jobs.json" >"$scratch/malformed-total-jobs.json"
+: >"$scratch/calls"
+if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS=malformed-total-jobs.json bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then fail 'a malformed job inventory passed'; fi
+[[ "$(count_calls '/jobs?per_page=50$')" == 1 && "$(count_calls '^sleep ')" == 0 ]] || fail 'a malformed job inventory was re-read instead of rejected at once'
 # A completed, successful job can arrive before its step rows (#735). The
 # collector must obtain complete step evidence before evaluating the unchanged
 # cache policy; a successful job alone never establishes a successful restore.
