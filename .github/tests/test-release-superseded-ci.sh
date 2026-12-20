@@ -89,8 +89,18 @@ case "$1" in
     jq -nc --arg sha "$old" --arg status "$status" '
       {status:$status, ahead_by:1, behind_by:0, base_commit:{sha:$sha}, merge_base_commit:{sha:$sha}}'
     ;;
-  "$prefix/actions/runs/10/attempts/1/jobs?per_page=100")
-    if [[ "$CASE" == jobs-error ]]; then exit 2; fi
+  "$prefix/actions/runs/10/attempts/1/jobs?per_page=50")
+    echo read >>"$fixture/job-reads"
+    case "$CASE" in
+      jobs-error) echo 'gh: Forbidden (HTTP 403)' >&2; exit 1 ;;
+      jobs-transient)
+        if [[ $(wc -l <"$fixture/job-reads" | tr -d ' ') == 1 ]]; then
+          echo 'gh: Bad Gateway (HTTP 502)' >&2
+          exit 1
+        fi
+        ;;
+      jobs-transient-exhausted) echo 'gh: Bad Gateway (HTTP 502)' >&2; exit 1 ;;
+    esac
     jq -nc --arg sha "$old" --arg test_case "$CASE" --argjson cancelled "$([[ -s "$fixture/posts" ]] && echo true || echo false)" '
       {run_id:10, run_attempt:1, head_sha:$sha, head_branch:"codex/fixture", steps:[]} as $base |
       [($base + {id:101,name:"Build",status:"completed",conclusion:"success",runner_id:45}),
@@ -106,7 +116,11 @@ case "$1" in
       elif $test_case == "two-verdicts" then .[2].name = "CI - Required Checks"
       else . end |
       . as $jobs |
-      [{total_count:(if $test_case == "job-page-missing" then 4 else 3 end),jobs:$jobs}]'
+      if $test_case == "job-two-pages" then
+        [{total_count:3,jobs:$jobs[0:2]}, {total_count:3,jobs:$jobs[2:]}]
+      else
+        [{total_count:(if $test_case == "job-page-missing" then 4 else 3 end),jobs:$jobs}]
+      end'
     ;;
   *) printf 'Unexpected API request: %s\n' "$1" >&2; exit 2 ;;
 esac
@@ -115,20 +129,28 @@ STUB
 cat >"$work/sleep" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$*" == 60 ]]
+[[ "$*" == 60 || "$*" == 2 ]]
 STUB
 chmod +x "$work/gh" "$work/sleep"
 
 check() {
-  local scenario="$1" mode="$2" posts="$3" result=0
+  local scenario="$1" mode="$2" posts="$3" outcome="$4" result=0
   : >"$work/posts"
+  : >"$work/job-reads"
   CASE="$scenario" bash "$root/.github/scripts/release-superseded-ci.sh" "$mode" 11 >"$work/output" 2>&1 || result=$?
   if [[ "$(cat "$work/posts")" != "$posts" ]]; then
     printf 'FAIL: unexpected POST sequence (%s)\n' "$scenario" >&2
     cat "$work/output" >&2
     exit 1
   fi
-  if [[ "$scenario" == happy && "$result" != 0 ]]; then
+  if ! case "$outcome" in
+    success) [[ "$result" == 0 ]] ;;
+    refusal) [[ "$result" == 0 ]] && grep -q '^No run cancelled: ' "$work/output" ;;
+    settled) [[ "$result" == 0 ]] && grep -q '^No force cancellation requested' "$work/output" ;;
+    error) [[ "$result" != 0 ]] ;;
+    *) false ;;
+  esac; then
+    printf 'FAIL: expected %s for %s, got exit %s\n' "$outcome" "$scenario" "$result" >&2
     cat "$work/output" >&2
     exit 1
   fi
@@ -137,17 +159,26 @@ check() {
   fi
 }
 
-check happy preview ''
-check happy apply $'cancel\nforce-cancel'
-check ordinary-completes apply cancel
-check head-moved apply cancel
-check activity-after-cancel apply cancel
-check reject-cancel apply cancel
+check happy preview '' success
+check happy apply $'cancel\nforce-cancel' success
+check ordinary-completes apply cancel settled
+check head-moved apply cancel settled
+check activity-after-cancel apply cancel settled
+check reject-cancel apply cancel error
+check job-two-pages apply $'cancel\nforce-cancel' success
 for scenario in fork merge-group wrong-workflow retry wrong-association active-successor closed no-old \
-  multiple run-pages-missing unrelated jobs-error cleanup-active assigned started different-attempt \
-  wrong-head duplicate-jobs two-verdicts job-page-missing; do
-  check "$scenario" apply ''
+  multiple unrelated cleanup-active assigned started two-verdicts; do
+  check "$scenario" apply '' refusal
 done
+for scenario in run-pages-missing different-attempt wrong-head duplicate-jobs job-page-missing; do
+  check "$scenario" apply '' error
+done
+check jobs-error apply '' error
+[[ $(wc -l <"$work/job-reads" | tr -d ' ') == 1 ]]
+check jobs-transient-exhausted apply '' error
+[[ $(wc -l <"$work/job-reads" | tr -d ' ') == 3 ]]
+check jobs-transient apply $'cancel\nforce-cancel' success
+[[ $(wc -l <"$work/job-reads" | tr -d ' ') == 4 ]]
 
 for scenario in happy no-pending pending-pages-missing; do
   : >"$work/posts"

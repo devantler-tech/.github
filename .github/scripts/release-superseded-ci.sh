@@ -110,9 +110,21 @@ jq -e --arg old "$old_head" '
   and .base_commit.sha == $old and .merge_base_commit.sha == $old
 ' <<<"$ancestry" >/dev/null || no_action 'older head is not a strict ancestor of the replacement'
 
-unassigned_verdict() {
-  local pages
-  pages="$(gh api "repos/$repo/actions/runs/$old_id/attempts/1/jobs?per_page=100" --paginate --slurp)" || return 2
+unassigned_verdict() (
+  errors="$(mktemp)" || return 2
+  trap 'rm -f -- "$errors"' EXIT
+  # Full catalogue runs can return 502 on larger pages. Match the required
+  # verdict's page size and retry only transient server failures.
+  for attempt in 1 2 3; do
+    if pages="$(gh api "repos/$repo/actions/runs/$old_id/attempts/1/jobs?per_page=50" --paginate --slurp 2>"$errors")"; then
+      break
+    fi
+    if [[ "$attempt" == 3 ]] || ! grep -Eq '\(HTTP (500|502|503|504)\)' "$errors"; then
+      echo 'Unable to read the superseded run job inventory.' >&2
+      return 2
+    fi
+    sleep 2
+  done
   jq -er --argjson run "$old_id" --arg sha "$old_head" --arg branch "$branch" '
     .[0].total_count as $count | [.[].jobs[]] as $jobs |
     if ($count | type) != "number" or ($jobs | length) != $count or $count < 2
@@ -130,7 +142,7 @@ unassigned_verdict() {
       then $verdict[0].id else "none" end
     end
   ' <<<"$pages"
-}
+)
 
 old_job="$(unassigned_verdict)"
 [[ "$old_job" != none ]] || no_action 'an older job still has work or cleanup'
@@ -171,6 +183,8 @@ printf 'Requested ordinary cancellation of superseded run %s.\n' "$old_id"
 sleep 60
 result=0
 recheck || result=$?
+# GitHub accepts cancellation by run ID. A runner may start the obsolete
+# verdict after the final check. The replacement still runs its own checks.
 case "$result" in
   0) gh api --method POST "repos/$repo/actions/runs/$old_id/force-cancel" --silent ;;
   1) printf 'No force cancellation requested for run %s; the run or PR state changed.\n' "$old_id"; exit 0 ;;
