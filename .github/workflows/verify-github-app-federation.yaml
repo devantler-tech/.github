@@ -1,0 +1,44 @@
+---
+name: Verify GitHub App federation
+on:
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: verify-github-app-federation
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify the read-only installation
+    if: >-
+      github.repository == 'devantler-tech/.github' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write # Exchanges the workflow identity for the app installation token.
+    steps:
+      - name: Request a read-only installation token through Actions OIDC
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.FEDERATED_READ_ONLY_APP_CLIENT_ID }}
+          owner: devantler-tech
+          repositories: .github
+          permission-contents: read
+
+      - name: Verify the installation can read the intended repository
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          gh api '/installation/repositories?per_page=2' |
+            jq -e '.total_count == 1 and
+                   [.repositories[].full_name] == ["devantler-tech/.github"]' >/dev/null
+          gh api repos/devantler-tech/.github/contents/profile/README.md --silent
+          printf '%s\n' 'Actions OIDC authenticated the GitHub App for the intended repository.'
