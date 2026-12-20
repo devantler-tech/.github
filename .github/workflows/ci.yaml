@@ -3167,6 +3167,32 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Prepare comment payloads
+        id: comment-payloads
+        env:
+          ORDINARY_COMMENT_EVENT: '{"event_name":"issue_comment","dry_run":false,"issue":{}}'
+          PULL_REQUEST_COMMENT_EVENT: >-
+            {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}}}
+        run: |
+          echo "ordinary=$ORDINARY_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+          echo "pull_request=$PULL_REQUEST_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+
+      - name: 🧪 Evaluate comment eligibility in GitHub Actions
+        id: comment-eligibility
+        shell: bash
+        env:
+          ISSUE_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.ordinary).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.ordinary).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.ordinary).issue.pull_request)) && 'run' || 'skip' }}
+          PULL_REQUEST_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.pull_request).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.pull_request).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.pull_request).issue.pull_request)) && 'run' || 'skip' }}
+        run: |
+          test "$ISSUE_COMMENT_ROUTE" = skip
+          test "$PULL_REQUEST_COMMENT_ROUTE" = run
+
       - name: 🧪 Verify non-mutating workflow boundary
         run: bash .github/tests/test-auto-merge-dry-run.sh
 
