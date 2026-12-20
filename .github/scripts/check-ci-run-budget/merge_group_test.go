@@ -208,6 +208,57 @@ func TestMergeGroupRefusesStaleOrIncompleteEvidence(t *testing.T) {
 	}
 }
 
+func TestMergeGroupRevalidatesFailedWorkflows(t *testing.T) {
+	for _, tc := range []struct {
+		name, state, reason string
+		code                int
+		change              func(*groupFixtureAPI)
+	}{
+		{"stable", "ci_failed", "required_workflow_failed", 1, nil},
+		{"attempt changes", "unknown", "merge_group_runs_changed", 2, func(f *groupFixtureAPI) {
+			f.changes[groupRunsPath] = strings.ReplaceAll(f.responses[groupRunsPath], `"run_attempt":1`, `"run_attempt":2`)
+		}},
+		{"source ref changes", "unknown", "workflow_source_ref_changed", 2, func(f *groupFixtureAPI) {
+			f.changes[feedbackSourcePath] = strings.ReplaceAll(f.responses[feedbackSourcePath], feedbackNewSource, feedbackOldSource)
+		}},
+		{"policy changes", "unknown", "subject_or_policy_changed", 2, func(f *groupFixtureAPI) {
+			for i := 4; i < len(f.pages); i += 2 {
+				f.pages[i] = strings.ReplaceAll(f.pages[i], `"ruleset_id":9`, `"ruleset_id":10`)
+			}
+		}},
+		{"group replaced", "unknown", "subject_or_policy_changed", 2, func(f *groupFixtureAPI) {
+			final := f.queue
+			final.Nodes = append([]mergeQueueEntry(nil), final.Nodes...)
+			final.Nodes[1].ID = "MQE_replaced"
+			f.finalQueue = &final
+		}},
+		{"group evicted", "unknown", "subject_or_policy_changed", 2, func(f *groupFixtureAPI) {
+			final := f.queue
+			total := uint64(1)
+			final.Total, final.Nodes = &total, final.Nodes[:1]
+			f.finalQueue = &final
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := groupOptions()
+			f := groupFixture(t, o)
+			const runPath = "repos/example/repo/actions/runs/44"
+			before := f.responses[runPath]
+			failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
+			f.responses[runPath] = failed
+			f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+			if tc.change != nil {
+				tc.change(&f)
+			}
+			got, code := inspectMergeGroupFeedback(t.Context(), &f, o, groupFixtureTime())
+			if code != tc.code || got.State != tc.state || got.Reason != tc.reason || got.ElapsedSeconds != nil ||
+				f.calls[groupRunsPath] != 2 || (got.Reason == "subject_or_policy_changed" && got.Queue != nil) {
+				t.Fatalf("got %+v code=%d; want %s/%s code=%d after two inventory reads", got, code, tc.state, tc.reason, tc.code)
+			}
+		})
+	}
+}
+
 func TestMergeGroupAcceptsOnlyAnExplicitlyReviewedSkip(t *testing.T) {
 	o := groupOptions()
 	base := groupFixture(t, o)

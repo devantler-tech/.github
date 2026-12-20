@@ -62,11 +62,7 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 	if !valid {
 		return unknown("required_workflows_unverified")
 	}
-	if workflows.Failed {
-		result.State, result.Reason = "ci_failed", "required_workflow_failed"
-		return result, 1
-	}
-	if len(statuses) == 0 && !slices.ContainsFunc(workflows.Evidence, func(workflow workflowEvidence) bool {
+	if !workflows.Failed && len(statuses) == 0 && !slices.ContainsFunc(workflows.Evidence, func(workflow workflowEvidence) bool {
 		return workflow.Run.State != "event_skipped"
 	}) {
 		return unknown("no_executed_required_checks")
@@ -103,6 +99,10 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 	if code != 0 || finalPolicy.Fingerprint != policy.Fingerprint || !valid || finalGroup != group {
 		result.Queue = nil
 		return unknown("subject_or_policy_changed")
+	}
+	if workflows.Failed {
+		result.State, result.Reason = "ci_failed", "required_workflow_failed"
+		return result, 1
 	}
 
 	measured := result
