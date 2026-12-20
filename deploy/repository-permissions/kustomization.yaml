@@ -43,6 +43,7 @@ resources:
   - provider-cloudflare.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
+  - provider-stalwart.yaml
   - provider-umami.yaml
   - provider-upjet-unifi.yaml
   - cloudflare.yaml
@@ -51,7 +52,7 @@ resources:
   # Private repos.
   - ascoachingogvaner.yaml
   - wedding-app.yaml
-  - fleet-gitops.yaml
+  - fleetdm.yaml
 # Require every action to be pinned to a full-length commit SHA on each repo above
 # (single source of truth). Org-wide — every repo added to this directory inherits
 # it. Reusable workflows can still be referenced by tag (GitHub exempts them).
