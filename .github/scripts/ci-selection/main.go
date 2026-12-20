@@ -124,8 +124,11 @@ func validateInventory(i inventory, w workflow) ([]string, error) {
 		} else {
 			needs, ok := j.Needs.([]any)
 			expectedNeeds := []any{"select-ci-tests"}
-			if id == goCacheObserver {
+			switch id {
+			case goCacheObserver:
 				expectedNeeds = append(expectedNeeds, goCacheFixture)
+			case "test-setup-container-builder-cache":
+				expectedNeeds = append(expectedNeeds, "test-setup-container-builder")
 			}
 			if j.If != selectionGuard(id) || !ok || !reflect.DeepEqual(needs, expectedNeeds) {
 				return nil, fmt.Errorf("invalid selector contract for %s", id)
