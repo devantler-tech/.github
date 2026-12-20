@@ -165,31 +165,11 @@ func TestRootDocumentGitStatusRetainsFullFallback(t *testing.T) {
 					git("commit", "-qm", "document baseline")
 				}
 				base := git("rev-parse", "HEAD")
-				switch kind {
-				case "modified", "added":
-					if err := os.WriteFile(p, []byte("changed\n"), 0600); err != nil {
-						t.Fatal(err)
-					}
-				case "deleted":
-					if err := os.Remove(p); err != nil {
-						t.Fatal(err)
-					}
-				case "symlink":
-					if err := os.Remove(p); err != nil {
-						t.Fatal(err)
-					}
-					if err := os.Symlink("actions/one/action.yaml", p); err != nil {
-						t.Fatal(err)
-					}
-				case "renamed":
-					if err := os.Rename(p, filepath.Join(dir, "actions/one/"+doc)); err != nil {
-						t.Fatal(err)
-					}
-				case "executable":
-					if err := os.Chmod(p, 0700); err != nil {
-						t.Fatal(err)
-					}
-				}
+				fixturePathChange{
+					path:       p,
+					linkTarget: "actions/one/action.yaml",
+					renameTo:   filepath.Join(dir, "actions", "one", doc),
+				}.apply(t, kind)
 				// AGENTS.md can only narrow beside a recognized source change.
 				if doc == rootAgents {
 					if err := os.WriteFile(filepath.Join(dir, "actions/one/action.yaml"), []byte("source\n"), 0600); err != nil {
@@ -198,12 +178,7 @@ func TestRootDocumentGitStatusRetainsFullFallback(t *testing.T) {
 				}
 				git("add", "-A", "--", ".")
 				git("commit", "-qm", "document change")
-				paths, err := changedPaths(dir, base, git("rev-parse", "HEAD"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				i, _ := dotnetSelectionFixture(t)
-				got := selectJobs(i, "pull_request", paths)
+				got, fullCount := selectFixturePRJobs(t, dir, base, git("rev-parse", "HEAD"))
 				want := sortedReaders()
 				if doc == rootAgents {
 					want = []string{"test-one", "test-one-wrapper"}
@@ -212,7 +187,7 @@ func TestRootDocumentGitStatusRetainsFullFallback(t *testing.T) {
 					if !reflect.DeepEqual(got, want) {
 						t.Fatalf("ordinary modification selected %v; want %v", got, want)
 					}
-				} else if len(got) != len(i.Jobs) {
+				} else if len(got) != fullCount {
 					t.Fatalf("%s incorrectly narrowed coverage: %v", kind, got)
 				}
 			})

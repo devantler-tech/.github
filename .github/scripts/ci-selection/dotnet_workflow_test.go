@@ -117,14 +117,20 @@ func TestDotnetWorkflowUnknownAndSharedPathsKeepFullSelection(t *testing.T) {
 	}
 }
 
+func dotnetSubjectFixture(t *testing.T) (string, string, func(...string) string) {
+	t.Helper()
+	dir, _, git := gitFixture(t)
+	subjectPath := filepath.Join(dir, dotnetSubject)
+	if err := os.MkdirAll(filepath.Dir(subjectPath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	return dir, subjectPath, git
+}
+
 func TestDotnetWorkflowGitStatusRetainsFullFallback(t *testing.T) {
 	for _, kind := range []string{"modified", "added", "deleted", "symlink", "renamed"} {
 		t.Run(kind, func(t *testing.T) {
-			dir, _, git := gitFixture(t)
-			p := filepath.Join(dir, dotnetSubject)
-			if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
-				t.Fatal(err)
-			}
+			dir, p, git := dotnetSubjectFixture(t)
 			if kind != "added" {
 				if err := os.WriteFile(p, []byte("base\n"), 0600); err != nil {
 					t.Fatal(err)
@@ -133,40 +139,15 @@ func TestDotnetWorkflowGitStatusRetainsFullFallback(t *testing.T) {
 				git("commit", "-qm", "workflow baseline")
 			}
 			base := git("rev-parse", "HEAD")
-			switch kind {
-			case "modified", "added":
-				if err := os.WriteFile(p, []byte("changed\n"), 0600); err != nil {
-					t.Fatal(err)
-				}
-			case "deleted":
-				if err := os.Remove(p); err != nil {
-					t.Fatal(err)
-				}
-			case "symlink":
-				if err := os.Remove(p); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink("missing", p); err != nil {
-					t.Fatal(err)
-				}
-			case "renamed":
-				if err := os.Rename(p, p+".renamed"); err != nil {
-					t.Fatal(err)
-				}
-			}
+			fixturePathChange{path: p, linkTarget: "missing", renameTo: p + ".renamed"}.apply(t, kind)
 			git("add", "--", ".github/actions/test-dotnet-fixture")
 			git("commit", "-qm", "workflow change")
-			paths, err := changedPaths(dir, base, git("rev-parse", "HEAD"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			i, _ := dotnetSelectionFixture(t)
-			got := selectJobs(i, "pull_request", paths)
+			got, fullCount := selectFixturePRJobs(t, dir, base, git("rev-parse", "HEAD"))
 			if kind == "modified" {
 				if !reflect.DeepEqual(got, dotnetSubjects) {
 					t.Fatalf("ordinary modification lost its dependency selection: %v", got)
 				}
-			} else if len(got) != len(i.Jobs) {
+			} else if len(got) != fullCount {
 				t.Fatalf("%s incorrectly narrowed coverage: %v", kind, got)
 			}
 		})
@@ -176,11 +157,7 @@ func TestDotnetWorkflowGitStatusRetainsFullFallback(t *testing.T) {
 func TestDotnetWorkflowRawReadDoesNotAcceptPartialSuccess(t *testing.T) {
 	for _, kind := range []string{"failed-after-output", "truncated-output"} {
 		t.Run(kind, func(t *testing.T) {
-			dir, _, git := gitFixture(t)
-			p := filepath.Join(dir, dotnetSubject)
-			if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
-				t.Fatal(err)
-			}
+			dir, p, git := dotnetSubjectFixture(t)
 			if err := os.WriteFile(p, []byte("base\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
