@@ -10,16 +10,14 @@ jq -n --slurpfile workflow "$work/workflow.json" --slurpfile ci "$work/ci.json" 
   '{workflow:$workflow[0],ci:$ci[0]}' >"$work/bundle.json"
 condition="\${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
 eligibility="!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"
-fixture_predicate="${eligibility//inputs.dry-run/false}"
-comment_event="'issue_comment'"
-fixture_predicate="${fixture_predicate//github.event_name/$comment_event}"
-
 # Bind the hosted fixture to the production expression. The only substitutions
 # supply the event name, the issue object and the disabled dry-run input.
 fixture_route() {
-  local issue_expression="fromJSON(steps.comment-payloads.outputs.$1)"
-  local predicate="${fixture_predicate//github.event.issue/$issue_expression}"
-  printf "\${{ (%s) && 'run' || 'skip' }}" "$predicate"
+  local event_expression="fromJSON(steps.comment-payloads.outputs.$1)"
+  local predicate="${eligibility//inputs.dry-run/${event_expression}.dry_run}"
+  predicate="${predicate//github.event_name/${event_expression}.event_name}"
+  predicate="${predicate//github.event.issue/${event_expression}.issue}"
+  printf "\${{ (%s) && 'run' || 'skip' }}" "$predicate" | tr -d '[:space:]'
 }
 
 ordinary_comment_route="$(fixture_route ordinary)"
@@ -83,9 +81,11 @@ guard() {
         select(.id == "comment-payloads" or .id == "comment-eligibility")] as $fixture |
       ($fixture | map(.id)) != ["comment-payloads","comment-eligibility"] or
       any($fixture[]; (runnable | not) or .uses != null) or
-      ($fixture[0].env | map_values(fromjson)) != {ORDINARY_ISSUE:{}, PULL_REQUEST_ISSUE:{pull_request:{url:"https://example.test/1"}}} or
-      $fixture[0].run != "echo \"ordinary=$ORDINARY_ISSUE\" >> \"$GITHUB_OUTPUT\"\necho \"pull_request=$PULL_REQUEST_ISSUE\" >> \"$GITHUB_OUTPUT\"\n" or
-      $fixture[1].env != {ISSUE_COMMENT_ROUTE:$ordinary_route, PULL_REQUEST_COMMENT_ROUTE:$pr_route} or
+      ($fixture[0].env | map_values(fromjson)) != {
+        ORDINARY_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{}},
+        PULL_REQUEST_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{pull_request:{url:"https://example.test/1"}}}} or
+      $fixture[0].run != "echo \"ordinary=$ORDINARY_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\necho \"pull_request=$PULL_REQUEST_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\n" or
+      ($fixture[1].env | map_values(gsub("\\s";""))) != {ISSUE_COMMENT_ROUTE:$ordinary_route, PULL_REQUEST_COMMENT_ROUTE:$pr_route} or
       $fixture[1].run != "test \"$ISSUE_COMMENT_ROUTE\" = skip\ntest \"$PULL_REQUEST_COMMENT_ROUTE\" = run\n"
     then error("hosted comment fixture must evaluate both production routes")
     else true end' "$1"
@@ -147,7 +147,7 @@ boundary test skipped	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= ma
 behavior test lost	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(select(.run != "bash .github/tests/test-auto-merge-fixture.sh"))	regressions must execute
 comment routing fixture omitted	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(select(.id != "comment-eligibility"))	hosted comment fixture
 comment routing fixture disabled	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .id == "comment-eligibility" then .if="false" else . end)	hosted comment fixture
-ordinary issue payload replaced	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .id == "comment-payloads" then .env.ORDINARY_ISSUE=.env.PULL_REQUEST_ISSUE else . end)	hosted comment fixture
+ordinary issue payload replaced	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .id == "comment-payloads" then .env.ORDINARY_COMMENT_EVENT=.env.PULL_REQUEST_COMMENT_EVENT else . end)	hosted comment fixture
 pull request comment fixture replaced	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .id == "comment-eligibility" then .env.PULL_REQUEST_COMMENT_ROUTE=.env.ISSUE_COMMENT_ROUTE else . end)	hosted comment fixture
 CASES
 echo "PASS: auto-merge dry-run boundary rejects $count independent regressions"
