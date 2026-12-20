@@ -45,6 +45,7 @@ actions/run-dotnet-tests/action.yaml|config_path="$(find . -maxdepth 1 \( -type 
 .github/tests/test-suite-default-branch-coverage.sh|fail "no OR-arm both references '$flag_ref' and carries the default-branch clause, so the default-branch run is not the thing the opt-in input actually gates. See AGENTS.md, 'Shipping a new capability behind an opt-in flag'."
 .github/tests/test-suite-default-branch-coverage.sh|fail "an OR-arm of the test job's gate carries a ref/default-branch predicate without being gated by '$flag_ref', so the new default-branch behaviour reaches consumers that never opted in. Offending arm: ${arm}. See AGENTS.md, 'Shipping a new capability behind an opt-in flag'."
 .github/workflows/validate-go-project-readonly.yaml|# reachable from more than one trigger receives it either way (AGENTS.md, *Gotchas*).
+.github/workflows/validate-go-project-readonly.yaml|- '**/*.md'
 .github/tests/test-create-release-breaking-bang.sh|before="$(cd "$tmp/$name" && find . -type f -exec shasum {} \; | sort)"
 .github/tests/test-create-release-breaking-bang.sh|after="$(cd "$tmp/$name" && find . -type f -exec shasum {} \; | sort)"
 LINES
@@ -82,7 +83,10 @@ jq -r --rawfile gated "$work/gated" '
   $ids[] as $id | .jobs[$id] as $job |
   if $job == null then error("gated job \($id) is missing from the workflow") else . end |
   "@@job \($id) \(($job.uses // "-") | sub("^(\\$|\\.)/"; "") | sub("@.*$"; ""))",
-  ([(($job | .with, .env, .defaults) // empty | tostring), ($job.steps[]? | (.uses // empty), (.run // empty), ((.with // {}) | tostring), ((.env // {}) | tostring), (."working-directory" // empty))] | join("\n") | split("\n")[] | "| " + .)
+  ([
+    ((.env, .defaults, ($job | .with, .env, .defaults)) // empty | tostring),
+    ($job.steps[]? | (.uses // empty), (.run // empty), ((.with // {}) | tostring), ((.env // {}) | tostring), (."working-directory" // empty))
+  ] | join("\n") | split("\n")[] | "| " + .)
 ' "$workflow" >"$work/jobs"
 
 # Walk every job's executed code in one pass; files are read and classified once.
@@ -101,7 +105,7 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
     memo[r] = out
     return out
   }
-  function scan(line, dir, source,   s, tok) {
+  function scan(line, dir, source,   s, tok, non_reading) {
     s = line
     while (match(s, /(\.github|\.scripts|actions|scripts|tests)\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_-]/)) {
       refs[source] = refs[source] "\n" substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
@@ -110,13 +114,13 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
     while (match(s, /[A-Za-z0-9_-]+\.(sh|bash|go|jq)/)) {
       refs[source] = refs[source] "\n" dir "/" substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
     }
-    if (line ~ profile) {
-      verdict[source] = verdict[source] "\nfail\tunreviewed organization profile read in " source ": " trim(line)
+    tok = trim(line)
+    non_reading = ((source "|" tok) in exempted)
+    if (tok ~ profile || (tok ~ document_glob && !non_reading)) {
+      verdict[source] = verdict[source] "\nfail\tunreviewed organization profile read in " source ": " tok
       return
     }
-    if (line ~ mentions || line ~ whole) {
-      tok = trim(line)
-      if ((source "|" tok) in exempted) return
+    if ((tok ~ mentions || tok ~ whole) && !non_reading) {
       if (tok ~ whole || index(tok, "AGENTS.md")) verdict[source] = verdict[source] "\nfail\t" source ": " tok
       else verdict[source] = verdict[source] "\nreader"
     }
@@ -160,7 +164,10 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
   }
   BEGIN {
     mentions = "README|AGENTS\\.md"
-    profile = "(^|[^[:alnum:]_.-])profile([[:space:][:punct:]]|$)"
+    profile = "(^|[^[:alnum:]_.-])profile([^[:alnum:]_.-]|$)"
+    # A wildcard directory can include profile even when the path never names it.
+    path_text = "[^[:space:]\"\047<>|;&]*"
+    document_glob = path_text "[][?*]" path_text "/" path_text "\\.md([^[:alnum:]_./-]|$)"
     whole = "(^|[^A-Za-z0-9_])(cp|rsync|tar|find|archive)[[:space:]]([^|;&]*[[:space:]])?(\"?[$][{]?(root|repo_root|source_root|GITHUB_WORKSPACE)[}]?/?[.]?\"?|[.]|[.]/)([[:space:]]|$)"
     while ((getline line < tracked) > 0) {
       paths[++ntracked] = line; tracked_set[line] = 1

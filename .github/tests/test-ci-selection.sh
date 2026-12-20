@@ -228,6 +228,16 @@ jq '.jobs["test-lint-gate-lockstep"].steps += [{"env": {"DOC": "profile/README.m
 reject_readers 'an unreviewed organization profile reader' 'unreviewed organization profile read' "$inventory" "$work/readers-workflow.json"
 jq '.jobs["test-lint-gate-lockstep"].steps += [{"run": "find profile -type f"}]' "$work/workflow.json" >"$work/readers-workflow.json"
 reject_readers 'an organization profile directory reader' 'unreviewed organization profile read' "$inventory" "$work/readers-workflow.json"
+jq '.env.PROFILE_FILE = "profile/README.md"' "$work/workflow.json" >"$work/readers-workflow.json"
+reject_readers 'an organization profile reader through the workflow environment' 'unreviewed organization profile read' "$inventory" "$work/readers-workflow.json"
+jq '.defaults.run."working-directory" = "profile"' "$work/workflow.json" >"$work/readers-workflow.json"
+reject_readers 'an organization profile reader through workflow defaults' 'unreviewed organization profile read' "$inventory" "$work/readers-workflow.json"
+for step in 'cat */README.md' 'cat **/*.md' 'cat [p]rofile/README.md'; do
+  jq --arg run "$step" '.jobs["test-lint-gate-lockstep"].steps += [{"run": $run}]' "$work/workflow.json" >"$work/readers-workflow.json"
+  reject_readers "a wildcard that can read the profile: $step" 'unreviewed organization profile read' "$inventory" "$work/readers-workflow.json"
+done
+jq '.jobs["test-lint-gate-lockstep"].steps += [{"run": "cat README.md", "env": {"REPORT": "profile-report.json", "profile_dir": "other", "CACHE": "profile.json"}}]' "$work/workflow.json" >"$work/readers-workflow.json"
+bash "$readers" "$root" "$inventory" "$work/readers-workflow.json" >/dev/null
 # A reader reached only through an executed script is still a reader; a
 # script that never reads the documents keeps the route unchanged.
 jq '.jobs["test-approve-pr"].steps += [{"run": "bash .github/tests/test-catalogue-pin-guards-controls.sh"}]' "$work/workflow.json" >"$work/readers-workflow.json"
