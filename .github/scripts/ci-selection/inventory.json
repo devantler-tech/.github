@@ -1,5 +1,15 @@
 {
   "always": ["lint-shell-pipelines", "lint-readme-parity", "lint-ci-coverage-parity", "test-go-storage-contracts", "test-publish-contracts", "validate-manifests", "test-declared-names"],
+  "runner_migrations": {
+    ".github/workflows/dependency-review.yaml": {
+      "job": "dependency-review",
+      "fixture": "test-dependency-review-workflow"
+    },
+    ".github/workflows/validate-retired-repo-links.yaml": {
+      "job": "retired-repo-links",
+      "fixture": "test-retired-link-consumer-workflow"
+    }
+  },
   "catalogue_optional": [
     "test-aggregate-job-checks-empty", "test-aggregate-job-checks-failure",
     "test-aggregate-job-checks-success", "test-approve-pr", "test-cleanup-ghcr-packages", "test-diagnose-flux",

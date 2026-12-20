@@ -316,4 +316,66 @@ for kinds in 'readme' 'action readme agents'; do
     done
   done
 done
+
+# Replay the retired-link workflow edit through the actual selector and reducer.
+# Only the reviewed runner line may change, and the fixture must report success.
+migration_root="$work/migration"
+migration_path=.github/workflows/validate-retired-repo-links.yaml
+mkdir -p "$migration_root/.github/workflows"
+git -C "$migration_root" init -q
+git -C "$migration_root" config user.name "CI fixture"
+git -C "$migration_root" config user.email "fixture@example.invalid"
+git -C "$migration_root" config commit.gpgsign false
+cp "$ci" "$migration_root/.github/workflows/ci.yaml"
+# Keep the production workflow body and construct both runner states explicitly.
+# The production job can already be on Arm64 when this fixture runs.
+sed -E 's/^    runs-on: .+$/    runs-on: ubuntu-latest/' "$root/$migration_path" >"$migration_root/$migration_path"
+test "$(grep -c '^    runs-on: ubuntu-latest$' "$migration_root/$migration_path")" -eq 1
+migrated_workflow="$work/migrated-retired-repo-links.yaml"
+sed 's/^    runs-on: ubuntu-latest$/    runs-on: ubuntu-24.04-arm/' "$migration_root/$migration_path" >"$migrated_workflow"
+git -C "$migration_root" add -- .github/workflows/ci.yaml "$migration_path"
+git -C "$migration_root" commit -qm 'baseline'
+migration_base="$(git -C "$migration_root" rev-parse HEAD)"
+cp "$migrated_workflow" "$migration_root/$migration_path"
+git -C "$migration_root" add -- "$migration_path"
+git -C "$migration_root" commit -qm 'move hosted runner'
+
+select_migration() {
+  : >"$work/migration-output"
+  EVENT_NAME=pull_request RUN_CATALOGUE=true CATALOGUE_SCOPE=true BASE_SHA="$migration_base" \
+    HEAD_SHA="$(git -C "$migration_root" rev-parse HEAD)" GITHUB_OUTPUT="$work/migration-output" \
+    go -C "$root/.github/scripts/ci-selection" run . "$migration_root" "$inventory" "$work/workflow.json" >/dev/null
+  sed -n 's/^selected=//p' "$work/migration-output"
+}
+selected="$(select_migration)"
+jq -e '. == ["test-retired-link-consumer-workflow"]' <<<"$selected" >/dev/null
+needs='{"test-retired-link-consumer-workflow":{"result":"success"},"test-go-workflow-guards":{"result":"skipped"},"test-enable-auto-merge-queue":{"result":"skipped"}}'
+JOB_RESULTS='success skipped' CATALOGUE_REQUIRED=true SELECTOR_RESULT=success SELECTED_JOBS="$selected" NEEDS_JSON="$needs" run_reducer >/dev/null
+for outcome in missing skipped failure cancelled abandoned; do
+  bad_needs="$(jq --arg outcome "$outcome" '
+    if $outcome == "missing" then del(."test-retired-link-consumer-workflow")
+    else ."test-retired-link-consumer-workflow".result = $outcome end
+  ' <<<"$needs")"
+  if JOB_RESULTS="$(jq -r '[.[].result] | join(" ")' <<<"$bad_needs")" CATALOGUE_REQUIRED=true SELECTOR_RESULT=success \
+    SELECTED_JOBS="$selected" NEEDS_JSON="$bad_needs" run_reducer >/dev/null 2>&1; then
+    echo "FAIL: required migration fixture was $outcome without rejection" >&2
+    exit 1
+  fi
+done
+
+printf '\n# Unreviewed workflow change\n' >>"$migration_root/$migration_path"
+git -C "$migration_root" add -- "$migration_path"
+git -C "$migration_root" commit -qm 'change workflow alongside runner'
+jq -e 'length == 64' <<<"$(select_migration)" >/dev/null
+
+git -C "$migration_root" switch -qc intermediate-caller "$migration_base"
+printf 'jobs:\n  nested:\n    uses: $/%s\n' "$migration_path" >"$migration_root/.github/workflows/nested.yaml"
+git -C "$migration_root" add -- .github/workflows/nested.yaml
+git -C "$migration_root" commit -qm 'add another reusable caller'
+migration_base="$(git -C "$migration_root" rev-parse HEAD)"
+cp "$migrated_workflow" "$migration_root/$migration_path"
+git -C "$migration_root" add -- "$migration_path"
+git -C "$migration_root" commit -qm 'move runner with an unreviewed caller'
+jq -e 'length == 64' <<<"$(select_migration)" >/dev/null
+echo 'PASS: isolated runner migration retains its native fixture; other workflow edits retain full coverage'
 echo 'PASS: complete job inventory, owner coverage and preserved scheduling'
