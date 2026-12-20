@@ -224,6 +224,10 @@ jq '.jobs["test-approve-pr"].steps += [{"env": {"DOC": "README.md"}, "run": "cat
 reject_readers 'a README reader through a step environment' "$route" "$inventory" "$work/readers-workflow.json"
 jq '.jobs["test-approve-pr"].env = {"DOC": "AGENTS.md"}' "$work/workflow.json" >"$work/readers-workflow.json"
 reject_readers 'an AGENTS.md reader through a job environment' "$unreviewed" "$inventory" "$work/readers-workflow.json"
+jq '.jobs["test-lint-gate-lockstep"].steps += [{"env": {"DOC": "profile/README.md"}, "run": "cat \"$DOC\""}]' "$work/workflow.json" >"$work/readers-workflow.json"
+reject_readers 'an unreviewed organization profile reader' 'unreviewed organization profile read' "$inventory" "$work/readers-workflow.json"
+jq '.jobs["test-lint-gate-lockstep"].steps += [{"run": "find profile -type f"}]' "$work/workflow.json" >"$work/readers-workflow.json"
+reject_readers 'an organization profile directory reader' 'unreviewed organization profile read' "$inventory" "$work/readers-workflow.json"
 # A reader reached only through an executed script is still a reader; a
 # script that never reads the documents keeps the route unchanged.
 jq '.jobs["test-approve-pr"].steps += [{"run": "bash .github/tests/test-catalogue-pin-guards-controls.sh"}]' "$work/workflow.json" >"$work/readers-workflow.json"
@@ -242,15 +246,16 @@ fi
 # Exercise real root-document change sets through the production selector and
 # the required reducer. Narrow routes still require every selected success.
 docs="$work/docs"
-mkdir -p "$docs/actions/approve-pr"
+mkdir -p "$docs/actions/approve-pr" "$docs/profile"
 git init -q "$docs"
 git -C "$docs" config user.name 'CI fixture'
 git -C "$docs" config user.email 'fixture@example.invalid'
 git -C "$docs" config commit.gpgsign false
 printf 'readme\n' >"$docs/README.md"
 printf 'agents\n' >"$docs/AGENTS.md"
+printf 'profile\n' >"$docs/profile/README.md"
 printf 'action\n' >"$docs/actions/approve-pr/action.yaml"
-git -C "$docs" add -- README.md AGENTS.md actions/approve-pr/action.yaml
+git -C "$docs" add -- README.md AGENTS.md profile/README.md actions/approve-pr/action.yaml
 git -C "$docs" commit -qm 'test: documents baseline'
 docs_base="$(git -C "$docs" rev-parse HEAD)"
 select_docs() { # change-kind... ; prints the selected JSON
@@ -259,6 +264,7 @@ select_docs() { # change-kind... ; prints the selected JSON
   for change in "$@"; do
     case "$change" in
     readme) printf 'readme change\n' >>"$docs/README.md" ;;
+    profile) printf 'profile change\n' >>"$docs/profile/README.md" ;;
     agents) printf 'agents change\n' >>"$docs/AGENTS.md" ;;
     action) printf 'action change\n' >>"$docs/actions/approve-pr/action.yaml" ;;
     unknown) printf 'unknown\n' >"$docs/unclassified.txt" ;;
@@ -281,6 +287,18 @@ jq -e --argjson want "$readme_readers" '. == $want' <<<"$(select_docs readme)" >
     echo 'FAIL: README-only change did not select exactly its readers' >&2
     exit 1
   }
+profile_selected="$(select_docs profile)"
+jq -e '. == []' <<<"$profile_selected" >/dev/null || {
+  echo 'FAIL: profile-only change selected unrelated catalogue tests' >&2
+  exit 1
+}
+profile_needs='{"test-go-workflow-guards":{"result":"skipped"},"test-enable-auto-merge-queue":{"result":"skipped"},"lint-readme-parity":{"result":"success"}}'
+JOB_RESULTS='success skipped' CATALOGUE_REQUIRED=true SELECTOR_RESULT=success SELECTED_JOBS="$profile_selected" NEEDS_JSON="$profile_needs" run_reducer >/dev/null
+failed_profile_needs="$(jq '.["lint-readme-parity"].result = "failure"' <<<"$profile_needs")"
+if JOB_RESULTS='success skipped failure' CATALOGUE_REQUIRED=true SELECTOR_RESULT=success SELECTED_JOBS="$profile_selected" NEEDS_JSON="$failed_profile_needs" run_reducer >/dev/null 2>&1; then
+  echo 'FAIL: profile-only selection accepted a failed always-on check' >&2
+  exit 1
+fi
 jq -e --argjson want "$action_only" '. == $want' <<<"$(select_docs action agents)" >/dev/null ||
   {
     echo 'FAIL: AGENTS.md companion changed a recognized action selection' >&2

@@ -23,14 +23,16 @@ const goCacheObserver = "test-go-cache-native-observer"
 const goCacheFixture = "test-validate-go-postgresql-fixture"
 const goWorkflowGuards = "test-go-workflow-guards"
 
-// Root documents admitted only as ordinary regular-file modifications.
+// Documents admitted only as ordinary regular-file modifications.
 const rootReadme = "README.md"
 const rootAgents = "AGENTS.md"
+const organizationProfile = "profile/README.md"
 
 var ordinarySelectiveFiles = map[string]bool{
 	dotnetFixtureAction: true,
 	rootReadme:          true,
 	rootAgents:          true,
+	organizationProfile: true,
 }
 
 // Every gated job whose executed tests read the root README. The tracked-reader
@@ -252,6 +254,11 @@ func selectJobs(i inventory, event string, paths []string) []string {
 	for _, path := range paths {
 		if path == rootAgents {
 			companion = true
+			continue
+		}
+		// GitHub renders the organization profile. The document-reader guard
+		// requires that no selection-gated job consume it.
+		if path == organizationProfile {
 			continue
 		}
 		known := false

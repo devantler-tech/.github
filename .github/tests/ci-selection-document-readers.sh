@@ -2,7 +2,7 @@
 # Derive which selection-gated CI jobs read the root README.md or AGENTS.md
 # from the tracked workflow and the code those jobs execute, then require the
 # selector inventory to route README.md to exactly that set and AGENTS.md to
-# none. A new reader, an unreviewed mention or a whole-checkout read fails.
+# none. Selection-gated jobs must also leave the organization profile unread.
 #
 # Usage: ci-selection-document-readers.sh ROOT INVENTORY_JSON WORKFLOW_JSON
 #
@@ -12,7 +12,8 @@
 # names README or AGENTS.md, or copies, archives or walks the whole checkout,
 # either makes the job a reader or appears with its exact trimmed text in the
 # reviewed non-reading list below. AGENTS.md and whole-checkout reads have no
-# reviewed reader and always fail.
+# reviewed reader and always fail. Any reference to the organization profile
+# path fails separately, even in a job that already reads the root README.
 set -euo pipefail
 (($# == 3)) || {
   echo 'usage: ci-selection-document-readers.sh ROOT INVENTORY_JSON WORKFLOW_JSON' >&2
@@ -109,6 +110,10 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
     while (match(s, /[A-Za-z0-9_-]+\.(sh|bash|go|jq)/)) {
       refs[source] = refs[source] "\n" dir "/" substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
     }
+    if (line ~ profile) {
+      verdict[source] = verdict[source] "\nfail\tunreviewed organization profile read in " source ": " trim(line)
+      return
+    }
     if (line ~ mentions || line ~ whole) {
       tok = trim(line)
       if ((source "|" tok) in exempted) return
@@ -155,6 +160,7 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
   }
   BEGIN {
     mentions = "README|AGENTS\\.md"
+    profile = "(^|[^[:alnum:]_.-])profile([[:space:][:punct:]]|$)"
     whole = "(^|[^A-Za-z0-9_])(cp|rsync|tar|find|archive)[[:space:]]([^|;&]*[[:space:]])?(\"?[$][{]?(root|repo_root|source_root|GITHUB_WORKSPACE)[}]?/?[.]?\"?|[.]|[.]/)([[:space:]]|$)"
     while ((getline line < tracked) > 0) {
       paths[++ntracked] = line; tracked_set[line] = 1
@@ -173,7 +179,7 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
 ' "$work/jobs" >"$work/verdicts"
 
 if grep -q '^FAIL' "$work/verdicts"; then
-  echo 'FAIL: unreviewed AGENTS.md or whole-checkout read in a selection-gated job:' >&2
+  echo 'FAIL: unreviewed AGENTS.md or whole-checkout read, or organization profile reference in a selection-gated job:' >&2
   awk -F '\t' '$1 == "FAIL" { print $2 }' "$work/verdicts" >&2
   exit 1
 fi
@@ -183,5 +189,5 @@ if ! diff -u "$work/readers" "$work/routed" >"$work/diff"; then
   cat "$work/diff" >&2
   exit 1
 fi
-printf 'PASS: README.md routes to its %s tracked gated readers among %s gated jobs; AGENTS.md has none.\n' \
+printf 'PASS: README.md routes to its %s tracked gated readers among %s gated jobs; AGENTS.md and the organization profile have none.\n' \
   "$(wc -l <"$work/readers" | tr -d ' ')" "$(wc -l <"$work/gated" | tr -d ' ')"
