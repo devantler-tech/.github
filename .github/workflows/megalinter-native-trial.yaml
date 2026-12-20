@@ -99,7 +99,15 @@ jobs:
             --env CUSTOM_FLAVOR_PLATFORM=linux/arm64 \
             --env "CUSTOM_FLAVOR_BUILD_REPO=$TRIAL_IMAGE" \
             --env GITHUB_TOKEN= \
-            "$BUILDER"
+            --entrypoint /bin/bash "$BUILDER" -euo pipefail -c '
+              # Alpine 3.24 replaced the pinned Go package. Keep the same Go
+              # patch that the Cloudflare baseline declares in go.mod.
+              descriptor=/megalinter-builder/megalinter/descriptors/go.megalinter-descriptor.yml
+              grep -Fxq "      ARG GO_ALPINE_VERSION=1.26.10-r0" "$descriptor"
+              sed -i "s/^      ARG GO_ALPINE_VERSION=1\.26\.10-r0$/      ARG GO_ALPINE_VERSION=1.26.12-r0/" "$descriptor"
+              grep -Fxq "      ARG GO_ALPINE_VERSION=1.26.12-r0" "$descriptor"
+              exec /megalinter-builder/entrypoint.sh
+            '
           test "$(docker image inspect "$TRIAL_IMAGE" --format '{{.Os}}/{{.Architecture}}')" = linux/arm64
 
       - name: Verify the copy-paste check accepts unique code and rejects a duplicate
