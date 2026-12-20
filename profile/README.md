@@ -4,6 +4,9 @@ Here we build tools and frameworks that simplify modern software development.
 
 Founded by [Nikolai Emil Damm](https://devantler.tech/), a Danish software engineer passionate about cloud-native technologies, open-source collaboration, and developer experience, our mission is to make working with cutting-edge technologies more accessible and enjoyable.
 
+Need to replace a manual step or connect two systems?
+[See Devantler Tech's fixed-price web apps and integrations](https://devantler.tech/#services).
+
 ## What We Do
 
 We focus on creating innovative solutions in the cloud-native ecosystem, with particular emphasis on:

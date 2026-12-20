@@ -268,6 +268,11 @@ func TestCatalogueRejectsMissingAndUnknownValues(t *testing.T) {
 	}
 }
 
+type propertyValueRequest struct {
+	Repositories []string            `json:"repository_names"`
+	Properties   []map[string]string `json:"properties"`
+}
+
 type fakeAPI struct {
 	schema                       []property
 	rule                         json.RawMessage
@@ -322,10 +327,7 @@ func (f *fakeAPI) call(method, path string, body []byte) ([]byte, error) {
 		return nil, errors.New("write denied")
 	}
 	if method == "PATCH" && path == "orgs/devantler-tech/properties/values" {
-		var request struct {
-			Repositories []string            `json:"repository_names"`
-			Properties   []map[string]string `json:"properties"`
-		}
+		var request propertyValueRequest
 		if err := json.Unmarshal(body, &request); err != nil {
 			return nil, err
 		}
@@ -419,10 +421,7 @@ func TestBootstrapBeforeRetirement(t *testing.T) {
 					if failure == "write" {
 						return nil, errors.New("native write refused")
 					}
-					var request struct {
-						Repositories []string            `json:"repository_names"`
-						Properties   []map[string]string `json:"properties"`
-					}
+					var request propertyValueRequest
 					if err := json.Unmarshal(body, &request); err != nil {
 						return nil, err
 					}
@@ -468,7 +467,7 @@ func TestBootstrapBeforeRetirement(t *testing.T) {
 						rows[0].Properties[0] = rows[0].Properties[1]
 					} else {
 						for i, row := range rows {
-							if row.Name == "fleet-gitops" {
+							if row.Name == "fleetdm" {
 								rows = append(rows[:i], rows[i+1:]...)
 								break
 							}
@@ -544,7 +543,7 @@ func TestReadbackRequiresCompleteOrganizationInventory(t *testing.T) {
 							id = 1
 						}
 						if failure == "duplicate-name" {
-							name = "fleet-gitops"
+							name = "fleetdm"
 						}
 						if failure == "foreign-owner" {
 							owner = "other/"
