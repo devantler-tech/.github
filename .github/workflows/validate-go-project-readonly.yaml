@@ -569,7 +569,7 @@ jobs:
           fi
   deadcode:
     name: "\U0001F50D Dead Code Analysis"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -1106,7 +1106,7 @@ jobs:
   build:
     name: "\U0001F3D7️ Build"
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:

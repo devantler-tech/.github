@@ -622,7 +622,7 @@ jobs:
 
   deadcode:
     name: 🔍 Dead Code Analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -1289,7 +1289,7 @@ jobs:
   build:
     name: 🏗️ Build
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
