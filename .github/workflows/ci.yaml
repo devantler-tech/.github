@@ -1518,6 +1518,12 @@ jobs:
           # A job-only rerun can reuse successful matrix jobs from the same workflow run.
           jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"
           gh api --paginate --slurp "$jobs" > "$work/jobs.json"
+          # Older runner CLIs return the log bytes without this opt-in.
+          gh api --help > "$work/gh-api-help"
+          log_args=()
+          if grep -Eq '^[[:space:]]+--allow-escape-sequences(\[=true\|false\])?([[:space:]]|$)' "$work/gh-api-help"; then
+            log_args+=(--allow-escape-sequences)
+          fi
           for cache_binary in true false; do
             name="test-setup-container-builder ($cache_binary)"
             job_id=$(jq -er --arg name "$name" '
@@ -1526,7 +1532,7 @@ jobs:
               else error("Expected one successful matrix job named " + $name)
               end
             ' "$work/jobs.json")
-            gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" > "$work/$cache_binary.log"
+            gh api "${log_args[@]}" "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" > "$work/$cache_binary.log"
           done
 
           # The pinned toolkit populates the local tool cache in both modes.
