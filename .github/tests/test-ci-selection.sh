@@ -75,13 +75,24 @@ if EVENT_NAME=push RUN_CATALOGUE=true CATALOGUE_SCOPE=true GITHUB_OUTPUT="$work/
 fi
 grep -q 'incomplete or unbound .NET workflow owner' "$work/ownerless.log"
 [[ ! -e "$work/ownerless-output" ]]
+jq '.jobs["test-setup-container-builder-cache"].needs = ["select-ci-tests"]' \
+  "$work/workflow.json" >"$work/builder-without-matrix-dependency.json"
+if EVENT_NAME=push RUN_CATALOGUE=true CATALOGUE_SCOPE=true GITHUB_OUTPUT="$work/builder-without-dependency-output" \
+  go -C "$root/.github/scripts/ci-selection" run . "$root" "$root/.github/scripts/ci-selection/inventory.json" \
+  "$work/builder-without-matrix-dependency.json" >"$work/builder-without-dependency.log" 2>&1; then
+  echo 'FAIL: cache observer accepted without its matrix dependency' >&2
+  exit 1
+fi
+grep -q 'invalid selector contract for test-setup-container-builder-cache' "$work/builder-without-dependency.log"
+[[ ! -e "$work/builder-without-dependency-output" ]]
 touch "$work/output"
 EVENT_NAME=push RUN_CATALOGUE=true CATALOGUE_SCOPE=true GITHUB_OUTPUT="$work/output" \
   go -C "$root/.github/scripts/ci-selection" run . "$root" "$root/.github/scripts/ci-selection/inventory.json" "$work/workflow.json"
 selected="$(sed -n 's/^selected=//p' "$work/output")"
 full_selection="$selected"
 # The skill action executions moved with their standalone repositories; all remaining executions stay selected.
-jq -e 'length == 65 and index("test-setup-container-builder") != null and
+jq -e 'length == 66 and index("test-setup-container-builder") != null and
+  index("test-setup-container-builder-cache") != null and
   index("test-lint-workflow") == null and
   index("test-lint-workflow-manual-fixes") == null' <<<"$selected" >/dev/null
 jq -e 'index("test-validate-megalinter-workflow") != null' <<<"$selected" >/dev/null
