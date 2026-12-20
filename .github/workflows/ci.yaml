@@ -3076,6 +3076,27 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Prepare comment payloads
+        id: comment-payloads
+        env:
+          ORDINARY_ISSUE: '{}'
+          PULL_REQUEST_ISSUE: '{"pull_request":{"url":"https://example.test/1"}}'
+        run: |
+          echo "ordinary=$ORDINARY_ISSUE" >> "$GITHUB_OUTPUT"
+          echo "pull_request=$PULL_REQUEST_ISSUE" >> "$GITHUB_OUTPUT"
+
+      - name: 🧪 Evaluate comment eligibility in GitHub Actions
+        id: comment-eligibility
+        shell: bash
+        env:
+          ISSUE_COMMENT_ROUTE: >-
+            ${{ (!false && ('issue_comment' != 'issue_comment' || fromJSON(steps.comment-payloads.outputs.ordinary).pull_request)) && 'run' || 'skip' }}
+          PULL_REQUEST_COMMENT_ROUTE: >-
+            ${{ (!false && ('issue_comment' != 'issue_comment' || fromJSON(steps.comment-payloads.outputs.pull_request).pull_request)) && 'run' || 'skip' }}
+        run: |
+          test "$ISSUE_COMMENT_ROUTE" = skip
+          test "$PULL_REQUEST_COMMENT_ROUTE" = run
+
       - name: 🧪 Verify non-mutating workflow boundary
         run: bash .github/tests/test-auto-merge-dry-run.sh
 
