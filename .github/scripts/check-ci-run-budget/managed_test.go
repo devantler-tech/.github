@@ -145,6 +145,46 @@ func TestManagedAnalysisRejectsUnboundEvidence(t *testing.T) {
 	}
 }
 
+func TestFailedManagedAnalysisRevalidatesItsEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name, state, reason string
+		code                int
+		change              func(*managedFixtureAPI)
+	}{
+		{"stable", "ci_failed", "workflow_did_not_succeed", 1, nil},
+		{"attempt changed", "unknown", "run_changed_during_read", 2, func(f *managedFixtureAPI) {
+			f.final = bytes.Replace(f.run, []byte(`"run_attempt":1`), []byte(`"run_attempt":2`), 1)
+		}},
+		{"head moved", "unknown", "managed_analysis_identity_changed", 2, func(f *managedFixtureAPI) {
+			f.finalPR = bytes.Replace(f.pr, []byte(head), []byte(strings.Repeat("c", 40)), 1)
+		}},
+		{"retargeted", "unknown", "managed_analysis_identity_changed", 2, func(f *managedFixtureAPI) {
+			f.finalPR = bytes.Replace(f.pr, []byte(`"ref":"main"`), []byte(`"ref":"next"`), 1)
+		}},
+		{"closed", "unknown", "managed_analysis_identity_changed", 2, func(f *managedFixtureAPI) {
+			f.finalPR = bytes.Replace(f.pr, []byte(`"state":"open"`), []byte(`"state":"closed"`), 1)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := managedFixtureOptions("code-quality")
+			api := managedFixture(t, o, 0)
+			api.run = bytes.Replace(api.run, []byte(`"conclusion":"success"`), []byte(`"conclusion":"failure"`), 1)
+			api.suite = bytes.Replace(api.suite, []byte(`"conclusion":"success"`), []byte(`"conclusion":"failure"`), 1)
+			api.page = nil // Failure receipts make no claim about elapsed time or jobs.
+			if tc.change != nil {
+				tc.change(&api)
+			}
+			got, code := inspect(t.Context(), o, &api, time.Now())
+			if code != tc.code || got.State != tc.state || got.Reason != tc.reason || got.ElapsedSeconds != nil || api.reads != 2 {
+				t.Fatalf("got %+v code=%d run reads=%d; want %s/%s code=%d", got, code, api.reads, tc.state, tc.reason, tc.code)
+			}
+			if tc.name == "stable" && api.prReads != 2 {
+				t.Fatalf("failed analysis did not confirm the PR identity: %d reads", api.prReads)
+			}
+		})
+	}
+}
+
 func TestManagedAnalysisRequiresTheNativeWorkflowAndCurrentPRArguments(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

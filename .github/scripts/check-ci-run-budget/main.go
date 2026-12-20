@@ -178,7 +178,26 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	if err != nil || created.Year() < 2008 || created.After(now.Add(5*time.Second)) {
 		return unknown("invalid_creation_time")
 	}
+	revalidateRun := func() string {
+		if sourceRepo != "" && !verifyWorkflowSource(ctx, api, o, run, sourceRepo) {
+			return "final_workflow_source_unverified"
+		}
+		var final workflowRun
+		if err := readJSON(ctx, api, path, &final); err != nil {
+			return "final_run_read_failed"
+		}
+		if final != run {
+			return "run_changed_during_read"
+		}
+		if o.managed != nil && !verifyManagedAnalysis(ctx, api, o, final) {
+			return "managed_analysis_identity_changed"
+		}
+		return ""
+	}
 	if run.Conclusion == "failure" || run.Conclusion == "cancelled" || run.Conclusion == "timed_out" || run.Conclusion == "action_required" {
+		if reason := revalidateRun(); reason != "" {
+			return unknown(reason)
+		}
 		result.State = "ci_failed"
 		result.Reason = "workflow_did_not_succeed"
 		return result, 1
@@ -250,20 +269,10 @@ func inspect(ctx context.Context, o options, api reader, now time.Time) (receipt
 	if uint64(len(seen)) != expected || ended.IsZero() || !successful {
 		return unknown("incomplete_jobs")
 	}
-	if sourceRepo != "" && !verifyWorkflowSource(ctx, api, o, run, sourceRepo) {
-		return unknown("final_workflow_source_unverified")
-	}
-	var final workflowRun
-	if err := readJSON(ctx, api, path, &final); err != nil {
-		return unknown("final_run_read_failed")
-	}
-	if final != run {
-		return unknown("run_changed_during_read")
+	if reason := revalidateRun(); reason != "" {
+		return unknown(reason)
 	}
 	if o.managed != nil {
-		if !verifyManagedAnalysis(ctx, api, o, final) {
-			return unknown("managed_analysis_identity_changed")
-		}
 		result.ManagedService = o.managed.service
 		result.PullRequest = o.managed.pullRequest
 		result.BaseBranch = o.managed.baseBranch
