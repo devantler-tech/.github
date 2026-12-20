@@ -1458,6 +1458,43 @@ jobs:
           fi
         shell: bash
 
+  test-setup-container-builder:
+    timeout-minutes: 10
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-container-builder') }}"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    strategy:
+      matrix:
+        cache-binary: ["true", "false"]
+    env:
+      BUILDX_VERSION: v0.34.1
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Set up container builder
+        uses: $/actions/setup-container-builder
+        with:
+          buildx-version: ${{ env.BUILDX_VERSION }}
+          cache-binary: ${{ matrix.cache-binary }}
+
+      - name: Verify the installed builder and available platforms
+        shell: bash
+        run: |
+          version="$(docker buildx version)"
+          if [[ " $version " != *" $BUILDX_VERSION "* ]]; then
+            echo "::error::Buildx did not install the requested version"
+            exit 1
+          fi
+          builder="$(docker buildx inspect --bootstrap)"
+          if [[ "$builder" != *"linux/amd64"* || "$builder" != *"linux/arm64"* ]]; then
+            echo "::error::Buildx did not report both Linux build platforms"
+            exit 1
+          fi
+
   test-setup-go-toolchain:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -5406,6 +5443,7 @@ jobs:
       - test-run-dotnet-tests
       - test-run-dotnet-tests-mtp
       - test-run-dotnet-tests-preserves-source-mapping
+      - test-setup-container-builder
       - test-setup-go-toolchain
       - test-setup-go-toolchain-private-modules
       - test-setup-ksail-cli
@@ -5527,6 +5565,7 @@ jobs:
             ${{ needs.test-run-dotnet-tests.result }}
             ${{ needs.test-run-dotnet-tests-mtp.result }}
             ${{ needs.test-run-dotnet-tests-preserves-source-mapping.result }}
+            ${{ needs.test-setup-container-builder.result }}
             ${{ needs.test-setup-go-toolchain.result }}
             ${{ needs.test-setup-go-toolchain-private-modules.result }}
             ${{ needs.test-setup-ksail-cli.result }}
