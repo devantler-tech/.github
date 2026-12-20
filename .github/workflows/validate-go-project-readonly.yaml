@@ -1014,6 +1014,23 @@ jobs:
             echo 'JSON_REPORTER_FILE_NAME=mega-linter-report.json'
             echo 'REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report'
           } >> "$GITHUB_ENV"
+      # The Go flavor bundles an OSV-Scanner built with Go 1.26. Keep its
+      # call analysis when the module or a nested fixture requires Go 1.27.
+      - name: Prepare OSV-Scanner for the Go container
+        id: osv
+        env:
+          OSV_VERSION: v2.8.0
+          OSV_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool_dir="$(mktemp -d "$RUNNER_TEMP/osv-scanner.XXXXXXXX")"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+            --proto '=https' --proto-redir '=https' --output "$tool_dir/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          printf '%s  %s\n' "$OSV_SHA256" "$tool_dir/osv-scanner" | sha256sum -c -
+          chmod 0755 "$tool_dir" "$tool_dir/osv-scanner"
+          printf 'executable=/github/runner_temp/%s/osv-scanner\n' "${tool_dir##*/}" >> "$GITHUB_OUTPUT"
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: "\U0001F9F9 Lint"
@@ -1022,6 +1039,7 @@ jobs:
         env:
           DEFAULT_WORKSPACE: ${{ needs.changes.outputs.module-directory }}
           GOTOOLCHAIN: go${{ steps.setup-go.outputs.go-version }}
+          REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE: ${{ steps.osv.outputs.executable }}
           GOMODCACHE: /github/runner_temp/go-mod-cache
           MEGALINTER_CONFIG: ${{ github.workspace }}/.mega-linter.yml
           VALIDATE_ALL_CODEBASE: true
