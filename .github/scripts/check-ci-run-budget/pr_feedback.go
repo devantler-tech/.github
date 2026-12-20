@@ -12,24 +12,25 @@ import (
 )
 
 type feedbackReceipt struct {
-	Schema         int                `json:"schema"`
-	State          string             `json:"state"`
-	Scope          string             `json:"scope"`
-	Reason         string             `json:"reason"`
-	Repository     string             `json:"repository,omitempty"`
-	PullRequest    uint64             `json:"pull_request,omitempty"`
-	Head           string             `json:"head_sha,omitempty"`
-	BaseBranch     string             `json:"base_branch,omitempty"`
-	BaseSHA        string             `json:"base_sha,omitempty"`
-	Fingerprint    string             `json:"policy_sha256,omitempty"`
-	BudgetSeconds  int                `json:"budget_seconds"`
-	ElapsedSeconds *float64           `json:"elapsed_seconds"`
-	CreatedAt      string             `json:"created_at,omitempty"`
-	CompletedAt    string             `json:"completed_at,omitempty"`
-	LastRunID      uint64             `json:"last_run_id,omitempty"`
-	Statuses       []statusEvidence   `json:"statuses,omitempty"`
-	Workflows      []workflowEvidence `json:"workflows,omitempty"`
-	Managed        []receipt          `json:"managed_analyses,omitempty"`
+	Schema         int                 `json:"schema"`
+	State          string              `json:"state"`
+	Scope          string              `json:"scope"`
+	Reason         string              `json:"reason"`
+	Repository     string              `json:"repository,omitempty"`
+	PullRequest    uint64              `json:"pull_request,omitempty"`
+	Head           string              `json:"head_sha,omitempty"`
+	BaseBranch     string              `json:"base_branch,omitempty"`
+	BaseSHA        string              `json:"base_sha,omitempty"`
+	Fingerprint    string              `json:"policy_sha256,omitempty"`
+	BudgetSeconds  int                 `json:"budget_seconds"`
+	ElapsedSeconds *float64            `json:"elapsed_seconds"`
+	CreatedAt      string              `json:"created_at,omitempty"`
+	CompletedAt    string              `json:"completed_at,omitempty"`
+	LastRunID      uint64              `json:"last_run_id,omitempty"`
+	Statuses       []statusEvidence    `json:"statuses,omitempty"`
+	Workflows      []workflowEvidence  `json:"workflows,omitempty"`
+	Managed        []receipt           `json:"managed_analyses,omitempty"`
+	Queue          *mergeGroupIdentity `json:"queue,omitempty"`
 }
 
 func collectFeedbackManaged(ctx context.Context, api reader, o statusOptions, services []string,
@@ -67,7 +68,7 @@ func collectFeedbackManaged(ctx context.Context, api reader, o statusOptions, se
 	return evidence, true, false
 }
 
-func statusRunsMatchPR(statuses []statusEvidence, runs []candidateWorkflowRun, o statusOptions, repoID uint64) bool {
+func statusRunsMatchSubject(statuses []statusEvidence, runs []candidateWorkflowRun, o statusOptions, repoID uint64) bool {
 	for _, status := range statuses {
 		if !slices.ContainsFunc(runs, func(run candidateWorkflowRun) bool {
 			return run.ID == status.RunID && run.Attempt == status.Attempt && run.CheckSuiteID == status.SuiteID &&
@@ -172,7 +173,7 @@ func inspectPRFeedback(ctx context.Context, api reader, o statusOptions, now tim
 		}
 	}
 	statuses, valid := observeStatuses(ctx, api, o, repoID, required.StatusApps, now)
-	if !valid || !statusRunsMatchPR(statuses, pullRuns, o, repoID) {
+	if !valid || !statusRunsMatchSubject(statuses, pullRuns, o, repoID) {
 		return unknown("required_statuses_unverified")
 	}
 	workflows, valid := collectRequiredWorkflows(ctx, api, o, repoID, required.Workflows, pullRuns, now)

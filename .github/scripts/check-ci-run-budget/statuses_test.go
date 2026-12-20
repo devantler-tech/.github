@@ -66,7 +66,7 @@ func addStatusFixture(f *statusFixtureAPI, path, contextName, kind string, id, r
 }
 
 func statusFixtureOptions() statusOptions {
-	return statusOptions{policyOptions{repository: "example/repo", branch: "release/stable", baseSHA: managedBase}, head, 71}
+	return statusOptions{policyOptions: policyOptions{repository: "example/repo", branch: "release/stable", baseSHA: managedBase}, head: head, pullRequest: 71}
 }
 
 func TestStatusesMatchClassicAndRulesetRequirements(t *testing.T) {

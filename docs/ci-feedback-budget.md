@@ -122,8 +122,36 @@ observation below 900 seconds exits 0. An over-budget result or a confirmed
 non-successful required run exits 1. Missing, ambiguous, stale or unsupported
 evidence exits 2, including native skips whose event policy is not yet enrolled.
 The read-only command issues a timing receipt. GitHub continues to enforce
-review, security severity, deployment and branch policy. Merge-group coverage
-and required current-head reporting remain part of #654.
+review, security severity, deployment and branch policy.
+
+## Active merge-group timing
+
+Use the queue entry’s integration SHA and the original pull request head to inspect
+one live integration against the current protected base.
+
+```sh
+check-ci-run-budget merge-group --repository OWNER/REPO --pull-request NUMBER \
+  --pr-head-sha PR_HEAD_SHA --head-sha INTEGRATION_SHA \
+  --base-branch main --base-sha BASE_SHA
+```
+
+The observer verifies the live queue prefix, protected ancestry, and GitHub’s
+temporary integration ref before joining original workflow creation and required
+completion times. A status-gated workflow contributes its required job’s completion,
+so a separate recovery observer does not extend the clock. Observed changes to
+the queue entry, attempts, or policy withhold the elapsed time. The observer
+revalidates the queue and policy before rereading the run inventory. GitHub
+serves these reads separately, so a change after the corresponding final read
+can make the receipt stale. A failure verdict also requires verified evidence
+for every required workflow.
+
+The recognized catalogue Dependency Review and Go validation workflow versions
+may report a native skip for this event. Their reviewed workflow contents must
+match, and all their native jobs must be skipped. Updated contents require a new
+qualification before an all-skipped run can count. GitHub excludes merge groups
+from Code Scanning merge protection. The observer reports unknown when an active
+Code Quality rule lacks verified merge-group applicability or outcomes. [GitHub Code Scanning rule applicability](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations)
+
 
 The catalogue action is opt-in and default-off. Required current-head reporting,
 consumer adoption, and rollout-switch retirement are tracked in issue #654.
