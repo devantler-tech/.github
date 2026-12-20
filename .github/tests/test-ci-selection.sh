@@ -325,11 +325,16 @@ git -C "$migration_root" config user.name "CI fixture"
 git -C "$migration_root" config user.email "fixture@example.invalid"
 git -C "$migration_root" config commit.gpgsign false
 cp "$ci" "$migration_root/.github/workflows/ci.yaml"
-cp "$root/$migration_path" "$migration_root/$migration_path"
+# Keep the production workflow body and construct both runner states explicitly.
+# The production job can already be on Arm64 when this fixture runs.
+sed -E 's/^    runs-on: .+$/    runs-on: ubuntu-latest/' "$root/$migration_path" >"$migration_root/$migration_path"
+test "$(grep -c '^    runs-on: ubuntu-latest$' "$migration_root/$migration_path")" -eq 1
+migrated_workflow="$work/migrated-retired-repo-links.yaml"
+sed 's/^    runs-on: ubuntu-latest$/    runs-on: ubuntu-24.04-arm/' "$migration_root/$migration_path" >"$migrated_workflow"
 git -C "$migration_root" add -- .github/workflows/ci.yaml "$migration_path"
 git -C "$migration_root" commit -qm 'baseline'
 migration_base="$(git -C "$migration_root" rev-parse HEAD)"
-sed 's/^    runs-on: ubuntu-latest$/    runs-on: ubuntu-24.04-arm/' "$root/$migration_path" >"$migration_root/$migration_path"
+cp "$migrated_workflow" "$migration_root/$migration_path"
 git -C "$migration_root" add -- "$migration_path"
 git -C "$migration_root" commit -qm 'move hosted runner'
 
@@ -366,7 +371,7 @@ printf 'jobs:\n  nested:\n    uses: $/%s\n' "$migration_path" >"$migration_root/
 git -C "$migration_root" add -- .github/workflows/nested.yaml
 git -C "$migration_root" commit -qm 'add another reusable caller'
 migration_base="$(git -C "$migration_root" rev-parse HEAD)"
-sed 's/^    runs-on: ubuntu-latest$/    runs-on: ubuntu-24.04-arm/' "$root/$migration_path" >"$migration_root/$migration_path"
+cp "$migrated_workflow" "$migration_root/$migration_path"
 git -C "$migration_root" add -- "$migration_path"
 git -C "$migration_root" commit -qm 'move runner with an unreviewed caller'
 jq -e 'length == 64' <<<"$(select_migration)" >/dev/null
