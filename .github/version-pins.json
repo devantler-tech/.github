@@ -62,6 +62,14 @@
     },
     {
       "kind": "tool",
+      "pin": "BUILDX_VERSION: v0.34.1",
+      "files": [
+        ".github/workflows/ci.yaml"
+      ],
+      "refresh": "The container builder smoke test uses the same pinned Buildx version as Provider Stalwart. Verify the available Linux build platforms when updating the fixture."
+    },
+    {
+      "kind": "tool",
       "pin": "SDK_VERSIONS: 10.0.402",
       "files": [
         "actions/run-dotnet-tests/action.yaml"

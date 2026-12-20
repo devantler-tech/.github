@@ -198,7 +198,7 @@ func TestRootDocumentGitStatusRetainsFullFallback(t *testing.T) {
 				}
 				git("add", "-A", "--", ".")
 				git("commit", "-qm", "document change")
-				paths, err := changedPaths(dir, base, git("rev-parse", "HEAD"))
+				paths, err := changedPaths(dir, base, git("rev-parse", "HEAD"), nil)
 				if err != nil {
 					t.Fatal(err)
 				}
