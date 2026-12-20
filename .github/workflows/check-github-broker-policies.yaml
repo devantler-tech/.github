@@ -21,7 +21,7 @@ jobs:
   check:
     name: Check broker trust policies
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:

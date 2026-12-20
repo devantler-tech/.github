@@ -472,7 +472,7 @@ func TestBootstrapBeforeRetirement(t *testing.T) {
 						rows[0].Properties[0] = rows[0].Properties[1]
 					} else {
 						for i, row := range rows {
-							if row.Name == "fleet-gitops" {
+							if row.Name == "fleetdm" {
 								rows = append(rows[:i], rows[i+1:]...)
 								break
 							}
@@ -552,7 +552,7 @@ func TestReadbackRequiresCompleteOrganizationInventory(t *testing.T) {
 							id = 1
 						}
 						if failure == "duplicate-name" {
-							name = "fleet-gitops"
+							name = "fleetdm"
 						}
 						if failure == "foreign-owner" {
 							owner = "other/"
