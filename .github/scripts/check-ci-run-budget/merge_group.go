@@ -201,6 +201,7 @@ func reviewedMergeGroupSkip(ctx context.Context, api reader, repository, path, r
 		allowedBlobs = []string{
 			"cae4d8942d43259ca7da38e70f9ff84596178a38",
 			"d7d931710a9f4f75bba0569ab6658e5eab1f0275",
+			"4449455a760d3a0643ef34b74ed8d3ee8215e279",
 		}
 	default:
 		return false
