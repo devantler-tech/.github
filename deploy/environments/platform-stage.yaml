@@ -8,6 +8,8 @@ metadata:
 spec:
   managementPolicies:
     - Observe
+    - Create
+    - Update
   forProvider:
     repositoryRef:
       name: platform-settings
