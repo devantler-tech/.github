@@ -17,7 +17,7 @@ jobs:
     if: github.event_name == 'merge_group'
     permissions: {}
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     steps:
       - name: 🛡️ Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -32,7 +32,7 @@ jobs:
   zizmor:
     if: github.event_name != 'merge_group'
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
       security-events: write
       contents: read # only needed for private repos
