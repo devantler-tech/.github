@@ -1108,6 +1108,11 @@ jobs:
             echo 'REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report'
           } >> "$GITHUB_ENV"
 
+      - name: Require zero copy-paste findings
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        id: copy-paste-policy
+        uses: $/.github/actions/require-zero-jscpd
+
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: 🧹 Lint
