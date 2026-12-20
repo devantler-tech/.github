@@ -19,7 +19,7 @@ jobs:
   select-ci-tests:
     name: Select affected catalogue tests
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
@@ -2857,7 +2857,7 @@ jobs:
     needs: [select-ci-tests, test-validate-go-postgresql-fixture]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-go-cache-native-observer') }}"
     name: "[Test] Native Go Cache Policy"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
@@ -2876,7 +2876,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          MODULE_CACHE_KEY: go-mod-v1-${{ runner.os }}-${{ runner.arch }}-tests/go-postgresql-fixture-${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}
+          # Always read the x64 fixture's cache, even when the observer runs elsewhere.
+          MODULE_CACHE_KEY: go-mod-v1-Linux-X64-tests/go-postgresql-fixture-${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}
         run: bash .github/scripts/observe-go-cache.sh observe
 
   test-validate-go-project-manual-fixes:
@@ -3103,7 +3104,7 @@ jobs:
     needs: [select-ci-tests]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-enable-auto-merge-queue') }}"
     name: "[Test] Enable Auto-Merge - Queue Slot ${{ matrix.slot }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     strategy:
       fail-fast: false
@@ -4666,6 +4667,12 @@ jobs:
             ))
           ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
+      - name: Install the production zero-threshold policy
+        uses: $/.github/actions/require-zero-jscpd
+
+      - name: Verify the native copy-paste verdict
+        run: bash .github/tests/test-megalinter-jscpd.sh
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -5480,7 +5487,7 @@ jobs:
       - test-run-dotnet-tests-coverage-inline-lockstep
       - validate-manifests
       - test-declared-names
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     steps:
       # Keep the required gate inline: checked-out pull request actions are attacker-controlled.
