@@ -39,10 +39,7 @@
         "Response": "{\"number\":8}"
       }
     ],
-    "Output": [
-      "Issue created: #7",
-      "Issue created: #8"
-    ]
+    "Output": ["Issue created: #7", "Issue created: #8"]
   },
   {
     "Name": "ignore matches only the intended path",
@@ -72,9 +69,7 @@
         "Response": "{\"number\":9}"
       }
     ],
-    "Output": [
-      "Issue created: #9"
-    ]
+    "Output": ["Issue created: #9"]
   },
   {
     "Name": "ordinary comments produce no issues",
@@ -103,9 +98,7 @@
         "Response": "{\"total_count\":1,\"incomplete_results\":false,\"items\":[{\"number\":10,\"title\":\"Already tracked\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/10\"}]}"
       }
     ],
-    "Output": [
-      "Skipping issue creation (duplicate found): #10"
-    ]
+    "Output": ["Skipping issue creation (duplicate found): #10"]
   },
   {
     "Name": "removed comment closes the matching issue",
@@ -139,9 +132,7 @@
         "Response": "{\"id\":5956146819}"
       }
     ],
-    "Output": [
-      "Issue closed"
-    ]
+    "Output": ["Issue closed"]
   },
   {
     "Name": "ambiguous removed comments close neither issue",
@@ -166,9 +157,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "Skipping issue closure due to ambiguous match"
-    ]
+    "Output": ["Skipping issue closure due to ambiguous match"]
   },
   {
     "Name": "diff and fallback API errors abort scanning",
@@ -181,10 +170,7 @@
     "DiffError": true,
     "WantFailure": true,
     "Operations": [],
-    "Output": [
-      "Could not retrieve diff",
-      "Fallback URL also failed"
-    ]
+    "Output": ["Could not retrieve diff", "Fallback URL also failed"]
   },
   {
     "Name": "issue API rejection is reported by the pinned scanner",
@@ -233,13 +219,8 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete: complete list read failed"
-    ],
-    "ForbiddenOutput": [
-      "Issue closed",
-      "Issue created:"
-    ],
+    "Output": ["scanner incomplete: complete list read failed"],
+    "ForbiddenOutput": ["Issue closed", "Issue created:"],
     "StopAfterInitialFailure": true,
     "WantFailure": true
   },
@@ -260,9 +241,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete: complete list read failed"
-    ],
+    "Output": ["scanner incomplete: complete list read failed"],
     "InitialReads": [
       {
         "Method": "GET",
@@ -277,10 +256,7 @@
         "Response": "{\"message\":\"Offline milestone read rejection\"}"
       }
     ],
-    "ForbiddenOutput": [
-      "Issue closed",
-      "Issue created:"
-    ],
+    "ForbiddenOutput": ["Issue closed", "Issue created:"],
     "StopAfterInitialFailure": true,
     "WantFailure": true
   },
@@ -305,9 +281,7 @@
       "Issue could not be created",
       "scanner incomplete: complete list read failed"
     ],
-    "ForbiddenOutput": [
-      "Issue created:"
-    ]
+    "ForbiddenOutput": ["Issue created:"]
   },
   {
     "Name": "rejected close prevents follow-up comment",
@@ -334,13 +308,9 @@
         "Response": "{\"message\":\"Offline closure failure\"}"
       }
     ],
-    "Output": [
-      "scanner incomplete: close operation failed"
-    ],
+    "Output": ["scanner incomplete: close operation failed"],
     "WantFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "closure comment rejection is reported after a successful close",
@@ -380,9 +350,7 @@
       "scanner was not retried"
     ],
     "WantFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "omitted vendor flag excludes root directories only",
@@ -828,9 +796,7 @@
         "Headers": {}
       }
     ],
-    "Output": [
-      "Skipping issue creation (duplicate found): #10"
-    ]
+    "Output": ["Skipping issue creation (duplicate found): #10"]
   },
   {
     "Name": "incomplete successful search prevents creation",
@@ -849,12 +815,8 @@
         "Response": "{\"total_count\":0,\"incomplete_results\":true,\"items\":[]}"
       }
     ],
-    "Output": [
-      "scanner incomplete: incomplete search evidence"
-    ],
-    "ForbiddenOutput": [
-      "Issue created:"
-    ]
+    "Output": ["scanner incomplete: incomplete search evidence"],
+    "ForbiddenOutput": ["Issue created:"]
   },
   {
     "Name": "failed later issue page prevents closure",
@@ -873,9 +835,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete: complete list read failed"
-    ],
+    "Output": ["scanner incomplete: complete list read failed"],
     "InitialReads": [
       {
         "Method": "GET",
@@ -895,9 +855,7 @@
     ],
     "StopAfterInitialFailure": true,
     "WantFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "numeric project selector uses project number",
@@ -943,9 +901,7 @@
         "Response": "{\"data\":{\"addProjectV2ItemById\":{\"item\":{\"id\":\"PVTI_fixture\"}}}}"
       }
     ],
-    "Output": [
-      "Issue created: #9"
-    ],
+    "Output": ["Issue created: #9"],
     "Project": "organization/offline/5"
   },
   {
@@ -1029,9 +985,7 @@
         "Response": "{\"data\":{\"organization\":{\"projectV2\":null}}}"
       }
     ],
-    "Output": [
-      "scanner incomplete: numeric project identity incomplete"
-    ],
+    "Output": ["scanner incomplete: numeric project identity incomplete"],
     "Project": "organization/offline/5",
     "WantFailure": true
   },
@@ -1109,9 +1063,7 @@
         "Response": "{\"id\":5956146819}"
       }
     ],
-    "Output": [
-      "Issue closed"
-    ]
+    "Output": ["Issue closed"]
   },
   {
     "Name": "scheduled event without before retains commit fallback",
@@ -1204,9 +1156,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete: ambiguous page evidence"
-    ],
+    "Output": ["scanner incomplete: ambiguous page evidence"],
     "InitialReads": [
       {
         "Method": "GET",
@@ -1226,9 +1176,7 @@
     ],
     "StopAfterInitialFailure": true,
     "WantFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "search lag cannot hide the verified open inventory",
@@ -1258,9 +1206,7 @@
     "Output": [
       "scanner incomplete: search contradicts verified issue identity"
     ],
-    "ForbiddenOutput": [
-      "Issue created:"
-    ]
+    "ForbiddenOutput": ["Issue created:"]
   },
   {
     "Name": "search qualifier is not literal absence evidence",
@@ -1272,12 +1218,8 @@
     },
     "Operations": [],
     "WantFailure": true,
-    "Output": [
-      "scanner incomplete: unbound search route"
-    ],
-    "ForbiddenOutput": [
-      "Issue created:"
-    ]
+    "Output": ["scanner incomplete: unbound search route"],
+    "ForbiddenOutput": ["Issue created:"]
   },
   {
     "Name": "GitHub numeric cursor inventory closes once after bound commit fallback",
@@ -1311,9 +1253,7 @@
         "Response": "{\"id\":5956146819}"
       }
     ],
-    "Output": [
-      "Issue closed"
-    ],
+    "Output": ["Issue closed"],
     "Before": "",
     "InitialReads": [
       {
@@ -1374,9 +1314,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1391,9 +1329,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: changed-state",
@@ -1412,9 +1348,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1429,9 +1363,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: changed-size",
@@ -1450,9 +1382,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1467,9 +1397,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: duplicate-cursor",
@@ -1488,9 +1416,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1505,9 +1431,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: mixed-cursors",
@@ -1526,9 +1450,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1543,9 +1465,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: wrong-direction",
@@ -1564,9 +1484,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1581,9 +1499,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: failed-second-page",
@@ -1602,9 +1518,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1625,9 +1539,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: lost-last",
@@ -1646,9 +1558,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1672,9 +1582,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub cursor refusal: wrong-terminal-direction",
@@ -1693,9 +1601,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "scanner incomplete"
-    ],
+    "Output": ["scanner incomplete"],
     "Before": "",
     "InitialReads": [
       {
@@ -1719,9 +1625,7 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   },
   {
     "Name": "GitHub equal next-last cursor targets complete once",
@@ -1755,9 +1659,7 @@
         "Response": "{\"id\":5956146819}"
       }
     ],
-    "Output": [
-      "Issue closed"
-    ],
+    "Output": ["Issue closed"],
     "Before": "",
     "InitialReads": [
       {
@@ -1818,9 +1720,7 @@
       }
     ],
     "Operations": [],
-    "Output": [
-      "ambiguous page evidence"
-    ],
+    "Output": ["ambiguous page evidence"],
     "Before": "",
     "InitialReads": [
       {
@@ -1835,8 +1735,6 @@
     ],
     "WantFailure": true,
     "StopAfterInitialFailure": true,
-    "ForbiddenOutput": [
-      "Issue closed"
-    ]
+    "ForbiddenOutput": ["Issue closed"]
   }
 ]
