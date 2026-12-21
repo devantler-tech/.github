@@ -3,9 +3,7 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "platform-template"
-      ],
+      "include": ["platform-template"],
       "exclude": []
     },
     "workflow_path": {
