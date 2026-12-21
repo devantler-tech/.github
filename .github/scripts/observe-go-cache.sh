@@ -3,10 +3,13 @@
 set -euo pipefail
 export LC_ALL=C
 prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
-# The nine fixture jobs the observer requires, shared by the check and its diagnostic.
-fixture_names='["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan"]'
+# The cache fixture is outside the strict rollout. Its verdict job must exist and be skipped.
+fixture_names='["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan","Require zero MegaLinter findings"]'
 # fail — Stop without a positive cache verdict when evidence or usage is invalid.
-fail() { printf 'native-go-cache: %s\n' "$*" >&2; exit 2; }
+fail() {
+  printf 'native-go-cache: %s\n' "$*" >&2
+  exit 2
+}
 # diagnose_jobs — Report only sanitized identity, completion and step-count diagnostics for rejected jobs.
 diagnose_jobs() {
   local summary
@@ -15,6 +18,7 @@ diagnose_jobs() {
     # Malformed step entries count as bad steps instead of aborting the diagnostic.
     def good_steps: .steps | type == "array" and all(.[]; type == "object") and
       ([.[].name] | length == (unique | length));
+    def expected_conclusion: if .name == ($prefix + $names[9]) then "skipped" else "success" end;
     (if length == 1 then .[0] else error("expected one job inventory") end) |
     if type == "array" and length > 0 and
       all(.[]; type == "object" and (.total_count | positive) and (.jobs | type == "array"))
@@ -25,14 +29,14 @@ diagnose_jobs() {
        fetched_jobs:($all | length), duplicate_ids:(($all | length) - ($all | map(.id) | unique | length)),
        fixture_jobs:($fixture | length), fixture_invalid:([$fixture[] | select(
          ((.id | positive) and .run_id == $run and .run_attempt == $attempt and .head_sha == $head and
-          .status == "completed" and .conclusion == "success" and good_steps) | not)] | length),
+          .status == "completed" and .conclusion == expected_conclusion and good_steps) | not)] | length),
        # One count per rejected fixture invariant, so a rejection names its cause.
        fixture_bad_id:([$fixture[] | select(.id | positive | not)] | length),
        fixture_wrong_run:([$fixture[] | select(.run_id != $run)] | length),
        fixture_wrong_attempt:([$fixture[] | select(.run_attempt != $attempt)] | length),
        fixture_wrong_head:([$fixture[] | select(.head_sha != $head)] | length),
        fixture_not_completed:([$fixture[] | select(.status != "completed")] | length),
-       fixture_not_success:([$fixture[] | select(.conclusion != "success")] | length),
+       fixture_not_success:([$fixture[] | select(.conclusion != expected_conclusion)] | length),
        fixture_bad_steps:([$fixture[] | select(good_steps | not)] | length),
        fixture_unexpected_names:([$fixture[] | select(.name | ltrimstr($prefix) | IN($names[]) | not)] | length),
        fixture_missing_names:($names - [$fixture[].name | ltrimstr($prefix)] | length)}
@@ -69,7 +73,8 @@ diagnose_restore() {
 jobs_predicate() {
   jq -e --argjson lag "$1" --argjson run "$run" --argjson attempt "$attempt" --arg head "$head" --arg prefix "$prefix" --argjson names "$fixture_names" '
     def positive: type == "number" and . > 0 and floor == .;
-    def final: .status == "completed" and .conclusion == "success";
+    def final: .status == "completed" and
+      .conclusion == (if .name == ($prefix + $names[9]) then "skipped" else "success" end);
     def lagging: (.status | IN("queued", "in_progress")) and .conclusion == null;
     type == "array" and length > 0 and
     all(.[]; (.total_count | positive) and (.jobs | type == "array")) and
@@ -77,12 +82,27 @@ jobs_predicate() {
     ([.[].jobs[]] | length) == .[0].total_count and
     ([.[].jobs[].id] | length == (unique | length)) and
     ([.[].jobs[] | select(.name | startswith($prefix))] as $fixture |
-      ($fixture | length == 9) and
       ($fixture | map(.name | ltrimstr($prefix)) | sort) ==
         ($names | sort) and
       all($fixture[]; (.id | positive) and .run_id == $run and .run_attempt == $attempt and .head_sha == $head and
         (final or ($lag and lagging)) and (.steps | type == "array") and
         ([.steps[].name] | length == (unique | length))))
+  ' "$jobs" >/dev/null 2>&1
+}
+# Eligibility for another read, never a verdict. A run can gain a job between
+# two pages of one paginated read, so a well-formed inventory whose pages
+# disagree on the total, whose rows do not add up to it, or that repeats a row
+# is a read that changed underneath, and says nothing about any job.
+# inventory_changed_during_read — Detect a well-formed job inventory that is not one consistent snapshot.
+inventory_changed_during_read() {
+  jq -e '
+    def positive: type == "number" and . > 0 and floor == .;
+    type == "array" and length > 0 and
+    all(.[]; type == "object" and (.total_count | positive) and (.jobs | type == "array") and
+      all(.jobs[]; type == "object" and (.id | positive))) and
+    (([.[].total_count] | unique | length > 1) or
+     ([.[].jobs[]] | length) != .[0].total_count or
+     ([.[].jobs[].id] | length != (unique | length)))
   ' "$jobs" >/dev/null 2>&1
 }
 # validate_jobs — Require final successful fixture jobs and diagnose any strict-validation failure.
@@ -92,8 +112,9 @@ validate_jobs() {
     fail 'incomplete, stale or unsuccessful current-attempt jobs'
   }
 }
-# Eligibility for another read, never a cache verdict. Only absent required rows
-# may hydrate; a present contradictory result still reaches the strict checker
+# Eligibility for another read, never a cache verdict. Only absent required rows,
+# or watched rows still unfinished (not completed and no conclusion yet), may
+# hydrate; a present contradictory result still reaches the strict checker
 # immediately. The caller has already bound the complete inventory and every job.
 # restore_metadata_pending — Detect missing eligible restore metadata without accepting contradictory evidence.
 restore_metadata_pending() {
@@ -101,8 +122,9 @@ restore_metadata_pending() {
     def prepare: "Prepare the vulnerability scanner";
     def scan: "🛡️ Scan for known vulnerabilities";
     def retry: scan + " (retry after timeout)";
+    def unfinished: .status != "completed" and .conclusion == null;
     def required($name):
-      if $name == ($prefix + $names[0]) then []
+      if ($name | IN($prefix + $names[0], $prefix + $names[9])) then []
       elif $name == ($prefix + $names[8]) then [prepare, scan]
       else ["Restore Go module cache"] +
         (if $name == ($prefix + $names[5]) then ["Save Go module cache", "Save Go compilation cache"]
@@ -111,11 +133,13 @@ restore_metadata_pending() {
       end;
     [.[].jobs[] | select(.name | startswith($prefix)) |
       . as $job | .steps as $steps | required(.name) as $required |
-      {missing:any($required[]; . as $wanted | all($steps[]; .name != $wanted)),
+      [$steps[] | select((.name | IN($required[])) or
+        (.name == retry and $job.name == ($prefix + $names[8])) or
+        (.name | startswith("Save Go")))] as $watched |
+      {missing:(any($required[]; . as $wanted | all($steps[]; .name != $wanted)) or
+         any($watched[]; unfinished)),
        valid:(all($steps[]; type == "object" and (.name | type == "string")) and
-         all($steps[] | select((.name | IN($required[])) or
-           (.name == retry and $job.name == ($prefix + $names[8])) or
-           (.name | startswith("Save Go")));
+         all($watched[] | select(unfinished | not);
            .status == "completed" and
            (if .name == scan and .conclusion == "failure" then
               any($steps[]; .name == retry and .status == "completed" and .conclusion == "success")
@@ -148,8 +172,15 @@ restore_section() {
 # check — Join run, jobs, cache inventory and logs into an exact-source restore and save-policy verdict.
 check() {
   [[ "$#" == 9 ]] || fail 'check needs mode, run, attempt, head, key and four evidence paths'
-  mode="$1"; run="$2"; attempt="$3"; head="$4"; key="$5"
-  metadata="$6"; jobs="$7"; caches="$8"; logs="$9"
+  mode="$1"
+  run="$2"
+  attempt="$3"
+  head="$4"
+  key="$5"
+  metadata="$6"
+  jobs="$7"
+  caches="$8"
+  logs="$9"
   [[ "$mode" == pr || "$mode" == main ]] || fail 'unsupported observation mode'
   [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ && "$head" =~ ^[a-f0-9]{40}$ ]] || fail 'invalid run identity'
   [[ "$key" =~ ^go-mod-v1-Linux-X64-tests/go-postgresql-fixture-[a-f0-9]{64}$ ]] || fail 'invalid exact fixture cache key'
@@ -159,7 +190,9 @@ check() {
     (if $mode == "pr" then .event == "pull_request" else .event == "push" end)
   ' "$metadata" >/dev/null 2>&1 || fail 'run metadata does not match the current invocation'
   validate_jobs
-  test_id=''; module_save=''; test_restore=''
+  test_id=''
+  module_save=''
+  test_restore=''
   while IFS=$'\t' read -r id name; do
     log="$logs/$id.log"
     [[ -s "$log" && ! -L "$log" ]] || fail 'missing native Go job log'
@@ -169,13 +202,13 @@ check() {
     if [[ "$mode" == main && -n "$saved" ]]; then
       while IFS= read -r archive; do
         case "$name" in
-          "${prefix}🧪 Test")
-            [[ "$archive" == "Cache saved with key: $key" || "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-test-[a-f0-9]{64}$ ]] || fail 'Test saved an unexpected Go archive'
-            ;;
-          "${prefix}📊 Code Coverage")
-            [[ "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-coverage-[a-f0-9]{64}$ ]] || fail 'Coverage saved an unexpected Go archive'
-            ;;
-          *) fail 'non-writer job saved a Go archive' ;;
+        "${prefix}🧪 Test")
+          [[ "$archive" == "Cache saved with key: $key" || "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-test-[a-f0-9]{64}$ ]] || fail 'Test saved an unexpected Go archive'
+          ;;
+        "${prefix}📊 Code Coverage")
+          [[ "$archive" =~ ^Cache\ saved\ with\ key:\ go-build-v1-Linux-X64-[^[:space:]]+-tests/go-postgresql-fixture-coverage-[a-f0-9]{64}$ ]] || fail 'Coverage saved an unexpected Go archive'
+          ;;
+        *) fail 'non-writer job saved a Go archive' ;;
         esac
       done <<<"$saved"
     fi
@@ -213,16 +246,20 @@ check() {
     while IFS= read -r outcome; do
       if [[ "$outcome" == 'Cache restored from key: '* ]]; then
         restored_key="${outcome#Cache restored from key: }"
-        [[ "$restored_key" == "$key" || ( "$allow_fallback" == true && "$restored_key" == "${key%-*}-"* && "${restored_key#"${key%-*}-"}" =~ ^[a-f0-9]{64}$ ) ]] || fail 'module restore returned a key outside its allowed namespace'
+        [[ "$restored_key" == "$key" || ("$allow_fallback" == true && "$restored_key" == "${key%-*}-"* && "${restored_key#"${key%-*}-"}" =~ ^[a-f0-9]{64}$) ]] || fail 'module restore returned a key outside its allowed namespace'
       else
-        [[ "$outcome" == "Cache not found for input keys: $key" || ( "$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $key, ${key%-*}-" ) ]] || fail 'module miss did not name the requested key'
+        [[ "$outcome" == "Cache not found for input keys: $key" || ("$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $key, ${key%-*}-") ]] || fail 'module miss did not name the requested key'
       fi
     done <<<"$outcomes"
     if [[ "$name" == "${prefix}🧪 Test" ]]; then
-      test_id="$id"; test_restore="$section"
+      test_id="$id"
+      test_restore="$section"
       module_save="$(jq -r --argjson id "$id" '[.[].jobs[] | select(.id == $id) | .steps[] | select(.name == "Save Go module cache" and .status == "completed")] | if length == 1 then .[0].conclusion else "missing" end' "$jobs")"
     fi
-  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .name != ($prefix + "🔍 Detect Changes")) | [.id,.name] | @tsv' "$jobs")
+  done < <(jq -r --arg prefix "$prefix" --argjson names "$fixture_names" '
+    .[].jobs[] | select(.name | startswith($prefix)) |
+    select(.name | IN($prefix + $names[0], $prefix + $names[9]) | not) | [.id,.name] | @tsv
+  ' "$jobs")
   [[ -n "$test_id" ]] || fail 'missing Test writer'
   jq -e --arg prefix "$prefix" --arg mode "$mode" '
     [.[].jobs[] | select(.name | startswith($prefix)) |
@@ -260,12 +297,15 @@ check() {
 observe() {
   [[ "$#" == 0 ]] || fail 'observe takes only the trusted workflow environment'
   [[ "${GITHUB_REPOSITORY:-}" == devantler-tech/.github ]] || fail 'observer is catalogue-only'
-  run="${GITHUB_RUN_ID:-}"; attempt="${GITHUB_RUN_ATTEMPT:-}"; head="${EXPECTED_HEAD:-}"; key="${MODULE_CACHE_KEY:-}"
+  run="${GITHUB_RUN_ID:-}"
+  attempt="${GITHUB_RUN_ATTEMPT:-}"
+  head="${EXPECTED_HEAD:-}"
+  key="${MODULE_CACHE_KEY:-}"
   [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ && "$head" =~ ^[a-f0-9]{40}$ ]] || fail 'invalid trusted run identity'
   case "${GITHUB_EVENT_NAME:-}:${GITHUB_REF:-}" in
-    pull_request:refs/pull/*/merge) mode='pr' ;;
-    push:refs/heads/main) mode=main ;;
-    *) fail 'unsupported catalogue invocation' ;;
+  pull_request:refs/pull/*/merge) mode='pr' ;;
+  push:refs/heads/main) mode=main ;;
+  *) fail 'unsupported catalogue invocation' ;;
   esac
   scratch="$(mktemp -d)"
   trap 'rm -rf "$scratch"' EXIT
@@ -274,14 +314,17 @@ observe() {
   jobs="$scratch/jobs.json"
   # A successful terminal job can precede its step rows too (#735). Keep the
   # existing read/deadline bounds and the final policy check unchanged.
-  job_reads=6; job_read_interval=15
+  job_reads=6
+  job_read_interval=15
   for ((read_number = 1; ; read_number++)); do
     gh api --paginate --slurp "repos/devantler-tech/.github/actions/runs/$run/attempts/$attempt/jobs?per_page=50" >"$jobs" || fail 'complete current-attempt job read failed'
-    if (( read_number >= job_reads )); then break; fi
+    if ((read_number >= job_reads)); then break; fi
     lag_reason='fixture job status not final yet'
     if jobs_predicate false; then
       restore_metadata_pending || break
       lag_reason='fixture restore metadata incomplete'
+    elif inventory_changed_during_read; then
+      lag_reason='job inventory changed while it was read'
     elif ! jobs_predicate true; then
       break
     fi
@@ -299,7 +342,10 @@ observe() {
   fi
   while IFS= read -r id; do
     gh api "${log_args[@]}" "repos/devantler-tech/.github/actions/jobs/$id/logs" >"$scratch/logs/$id.log" || fail 'Go job log read failed'
-  done < <(jq -r --arg prefix "$prefix" '.[].jobs[] | select((.name | startswith($prefix)) and .name != ($prefix + "🔍 Detect Changes")) | .id' "$jobs")
+  done < <(jq -r --arg prefix "$prefix" --argjson names "$fixture_names" '
+    .[].jobs[] | select(.name | startswith($prefix)) |
+    select(.name | IN($prefix + $names[0], $prefix + $names[9]) | not) | .id
+  ' "$jobs")
   printf '[]\n' >"$scratch/caches.json"
   if [[ "$mode" == main ]]; then
     [[ "$key" =~ ^go-mod-v1-Linux-X64-tests/go-postgresql-fixture-[a-f0-9]{64}$ ]] || fail 'invalid trusted fixture cache key'
@@ -310,7 +356,7 @@ observe() {
 command="${1:-}"
 shift || true
 case "$command" in
-  check) check "$@" ;;
-  observe) observe "$@" ;;
-  *) fail 'expected check or observe' ;;
+check) check "$@" ;;
+observe) observe "$@" ;;
+*) fail 'expected check or observe' ;;
 esac

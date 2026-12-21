@@ -19,7 +19,7 @@ jobs:
   select-ci-tests:
     name: Select affected catalogue tests
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
@@ -1015,7 +1015,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: ✅ Verify GHCR login
-        run: cat ~/.docker/config.json | grep -q "ghcr.io"
+        run: grep -Fq "ghcr.io" ~/.docker/config.json
 
   test-check-ci-run-budget:
     name: "[Test] CI Run Budget (${{ matrix.os }})"
@@ -1245,7 +1245,7 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          if dotnet nuget list source | grep -Fq 'github [Enabled]'; then
+          if dotnet nuget list source | grep -F 'github [Enabled]' > /dev/null; then
             echo "::error::Pull-request tests configured the authenticated GHCR feed"
             exit 1
           fi
@@ -1300,7 +1300,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if find .github/fixtures/run-dotnet-tests-mtp-no-coverage -name '*.cobertura.xml' -print | grep -q .; then
+          if find .github/fixtures/run-dotnet-tests-mtp-no-coverage -name '*.cobertura.xml' -print | grep . > /dev/null; then
             echo "::error::run-dotnet-tests produced coverage for a fixture without the coverage extension — the no-extension branch did not run"
             exit 1
           fi
@@ -1458,6 +1458,97 @@ jobs:
           fi
         shell: bash
 
+  test-setup-container-builder:
+    timeout-minutes: 10
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-container-builder') }}"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    strategy:
+      matrix:
+        cache-binary: ["true", "false"]
+    env:
+      BUILDX_VERSION: v0.34.1
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Set up container builder
+        uses: $/actions/setup-container-builder
+        with:
+          buildx-version: ${{ env.BUILDX_VERSION }}
+          cache-binary: ${{ matrix.cache-binary }}
+
+      - name: Verify the installed builder and available platforms
+        shell: bash
+        run: |
+          version="$(docker buildx version)"
+          if [[ " $version " != *" $BUILDX_VERSION "* ]]; then
+            echo "::error::Buildx did not install the requested version"
+            exit 1
+          fi
+          builder="$(docker buildx inspect --bootstrap)"
+          if [[ "$builder" != *"linux/amd64"* || "$builder" != *"linux/arm64"* ]]; then
+            echo "::error::Buildx did not report both Linux build platforms"
+            exit 1
+          fi
+
+  test-setup-container-builder-cache:
+    timeout-minutes: 5
+    needs: [select-ci-tests, test-setup-container-builder]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-container-builder-cache') }}"
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      actions: read
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Verify the effective Buildx cache setting
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/buildx-cache.XXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          # A job-only rerun can reuse successful matrix jobs from the same workflow run.
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"
+          gh api --paginate --slurp "$jobs" > "$work/jobs.json"
+          # Older runner CLIs return the log bytes without this opt-in.
+          gh api --help > "$work/gh-api-help"
+          log_args=()
+          if grep -Eq '^[[:space:]]+--allow-escape-sequences(\[=true\|false\])?([[:space:]]|$)' "$work/gh-api-help"; then
+            log_args+=(--allow-escape-sequences)
+          fi
+          for cache_binary in true false; do
+            name="test-setup-container-builder ($cache_binary)"
+            job_id=$(jq -er --arg name "$name" '
+              [.[].jobs[] | select(.name == $name)] | group_by(.run_attempt) | last // [] |
+              if length == 1 and .[0].conclusion == "success" then .[0].id
+              else error("Expected one successful matrix job named " + $name)
+              end
+            ' "$work/jobs.json")
+            gh api "${log_args[@]}" "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" > "$work/$cache_binary.log"
+          done
+
+          # The pinned toolkit populates the local tool cache in both modes.
+          # Its Actions cache reports a restore on a hit or a save on a miss.
+          cache_key='buildx-dl-bin-[0-9]+\.[0-9]+\.[0-9]+-linux-x64'
+          backend_use="(Restored $cache_key from|Caching $cache_key to) GitHub Actions cache"
+          if ! grep -Eq "$backend_use" "$work/true.log"; then
+            echo "::error::Buildx did not use the GitHub Actions cache when enabled"
+            exit 1
+          fi
+          sed -n '/##\[group\]Download buildx from GitHub Releases/,/##\[endgroup\]/p' "$work/false.log" > "$work/download.log"
+          if ! grep -Fq 'GitHub Actions cache disabled' "$work/download.log" || grep -Eq "$backend_use" "$work/false.log"; then
+            echo "::error::Buildx did not disable the GitHub Actions cache"
+            exit 1
+          fi
+
   test-setup-go-toolchain:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -1533,7 +1624,7 @@ jobs:
           fi
           echo "GOPRIVATE: $goprivate"
 
-          if git config --global --get-regexp '^url\..*\.insteadof$' 2>/dev/null | grep -q 'x-access-token'; then
+          if git config --global --get-regexp '^url\..*\.insteadof$' 2>/dev/null | grep -F 'x-access-token' > /dev/null; then
             echo "::error::A GitHub token was persisted in global Git configuration"
             exit 1
           fi
@@ -1961,7 +2052,7 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          if dotnet nuget list source | grep -Fq 'github [Enabled]'; then
+          if dotnet nuget list source | grep -F 'github [Enabled]' > /dev/null; then
             echo "::error::Negative pull-request test configured the authenticated GHCR feed"
             exit 1
           fi
@@ -2393,6 +2484,10 @@ jobs:
         shell: bash
         run: bash .github/tests/test-ci-catalogue-scope.sh
 
+      - name: Verify superseded catalogue CI cancellation boundaries
+        shell: bash
+        run: bash .github/tests/test-release-superseded-ci.sh
+
       - name: 🔒 Assert native fixture OS, credential and source-state boundaries
         shell: bash
         run: bash .github/tests/test-dotnet-native-fixtures.sh
@@ -2419,6 +2514,9 @@ jobs:
 
       - name: Reject incomplete or unrelated native configuration/checker receipts
         run: bash .github/tests/test-megalinter-config-receipts.sh
+
+      - name: Verify the zero-findings report gate
+        run: bash .github/tests/test-megalinter-report.sh
 
       - name: Guard the compatible linter against its real Go 1.27 finding fixture
         run: bash .github/tests/test-go-linter-toolchain.sh
@@ -2610,8 +2708,6 @@ jobs:
       - name: 🧪 Check the test-wiring guard rejects disconnected scripts
         shell: bash
         run: bash .github/tests/test-test-script-wiring.sh
-
-
 
       - name: 🔐 Check TODO self-tests have no issue-write ceiling
         shell: bash
@@ -2854,7 +2950,7 @@ jobs:
     needs: [select-ci-tests, test-validate-go-postgresql-fixture]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-go-cache-native-observer') }}"
     name: "[Test] Native Go Cache Policy"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
@@ -2873,7 +2969,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          MODULE_CACHE_KEY: go-mod-v1-${{ runner.os }}-${{ runner.arch }}-tests/go-postgresql-fixture-${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}
+          # Always read the x64 fixture's cache, even when the observer runs elsewhere.
+          MODULE_CACHE_KEY: go-mod-v1-Linux-X64-tests/go-postgresql-fixture-${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}
         run: bash .github/scripts/observe-go-cache.sh observe
 
   test-validate-go-project-manual-fixes:
@@ -3072,6 +3169,32 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Prepare comment payloads
+        id: comment-payloads
+        env:
+          ORDINARY_COMMENT_EVENT: '{"event_name":"issue_comment","dry_run":false,"issue":{}}'
+          PULL_REQUEST_COMMENT_EVENT: >-
+            {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}}}
+        run: |
+          echo "ordinary=$ORDINARY_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+          echo "pull_request=$PULL_REQUEST_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+
+      - name: 🧪 Evaluate comment eligibility in GitHub Actions
+        id: comment-eligibility
+        shell: bash
+        env:
+          ISSUE_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.ordinary).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.ordinary).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.ordinary).issue.pull_request)) && 'run' || 'skip' }}
+          PULL_REQUEST_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.pull_request).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.pull_request).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.pull_request).issue.pull_request)) && 'run' || 'skip' }}
+        run: |
+          test "$ISSUE_COMMENT_ROUTE" = skip
+          test "$PULL_REQUEST_COMMENT_ROUTE" = run
+
       - name: 🧪 Verify non-mutating workflow boundary
         run: bash .github/tests/test-auto-merge-dry-run.sh
 
@@ -3100,7 +3223,7 @@ jobs:
     needs: [select-ci-tests]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-enable-auto-merge-queue') }}"
     name: "[Test] Enable Auto-Merge - Queue Slot ${{ matrix.slot }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     strategy:
       fail-fast: false
@@ -3300,7 +3423,7 @@ jobs:
       - name: 🧪 Verify default-off release recovery boundary
         run: bash .github/tests/test-publish-release-recovery.sh
       - name: Setup production Node version for native npm replay
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           package-manager-cache: false
@@ -3320,7 +3443,7 @@ jobs:
         run: bash .github/tests/test-create-release-offline-projection.sh
 
       - name: 📦 Setup Node.js for release-decision controls
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -3354,7 +3477,6 @@ jobs:
 
       - name: 🧪 Verify the release PR lifecycle-label guard
         run: bash .github/tests/test-check-release-pr-lifecycle.sh
-
 
   test-scan-for-todo-comments:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
@@ -3457,7 +3579,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.25.14', '1.26.9', '1.27.2']
+        go: ["1.25.14", "1.26.9", "1.27.2"]
         fixture: [govulncheck-allowlist, govulncheck-generics]
     runs-on: ubuntu-latest
     permissions:
@@ -3512,7 +3634,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.25.14', '1.26.9', '1.27.2']
+        go: ["1.25.14", "1.26.9", "1.27.2"]
         fixture: [govulncheck-allowlist, govulncheck-generics]
     runs-on: ubuntu-latest
     permissions:
@@ -3972,14 +4094,14 @@ jobs:
         with:
           seconds: "150"
 
-      # The step timeout signals only the step's shell, so its scan-standin child is left running;
+      # The step timeout signals only the step's shell, so its scan-stand-in child is left running;
       # the real scan's govulncheck would be too, beside the retry. This pins that behaviour, which
       # is why the classifier stops the scanner before it retries.
       - name: 🔎 Confirm the timed-out attempt's scanner outlived its step
         shell: bash
         run: |
-          if ! pgrep -x scan-standin >/dev/null; then
-            echo "::error::The timed-out step's scan-standin child is gone before the classifier ran. If GitHub now stops a timed-out step's children itself, the classifier's stop is redundant but harmless: update this assertion."
+          if ! pgrep -x scan-stand-in >/dev/null; then
+            echo "::error::The timed-out step's scan-stand-in child is gone before the classifier ran. If GitHub now stops a timed-out step's children itself, the classifier's stop is redundant but harmless: update this assertion."
             exit 1
           fi
           echo "The timed-out attempt's scanner is still running after its step ended ✅"
@@ -3992,7 +4114,7 @@ jobs:
           OUTCOME: ${{ steps.slow.outcome }}
           STARTED: ${{ steps.slow-clock.outputs.started }}
           TIMEOUT_MINUTES: 1
-          SCAN_PROCESS: scan-standin
+          SCAN_PROCESS: scan-stand-in
         run: bash "$RUNNER_TEMP/classify.sh"
 
       - name: ✅ Assert the timed-out attempt is retried
@@ -4010,7 +4132,7 @@ jobs:
             exit 1
           fi
           # A killed orphan may linger as a zombie until its new parent reaps it; only a live one counts.
-          for pid in $(pgrep -x scan-standin || true); do
+          for pid in $(pgrep -x scan-stand-in || true); do
             state="$(ps -o stat= -p "$pid" 2>/dev/null || true)"
             if [[ -n "$state" && "$state" != Z* ]]; then
               echo "::error::The classifier requested a retry while the timed-out scanner (pid $pid) was still running."
@@ -4042,7 +4164,7 @@ jobs:
           OUTCOME: ${{ steps.fast.outcome }}
           STARTED: ${{ steps.fast-clock.outputs.started }}
           TIMEOUT_MINUTES: 1
-          SCAN_PROCESS: scan-standin
+          SCAN_PROCESS: scan-stand-in
         # Kept for the assertion below, so the classifier must fail for the not-a-timeout reason.
         run: bash "$RUNNER_TEMP/classify.sh" 2>&1 | tee "$RUNNER_TEMP/fast-classify.log"
 
@@ -4523,6 +4645,154 @@ jobs:
           fi
           echo "validate-go-project.yaml concurrency group is invocation-aware ✅"
 
+  test-validate-megalinter-workflow:
+    name: "[Test] MegaLinter - Clean repository (${{ matrix.flavor }})"
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-validate-megalinter-workflow') }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [cupcake, go]
+    permissions:
+      contents: read
+    uses: $/.github/workflows/validate-megalinter.yaml
+    with:
+      catalogue-fixture: true
+      flavor: ${{ matrix.flavor }}
+      use-current-actionlint: true
+      use-current-zizmor: true
+
+  test-megalinter-advisory:
+    name: "[Test] MegaLinter - Reject advisory findings and applied fixes"
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-megalinter-advisory') }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare an untyped Markdown code block
+        shell: bash
+        run: |
+          fixture="$RUNNER_TEMP/megalinter-advisory"
+          mkdir -p "$fixture"
+          printf '# Fixture\n\n~~~\nexample\n~~~\n' > "$fixture/untagged-fence.md"
+          cat > "$fixture/.mega-linter.yml" <<'YAML'
+          ENABLE_LINTERS: [MARKDOWN_MARKDOWNLINT]
+          MARKDOWN_MARKDOWNLINT_DISABLE_ERRORS: true
+          YAML
+
+      - name: Run MegaLinter on the advisory fixture
+        id: scan
+        uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: /github/runner_temp/megalinter-advisory
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-advisory/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          FAIL_IF_UPDATED_SOURCES: true
+          ERROR_ON_MISSING_EXEC_BIT: true
+          FORMATTERS_DISABLE_ERRORS: false
+          FLAVOR_SUGGESTIONS: false
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          TEXT_REPORTER: true
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Read the native advisory verdict
+        id: guard
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Assert the guard rejected the expected finding
+        shell: bash
+        env:
+          FINDINGS_CLEAN: ${{ steps.guard.outputs.clean }}
+        run: |
+          report="$RUNNER_TEMP/megalinter-report"
+          test "$FINDINGS_CLEAN" = false
+          jq -e '
+            .status == "warning" and .return_code == 0 and .has_updated_sources == 0 and
+            (.linters | length == 1 and (.[0] |
+              .name == "MARKDOWN_MARKDOWNLINT" and .files_number == 1 and
+              .total_number_errors == 1 and (.files[0] | split("/") | last) == "untagged-fence.md"
+            ))
+          ' "$report/mega-linter-report.json" >/dev/null
+          grep -F 'MD040/fenced-code-language' "$report/linters_logs/MARKDOWN_MARKDOWNLINT-WARNING.log"
+
+      - name: Prepare an unformatted JSON fixture
+        shell: bash
+        run: |
+          mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-advisory-report"
+          # MegaLinter detects fixes in the GitHub checkout. Commit the input
+          # locally so the formatter's patch is measured against a clean index.
+          fixture=megalinter-fixable-fixture.json
+          test ! -e "$GITHUB_WORKSPACE/$fixture"
+          printf '{"value":1}\n' > "$GITHUB_WORKSPACE/$fixture"
+          cat > "$RUNNER_TEMP/megalinter-fixable.yml" <<'YAML'
+          ENABLE_LINTERS: [JSON_PRETTIER]
+          FILTER_REGEX_INCLUDE: '(^|/)megalinter-fixable-fixture\.json$'
+          FLAVOR_SUGGESTIONS: false
+          YAML
+          git -C "$GITHUB_WORKSPACE" add -- "$fixture"
+          git -C "$GITHUB_WORKSPACE" -c user.name=Fixture -c user.email=fixture@example.invalid \
+            -c commit.gpgsign=false commit -qm fixture
+
+      - name: Run MegaLinter with automatic formatting
+        id: scan-fixable
+        uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: /github/workspace
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-fixable.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: all
+          APPLY_FIXES_EVENT: all
+          APPLY_FIXES_MODE: commit
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Read the original commit's verdict
+        id: fixable-verdict
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Confirm the formatter produced a patch and the verdict rejected the original commit
+        shell: bash
+        env:
+          FINDINGS_CLEAN: ${{ steps.fixable-verdict.outputs.clean }}
+        run: |
+          test "$FINDINGS_CLEAN" = false
+          test "$(git -C "$GITHUB_WORKSPACE" diff --name-only)" = megalinter-fixable-fixture.json
+          jq -e '
+            .status == "success" and .return_code == 0 and .has_updated_sources == 1 and
+            (.linters | length == 1 and (.[0] |
+              .name == "JSON_PRETTIER" and .files_number == 1 and
+              .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 1 and
+              (.files[0] | split("/") | last) == "megalinter-fixable-fixture.json"
+            ))
+          ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
+
+      - name: Install the production zero-threshold policy
+        uses: $/.github/actions/require-zero-jscpd
+
+      - name: Verify the native copy-paste verdict
+        run: bash .github/tests/test-megalinter-jscpd.sh
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -4739,11 +5009,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {scenario: ordinary, mode: ordinary, manual: 'false', upload: 'true'}
-          - {scenario: manual, mode: workflow, manual: 'true', upload: 'true'}
-          - {scenario: clean, mode: ordinary, manual: 'false', upload: 'true'}
-          - {scenario: read-only, mode: ordinary, manual: 'false', upload: 'false'}
-          - {scenario: export-failure, mode: workflow, manual: 'true', upload: 'true'}
+          - {
+              scenario: ordinary,
+              mode: ordinary,
+              manual: "false",
+              upload: "true",
+            }
+          - { scenario: manual, mode: workflow, manual: "true", upload: "true" }
+          - { scenario: clean, mode: ordinary, manual: "false", upload: "true" }
+          - {
+              scenario: read-only,
+              mode: ordinary,
+              manual: "false",
+              upload: "false",
+            }
+          - {
+              scenario: export-failure,
+              mode: workflow,
+              manual: "true",
+              upload: "true",
+            }
     defaults:
       run:
         # The composite must override a consumer's nested-module default.
@@ -5129,6 +5414,12 @@ jobs:
       - name: 🧪 Test platform merge-queue ruleset
         run: bash tests/platform-merge-queue-ruleset.sh
 
+      - name: Test current-base lint enforcement for Healthchecks
+        run: bash tests/healthchecks-lint-ruleset.sh
+
+      - name: Test current-base CI enforcement across the portfolio
+        run: bash tests/current-base-ci-ruleset.sh
+
       - name: 🧪 Test organization CodeQL observation
         run: bash tests/code-scanning-ruleset.sh
 
@@ -5152,12 +5443,6 @@ jobs:
 
       - name: 🧪 Test independent Monorepo CI aggregate ruleset
         run: bash tests/ci-aggregate-ruleset.sh
-
-      - name: 🧪 Test Go template validation ruleset
-        run: bash tests/go-template-validation-ruleset.sh
-
-      - name: 🧪 Test .NET template tests ruleset
-        run: bash tests/dotnet-template-tests-ruleset.sh
 
       - name: 🧪 Test trusted deploy/ guards ruleset
         run: bash tests/deploy-guards-ruleset.sh
@@ -5263,6 +5548,8 @@ jobs:
       - test-run-dotnet-tests
       - test-run-dotnet-tests-mtp
       - test-run-dotnet-tests-preserves-source-mapping
+      - test-setup-container-builder
+      - test-setup-container-builder-cache
       - test-setup-go-toolchain
       - test-setup-go-toolchain-private-modules
       - test-setup-ksail-cli
@@ -5325,6 +5612,8 @@ jobs:
       - test-validate-go-test-blocks
       - test-validate-go-gate-lockstep
       - test-validate-go-project-concurrency-key
+      - test-validate-megalinter-workflow
+      - test-megalinter-advisory
       - test-lint-blocks
       - test-lint-gate-lockstep
       - test-prepare-fixes
@@ -5335,7 +5624,7 @@ jobs:
       - test-run-dotnet-tests-coverage-inline-lockstep
       - validate-manifests
       - test-declared-names
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     steps:
       # Keep the required gate inline: checked-out pull request actions are attacker-controlled.
@@ -5382,6 +5671,8 @@ jobs:
             ${{ needs.test-run-dotnet-tests.result }}
             ${{ needs.test-run-dotnet-tests-mtp.result }}
             ${{ needs.test-run-dotnet-tests-preserves-source-mapping.result }}
+            ${{ needs.test-setup-container-builder.result }}
+            ${{ needs.test-setup-container-builder-cache.result }}
             ${{ needs.test-setup-go-toolchain.result }}
             ${{ needs.test-setup-go-toolchain-private-modules.result }}
             ${{ needs.test-setup-ksail-cli.result }}
@@ -5444,6 +5735,8 @@ jobs:
             ${{ needs.test-validate-go-test-blocks.result }}
             ${{ needs.test-validate-go-gate-lockstep.result }}
             ${{ needs.test-validate-go-project-concurrency-key.result }}
+            ${{ needs.test-validate-megalinter-workflow.result }}
+            ${{ needs.test-megalinter-advisory.result }}
             ${{ needs.test-lint-blocks.result }}
             ${{ needs.test-lint-gate-lockstep.result }}
             ${{ needs.test-prepare-fixes.result }}

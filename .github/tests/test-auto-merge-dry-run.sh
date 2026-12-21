@@ -9,8 +9,22 @@ yq -o=json '.' "${2:-$root/.github/workflows/ci.yaml}" >"$work/ci.json"
 jq -n --slurpfile workflow "$work/workflow.json" --slurpfile ci "$work/ci.json" \
   '{workflow:$workflow[0],ci:$ci[0]}' >"$work/bundle.json"
 condition="\${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+eligibility="!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"
+# Bind the hosted fixture to the production expression. The only substitutions
+# supply the event name, the issue object and the disabled dry-run input.
+fixture_route() {
+  local event_expression="fromJSON(steps.comment-payloads.outputs.$1)"
+  local predicate="${eligibility//inputs.dry-run/${event_expression}.dry_run}"
+  predicate="${predicate//github.event_name/${event_expression}.event_name}"
+  predicate="${predicate//github.event.issue/${event_expression}.issue}"
+  printf "\${{ (%s) && 'run' || 'skip' }}" "$predicate" | tr -d '[:space:]'
+}
+
+ordinary_comment_route="$(fixture_route ordinary)"
+pull_request_comment_route="$(fixture_route pull_request)"
 guard() {
-  jq -e --arg condition "$condition" '
+  jq -e --arg condition "$condition" --arg eligibility "$eligibility" \
+    --arg ordinary_route "$ordinary_comment_route" --arg pr_route "$pull_request_comment_route" '
     def runnable: .if == null and (.["continue-on-error"] // false) == false and
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
     .workflow as $w | .ci as $ci | $w.jobs["dry-run"] as $job |
@@ -19,10 +33,10 @@ guard() {
     then error("dry-run must be default-off")
     elif $w.on.workflow_call | has("secrets")
     then error("the workflow must declare no secrets at all")
-    elif $w.jobs.eligibility.if != "!inputs.dry-run" or
+    elif $w.jobs.eligibility.if != $eligibility or
       $w.jobs.eligibility.permissions != {} or $w.jobs.eligibility.needs != null or
       ($w.jobs.eligibility["continue-on-error"] // false) != false
-    then error("offline eligibility must skip only the independent fixture; live/default reporting must remain")
+    then error("eligibility boundary must skip ordinary issue comments and dry runs and preserve live pull request and merge-group reporting")
     elif ($w.jobs["auto-merge"].if | gsub("\\s";"")) != "!inputs.dry-run&&needs.eligibility.outputs.eligible=='\''true'\''&&(github.event_name=='\''pull_request'\''||inputs.enforce-review-gates||vars.ENFORCE_MERGE_GATES=='\''true'\'')" or
       $w.jobs["disarm-untrusted-update"].if != "!inputs.dry-run && needs.eligibility.outputs.disarm == '\''true'\''"
     then error("dry-run must exclude every privileged job")
@@ -63,6 +77,17 @@ guard() {
       [$ci.jobs["test-enable-auto-merge-author-gate"].steps[] |
         select(.run == "bash .github/tests/"+$script)] | length == 1 and all(runnable))) | not
     then error("boundary and behavior regressions must execute in CI")
+    elif [$ci.jobs["test-enable-auto-merge-author-gate"].steps[] |
+        select(.id == "comment-payloads" or .id == "comment-eligibility")] as $fixture |
+      ($fixture | map(.id)) != ["comment-payloads","comment-eligibility"] or
+      any($fixture[]; (runnable | not) or .uses != null) or
+      ($fixture[0].env | map_values(fromjson)) != {
+        ORDINARY_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{}},
+        PULL_REQUEST_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{pull_request:{url:"https://example.test/1"}}}} or
+      $fixture[0].run != "echo \"ordinary=$ORDINARY_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\necho \"pull_request=$PULL_REQUEST_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\n" or
+      ($fixture[1].env | map_values(gsub("\\s";""))) != {ISSUE_COMMENT_ROUTE:$ordinary_route, PULL_REQUEST_COMMENT_ROUTE:$pr_route} or
+      $fixture[1].run != "test \"$ISSUE_COMMENT_ROUTE\" = skip\ntest \"$PULL_REQUEST_COMMENT_ROUTE\" = run\n"
+    then error("hosted comment fixture must evaluate both production routes")
     else true end' "$1"
 }
 guard "$work/bundle.json" >/dev/null
@@ -85,12 +110,14 @@ optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={re
 another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
 empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
 live path changed	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
-redundant eligibility runner	.workflow.jobs.eligibility.if=null	offline eligibility
-reversed eligibility	.workflow.jobs.eligibility.if="inputs.dry-run"	offline eligibility
-event-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name == 'pull_request'"	offline eligibility
-actor-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.actor == 'dependabot[bot]'"	offline eligibility
-blocked eligibility	.workflow.jobs.eligibility.needs="dry-run"	offline eligibility
-eligibility write token	.workflow.jobs.eligibility.permissions={contents:"write"}	offline eligibility
+redundant eligibility runner	.workflow.jobs.eligibility.if=null	eligibility boundary
+ordinary issue comment allocates a runner	.workflow.jobs.eligibility.if="!inputs.dry-run"	eligibility boundary
+PR comments lose review and revocation	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name != 'issue_comment'"	eligibility boundary
+reversed eligibility	.workflow.jobs.eligibility.if="inputs.dry-run"	eligibility boundary
+event-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name == 'pull_request'"	eligibility boundary
+actor-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.actor == 'dependabot[bot]'"	eligibility boundary
+blocked eligibility	.workflow.jobs.eligibility.needs="dry-run"	eligibility boundary
+eligibility write token	.workflow.jobs.eligibility.permissions={contents:"write"}	eligibility boundary
 approval boundary lost	.workflow.jobs["auto-merge"].if |= sub("!inputs.dry-run && ";"")	privileged job
 disarm boundary lost	.workflow.jobs["disarm-untrusted-update"].if |= sub("!inputs.dry-run && ";"")	privileged job
 shared concurrency lane	.workflow.concurrency.group |= sub("\\$\\{\\{ inputs.dry-run.*$";"")	isolate its concurrency lane
@@ -118,15 +145,19 @@ lost aggregation	.ci.jobs["ci-required-checks"].needs |= map(select(. != "test-e
 lost result	.ci.jobs["ci-required-checks"].steps |= map(if .env.JOB_RESULTS then .env.JOB_RESULTS |= gsub("needs.test-enable-auto-merge.result";"needs.other.result") else . end)	gate required CI
 boundary test skipped	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .run == "bash .github/tests/test-auto-merge-dry-run.sh" then .if="false" else . end)	regressions must execute
 behavior test lost	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(select(.run != "bash .github/tests/test-auto-merge-fixture.sh"))	regressions must execute
+comment routing fixture omitted	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(select(.id != "comment-eligibility"))	hosted comment fixture
+comment routing fixture disabled	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .id == "comment-eligibility" then .if="false" else . end)	hosted comment fixture
+ordinary issue payload replaced	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .id == "comment-payloads" then .env.ORDINARY_COMMENT_EVENT=.env.PULL_REQUEST_COMMENT_EVENT else . end)	hosted comment fixture
+pull request comment fixture replaced	.ci.jobs["test-enable-auto-merge-author-gate"].steps |= map(if .id == "comment-eligibility" then .env.PULL_REQUEST_COMMENT_ROUTE=.env.ISSUE_COMMENT_ROUTE else . end)	hosted comment fixture
 CASES
 echo "PASS: auto-merge dry-run boundary rejects $count independent regressions"
 
 # Exercise the real no-op reporter; the public revision binds hosted empty-input
 # proof to the changed workflow rather than a ruleset still reading older main.
 yq -r '.jobs.eligibility.steps[] | select(.id == "ineligible") | .run' \
-  "${1:-$root/.github/workflows/enable-auto-merge.yaml}" > "$work/complete.sh"
+  "${1:-$root/.github/workflows/enable-auto-merge.yaml}" >"$work/complete.sh"
 WORKFLOW_SOURCE_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
-  bash -euo pipefail "$work/complete.sh" > "$work/receipt"
+  bash -euo pipefail "$work/complete.sh" >"$work/receipt"
 grep -qxF 'Eligibility workflow source SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "$work/receipt"
 grep -qxF '::notice::This event is not eligible for privileged bot auto-merge; completing the required workflow as a safe no-op.' "$work/receipt"
 echo 'PASS: native ineligible reporter preserves successful completion and exposes its public source revision'

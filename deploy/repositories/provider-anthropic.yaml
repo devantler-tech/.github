@@ -1,0 +1,24 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: provider-anthropic
+  annotations:
+    # A new repository, not an adoption: the provider creates it from this manifest.
+    crossplane.io/external-name: provider-anthropic
+spec:
+  # Same policy as every other managed repository: without Delete, Crossplane can
+  # never delete the real repository.
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Start with a README on main; the provider's code lands by pull request.
+    autoInit: true
+  forProvider:
+    name: provider-anthropic
+    visibility: public
+    archived: false
+    description: "Crossplane provider for Anthropic, written in Go. Manage Anthropic organization resources (workspaces, service accounts, workload identity federation) as Kubernetes resources."
+    hasIssues: true
+    topics: ["crossplane", "crossplane-provider", "kubernetes", "anthropic"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

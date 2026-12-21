@@ -232,7 +232,6 @@ elif ! grep -qF 'needs.changes.outputs.module-directory' <<<"$allow_file"; then
   fail "'allow-file' is not composed from the resolved module directory (got: ${allow_file}). The scanner and allowlist detection must examine the same module."
 fi
 
-
 if [[ "$status" -eq 0 ]]; then
   echo "govulncheck covers every default-branch invocation and scans pull-request allowlist edits with the matching allowlist ✅"
 fi

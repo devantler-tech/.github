@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+workflow="$root/.github/workflows/validate-megalinter.yaml"
+go_workflow="$root/.github/workflows/validate-go-project.yaml"
+verdict_action="$root/.github/actions/read-megalinter-verdict/action.yaml"
+copy_paste_action="$root/.github/actions/require-zero-jscpd/action.yaml"
+production_pin="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "scan").uses' "$workflow")"
+go_pin="$(yq -er '.jobs["scan-go"].steps[] | select(.id == "scan").uses' "$workflow")"
+shared_go_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").uses' "$go_workflow")"
+advisory_pin="$(yq -er '.jobs["test-megalinter-advisory"].steps[] | select(.id == "scan").uses' \
+  "$root/.github/workflows/ci.yaml")"
+formatter_pin="$(yq -er '.jobs["test-megalinter-advisory"].steps[] | select(.id == "scan-fixable").uses' \
+  "$root/.github/workflows/ci.yaml")"
+if [[ "$production_pin" != oxsecurity/megalinter/flavors/cupcake@* || "$production_pin" != "$advisory_pin" ]]; then
+  echo 'The required gate and its advisory fixture must use the same pinned MegaLinter action.' >&2
+  exit 1
+fi
+if ! [[ "$go_pin" == "$shared_go_pin" && "$go_pin" == "$formatter_pin" &&
+  "$shared_go_pin" == "oxsecurity/megalinter/flavors/go@${production_pin##*@}" ]]; then
+  echo 'Both required gate flavors and the shared Go workflow must use the same MegaLinter revision.' >&2
+  exit 1
+fi
+
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+scope="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "scope").run' "$workflow")"
+for flavor in cupcake go; do
+  CATALOGUE_FIXTURE=false CALLER=devantler-tech/example FLAVOR="$flavor" GITHUB_OUTPUT="$scratch/root-$flavor" \
+    bash -euo pipefail -c "$scope"
+  grep -Fxq 'workspace=/github/workspace' "$scratch/root-$flavor"
+  if CATALOGUE_FIXTURE=true CALLER=devantler-tech/example FLAVOR="$flavor" GITHUB_OUTPUT="$scratch/refused-$flavor" \
+    bash -euo pipefail -c "$scope"; then
+    echo 'Only the catalogue can select its lint fixture.' >&2
+    exit 1
+  fi
+done
+CATALOGUE_FIXTURE=true CALLER=devantler-tech/.github FLAVOR=cupcake GITHUB_OUTPUT="$scratch/fixture-scope" \
+  bash -euo pipefail -c "$scope"
+grep -Fxq 'workspace=/github/workspace/.github/fixtures/megalinter-clean' "$scratch/fixture-scope"
+CATALOGUE_FIXTURE=true CALLER=devantler-tech/.github FLAVOR=go GITHUB_OUTPUT="$scratch/go-fixture-scope" \
+  bash -euo pipefail -c "$scope"
+grep -Fxq 'workspace=/github/workspace/.github/fixtures/megalinter-go-clean' "$scratch/go-fixture-scope"
+if CATALOGUE_FIXTURE=false CALLER=devantler-tech/example FLAVOR=unknown GITHUB_OUTPUT="$scratch/refused-unknown" \
+  bash -euo pipefail -c "$scope" >"$scratch/unknown.log" 2>&1; then
+  echo 'The required gate must reject unsupported MegaLinter flavors.' >&2
+  exit 1
+fi
+grep -Fq 'MegaLinter flavor must be cupcake or go.' "$scratch/unknown.log"
+[[ ! -e "$scratch/refused-unknown" ]]
+
+queue_precheck="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "workflow-queues").run' "$workflow")"
+yq -o=json . "$workflow" | jq -e '
+  .on.workflow_call.inputs["validate-workflow-queues"].default == false and
+  .on.workflow_call.inputs["use-current-actionlint"].default == false and
+  .on.workflow_call.inputs["use-current-zizmor"].default == false and
+  .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
+  .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
+  .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
+  .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
+  (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
+    (.jobs["scan-go"].steps | map(select(.id != "scan" and
+      .id != "current-actionlint-fixture" and .id != "current-zizmor-fixture"))) and
+  (.jobs["scan-go"].steps[-2] |
+    .id == "current-actionlint-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-actionlint" and
+    (.run | contains("ACTION_ACTIONLINT") and contains(".files_number == 1")) and
+    (has("continue-on-error") | not)) and
+  (.jobs["scan-go"].steps[-1] |
+    .id == "current-zizmor-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-zizmor" and
+    (.run | contains("ACTION_ZIZMOR") and contains(".files_number == 1")) and
+    (has("continue-on-error") | not)) and
+  all(.jobs | to_entries[] | select(.key | startswith("scan-"));
+    (.key | sub("^scan-"; "")) as $flavor |
+    .value.if == ("inputs.flavor == "+($flavor | @sh)) and
+    (any(.value.steps[]; .id == "report" and
+      .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}")) and
+    (.value.steps |
+      ([.[] | .uses // "" | select(startswith("oxsecurity/megalinter/flavors/"))] |
+        length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
+      (map(.id) | index("scope") < index("workflow-queues") and
+        index("workflow-queues") < index("current-actionlint") and
+        index("current-actionlint") < index("current-zizmor") and
+        index("current-zizmor") < index("copy-paste-policy") and
+        index("copy-paste-policy") < index("scan") and index("scan") < index("report")) and
+      (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
+        (has("continue-on-error") | not))) and
+      (any(.[]; .id == "current-actionlint" and .if == "inputs.use-current-actionlint" and
+        .uses == "$/.github/actions/setup-current-actionlint" and
+        (has("continue-on-error") | not))) and
+      (any(.[]; .id == "current-zizmor" and .if == "inputs.use-current-zizmor" and
+        .uses == "$/.github/actions/setup-current-zizmor" and
+        (has("continue-on-error") | not))) and
+      (any(.[]; .id == "copy-paste-policy" and .uses == "$/.github/actions/require-zero-jscpd" and
+        (has("if") | not) and (has("continue-on-error") | not))) and
+      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
+' >/dev/null
+export RUNNER_TEMP="$scratch"
+(
+  # Execute the shipped step with offline transport and checksum controls.
+  mkdir "$scratch/queue-bin"
+  cat >"$scratch/queue-bin/curl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "exit \"\${VALIDATOR_STATUS:?}\""
+STUB
+  cat >"$scratch/queue-bin/sha256sum" <<'STUB'
+#!/usr/bin/env bash
+cat >/dev/null
+exit "$CHECKSUM_STATUS"
+STUB
+  chmod +x "$scratch/queue-bin/curl" "$scratch/queue-bin/sha256sum"
+  export GITHUB_WORKSPACE="$scratch" SCAN_WORKSPACE=/github/workspace
+  export GITHUB_ENV="$scratch/queue-env"
+  queue_args="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").env.ACTION_ACTIONLINT_ARGUMENTS' "$go_workflow")"
+  export CHECKSUM_STATUS=0 VALIDATOR_STATUS=0 USE_CURRENT_ACTIONLINT=false
+  PATH="$scratch/queue-bin:$PATH" bash --noprofile --norc -eo pipefail -c "$queue_precheck"
+  grep -Fxq "ACTION_ACTIONLINT_ARGUMENTS=$queue_args" "$GITHUB_ENV"
+  : >"$GITHUB_ENV"
+  PATH="$scratch/queue-bin:$PATH" USE_CURRENT_ACTIONLINT=true bash --noprofile --norc -eo pipefail -c "$queue_precheck"
+  [[ ! -s "$GITHUB_ENV" ]]
+  for status_pair in '1 0' '0 1'; do
+    read -r CHECKSUM_STATUS VALIDATOR_STATUS <<<"$status_pair"
+    : >"$GITHUB_ENV"
+    if PATH="$scratch/queue-bin:$PATH" bash --noprofile --norc -eo pipefail -c "$queue_precheck"; then
+      echo 'The queue compatibility step must reject a bad checksum or a failed validator.' >&2
+      exit 1
+    fi
+    [[ ! -s "$GITHUB_ENV" ]]
+  done
+)
+
+report="$scratch/megalinter-report/mega-linter-report.json"
+mkdir -p "$(dirname "$report")"
+guard="$(yq -er '.runs.steps[] | select(.id == "report").run' "$verdict_action")"
+go_gate="$(yq -er '.jobs["require-clean-megalinter"].steps[] | select(.name == "Require a clean report").run' "$go_workflow")"
+
+copy_paste_setup="$(yq -er '.runs.steps[0].run' "$copy_paste_action")"
+GITHUB_ENV="$scratch/copy-paste.env" bash -euo pipefail -c "$copy_paste_setup"
+copy_paste_command="$(sed -n 's|^COPYPASTE_JSCPD_CLI_EXECUTABLE=/github/runner_temp/||p' "$scratch/copy-paste.env")"
+test -x "$scratch/$copy_paste_command"
+mkdir "$scratch/bin"
+cat >"$scratch/bin/jscpd" <<'BASH'
+#!/usr/bin/env bash
+printf '%s\n' "$@"
+exit "${JSCPD_STUB_STATUS:-0}"
+BASH
+chmod +x "$scratch/bin/jscpd"
+(
+  export PATH="$scratch/bin:$PATH"
+  "$scratch/$copy_paste_command" --threshold 5 --ignore 'path with spaces/**' >"$scratch/copy-paste-arguments"
+  printf '%s\n' --ignore 'path with spaces/**' --threshold 0 >"$scratch/expected-arguments"
+  cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
+  "$scratch/$copy_paste_command" --threshold=5 -t 6 -t7 -t=8 -- 'input with spaces' >"$scratch/copy-paste-arguments"
+  printf '%s\n' --threshold 0 -- 'input with spaces' >"$scratch/expected-arguments"
+  cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
+  "$scratch/$copy_paste_command" -abt100 -st=75 -at 50 '-itest/**' -- -t >"$scratch/copy-paste-arguments"
+  printf '%s\n' -ab -s -a '-itest/**' --threshold 0 -- -t >"$scratch/expected-arguments"
+  cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
+  result=0
+  "$scratch/$copy_paste_command" --threshold --ignore another-path >/dev/null 2>"$scratch/copy-paste-error" || result=$?
+  test "$result" = 2
+  grep -Fq 'The copy-paste threshold option requires a value.' "$scratch/copy-paste-error"
+  result=0
+  "$scratch/$copy_paste_command" -abt -- >/dev/null 2>"$scratch/copy-paste-error" || result=$?
+  test "$result" = 2
+  grep -Fq 'The copy-paste threshold option requires a value.' "$scratch/copy-paste-error"
+  result=0
+  JSCPD_STUB_STATUS=1 "$scratch/$copy_paste_command" --threshold 5 >/dev/null || result=$?
+  test "$result" = 1
+)
+
+workflow_gate="$(yq -er '.jobs.lint.steps[0].run' "$workflow")"
+FLAVOR=cupcake CUPCAKE_RESULT=success GO_RESULT=skipped bash -euo pipefail -c "$workflow_gate"
+FLAVOR=go CUPCAKE_RESULT=skipped GO_RESULT=success bash -euo pipefail -c "$workflow_gate"
+for results in 'cupcake failure skipped' 'cupcake cancelled skipped' 'cupcake skipped skipped' \
+  'go skipped cancelled' 'go success success' 'unknown skipped skipped'; do
+  read -r flavor cupcake_result go_result <<<"$results"
+  if FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" \
+    bash -euo pipefail -c "$workflow_gate" >"$scratch/route-error" 2>&1; then
+    echo "Expected the reusable workflow to reject routing results '$results'." >&2
+    exit 1
+  fi
+  grep -Fq 'The selected MegaLinter scan must finish with a clean verdict.' "$scratch/route-error"
+done
+
+yq -o=json . "$go_workflow" | jq -e '
+  .jobs["require-clean-megalinter"].needs == ["changes", "lint"] and
+  (.jobs["apply-fixes"].needs | index("require-clean-megalinter") == null) and
+  (.jobs.lint.steps | map(.id) | index("copy-paste-policy") < index("ml")) and
+  (.jobs.lint.steps[] | select(.id == "copy-paste-policy") |
+    .uses == "$/.github/actions/require-zero-jscpd" and
+    .if == "needs.changes.outputs.require-clean-megalinter == '\''true'\''" and
+    (has("continue-on-error") | not)) and
+  (.jobs.lint.steps | map(.id) | index("verdict") < index("fixes")) and
+  (.jobs.lint.steps[] | select(.id == "verdict") |
+    .uses == "$/.github/actions/read-megalinter-verdict" and
+    (has("continue-on-error") | not)) and
+  (.jobs.lint.outputs["findings-clean"] | contains("steps.fixes.outputs.changed == '\''false'\''"))
+' >/dev/null
+
+jq -n '{
+  status: "success",
+  return_code: 0,
+  has_updated_sources: 0,
+  linters: [{files_number: 1, total_number_errors: 0, total_number_warnings: 0, number_fixed: 0}]
+}' >"$scratch/clean.json"
+
+expects_verdict() {
+  local expected="$1"
+  local scenario="$2"
+  : >"$scratch/output"
+  GITHUB_OUTPUT="$scratch/output" bash -euo pipefail -c "$guard" 2>"$scratch/error"
+  if [[ "$(cat "$scratch/output")" != "clean=$expected" ]]; then
+    echo "Expected verdict $expected for $scenario" >&2
+    exit 1
+  fi
+}
+
+cp "$scratch/clean.json" "$report"
+expects_verdict true "a complete clean report"
+
+rm "$report"
+expects_verdict false "a missing report"
+echo '{' >"$report"
+expects_verdict false "malformed JSON"
+
+jq '.linters = []' "$scratch/clean.json" >"$report"
+expects_verdict false "an empty linter list"
+jq '.linters[0].files_number = 0' "$scratch/clean.json" >"$report"
+expects_verdict false "a scan that examined no files"
+jq '.linters[0].total_number_errors = 1' "$scratch/clean.json" >"$report"
+expects_verdict false "a reported error with exit zero"
+jq '.linters[0].total_number_warnings = 1' "$scratch/clean.json" >"$report"
+expects_verdict false "a reported warning with exit zero"
+jq '.linters[0].number_fixed = 1' "$scratch/clean.json" >"$report"
+expects_verdict false "an applied fix with exit zero"
+jq '.has_updated_sources = 1' "$scratch/clean.json" >"$report"
+expects_verdict false "a checkout changed by the scan"
+
+annotations="$(yq -er '.runs.steps[] | select(.name == "Annotate linter findings").run' "$verdict_action")"
+jq '.linters[0] += {name: "YAML_YAMLLINT"}' "$scratch/clean.json" >"$report"
+[[ -z "$(bash -euo pipefail -c "$annotations")" ]]
+jq '.linters[0] += {total_number_errors: 2, total_number_warnings: 3, number_fixed: 1}' "$report" >"$scratch/findings.json"
+cp "$scratch/findings.json" "$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter findings::YAML_YAMLLINT: errors=2, warnings=3, fixes=1' ]]
+jq '[range(11) as $index | .linters[0] | .name = "LINTER_\($index)"] as $linters | .linters = $linters' \
+  "$scratch/findings.json" >"$report"
+bash -euo pipefail -c "$annotations" >"$scratch/annotations"
+[[ "$(wc -l <"$scratch/annotations")" -eq 10 ]]
+grep -Fq 'LINTER_9: errors=2, warnings=3, fixes=1; LINTER_10: errors=2, warnings=3, fixes=1' "$scratch/annotations"
+jq '.linters[0].name = "YAML_YAMLLINT\n::error::injected"' "$scratch/findings.json" >"$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
+rm "$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
+
+LINT_RESULT=success FINDINGS_CLEAN=true bash -euo pipefail -c "$go_gate"
+for pair in 'success false' 'success' 'skipped true' 'failure true'; do
+  read -r result verdict <<<"$pair"
+  if LINT_RESULT="$result" FINDINGS_CLEAN="$verdict" bash -euo pipefail -c "$go_gate" >"$scratch/error" 2>&1; then
+    echo "Expected the Go workflow to reject lint result '$result' with verdict '$verdict'" >&2
+    exit 1
+  fi
+  grep -Fq 'MegaLinter must scan files and report zero findings and fixes.' "$scratch/error"
+done
+
+echo 'MegaLinter report gate validated the clean and refusal cases.'

@@ -91,7 +91,7 @@ jobs:
   changes:
     name: "\U0001F50D Detect Changes"
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     # Direct required runs skip this repository unless a fixture module is selected.
     # Skip merge queue — these checks already passed on the PR
     if: >-
@@ -99,6 +99,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    env:
+      # Use the same enrollment decision for module resolution and the full scan.
+      # Enroll only repositories whose protected default tree scanned clean.
+      REQUIRE_CLEAN_MEGALINTER: >-
+        false
     outputs:
       go: ${{ (github.repository == 'devantler-tech/.github' && (inputs.working-directory == '.github/tests/go-valid-fixture' || inputs.working-directory == '.github/tests/go-parallelism-fixture' || inputs.working-directory == 'tests/go-postgresql-fixture')) && 'true' || steps.filter.outputs.go }}
       govulncheck: ${{ steps.filter.outputs.govulncheck }}
@@ -121,6 +126,7 @@ jobs:
       # happens to share this file's path: null, false and '' all compare equal in an expression,
       # so no comparison on the input alone can tell absent from false.
       signed-fixes: "false"
+      require-clean-megalinter: ${{ env.REQUIRE_CLEAN_MEGALINTER }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -171,6 +177,9 @@ jobs:
               # Languages
               - '**/*.sh'
               - '**/*.bash'
+              - '**/*.dash'
+              - '**/*.ksh'
+              - '**/*.shlib'
               - '**/*.groovy'
               - '**/*.gradle'
               - '**/*.kt'
@@ -221,13 +230,13 @@ jobs:
               - '.secretlintrc.*'
               - '.gitleaksignore'
       - name: Reserve module helper checkout path
-        if: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ env.REQUIRE_CLEAN_MEGALINTER == 'true' || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         shell: bash
         run: |
           [[ ! -e "$GITHUB_WORKSPACE/.devantler-tech-go-module" && ! -L "$GITHUB_WORKSPACE/.devantler-tech-go-module" ]]
       - name: Checkout immutable module resolver
         id: module-helper
-        if: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        if: ${{ env.REQUIRE_CLEAN_MEGALINTER == 'true' || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
@@ -246,7 +255,7 @@ jobs:
           TEST_PARALLELISM_OPT_IN: ${{ inputs.enable-test-parallelism || false }}
           TEST_PARALLELISM_INPUT: ${{ inputs.test-parallelism }}
           DIRECT_REQUIRED_RUN: ${{ toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
-          RESOLVE_REQUIRED: ${{ inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+          RESOLVE_REQUIRED: ${{ env.REQUIRE_CLEAN_MEGALINTER == 'true' || inputs.working-directory != '' || steps.filter.outputs.go == 'true' || steps.filter.outputs.govulncheck == 'true' || steps.filter.outputs.lintable == 'true' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
           set -euo pipefail
           [[ "$RESOLVE_REQUIRED" == true || "$RESOLVE_REQUIRED" == false ]]
@@ -922,12 +931,13 @@ jobs:
     defaults:
       run:
         working-directory: ${{ needs.changes.outputs.module-directory }}
-    # Run if Go files OR other lintable files changed (markdown, yaml, json, etc.)
+    # Enrolled repositories scan every PR. Other callers keep path-based admission.
     if: |
-      (needs.changes.outputs.go == 'true' || needs.changes.outputs.lintable == 'true')
+      (needs.changes.outputs.require-clean-megalinter == 'true' || needs.changes.outputs.go == 'true' || needs.changes.outputs.lintable == 'true')
     outputs:
       fixes-created: ${{ steps.fixes.outputs.changed == 'true' && steps.fixes.outputs.manual-required == 'false' }}
       fixes-artifact: ${{ steps.fixes.outputs.artifact-name }}
+      findings-clean: ${{ steps.verdict.outputs.clean == 'true' && steps.fixes.outputs.changed == 'false' }}
     permissions:
       contents: read
     steps:
@@ -994,6 +1004,20 @@ jobs:
               echo "::notice::Go module cache is on another filesystem; MegaLinter will download modules"
             fi
           fi
+      - name: Configure the required MegaLinter report
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        shell: bash
+        run: |
+          {
+            echo 'JSON_REPORTER=true'
+            echo 'JSON_REPORTER_OUTPUT_DETAIL=simple'
+            echo 'JSON_REPORTER_FILE_NAME=mega-linter-report.json'
+            echo 'REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report'
+          } >> "$GITHUB_ENV"
+      - name: Require zero copy-paste findings
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        id: copy-paste-policy
+        uses: $/.github/actions/require-zero-jscpd
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: "\U0001F9F9 Lint"
@@ -1017,6 +1041,10 @@ jobs:
           # concurrency key is still reported. Keep in lockstep with the read-only projection
           # (test-actionlint-arguments-lockstep.sh).
           ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
+      - name: Read the MegaLinter verdict
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        id: verdict
+        uses: $/.github/actions/read-megalinter-verdict
       # MegaLinter leaves its fixes in the working tree and does not commit them itself; the
       # commit was always a separate workflow step. Export that result as a patch instead, so
       # the credential that writes it is minted somewhere this job's PR-controlled linter
@@ -1053,6 +1081,28 @@ jobs:
       GITHUB_TOKEN: ""
       GITHUB_COMMENT_REPORTER: false
       GITHUB_STATUS_REPORTER: false
+  require-clean-megalinter:
+    name: Require zero MegaLinter findings
+    needs: [changes, lint]
+    if: ${{ !cancelled() && needs.changes.outputs.require-clean-megalinter == 'true' }}
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: "\U0001F6E1️ Harden runner"
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - name: Require a clean report
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          FINDINGS_CLEAN: ${{ needs.lint.outputs.findings-clean }}
+        shell: bash
+        run: |
+          if [[ "$LINT_RESULT" != success || "$FINDINGS_CLEAN" != true ]]; then
+            echo '::error::MegaLinter must scan files and report zero findings and fixes.'
+            exit 1
+          fi
   build:
     name: "\U0001F3D7️ Build"
     timeout-minutes: 20
@@ -1185,7 +1235,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1428,7 +1478,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1460,7 +1510,7 @@ jobs:
       - name: Observe Go storage after setup
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: bash "$RUNNER_TEMP/measure-go-disk.sh" snapshot after-setup
@@ -1536,7 +1586,7 @@ jobs:
       - name: Observe Go storage after restore
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           GO_DISK_MODULE_PRIMARY_KEY: ${{ steps.go-mod-cache.outputs.cache-primary-key }}
@@ -1606,7 +1656,7 @@ jobs:
         id: disk-observation-report
         if: ${{ !cancelled() && needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: |
@@ -1789,7 +1839,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured

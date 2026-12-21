@@ -1,62 +1,178 @@
 {
-  "always": ["lint-shell-pipelines", "lint-readme-parity", "lint-ci-coverage-parity", "test-go-storage-contracts", "test-publish-contracts", "validate-manifests", "test-declared-names"],
+  "always": [
+    "lint-shell-pipelines",
+    "lint-readme-parity",
+    "lint-ci-coverage-parity",
+    "test-go-storage-contracts",
+    "test-publish-contracts",
+    "validate-manifests",
+    "test-declared-names"
+  ],
+  "runner_migrations": {
+    ".github/workflows/dependency-review.yaml": {
+      "job": "dependency-review",
+      "fixture": "test-dependency-review-workflow"
+    },
+    ".github/workflows/validate-retired-repo-links.yaml": {
+      "job": "retired-repo-links",
+      "fixture": "test-retired-link-consumer-workflow"
+    }
+  },
   "catalogue_optional": [
-    "test-aggregate-job-checks-empty", "test-aggregate-job-checks-failure",
-    "test-aggregate-job-checks-success", "test-approve-pr", "test-cleanup-ghcr-packages", "test-diagnose-flux",
-    "test-enable-auto-merge-queue", "test-free-disk-space", "test-free-disk-space-keep",
-    "test-govulncheck-allowlist-honored", "test-govulncheck-strict-blocks", "test-govulncheck-timeout-retry-live",
-    "test-lint-blocks", "test-login-to-ghcr", "test-login-to-ghcr-empty-token",
-    "test-prepare-fixes", "test-publish-app", "test-retry-script", "test-run-dotnet-tests", "test-run-dotnet-tests-blocks",
-    "test-run-dotnet-tests-coverage-inline-lockstep", "test-run-dotnet-tests-gate-lockstep",
-    "test-run-dotnet-tests-missing-working-directory", "test-run-dotnet-tests-preserves-source-mapping",
+    "test-aggregate-job-checks-empty",
+    "test-aggregate-job-checks-failure",
+    "test-aggregate-job-checks-success",
+    "test-approve-pr",
+    "test-cleanup-ghcr-packages",
+    "test-diagnose-flux",
+    "test-enable-auto-merge-queue",
+    "test-free-disk-space",
+    "test-free-disk-space-keep",
+    "test-govulncheck-allowlist-honored",
+    "test-govulncheck-strict-blocks",
+    "test-govulncheck-timeout-retry-live",
+    "test-validate-megalinter-workflow",
+    "test-lint-blocks",
+    "test-login-to-ghcr",
+    "test-login-to-ghcr-empty-token",
+    "test-prepare-fixes",
+    "test-publish-app",
+    "test-retry-script",
+    "test-run-dotnet-tests",
+    "test-run-dotnet-tests-blocks",
+    "test-run-dotnet-tests-coverage-inline-lockstep",
+    "test-run-dotnet-tests-gate-lockstep",
+    "test-run-dotnet-tests-missing-working-directory",
+    "test-run-dotnet-tests-preserves-source-mapping",
+    "test-setup-container-builder",
+    "test-setup-container-builder-cache",
     "test-setup-go-toolchain",
-    "test-setup-go-toolchain-invalid-version", "test-setup-go-toolchain-private-modules",
+    "test-setup-go-toolchain-invalid-version",
+    "test-setup-go-toolchain-private-modules",
     "test-upload-coverage",
-    "test-validate-go-project-concurrency-key", "test-validate-go-test-blocks", "test-validate-naming",
-    "test-validate-naming-rejects", "test-validate-retired-repo-links", "test-validate-retired-repo-links-disabled",
-    "test-validate-shell-pipelines", "test-validate-shell-pipelines-scope", "test-zizmor-action-lockstep", "test-zizmor-blocks"
+    "test-validate-go-project-concurrency-key",
+    "test-validate-go-test-blocks",
+    "test-validate-naming",
+    "test-validate-naming-rejects",
+    "test-validate-retired-repo-links",
+    "test-validate-retired-repo-links-disabled",
+    "test-validate-shell-pipelines",
+    "test-validate-shell-pipelines-scope",
+    "test-zizmor-action-lockstep",
+    "test-zizmor-blocks"
   ],
   "preserved": {
-    "test-triage-stale-issues": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-triage-stale-issues-workflow": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-check-ci-run-budget": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-apply-signed-fixes-verifies-without-a-patch": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-dependency-review-workflow": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-apply-signed-fixes-suppresses-bots": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-template-sync": {"if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-template-sync-merge-ignore": {"if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-validate-go-project-interface": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-scan-for-todo-comments": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-scan-for-todo-comments-ignore": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-scan-for-todo-comments-no-project": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-scan-for-todo-comments-default": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-scan-for-todo-comments-default-control": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-enable-auto-merge": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-enable-auto-merge-actor-trust": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-enable-auto-merge-queued": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-create-release": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-create-release-egress": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-create-release-no-issue-side-effects": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-publish-release-recovery": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-publish-release-recovery-disabled": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-dependency-review-comments": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-todo-scanner": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-create-issues-from-todos": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-upsert-issue": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-dependency-review": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && startsWith(github.event_name, 'pull_request') && needs.select-ci-tests.outputs.catalogue == 'true' }}", "needs": "select-ci-tests"},
-    "test-retired-link-consumer-workflow": {"if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-enable-auto-merge-on-pr": {"if": "github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && startsWith(github.event_name, 'pull_request') && (\n  github.event.pull_request.user.login == 'dependabot[bot]' ||\n  github.event.pull_request.user.login == 'renovate[bot]' ||\n  github.event.pull_request.user.login == 'botantler[bot]' ||\n  github.event.pull_request.user.login == 'devantler'\n)"},
-    "test-zizmor": {"if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"},
-    "test-run-dotnet-tests-workflow-authenticated": {"if": "${{\n  github.event_name != 'merge_group' &&\n  !startsWith(github.event.head_commit.message, 'chore(main): release ') &&\n  github.event_name == 'pull_request' &&\n  github.event.pull_request.head.repo.full_name == github.repository &&\n  github.event.pull_request.user.login == 'devantler'\n}}"}
+    "test-triage-stale-issues": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-triage-stale-issues-workflow": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-check-ci-run-budget": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-apply-signed-fixes-verifies-without-a-patch": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-dependency-review-workflow": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-apply-signed-fixes-suppresses-bots": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-template-sync": {
+      "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-template-sync-merge-ignore": {
+      "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-validate-go-project-interface": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-scan-for-todo-comments": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-scan-for-todo-comments-ignore": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-scan-for-todo-comments-no-project": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-scan-for-todo-comments-default": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-scan-for-todo-comments-default-control": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-enable-auto-merge": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-enable-auto-merge-actor-trust": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-enable-auto-merge-queued": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-create-release": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-create-release-egress": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-create-release-no-issue-side-effects": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-publish-release-recovery": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-publish-release-recovery-disabled": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-dependency-review-comments": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-todo-scanner": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-create-issues-from-todos": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-upsert-issue": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-dependency-review": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && startsWith(github.event_name, 'pull_request') && needs.select-ci-tests.outputs.catalogue == 'true' }}",
+      "needs": "select-ci-tests"
+    },
+    "test-retired-link-consumer-workflow": {
+      "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-enable-auto-merge-on-pr": {
+      "if": "github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && startsWith(github.event_name, 'pull_request') && (\n  github.event.pull_request.user.login == 'dependabot[bot]' ||\n  github.event.pull_request.user.login == 'renovate[bot]' ||\n  github.event.pull_request.user.login == 'botantler[bot]' ||\n  github.event.pull_request.user.login == 'devantler'\n)"
+    },
+    "test-zizmor": {
+      "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-run-dotnet-tests-workflow-authenticated": {
+      "if": "${{\n  github.event_name != 'merge_group' &&\n  !startsWith(github.event.head_commit.message, 'chore(main): release ') &&\n  github.event_name == 'pull_request' &&\n  github.event.pull_request.head.repo.full_name == github.repository &&\n  github.event.pull_request.user.login == 'devantler'\n}}"
+    }
   },
   "jobs": {
     "test-triage-stale-issues": ["actions/triage-stale-issues/"],
     "test-triage-stale-issues-workflow": ["actions/triage-stale-issues/"],
-    "test-validate-retired-repo-links": ["actions/validate-retired-repo-links/"],
-    "test-validate-retired-repo-links-disabled": ["actions/validate-retired-repo-links/"],
-    "test-retired-link-consumer-workflow": ["actions/validate-retired-repo-links/"],
+    "test-validate-retired-repo-links": [
+      "actions/validate-retired-repo-links/"
+    ],
+    "test-validate-retired-repo-links-disabled": [
+      "actions/validate-retired-repo-links/"
+    ],
+    "test-retired-link-consumer-workflow": [
+      "actions/validate-retired-repo-links/"
+    ],
     "test-validate-shell-pipelines": ["actions/validate-shell-pipelines/"],
-    "test-validate-shell-pipelines-scope": ["actions/validate-shell-pipelines/"],
+    "test-validate-shell-pipelines-scope": [
+      "actions/validate-shell-pipelines/"
+    ],
     "test-validate-naming": ["actions/validate-naming/"],
     "test-validate-naming-rejects": ["actions/validate-naming/"],
     "test-approve-pr": ["actions/approve-pr/"],
@@ -68,7 +184,9 @@
     "test-dependency-review-comments": ["actions/dependency-review/"],
     "test-diagnose-flux": ["actions/diagnose-flux/"],
     "test-enable-auto-merge-on-pr": ["actions/enable-auto-merge-on-pr/"],
-    "test-enable-auto-merge-on-pr-credential-boundary": ["actions/enable-auto-merge-on-pr/"],
+    "test-enable-auto-merge-on-pr-credential-boundary": [
+      "actions/enable-auto-merge-on-pr/"
+    ],
     "test-free-disk-space": ["actions/free-disk-space/"],
     "test-free-disk-space-keep": ["actions/free-disk-space/"],
     "test-login-to-ghcr": ["actions/login-to-ghcr/"],
@@ -78,13 +196,38 @@
     "test-aggregate-job-checks-success": ["actions/aggregate-job-checks/"],
     "test-aggregate-job-checks-failure": ["actions/aggregate-job-checks/"],
     "test-aggregate-job-checks-unknown": ["actions/aggregate-job-checks/"],
-    "test-run-dotnet-tests": ["actions/run-dotnet-tests/", "actions/upload-coverage/"],
-    "test-run-dotnet-tests-preserves-source-mapping": ["actions/run-dotnet-tests/", "actions/upload-coverage/"],
-    "test-run-dotnet-tests-missing-working-directory": ["actions/run-dotnet-tests/", "actions/upload-coverage/"],
-    "test-run-dotnet-tests-blocks": ["actions/run-dotnet-tests/", "actions/upload-coverage/"],
-    "test-run-dotnet-tests-mtp": ["actions/run-dotnet-tests/", "actions/upload-coverage/", ".github/actions/test-dotnet-fixture/action.yaml"],
-    "test-run-dotnet-tests-gate-lockstep": ["actions/run-dotnet-tests/", "actions/upload-coverage/", ".github/actions/test-dotnet-fixture/action.yaml"],
-    "test-run-dotnet-tests-coverage-inline-lockstep": ["actions/run-dotnet-tests/", "actions/upload-coverage/"],
+    "test-run-dotnet-tests": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/"
+    ],
+    "test-run-dotnet-tests-preserves-source-mapping": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/"
+    ],
+    "test-run-dotnet-tests-missing-working-directory": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/"
+    ],
+    "test-run-dotnet-tests-blocks": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/"
+    ],
+    "test-run-dotnet-tests-mtp": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/",
+      ".github/actions/test-dotnet-fixture/action.yaml"
+    ],
+    "test-run-dotnet-tests-gate-lockstep": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/",
+      ".github/actions/test-dotnet-fixture/action.yaml"
+    ],
+    "test-run-dotnet-tests-coverage-inline-lockstep": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/"
+    ],
+    "test-setup-container-builder": ["actions/setup-container-builder/"],
+    "test-setup-container-builder-cache": ["actions/setup-container-builder/"],
     "test-setup-go-toolchain": ["actions/setup-go-toolchain/"],
     "test-setup-go-toolchain-private-modules": ["actions/setup-go-toolchain/"],
     "test-setup-go-toolchain-invalid-version": ["actions/setup-go-toolchain/"],
@@ -102,9 +245,19 @@
     "test-go-cache-native-observer": ["actions/upload-coverage/"],
     "test-validate-go-project-manual-fixes": ["actions/upload-coverage/"],
     "test-validate-go-project-apply-signed-fixes": ["actions/upload-coverage/"],
-    "test-validate-go-project-test-default-branch": ["actions/upload-coverage/"],
-    "test-run-dotnet-tests-workflow": ["actions/run-dotnet-tests/", "actions/upload-coverage/", ".github/actions/test-dotnet-fixture/action.yaml"],
-    "test-run-dotnet-tests-workflow-authenticated": ["actions/run-dotnet-tests/", "actions/upload-coverage/", ".github/actions/test-dotnet-fixture/action.yaml"],
+    "test-validate-go-project-test-default-branch": [
+      "actions/upload-coverage/"
+    ],
+    "test-run-dotnet-tests-workflow": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/",
+      ".github/actions/test-dotnet-fixture/action.yaml"
+    ],
+    "test-run-dotnet-tests-workflow-authenticated": [
+      "actions/run-dotnet-tests/",
+      "actions/upload-coverage/",
+      ".github/actions/test-dotnet-fixture/action.yaml"
+    ],
     "test-enable-auto-merge": [],
     "test-enable-auto-merge-actor-trust": [],
     "test-enable-auto-merge-queued": [],
@@ -119,9 +272,15 @@
     "test-create-release-config": [],
     "test-release-please-semantics": [],
     "test-scan-for-todo-comments": ["actions/create-issues-from-todos/"],
-    "test-scan-for-todo-comments-no-project": ["actions/create-issues-from-todos/"],
-    "test-scan-for-todo-comments-default": ["actions/create-issues-from-todos/"],
-    "test-scan-for-todo-comments-default-control": ["actions/create-issues-from-todos/"],
+    "test-scan-for-todo-comments-no-project": [
+      "actions/create-issues-from-todos/"
+    ],
+    "test-scan-for-todo-comments-default": [
+      "actions/create-issues-from-todos/"
+    ],
+    "test-scan-for-todo-comments-default-control": [
+      "actions/create-issues-from-todos/"
+    ],
     "test-scan-for-todo-comments-ignore": ["actions/create-issues-from-todos/"],
     "test-template-sync": [],
     "test-template-sync-merge-ignore": [],
@@ -136,7 +295,13 @@
     "test-validate-go-lint-blocks": ["actions/upload-coverage/"],
     "test-validate-go-test-blocks": ["actions/upload-coverage/"],
     "test-validate-go-project-concurrency-key": ["actions/upload-coverage/"],
-    "test-validate-go-gate-lockstep": ["actions/upload-coverage/", "actions/dependency-review/", "README.md"],
+    "test-validate-go-gate-lockstep": [
+      "actions/upload-coverage/",
+      "actions/dependency-review/",
+      "README.md"
+    ],
+    "test-validate-megalinter-workflow": [],
+    "test-megalinter-advisory": [],
     "test-lint-blocks": [],
     "test-prepare-fixes": [],
     "test-lint-gate-lockstep": ["actions/upload-coverage/", "README.md"],

@@ -8,6 +8,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - require-cla-gate-on-world-at-ruin.yaml
+  - require-current-ci-on-healthchecks.yaml
   - require-merge-queue-on-agent-plugins.yaml
   - require-merge-queue-on-platform.yaml
   - require-scaffold-validation-on-platform-tenant-template.yaml

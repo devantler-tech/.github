@@ -6,13 +6,13 @@ GitHub Code Quality requires the org/repo to be on a **Team** or **Enterprise Cl
 
 ## Inputs
 
-| Name | Description | Required | Default |
-|------|-------------|----------|---------|
-| `file` | Path to the Cobertura XML coverage report to upload | ✅ | - |
-| `language` | Linguist language name for the report (e.g. `Go`, `C#`) | ✅ | - |
-| `label` | Label for the coverage report (e.g. `code-coverage/go`) | ❌ | `code-coverage` |
-| `fail-on-error` | Fail the step if the GitHub upload fails (errors are always surfaced as annotations) | ❌ | `false` |
-| `token` | GitHub token with `code-quality: write` (the calling job must grant the permission) | ❌ | `${{ github.token }}` |
+| Name            | Description                                                                          | Required | Default               |
+|-----------------|--------------------------------------------------------------------------------------|----------|-----------------------|
+| `file`          | Path to the Cobertura XML coverage report to upload                                  | Yes      | -                     |
+| `language`      | Linguist language name for the report (e.g. `Go`, `C#`)                              | Yes      | -                     |
+| `label`         | Label for the coverage report (e.g. `code-coverage/go`)                              | No       | `code-coverage`       |
+| `fail-on-error` | Fail the step if the GitHub upload fails (errors are always surfaced as annotations) | No       | `false`               |
+| `token`         | GitHub token with `code-quality: write` (the calling job must grant the permission)  | No       | `${{ github.token }}` |
 
 ## Outputs
 

@@ -34,17 +34,17 @@ ref=""
 ignore_file=""
 while (($#)); do
   case "$1" in
-    --base-sha | --source-repo | --ref | --ignore-file)
-      [[ $# -ge 2 ]] || usage
-      case "$1" in
-        --base-sha) base_sha="$2" ;;
-        --source-repo) source_repo="$2" ;;
-        --ref) ref="$2" ;;
-        --ignore-file) ignore_file="$2" ;;
-      esac
-      shift 2
-      ;;
-    *) usage ;;
+  --base-sha | --source-repo | --ref | --ignore-file)
+    [[ $# -ge 2 ]] || usage
+    case "$1" in
+    --base-sha) base_sha="$2" ;;
+    --source-repo) source_repo="$2" ;;
+    --ref) ref="$2" ;;
+    --ignore-file) ignore_file="$2" ;;
+    esac
+    shift 2
+    ;;
+  *) usage ;;
   esac
 done
 
@@ -60,7 +60,7 @@ IFS=/ read -r -a components <<<"$ignore_file"
 component_path=""
 for component in "${components[@]}"; do
   case "$component" in
-    . | .[gG][iI][tT]) fail "ignore file path is unsafe" ;;
+  . | .[gG][iI][tT]) fail "ignore file path is unsafe" ;;
   esac
   component_path="${component_path:+$component_path/}$component"
   [[ ! -L "$component_path" ]] || fail "ignore file path contains a symlink"

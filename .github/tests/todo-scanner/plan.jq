@@ -1,3 +1,8 @@
+def replay_headers:
+  if (.Headers.Link? | type) == "string" then
+    .Headers.Link |= gsub("@offline-loopback@"; "http://127.0.0.1")
+  else . end;
+
 . as $case |
 {Name,WantFailure:(.WantFailure // false),Output,ForbiddenOutput:(.ForbiddenOutput // []),
  Exchanges:([
@@ -11,4 +16,4 @@
      {Method:"GET",Path:"/repos/offline/fixture/commits/1111111111111111111111111111111111111111",Status:503,Response:"{\"message\":\"Offline fallback failure\"}"}]
    else [
      {Method:"GET",Path:"/repos/offline/fixture/compare/fixture-base...1111111111111111111111111111111111111111",Status:200,Response:$diff}]
-   end) + .Operations)}
+   end) + .Operations | map(replay_headers))}

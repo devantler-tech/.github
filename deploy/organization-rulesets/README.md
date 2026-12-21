@@ -37,27 +37,26 @@ Reconciled by the platform `github-config` tenant like the rest of `deploy/`.
 verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door in
 [`../repository-rulesets/`](../repository-rulesets/) as `<verb>-on-<repo>.yaml`.
 
-| Files | Rulesets | Policy |
-|---|---|---|
-| 7 `OrganizationRuleset` files | the imported org rulesets without a managed policy in this table | Observe (read-only import) |
-| `require-signed-commits.yaml` | **Require signed commits** (existing, staged) | Observe + Update — enforce on agent branches in monorepo (#929); never create or delete |
-| `restrict-branch-names.yaml` | **Restrict branch names** (retired) | Observe + Update — disabled with one inert rule after GitHub branch-creation evaluations omitted the Enterprise-only name pattern on Team |
-| `restrict-commit-metadata.yaml` | **Restrict commit metadata** (retired) | Observe + Update — disabled with one inert rule because default-branch evaluations on Team omit the Enterprise-only message pattern |
-| `require-workflows-go.yaml` | **Require workflows to pass before merging for Go** (existing, adopted) | Observe + Update — preserve the complete observed policy and require the maintained Go workflow; never create or delete |
-| `require-workflows-go-by-property.yaml` | **Require workflows to pass before merging for opted-in Go projects** (net-new) | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`, excluding detected Go repositories; never delete |
-| 3 `require-workflows-*.yaml` imports | **DependencyReview**, **EnableAutoMerge** and **ScanGitHubActions** | Observe + Update — preserve the observed policy and maintained source; never create or delete |
-| `require-workflows-dotnet.yaml` | language-selected **.NET** (retired) | Observe + Update — disabled with one inert rule (no required workflow; the provider requires a rules block) after a complete effective-policy census found no consumers; retain identity and selectors, never create or delete |
-| `protect-release-tags.yaml` | **Protect release tags** | Managed (Create) — reconcile the declared protection against tag deletion and force moves for every actor |
-| `restrict-release-tag-creation.yaml` | **Restrict release tag creation** (net-new) | Managed (Create) — only the release Apps and organization admins create `v*` tags, in every repository |
-| `require-world-at-ruin-trusted-regressions.yaml` | **Require workflow - World at Ruin trusted regressions** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
-| `require-monorepo-ci-aggregate-contract.yaml` | **Require workflow - Monorepo CI aggregate contract** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
-| `require-repository-pr-admission.yaml` | **Require workflow - Repository PR admission** | Managed (Create) — target monorepo, this catalogue and World at Ruin; trusted shared source runs each product-owned base-revision action, with a repository-bound executed result required for each |
-| `require-workflows-github-broker-policies.yaml` | **Require workflow - GitHub token broker policies** (net-new, adopted by its ID) | Managed (Create) — every repository's default branch must pass `check-github-broker-policies.yaml`: each token broker trust policy pins its callers and names no App; organization admin bypass only, no repository opt-out |
-| `require-dotgithub-deploy-guards.yaml` | **Require workflow - .github deploy guards** (retired) | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof |
-| `require-go-template-validation.yaml` | **Require workflow - Go template validation** (retired) | Managed (Create) — disabled after native repository validation proof; retain identity, selectors and non-deleting lifecycle |
-| `require-dotnet-template-tests.yaml` | **Require workflow - .NET template tests** (retired) | Managed (Create) — disabled with one inert rule (no required workflow; the provider requires a rules block) after native repository validation proof; retain identity, selectors and non-deleting lifecycle |
-| `require-metadata-code-scanning-results.yaml` | **Require code scanning results - Metadata** (net-new) | Managed (Create) — centrally require CodeQL with both finding thresholds at all on `.github` and `monorepo`; no bypass actors |
-| (in `../repository-rulesets/`) `require-merge-queue-on-platform.yaml` | `platform` "Require merge queue" | Observe + Update (managed import, full ruleset backfilled) |
+| Files                                                                 | Rulesets                                                                         | Policy                                                                                                                                                                                                                         |
+|-----------------------------------------------------------------------|----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 7 `OrganizationRuleset` files                                         | the imported org rulesets without a managed policy in this table                 | Observe (read-only import)                                                                                                                                                                                                     |
+| `require-signed-commits.yaml`                                         | **Require signed commits** (existing, staged)                                    | Observe + Update — enforce on agent branches in monorepo (#929); never create or delete                                                                                                                                        |
+| `restrict-branch-names.yaml`                                          | **Restrict branch names** (retired)                                              | Observe + Update — disabled with one inert rule after GitHub branch-creation evaluations omitted the Enterprise-only name pattern on Team                                                                                      |
+| `restrict-commit-metadata.yaml`                                       | **Restrict commit metadata** (retired)                                           | Observe + Update — disabled with one inert rule because default-branch evaluations on Team omit the Enterprise-only message pattern                                                                                            |
+| `require-workflows-go.yaml`                                           | **Require workflows to pass before merging for Go** (existing, adopted)          | Observe + Update — preserve the complete observed policy and require the maintained Go workflow; never create or delete                                                                                                        |
+| `require-workflows-go-by-property.yaml`                               | **Require workflows to pass before merging for opted-in Go projects** (net-new)  | Managed (Create) — the same Go workflow and policy for repositories that set `AlwaysValidateGoProject`; never delete                                                                                                           |
+| 3 `require-workflows-*.yaml` imports                                  | **DependencyReview**, **EnableAutoMerge** and **ScanGitHubActions**              | Observe + Update — preserve the observed policy and maintained source; never create or delete                                                                                                                                  |
+| `require-workflows-dotnet.yaml`                                       | language-selected **.NET** (retired)                                             | Observe + Update — disabled with one inert rule (no required workflow; the provider requires a rules block) after a complete effective-policy census found no consumers; retain identity and selectors, never create or delete |
+| `protect-release-tags.yaml`                                           | **Protect release tags**                                                         | Managed (Create) — reconcile the declared protection against tag deletion and force moves for every actor                                                                                                                      |
+| `restrict-release-tag-creation.yaml`                                  | **Restrict release tag creation** (net-new)                                      | Managed (Create) — only the release Apps and organization admins create `v*` tags, in every repository                                                                                                                         |
+| `require-world-at-ruin-trusted-regressions.yaml`                      | **Require workflow - World at Ruin trusted regressions** (retired)               | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
+| `require-monorepo-ci-aggregate-contract.yaml`                         | **Require workflow - Monorepo CI aggregate contract** (retired)                  | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
+| `require-repository-pr-admission.yaml`                                | **Require workflow - Repository PR admission**                                   | Managed (Create) — target monorepo, this catalogue and World at Ruin; trusted shared source runs each product-owned base-revision action, with a repository-bound executed result required for each                            |
+| `require-workflows-github-broker-policies.yaml`                       | **Require workflow - GitHub token broker policies** (net-new, adopted by its ID) | Managed (Create) — every repository's default branch must pass `check-github-broker-policies.yaml`: each token broker trust policy pins its callers and names no App; organization admin bypass only, no repository opt-out    |
+| `require-current-ci.yaml`                                             | **Require CI on the current base**                                               | Managed (Create) — require current-base GitHub Actions CI on active default branches with direct pull request merges                                                                                                           |
+| `require-dotgithub-deploy-guards.yaml`                                | **Require workflow - .github deploy guards** (retired)                           | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
+| `require-metadata-code-scanning-results.yaml`                         | **Require code scanning results - Metadata** (net-new)                           | Managed (Create) — centrally require CodeQL with both finding thresholds at all on `.github` and `monorepo`; no bypass actors                                                                                                  |
+| (in `../repository-rulesets/`) `require-merge-queue-on-platform.yaml` | `platform` "Require merge queue"                                                 | Observe + Update (managed import, full ruleset backfilled)                                                                                                                                                                     |
 
 The 15 imported org rulesets: Block force pushes · Require a pull request before
 merging · Require conversation resolution before merging · Require code scanning results · Require linear history ·
@@ -65,14 +64,22 @@ Require signed commits · Require status checks to pass · Restrict deletions ·
 branch names · Restrict commit metadata · Require workflows (DependencyReview) · Require workflows (Go) ·
 Require workflows (EnableAutoMerge) · Require workflows (ScanGitHubActions) · Require workflows (.NET).
 
+### Current-base CI
+
+The rule requires the existing GitHub Actions `CI - Required Checks` context on a
+branch that includes the current default branch. Platform and Agent Plugins validate
+merge candidates in their queues. Healthchecks uses its repository-level rule.
+`tests/current-base-ci-ruleset.sh` checks the organization rule's repository scope
+against the rendered catalogue, so a repository adoption or protection change updates
+the selection in the same pull request.
+
 ### Legacy required-workflow source migration
 
-The four imported rules and two template-specific rules were observed completely
+The four imported rules were observed completely
 before this source migration. Their original default-branch selectors, repository
 selectors, bypasses and creation behavior remain unchanged. Required workflows move
 from the legacy catalogue to repository `933213756`, preserving each path and
-`refs/heads/main`. The imports permit only Observe and Update; the two existing
-managed template rules retain their previous lifecycle authority.
+`refs/heads/main`. The imports permit only Observe and Update.
 
 The complete pre-migration snapshots are integrity-bound in
 `tests/fixtures/legacy-workflow-rulesets-observed.jsonl`. They are native policy
@@ -80,33 +87,16 @@ evidence, not repository-inherited API projections, which omit organization sele
 
 Run `bash tests/legacy-workflow-observation.sh` from the repository root. It renders
 the real configuration, compares every policy field with those observations and
-allows the reviewed source switch, provider-required encodings, the proven
-template cutovers and the narrowly scoped .NET retirement below. Its 113
+allows the reviewed source switch, provider-required encodings and the
+language-selected .NET retirement. Its 77
 rejection controls cover policy drift, excess authority, duplicate adoption,
 incomplete input, additional legacy sources and weakened required CI invocation. Native readback and actual
 ordinary consumer executions remain separate delivery gates under #237.
 
-### Repository-owned template validation
-
-The template-only organization policies are declared disabled after native overlap
-proof: [Go control #422](https://github.com/devantler-tech/go-template/pull/422)
-passed ordinary CI and then failed its required aggregate on an intentional test
-failure; [.NET control #543](https://github.com/devantler-tech/dotnet-template/pull/543)
-passed all three native platforms and then blocked on an intentional Windows
-assertion failure (the unchanged fail-fast matrix cancelled its other two legs).
-Neither control was merged.
-
-The repository rulesets that replaced them, `go-template-require-validation` (the native
-`CI - Required Checks` aggregate) and `dotnet-template-require-validation` (`.NET template tests`
-on three runners), were withdrawn when both templates retired and were archived (ADR 0018,
-devantler-tech/monorepo#5062). Their resources omit `Delete`, so withdrawing them changed nothing
-on GitHub. The disabled organization resources retain their managed identities, complete selectors
-and non-deleting lifecycle. The Go source remains genuinely shared. Both former .NET
-policies now declare one inert rule each, removing obsolete workflow associations before wrapper
-retirement. The language-selected policy has no consumer in a complete fresh effective-policy
-census, and the template's replacement remains independently required. Native readback must
-confirm both inert, disabled policies before source removal; this follow-through is tracked
-in [#703](https://github.com/devantler-tech/.github/issues/703).
+The language-selected .NET policy has no consumer in the effective-policy census
+and declares one inert rule with no workflow association. Its retirement is tracked
+in [#703](https://github.com/devantler-tech/.github/issues/703). The retired starter
+templates' rulesets and Actions policies are tracked in [#1128](https://github.com/devantler-tech/.github/issues/1128).
 
 ### Shared admission rollout
 
@@ -149,9 +139,10 @@ catalogue, repository `933213756`, at the same path and `refs/heads/main`.
 The complete policy is backfilled before permitting Update; Create, Delete and
 LateInitialize remain excluded. ID-less OrganizationAdmin actors omit `actorId`
 as required by the provider schema. `tests/go-workflow-observation.sh` compares
-the real rendered policy with an integrity-bound complete pre-migration snapshot,
-allowing only that source replacement and the ID-less representation. It rejects
-selector, bypass, workflow and authority drift, as well as duplicate adoption.
+the rendered policy with an integrity-bound pre-migration snapshot. The comparison
+allows the catalogue source, the opt-in exclusion, and the provider's required
+encodings. It rejects selector, bypass, workflow and authority drift, as well as
+duplicate adoption.
 
 Native inherited-rule and qualifying consumer CI readback remain on
 [#645](https://github.com/devantler-tech/.github/issues/645). Source adoption alone
@@ -161,14 +152,17 @@ writer and remaining migration families stay separate under #237/#565.
 The language selector alone cannot hold a repository whose Go and Shell byte counts
 are close: GitHub moves it in and out of the rule as ordinary changes land
 ([platform#5852](https://github.com/devantler-tech/platform/issues/5852)).
-`require-workflows-go-by-property.yaml` is the opt-in companion. It requires the same
-workflow, with the same enforcement, bypass and creation behaviour, on default branches
-of repositories whose `AlwaysValidateGoProject` custom property is `true`. Repositories
-GitHub detects as Go are excluded, so the language rule stays the only one that applies
-to them and the workflow never runs twice. The property defaults to `false`; only
-`platform` sets it (see [`custom-properties/`](../../custom-properties/README.md)).
-`tests/go-workflow-property-ruleset.sh` pins this policy and its parity with the
-language rule.
+`require-workflows-go-by-property.yaml` requires the same workflow, with the same
+enforcement, bypass and creation behaviour, on the default branch of every repository
+whose `AlwaysValidateGoProject` property is `true`. Only Platform opts in. The property
+defaults to `false`. [Repository properties](../../custom-properties/README.md)
+
+The language rule selects Go repositories outside this explicit enrollment. The
+selectors give opted-in repositories one organization rule for the shared Go
+workflow regardless of their detected language. `tests/go-workflow-property-ruleset.sh`
+checks the selector split and the workflow required by both rules. Verify effective
+protection in GitHub before removing Platform's local call in
+[platform#6204](https://github.com/devantler-tech/platform/issues/6204).
 
 ### Organization CodeQL observation
 
@@ -222,16 +216,16 @@ Schema support determines what can be declared; it does not prove adoption,
 reconciliation or effective protection. Each adoption still needs Observe-first
 inventory, a reviewed full resource and live readback.
 
-| Capability | Reviewed schema | Remaining gate |
-|---|---|---|
-| Custom-property scoping | `conditions.repositoryProperty` is present | Existing workflow-rule observation and adoption are recorded in [#674](https://github.com/devantler-tech/.github/issues/674); new rules still require their own selector readback |
-| Copilot review | `rules.copilotCodeReview` is present | Not adopted: the maintainer's standing direction excludes Copilot review requests |
-| Push-file restrictions | All four restriction types and target `push` are present | Not adopted for public repositories; an eligible private/internal policy needs a separate scoped decision |
-| Required status checks | `doNotEnforceOnCreate` is a typed Boolean | Runtime create/reconcile evidence remains necessary; retain each resource's documented management policy |
-| Enterprise-owner bypass | `EnterpriseOwner` is present | Declare the exact approved bypass list during adoption |
-| Code-quality rule | `codeQuality` is absent | Provider support remains in [#69](https://github.com/devantler-tech/.github/issues/69) |
-| Repository name and transfer rules | Target `repository` and `repositoryTransfer` are absent | Provider support; an available bypass actor does not supply the missing rule |
-| Secret-scanning alert resolution | `require_secret_scanning_alert_resolution` and its parameters are absent | [#194](https://github.com/devantler-tech/.github/issues/194): provider support or an approved adapter, plus real merge-blocking controls |
+| Capability                         | Reviewed schema                                                          | Remaining gate                                                                                                                                                                    |
+|------------------------------------|--------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Custom-property scoping            | `conditions.repositoryProperty` is present                               | Existing workflow-rule observation and adoption are recorded in [#674](https://github.com/devantler-tech/.github/issues/674); new rules still require their own selector readback |
+| Copilot review                     | `rules.copilotCodeReview` is present                                     | Not adopted: the maintainer's standing direction excludes Copilot review requests                                                                                                 |
+| Push-file restrictions             | All four restriction types and target `push` are present                 | Not adopted for public repositories; an eligible private/internal policy needs a separate scoped decision                                                                         |
+| Required status checks             | `doNotEnforceOnCreate` is a typed Boolean                                | Runtime create/reconcile evidence remains necessary; retain each resource's documented management policy                                                                          |
+| Enterprise-owner bypass            | `EnterpriseOwner` is present                                             | Declare the exact approved bypass list during adoption                                                                                                                            |
+| Code-quality rule                  | `codeQuality` is absent                                                  | Provider support remains in [#69](https://github.com/devantler-tech/.github/issues/69)                                                                                            |
+| Repository name and transfer rules | Target `repository` and `repositoryTransfer` are absent                  | Provider support; an available bypass actor does not supply the missing rule                                                                                                      |
+| Secret-scanning alert resolution   | `require_secret_scanning_alert_resolution` and its parameters are absent | [#194](https://github.com/devantler-tech/.github/issues/194): provider support or an approved adapter, plus real merge-blocking controls                                          |
 
 The [release's complete CRD tree](https://github.com/crossplane-contrib/provider-upjet-github/tree/a211e095e2fe49c477836acec2ad4a28aa60e030/package/crds)
 also contains organization and repository Actions
@@ -316,10 +310,10 @@ ruleset, so it is separate from `protect-release-tags.yaml`, which keeps no bypa
 No release may create its tag with the workflow token: GitHub refuses the built-in GitHub
 Actions integration as a bypass actor in an organization ruleset.
 
-| Who may create a `v*` tag | How each one creates it today |
-|---|---|
+| Who may create a `v*` tag                                   | How each one creates it today                                                                                                                                                                                                                                                                                                                         |
+|-------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | botantler-1 (App `1025824`) and botantler-2 (App `4126012`) | `create-release.yaml` in every repository (ksail included since ksail-bot was deleted), and agent-plugins' `release-please.yaml`. The two Apps are interchangeable: the GitHub token broker mints from whichever has more rate limit left ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)) |
-| Organization admins | A release cut by hand |
+| Organization admins                                         | A release cut by hand                                                                                                                                                                                                                                                                                                                                 |
 
 Other tag names that existing workflows create are not release tags and are not restricted.
 
@@ -328,7 +322,7 @@ Other tag names that existing workflows create are not release tags and are not 
 release identity above, so no admin bypass is used. When that cannot work, an organization
 admin pushes the tag with their own credentials, for example
 `git tag vX.Y.Z <commit on main> && git push origin vX.Y.Z`. Push the tag rather than
-creating the release first: in ksail, go-template and bookkeeper the tag-triggered
+creating the release first: in ksail and bookkeeper the tag-triggered
 workflow creates the release itself.
 
 **What this does not stop.** A bypass trusts an identity, not the branch it runs from. A

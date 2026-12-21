@@ -1,0 +1,54 @@
+name: Read MegaLinter verdict
+description: Report whether MegaLinter scanned files and found zero findings or fixes
+outputs:
+  clean:
+    description: Whether the native report proves a complete zero-findings scan
+    value: ${{ steps.report.outputs.clean }}
+runs:
+  using: composite
+  steps:
+    - name: Read the native report
+      id: report
+      shell: bash
+      run: |
+        report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+        if jq -es '
+          length == 1 and (.[0] |
+            type == "object" and
+            .status == "success" and .return_code == 0 and .has_updated_sources == 0 and
+            (.linters | type == "array" and length > 0 and
+              any(.[]; (.files_number | type == "number") and (.files_number > 0)) and
+              all(.[]; .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 0)
+            )
+          )
+        ' "$report" >/dev/null; then
+          echo 'clean=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'clean=false' >> "$GITHUB_OUTPUT"
+        fi
+    - name: Annotate linter findings
+      if: steps.report.outputs.clean != 'true'
+      shell: bash
+      run: |
+        report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+        if ! annotations=$(jq -rs '
+          def count: type == "number" and . >= 0 and floor == .;
+          def valid_linter:
+            (.name | type == "string" and test("\\A[A-Z0-9_]{1,128}\\z")) and
+            (.total_number_errors | count) and
+            (.total_number_warnings | count) and
+            (.number_fixed | count);
+          if length == 1 and (.[0].linters | type == "array" and length > 0 and all(.[]; valid_linter)) then
+            [.[0].linters[] | select(.total_number_errors > 0 or .total_number_warnings > 0 or .number_fixed > 0) |
+              "\(.name): errors=\(.total_number_errors), warnings=\(.total_number_warnings), fixes=\(.number_fixed)"] |
+            if length > 10 then .[:9] + [(.[9:] | join("; "))] else . end | .[]
+          else
+            error("unusable linter summary")
+          end
+        ' "$report" 2>/dev/null); then
+          echo '::warning title=MegaLinter report::No readable native MegaLinter report.'
+        elif [[ -n "$annotations" ]]; then
+          while IFS= read -r finding; do
+            printf '::warning title=MegaLinter findings::%s\n' "$finding"
+          done <<<"$annotations"
+        fi

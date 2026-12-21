@@ -21,7 +21,13 @@ resources:
   - grant-maintainers-on-platform-template.yaml
   - grant-maintainers-on-unifi.yaml
   - grant-maintainers-on-homebrew-tap.yaml
+  - grant-maintainers-on-anthropic.yaml
+  - grant-maintainers-on-provider-anthropic.yaml
+  - grant-maintainers-on-provider-cloudflare.yaml
+  - grant-maintainers-on-healthchecks.yaml
+  - grant-maintainers-on-fleetdm.yaml
   - grant-maintainers-on-provider-healthchecks.yaml
+  - grant-maintainers-on-provider-stalwart.yaml
   - grant-maintainers-on-provider-umami.yaml
   - grant-maintainers-on-provider-upjet-unifi.yaml
   - grant-maintainers-on-aws.yaml
@@ -40,7 +46,7 @@ resources:
   - grant-admins-on-agent-plugins.yaml
   - grant-admins-on-ascoachingogvaner.yaml
   - grant-admins-on-aws.yaml
-  - grant-admins-on-fleet-gitops.yaml
+  - grant-admins-on-fleetdm.yaml
   - grant-admins-on-application-template.yaml
   - grant-admins-on-homebrew-tap.yaml
   - grant-admins-on-ksail.yaml
@@ -48,7 +54,12 @@ resources:
   - grant-admins-on-monorepo.yaml
   - grant-admins-on-platform.yaml
   - grant-admins-on-platform-template.yaml
+  - grant-admins-on-anthropic.yaml
+  - grant-admins-on-provider-anthropic.yaml
+  - grant-admins-on-provider-cloudflare.yaml
+  - grant-admins-on-healthchecks.yaml
   - grant-admins-on-provider-healthchecks.yaml
+  - grant-admins-on-provider-stalwart.yaml
   - grant-admins-on-provider-umami.yaml
   - grant-admins-on-provider-upjet-unifi.yaml
   - grant-admins-on-unifi.yaml

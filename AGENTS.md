@@ -54,7 +54,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   once `LateInitialize` is gone **no newly observed field is ever copied in again** — so a resource
   adopted without a given field never acquires it, and nothing but the config can supply it. A
   field the org already enforces, such as `webCommitSignoffRequired`, must be **declared in
-  `forProvider` at the value the org enforces** — never left unconfigured and never seeded through
+  `forProvider` at the value the org enforces** — never left unset and never seeded through
   the create-only `initProvider`. upjet builds the Terraform configuration from `forProvider`, an
   absent optional bool takes the provider's zero value of `false`, and `false` against a live `true`
   is a permanent diff, so every update PATCH carries `web_commit_signoff_required: false` and GitHub
@@ -77,7 +77,7 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   permanent update loop. `tests/repository-update-policy.sh` pins both invariants. Verify
   the provider kind/field schema against the authoritative source
   ([crossplane-contrib/provider-upjet-github `package/crds/`](https://github.com/crossplane-contrib/provider-upjet-github)
-  + `examples-generated/namespaced/`) — the CRs cannot be schema-validated locally (no cluster; CI
+  and `examples-generated/namespaced/`) — the CRs cannot be schema-validated locally (no cluster; CI
   only runs `kubectl kustomize`).
 - **`IssueLabels` is authoritative** (Terraform `github_issue_labels`): it declares a repo's
   **complete** label set and **removes** any undeclared label. Before applying it to a repo with live
@@ -90,19 +90,19 @@ for the architecture, the credentials, and the Observe-first adoption flow.
 
 ## `deploy/` layout
 
-| Path | Contents |
-|---|---|
-| `deploy/repositories/<repo>.yaml` | one `Repository` per managed repo (settings, merge/signoff, metadata) |
-| `deploy/teams/` | one `Team` per file; includes the active Maintainers and Admins teams |
-| `deploy/team-memberships/` | one explicit user-to-team membership per file |
-| `deploy/team-repositories/` | one team-to-repository permission grant per file |
-| `deploy/labels/<repo>.yaml` | one `IssueLabels` per repo; canonical taxonomy in `labels/kustomization.yaml` |
-| `deploy/environments/` | repository deployment environments and their branch policies |
+| Path                                        | Contents                                                                                                 |
+|---------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| `deploy/repositories/<repo>.yaml`           | one `Repository` per managed repo (settings, merge/signoff, metadata)                                    |
+| `deploy/teams/`                             | one `Team` per file; includes the active Maintainers and Admins teams                                    |
+| `deploy/team-memberships/`                  | one explicit user-to-team membership per file                                                            |
+| `deploy/team-repositories/`                 | one team-to-repository permission grant per file                                                         |
+| `deploy/labels/<repo>.yaml`                 | one `IssueLabels` per repo; canonical taxonomy in `labels/kustomization.yaml`                            |
+| `deploy/environments/`                      | repository deployment environments and their branch policies                                             |
 | `deploy/repository-permissions/<repo>.yaml` | one `RepositoryPermissions` per active (non-archived) repo; requires actions pinned to a full commit SHA |
-| `deploy/repository-properties/` | generated explicit values for each active repository; source and ownership in `custom-properties/` |
-| `deploy/actions-variables/` | the value and sharing of each Actions variable named in `.github/actions-secrets.yaml` |
-| `deploy/provider-config.yaml` | the provider-upjet-github `ProviderConfig` (a token from the GitHub token broker) |
-| `deploy/kustomization.yaml` | top-level kustomization wiring the above + the shared repo-settings patch |
+| `deploy/repository-properties/`             | generated explicit values for each active repository; source and ownership in `custom-properties/`       |
+| `deploy/actions-variables/`                 | the value and sharing of each Actions variable named in `.github/actions-secrets.yaml`                   |
+| `deploy/provider-config.yaml`               | the provider-upjet-github `ProviderConfig` (a token from the GitHub token broker)                        |
+| `deploy/kustomization.yaml`                 | top-level kustomization wiring the above + the shared repo-settings patch                                |
 
 ## Maintenance
 
@@ -139,15 +139,10 @@ and positive/refusal evidence remain separate delivery gates.
 
 The adopted dependency-review, auto-merge, workflow-scanning and language-selected
 .NET rules permit only Observe and Update after complete native observation (#674).
-Run `bash tests/legacy-workflow-observation.sh` after changing these or the two
-template workflow rules: it binds all six complete policies to their captured
-native state, permitting only the maintained source, required provider encodings,
-disabled Go-template enforcement after native proof (#698), and disabled .NET
-policies with one inert rule and no workflow association after the complete
-effective-consumer census (#703).
-Keep both replacement repository rules active, default-branch-only,
-without bypasses and bound to their exact GitHub Actions checks. The Go aggregate and all
-three distinct .NET platform checks were proven with positive and intentional-failure controls.
+Run `bash tests/legacy-workflow-observation.sh` after changing these rules. It binds
+all four rules to their captured native state and permits the maintained workflow
+source, required provider encodings, and the language-selected .NET rule's disabled
+state with one inert rule after the effective-consumer census (#703).
 Native application and ordinary consumer execution remain separate gates under #237.
 
 **Validate before every PR** (the sole required check, `CI - Required Checks`, gates on this):
@@ -227,10 +222,12 @@ Repo-specific watch-list for the daily engineer:
   remove one only with a change there. A variable's value and sharing are Crossplane resources in
   `deploy/actions-variables/`, kept in step with that file by `tests/actions-secrets.sh`. `actions-secrets-check.yaml` runs
   [`scripts/check-actions-secrets.sh`](scripts/check-actions-secrets.sh) daily at 05:41 UTC, after a
-  change to the file and on `workflow_dispatch`. It fails on one that is undeclared, missing, no
-  longer read, or shared with other repositories than listed. It compares names only and changes
-  nothing. Its log is public, so it prints counts: run it locally with `--names` to see which, and keep
-  undeclared names out of public artifacts. A failing run on `main` opens the issue
+  change to the file and on `workflow_dispatch`. It fails on undeclared entries, missing required
+  entries, inactive readers, or excess sharing. An Actions environment secret with
+  `lifecycle: temporary` may be absent between runs and still needs an active workflow reader.
+  The check compares names only and changes nothing. The public log prints counts. Run the check
+  locally with `--names` to identify findings and keep undeclared names out of public artifacts.
+  A failing run on `main` opens the issue
   *Scheduled Actions secrets check is failing on main*, and the next passing run closes it. To remove a
   name the maintainer has confirmed, list it under `remove`: `actions-secrets-apply.yaml` deletes it,
   and takes an organization name away from repositories its entry does not list. Read the header of
@@ -271,12 +268,12 @@ Repo-specific watch-list for the daily engineer:
 The shared actions and reusable workflows are governed by this core and the topic guides below.
 Read each guide before doing the work its row names.
 
-| Guide | Read before |
-|---|---|
-| [Catalogue layout and references](.github/agent-guides/catalogue.md) | Adding or moving components, self-references, release conventions |
-| [Workflow and CI contracts](.github/agent-guides/workflows.md) | Any catalogue implementation, test or workflow change, including feature flags |
+| Guide                                                                      | Read before                                                                        |
+|----------------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [Catalogue layout and references](.github/agent-guides/catalogue.md)       | Adding or moving components, self-references, release conventions                  |
+| [Workflow and CI contracts](.github/agent-guides/workflows.md)             | Any catalogue implementation, test or workflow change, including feature flags     |
 | [Validation and publication contracts](.github/agent-guides/validation.md) | Any catalogue validation, to-do forwarding, publication or release-recovery change |
-| [Tested invariants](.github/agent-guides/invariants.md) | Any catalogue implementation or test change |
+| [Tested invariants](.github/agent-guides/invariants.md)                    | Any catalogue implementation or test change                                        |
 
 ### Layout
 
@@ -284,14 +281,12 @@ The [catalogue layout](.github/agent-guides/catalogue.md#layout) lists component
 
 ### Key configuration files
 
-| File | Purpose |
-|---|---|
-| `.releaserc` | This repository's semantic-release configuration. The `create-release` self-test dry-run reads it too. A `fix(deps)` bump of this repository's own `.github/` or `actions/` pins does not release; it ships with the next real release. |
-| `.mega-linter.yml` | MegaLinter config (disables SPELL_CSPELL) |
-| `.yamllint.yml` | YAML linting rules |
-| `.cspell.json` | Spell-checker config and custom words |
-| `.markdownlint.json` | Markdown linting rules |
-| `zizmor.yml` | Zizmor security scanner pinning policies |
+- `.releaserc` — This repository's semantic-release configuration. The `create-release` self-test dry-run reads it too. A `fix(deps)` bump of this repository's own `.github/` or `actions/` pins does not release; it ships with the next real release.
+- `.mega-linter.yml` — MegaLinter config (disables SPELL_CSPELL)
+- `.yamllint.yml` — YAML linting rules
+- `.cspell.json` — Spell-checker config and custom words
+- `.markdownlint.json` — Markdown linting rules
+- `zizmor.yml` — Zizmor security scanner pinning policies
 
 ### Conventions
 

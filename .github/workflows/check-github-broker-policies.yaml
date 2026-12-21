@@ -21,7 +21,7 @@ jobs:
   check:
     name: Check broker trust policies
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:
@@ -116,7 +116,8 @@ jobs:
               "issuer": "https://oidc.platform.devantler.tech",
               "subject": "system:serviceaccount:kagent-credentials:github-token-refresher",
               "permissions": {
-                "actions": "write", "checks": "read", "contents": "write", "issues": "write", "members": "read",
+                "actions": "write", "checks": "read", "contents": "write",
+                "deployments": "read", "issues": "write", "members": "read",
                 "merge_queues": "write", "metadata": "read", "organization_projects": "write", "pull_requests": "write",
                 "repository_advisories": "write", "secret_scanning_alerts": "read", "security_events": "read",
                 "statuses": "read", "vulnerability_alerts": "read", "workflows": "write"
@@ -130,12 +131,6 @@ jobs:
                 "members": "write", "metadata": "read", "organization_actions_variables": "write",
                 "organization_administration": "write", "repository_custom_properties": "write"
               }
-            },
-            "claude-engineer": {
-              "issuer": "https://oidc.platform.devantler.tech",
-              "subject": "system:serviceaccount:claude-credentials:github-token-refresher",
-              "repositories": ["monorepo"],
-              "permissions": {"contents": "read", "issues": "read", "metadata": "read"}
             },
             "platform-alert-publisher": {
               "issuer": "https://oidc.platform.devantler.tech",

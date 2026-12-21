@@ -8,9 +8,13 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 action="${1:-$root/.github/actions/download-go-modules/action.yaml}"
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 
-wiring='
+wiring="$(
+  cat <<'JQ'
   .runs.steps[0] as $download |
   .runs.using == "composite" and (.runs.steps | length == 1) and
   $download.shell == "bash" and
@@ -23,7 +27,8 @@ wiring='
   ($download["continue-on-error"] // false) == false and
   ($download.if // null) == null and
   .inputs["module-directory"].required == true
-'
+JQ
+)"
 yq -o=json . "$action" | jq -e "$wiring" >/dev/null ||
   fail 'the job must run one unconditional, 3-attempt retried module download'
 [[ -f "$(dirname "$action")/../../../.scripts/retry.sh" ]] || fail 'the shared retry helper must resolve from the action'
@@ -54,7 +59,7 @@ blocks 'a download outside the retry' '.runs.steps[0].run = "go mod download"'
 # Only the download is retried, and only downloads run: never a build, test or lint.
 script="$root/.github/actions/download-go-modules/download.sh"
 retry="$root/.scripts/retry.sh"
-grep -qF 'bash "$retry" go mod download; then' "$script" ||
+grep -qF "bash \"\$retry\" go mod download; then" "$script" ||
   fail 'the script must download the modules through the retry helper'
 echo 'PASS: the script downloads the modules through the retry helper'
 
@@ -95,7 +100,10 @@ run 'cached modules download once' 0 "$stream" 0 1 'Every Go module the job need
 run 'a transient proxy error is retried' 2 "$stream" 0 3 'Every Go module the job needs is available.'
 run 'an unreachable proxy fails after the bounded retries' 3 "$stream" 1 3 'No build, test or lint step ran.'
 # Each attempt's own error stays in the log, so nothing is hidden by the retry.
-out="$(: >"$CALLS"; cd "$work" && FAILURES=2 FAILURE_TEXT="$stream" bash "$script" "module with spaces" "$retry" 2>&1)"
+out="$(
+  : >"$CALLS"
+  cd "$work" && FAILURES=2 FAILURE_TEXT="$stream" bash "$script" "module with spaces" "$retry" 2>&1
+)"
 [[ "$(grep -cF "$stream" <<<"$out")" == 2 ]] || fail "each failed attempt's error must stay in the log: $out"
 echo 'PASS: every failed attempt keeps its error in the log'
 # A vendoring module builds from vendor/: the download must not reach the network.

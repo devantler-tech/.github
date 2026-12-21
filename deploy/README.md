@@ -43,11 +43,11 @@ out-of-band changes made in the GitHub UI.
   Unadopted org rulesets remain outside managed updates;
   schema-supported adoption work is distinct from remaining provider gaps — see
   [`organization-rulesets/README.md`](organization-rulesets/README.md) for the full
-  importability matrix and the push/tag/Actions-policy analysis.
+  matrix of importable resources and the push/tag/Actions-policy analysis.
 - `repository-rulesets/` — one `RepositoryRuleset` per file (`<verb>-on-<repo>.yaml`),
   each a repo-scoped rule adopted Observe-first.
 - `environments/` — repository deployment environments and their branch policies.
-  The `fleet-production` environment in `fleet-gitops` admits only the `main` branch.
+  FleetDM's `fleet-production` and Platform's `stage` admit only `main`.
 - `repository-permissions/` — one `RepositoryPermissions` per active (non-archived) managed repo enforcing
   **Require actions to be pinned to a full-length commit SHA**
   (`sha_pinning_required`). The policy is asserted once via a shared patch in
@@ -110,10 +110,9 @@ Neither the provider nor what fetches the token holds an App key: a refresher in
 platform cluster proves who it is with its service-account token, gets a one-hour token
 under [`crossplane-github.sts.yaml`](../.github/chainguard/crossplane-github.sts.yaml)
 every five minutes, and writes it to the `brokered-github-credentials` Secret that
-[`provider-config.yaml`](provider-config.yaml) names. The refresher is the platform's
-([`github-tokens`](https://github.com/devantler-tech/platform/tree/main/k8s/providers/hetzner/github-tokens)),
-and so are the Secret and the right to write it
-([`github-config-token`](https://github.com/devantler-tech/platform/tree/main/k8s/providers/hetzner/apps/github-config-token)).
+[`provider-config.yaml`](provider-config.yaml) names. Platform manages the
+[token refresher](https://github.com/devantler-tech/platform/tree/main/k8s/bases/infrastructure/github-credentials/runtime/tokens/crossplane-github)
+and the [credential Secret and its write grant](https://github.com/devantler-tech/platform/tree/main/k8s/bases/infrastructure/github-credentials/crossplane).
 Three operational consequences:
 
 - **What the provider may do is that policy.** `check-github-broker-policies.yaml` lists
@@ -169,15 +168,14 @@ An archive stays outside the active shared merge-policy patch, in
 `archived-repositories/`, and becomes Observe-only once archived. That directory's
 `kustomization.yaml` documents the three steps: withdraw the repository's active
 management, make one Observe and Update change that sets `archived: true` with every
-other defaultable setting declared at its live value (the provider would otherwise
+other setting that can take a default declared at its live value (the provider would otherwise
 send each omitted one as its default), then return to Observe-only once GitHub
 reports the repository archived. `tests/repository-update-policy.sh` admits that
 update only for the repositories it lists as being archived, bound to their external
-names. `go-template` and `dotnet-template` were archived this way and are
-Observe-only mirrors (ADR 0018, devantler-tech/monorepo#5062). `zitadel` and
-`provider-upjet-zitadel` were archived the same way and are Observe-only mirrors too:
-both retired unused on the day they were created, when the platform adopted the
-upstream ZITADEL provider (devantler-tech/monorepo#5328).
+names. `go-template` and `dotnet-template` (ADR 0018, devantler-tech/monorepo#5062),
+`zitadel` and `provider-upjet-zitadel` (devantler-tech/monorepo#5328) were archived
+this way, and then deleted on 2026-12-08. `fleet-gitops` (devantler-tech/monorepo#5509) was
+archived this way on 2026-12-19 and withdrawn for deletion, so no repository is archived now.
 
 Archived repository mirrors are withdrawn before explicit repository deletion
 ([#679](https://github.com/devantler-tech/.github/issues/679)). Removing a mirror

@@ -5,9 +5,9 @@ Scan code for TODO comments and automatically create corresponding GitHub issues
 ## Inputs
 
 | Name      | Description                                                     | Required | Default |
-| --------- | --------------------------------------------------------------- | -------- | ------- |
-| `project` | GitHub Project to add issues to                                 | ❌       | -       |
-| `ignore`  | Regular expression matching repository-relative paths to ignore | ❌       | `""`    |
+|-----------|-----------------------------------------------------------------|----------|---------|
+| `project` | GitHub Project to add issues to                                 | No       | -       |
+| `ignore`  | Regular expression matching repository-relative paths to ignore | No       | `""`    |
 
 The action gets a project token when a project is configured. Without a project, it skips the token and needs no OIDC grant. The broker admits only the shared `scan-for-todo-comments.yaml` workflow on a devantler-tech repository's `main`.
 

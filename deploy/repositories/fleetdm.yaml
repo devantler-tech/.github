@@ -1,0 +1,34 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: fleetdm
+  annotations:
+    # A new repository, not an adoption: the provider creates it from this manifest.
+    crossplane.io/external-name: fleetdm
+spec:
+  # Same policy as every other managed repository: without Delete, Crossplane can
+  # never delete the real repository.
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Start with a README on main; the device configuration lands by pull request,
+    # so the public history starts clean and never carries the private one.
+    autoInit: true
+  forProvider:
+    name: fleetdm
+    visibility: public
+    archived: false
+    description: "Declarative device management for company computers with Fleet, applied by Fleet's own GitOps. A platform tenant."
+    hasIssues: true
+    topics:
+      [
+        "device-management",
+        "fleet",
+        "fleetdm",
+        "gitops",
+        "mdm",
+        "osquery",
+        "platform-tenant",
+      ]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

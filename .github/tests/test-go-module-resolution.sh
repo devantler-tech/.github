@@ -169,15 +169,16 @@ const evaluate = (expr, values) => {
 };
 const scope = skippedStep.env.RESOLVE_REQUIRED;
 for (const changed of ['go', 'govulncheck', 'lintable', 'none']) {
-  for (const explicit of ['', 'server']) for (const defaultBranch of [false, true]) {
+  for (const explicit of ['', 'server']) for (const defaultBranch of [false, true]) for (const strictLint of [false, true]) {
     const values = {
+      'env.REQUIRE_CLEAN_MEGALINTER': String(strictLint),
       'inputs.working-directory': explicit,
       'steps.filter.outputs.go': changed === 'go' ? 'true' : 'false',
       'steps.filter.outputs.govulncheck': changed === 'govulncheck' ? 'true' : 'false',
       'steps.filter.outputs.lintable': changed === 'lintable' ? 'true' : 'false',
       "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)": defaultBranch,
     };
-    const wanted = changed !== 'none' || explicit !== '' || defaultBranch;
+    const wanted = changed !== 'none' || explicit !== '' || defaultBranch || strictLint;
     assert.equal(evaluate(scope, values), wanted, 'selected validation lost its module resolver');
     assert.equal(evaluate(workflow.jobs.changes.steps.find(s => s.id === 'module-helper').if, values), wanted);
     assert.equal(evaluate(workflow.jobs.changes.steps.find(s => s.name === 'Reserve module helper checkout path').if, values), wanted);

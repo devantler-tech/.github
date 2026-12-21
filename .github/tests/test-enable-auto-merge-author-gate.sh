@@ -53,13 +53,11 @@ if [[ "$enabled_test_uses" != "$/.github/workflows/enable-auto-merge-dry-run.yam
   status=1
 fi
 
-# A required workflow must complete successfully for ineligible events rather
-# than making its only job SKIPPED. Keep classification independent of event,
-# author and draft state; only the separate offline fixture job replaces it.
-# Gate the privileged jobs on its outputs and keep its token unprivileged.
+# Required runs must report successfully even when ineligible. Only ordinary
+# issue comments and the independent dry-run fixture skip this job.
 eligibility_job_condition="$(yq -r '.jobs.eligibility.if // ""' "$workflow")"
-if [[ "$eligibility_job_condition" != '!inputs.dry-run' ]]; then
-  echo "::error file=$workflow::eligibility must execute for every live/default invocation and skip only the independent offline fixture"
+if [[ "$eligibility_job_condition" != "!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)" ]]; then
+  echo "::error file=$workflow::eligibility must skip ordinary issue comments and dry runs while preserving all pull request and merge-group reporting"
   status=1
 fi
 
@@ -125,7 +123,7 @@ if [[ "$normalized_configuration_condition" != "$expected_configuration_conditio
 fi
 
 # shellcheck disable=SC2016 # Backticks are literal Markdown in this regex.
-if ! grep -Eq '^\| `concurrency-key` +\| Input +\| `""` +\| No +\|.*[Rr]ecommended.*actor trust' "$readme"; then
+if ! grep -Eq '^\|[[:blank:]]*`concurrency-key`[[:blank:]]*\|[[:blank:]]*Input[[:blank:]]*\|[[:blank:]]*`""`[[:blank:]]*\|[[:blank:]]*No[[:blank:]]*\|[^|]*[Rr]ecommended[^|]*actor trust' "$readme"; then
   echo "::error file=$readme::the public inputs table must document concurrency-key and its actor-trust compatibility contract"
   status=1
 fi
@@ -333,12 +331,12 @@ disarm_step_run="$(yq -r '
   | join("\n")' "$workflow")"
 # shellcheck disable=SC2016 # GitHub expressions are compared literally.
 if [[ "$(yq -r '.PR_NUMBER // ""' <<<"$disarm_step_env")" != '${{ github.event.pull_request.number || github.event.issue.number }}' ||
-  "$(yq -r '.RUN_ID // ""' <<<"$disarm_step_env")" != '${{ github.run_id }}' ||
-  "$(yq -r '.RUN_ATTEMPT // ""' <<<"$disarm_step_env")" != '${{ github.run_attempt }}' ||
-  "$disarm_step_run" != *"disarm-auto-merge.sh"* ||
-  "$disarm_step_run" != *'actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT'* ||
-  "$disarm_step_run" != *".run_started_at"* ||
-  "$disarm_step_run" != *'"$REPOSITORY" "$PR_NUMBER" "$attempt_started_at"'* ]]; then
+"$(yq -r '.RUN_ID // ""' <<<"$disarm_step_env")" != '${{ github.run_id }}' ||
+"$(yq -r '.RUN_ATTEMPT // ""' <<<"$disarm_step_env")" != '${{ github.run_attempt }}' ||
+"$disarm_step_run" != *"disarm-auto-merge.sh"* ||
+"$disarm_step_run" != *'actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT'* ||
+"$disarm_step_run" != *".run_started_at"* ||
+"$disarm_step_run" != *'"$REPOSITORY" "$PR_NUMBER" "$attempt_started_at"'* ]]; then
   echo "::error file=$workflow::rejected events must pass their durable current-attempt start time and target PR to the serialized revocation helper"
   status=1
 fi
@@ -355,18 +353,18 @@ resolve_run="$(yq -r '
 expected_enforce_expr="\${{ (inputs.enforce-actor-trust || vars.ENFORCE_ACTOR_TRUST == 'true') && 'true' || 'false' }}"
 # shellcheck disable=SC2016 # GitHub expressions are compared literally.
 if [[ "$(yq -r '.EVENT_HEAD // ""' <<<"$resolve_env")" != '${{ github.event.pull_request.head.sha }}' ||
-  "$(yq -r '.EVENT_ACTION // ""' <<<"$resolve_env")" != '${{ github.event.action }}' ||
-  "$(yq -r '.EVENT_BEFORE // ""' <<<"$resolve_env")" != '${{ github.event.before }}' ||
-  "$(yq -r '.EVENT_UPDATED_AT // ""' <<<"$resolve_env")" != '${{ github.event.pull_request.updated_at }}' ||
-  "$(yq -r '.ENFORCE_ACTOR_TRUST // ""' <<<"$resolve_env")" != "$expected_enforce_expr" ||
-  "$resolve_run" != *"headRefOid"* ||
-  "$resolve_run" != *"timelineItems(first:100,after:\$endCursor,itemTypes:[REOPENED_EVENT,READY_FOR_REVIEW_EVENT,HEAD_REF_FORCE_PUSHED_EVENT])"* ||
-  "$resolve_run" != *"... on HeadRefForcePushedEvent{createdAt beforeCommit{oid} afterCommit{oid}}"* ||
-  "$resolve_run" != *"pageInfo{hasNextPage endCursor}"* ||
-  "$resolve_run" != *"is-current-pull-request-lifecycle.sh"* ||
-  "$resolve_run" != *'"$EVENT_ACTION" "$EVENT_UPDATED_AT" "$EVENT_BEFORE" "$EVENT_HEAD"'* ||
-  "$resolve_run" != *'echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"'* ||
-  "$resolve_run" != *'[[ "$ENFORCE_ACTOR_TRUST" == "true" && "$EVENT_NAME" == "pull_request" && "$HEAD_SHA" != "$EVENT_HEAD" ]]'* ]]; then
+"$(yq -r '.EVENT_ACTION // ""' <<<"$resolve_env")" != '${{ github.event.action }}' ||
+"$(yq -r '.EVENT_BEFORE // ""' <<<"$resolve_env")" != '${{ github.event.before }}' ||
+"$(yq -r '.EVENT_UPDATED_AT // ""' <<<"$resolve_env")" != '${{ github.event.pull_request.updated_at }}' ||
+"$(yq -r '.ENFORCE_ACTOR_TRUST // ""' <<<"$resolve_env")" != "$expected_enforce_expr" ||
+"$resolve_run" != *"headRefOid"* ||
+"$resolve_run" != *"timelineItems(first:100,after:\$endCursor,itemTypes:[REOPENED_EVENT,READY_FOR_REVIEW_EVENT,HEAD_REF_FORCE_PUSHED_EVENT])"* ||
+"$resolve_run" != *"... on HeadRefForcePushedEvent{createdAt beforeCommit{oid} afterCommit{oid}}"* ||
+"$resolve_run" != *"pageInfo{hasNextPage endCursor}"* ||
+"$resolve_run" != *"is-current-pull-request-lifecycle.sh"* ||
+"$resolve_run" != *'"$EVENT_ACTION" "$EVENT_UPDATED_AT" "$EVENT_BEFORE" "$EVENT_HEAD"'* ||
+"$resolve_run" != *'echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"'* ||
+"$resolve_run" != *'[[ "$ENFORCE_ACTOR_TRUST" == "true" && "$EVENT_NAME" == "pull_request" && "$HEAD_SHA" != "$EVENT_HEAD" ]]'* ]]; then
   echo "::error file=$workflow::actor enforcement must reject a moved head or a later same-head lifecycle event without treating unrelated PR edits as supersession"
   status=1
 fi

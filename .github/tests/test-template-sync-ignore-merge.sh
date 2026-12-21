@@ -37,7 +37,7 @@ test_root="$(mktemp -d)"
 trap 'rm -rf "$test_root"' EXIT
 
 export SIGNED_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-branch="chore/template-sync_deadbee"
+branch="chore/template-sync_0123456"
 
 # --- Workflow wiring: default-off flag, merge before the action, folded into the signed commit ---
 
@@ -118,7 +118,7 @@ case "$method $endpoint" in
         ;;
     esac
     ;;
-  "GET repos/example/consumer/git/ref/heads/chore/template-sync_deadbee")
+  "GET repos/example/consumer/git/ref/heads/chore/template-sync_0123456")
     if [[ -f "$FAKE_GH_UPDATED" ]]; then
       jq -n --arg sha "$SIGNED_SHA" '{object:{sha:$sha}}'
     else
@@ -131,7 +131,7 @@ case "$method $endpoint" in
       '.tree == $tree and .parents == [$parent] and .message == $message' <<<"$payload" >/dev/null || exit 95
     jq -n --arg sha "$SIGNED_SHA" '{sha:$sha,verification:{verified:true,reason:"valid"}}'
     ;;
-  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_deadbee")
+  "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456")
     payload="$(cat)"
     jq -e --arg sha "$SIGNED_SHA" '.sha == $sha and .force == true' <<<"$payload" >/dev/null || exit 96
     : >"$FAKE_GH_UPDATED"

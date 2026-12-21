@@ -4,7 +4,10 @@
 set -euo pipefail
 workflow="${1:-.github/workflows/validate-go-project.yaml}"
 ci="${2:-.github/workflows/ci.yaml}"
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 gate="$(yq -r '.jobs.govulncheck.steps[] | select(.id == "scan") | .uses' "$workflow")"
 [[ "$gate" == '$/.github/actions/govulncheck' ]] || fail 'scan must use the shared internal implementation'
 for job in test-govulncheck-allowlist-honored test-govulncheck-strict-blocks; do

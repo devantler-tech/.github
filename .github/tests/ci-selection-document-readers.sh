@@ -53,14 +53,23 @@ git -C "$root" ls-files >"$work/tracked"
 # otherwise silently excuse a future reader with the same text.
 while IFS= read -r exemption; do
   file="${exemption%%|*}" text="${exemption#*|}"
-  grep -qxF -- "$file" "$work/tracked" || { echo "FAIL: untracked non-reading exemption: $exemption" >&2; exit 1; }
+  grep -qxF -- "$file" "$work/tracked" || {
+    echo "FAIL: untracked non-reading exemption: $exemption" >&2
+    exit 1
+  }
   # Trim into a file first: grep -q closing a pipe early would fail pipefail.
   sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' "$root/$file" >"$work/trimmed"
-  grep -qxF -- "$text" "$work/trimmed" || { echo "FAIL: stale non-reading exemption: $exemption" >&2; exit 1; }
+  grep -qxF -- "$text" "$work/trimmed" || {
+    echo "FAIL: stale non-reading exemption: $exemption" >&2
+    exit 1
+  }
 done <"$work/non-reading"
 
 jq -r '(.jobs | keys) - (.preserved | keys) | .[]' "$inventory" >"$work/gated"
-[[ -s "$work/gated" ]] || { echo 'FAIL: no selection-gated jobs to inspect' >&2; exit 1; }
+[[ -s "$work/gated" ]] || {
+  echo 'FAIL: no selection-gated jobs to inspect' >&2
+  exit 1
+}
 jq -r '[.jobs | to_entries[] | select(.value | index("README.md")) | .key] | sort | .[]' "$inventory" >"$work/routed"
 if jq -e '[.jobs[] | .[] | select(. == "AGENTS.md")] | length > 0' "$inventory" >/dev/null; then
   echo 'FAIL: AGENTS.md has no gated reader and must not own selection' >&2
@@ -114,14 +123,17 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
     while ((getline line < (root "/" p)) > 0) scan(line, dir, p)
     close(root "/" p)
   }
-  function visit(p,   n, i, list, m, j, targets) {
-    if (p in seen) return
-    seen[p] = 1; load(p); emit(p)
+  function visit_references(p,   n, i, list, m, j, targets) {
     n = split(refs[p], list, "\n")
     for (i = 1; i <= n; i++) if (list[i] != "") {
       m = split(expand(list[i]), targets, "\n")
       for (j = 1; j <= m; j++) if (targets[j] != "") visit(targets[j])
     }
+  }
+  function visit(p) {
+    if (p in seen) return
+    seen[p] = 1; load(p); emit(p)
+    visit_references(p)
   }
   function emit(p,   n, i, list) {
     n = split(verdict[p], list, "\n")
@@ -130,14 +142,10 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
       else if (index(list[i], "fail\t") == 1) print "FAIL\t" id ": " substr(list[i], 6)
     }
   }
-  function finish(   n, i, list, m, j, targets) {
+  function finish() {
     if (id == "") return
     emit(inline)
-    n = split(refs[inline], list, "\n")
-    for (i = 1; i <= n; i++) if (list[i] != "") {
-      m = split(expand(list[i]), targets, "\n")
-      for (j = 1; j <= m; j++) if (targets[j] != "") visit(targets[j])
-    }
+    visit_references(inline)
     if (reusable != "-") {
       if (!(reusable in tracked_set)) { print "FAIL\t" id ": calls untracked " reusable; return }
       visit(reusable)

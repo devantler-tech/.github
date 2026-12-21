@@ -24,7 +24,7 @@ Workflow ownership follows three rules:
   workflow, with local actions for smaller steps and repository rulesets for required checks.
 
 Single-product publication jobs belong in their consuming repositories, not this shared catalogue.
-The .NET package publisher retired with the archived `dotnet-template`.
+The .NET package publisher retired with the deleted `dotnet-template`.
 
 ## Shared automation catalogue
 
@@ -86,28 +86,29 @@ declaration. These are steps inside a caller-owned job, not required workflows.
 <details>
 <summary>Browse available interfaces</summary>
 
-| Reference | Purpose | Source |
-|-----------|---------|--------|
-| [aggregate-job-checks](actions/aggregate-job-checks/README.md) | Aggregate multiple job results into a single required check | [action.yaml](actions/aggregate-job-checks/action.yaml) |
-| [approve-pr](actions/approve-pr/README.md) | Approve a PR using a GitHub App identity | [action.yaml](actions/approve-pr/action.yaml) |
-| [check-ci-run-budget](actions/check-ci-run-budget/README.md) | Opt-in, metadata-only 15-minute budget check for one exact completed workflow run | [action.yaml](actions/check-ci-run-budget/action.yaml) |
-| [cleanup-ghcr-packages](actions/cleanup-ghcr-packages/README.md) | Clean up old GHCR packages | [action.yaml](actions/cleanup-ghcr-packages/action.yaml) |
-| [create-issues-from-todos](actions/create-issues-from-todos/README.md) | Create GitHub issues from TODO comments, with optional project integration | [action.yaml](actions/create-issues-from-todos/action.yaml) |
-| [dependency-review](actions/dependency-review/README.md) | Scan a PR's dependency changes for vulnerabilities and disallowed licenses | [action.yaml](actions/dependency-review/action.yaml) |
-| [diagnose-flux](actions/diagnose-flux/README.md) | Dump Flux reconcile state, controller logs, and failing pod logs on a stuck deploy | [action.yaml](actions/diagnose-flux/action.yaml) |
-| [enable-auto-merge-on-pr](actions/enable-auto-merge-on-pr/README.md) | Enable auto-merge on a pull request | [action.yaml](actions/enable-auto-merge-on-pr/action.yaml) |
-| [free-disk-space](actions/free-disk-space/README.md) | Reclaim runner disk by removing large preinstalled toolchains | [action.yaml](actions/free-disk-space/action.yaml) |
-| [login-to-ghcr](actions/login-to-ghcr/README.md) | Login to GitHub Container Registry | [action.yaml](actions/login-to-ghcr/action.yaml) |
-| [publish-app](actions/publish-app/README.md) | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml) |
-| [run-dotnet-tests](actions/run-dotnet-tests/README.md) | Test .NET solution or project with coverage | [action.yaml](actions/run-dotnet-tests/action.yaml) |
-| [setup-go-toolchain](actions/setup-go-toolchain/README.md) | Setup Go with private module discovery | [action.yaml](actions/setup-go-toolchain/action.yaml) |
-| [setup-ksail-cli](actions/setup-ksail-cli/README.md) | Install KSail CLI via Homebrew | [action.yaml](actions/setup-ksail-cli/action.yaml) |
-| [upload-coverage](actions/upload-coverage/README.md) | Upload a Cobertura coverage report to GitHub Code Quality | [action.yaml](actions/upload-coverage/action.yaml) |
-| [upsert-issue](actions/upsert-issue/README.md) | Create, update, reopen, or close a GitHub issue by title | [action.yaml](actions/upsert-issue/action.yaml) |
-| [triage-stale-issues](actions/triage-stale-issues/README.md) | Remind inactive issues, then close after a further grace period | [action.yaml](actions/triage-stale-issues/action.yaml) |
-| [validate-naming](actions/validate-naming/README.md) | Validate Kubernetes manifest and machine patch names | [action.yaml](actions/validate-naming/action.yaml) |
-| [validate-retired-repo-links](actions/validate-retired-repo-links/README.md) | Catch links to retired repositories with documented historical exceptions | [action.yaml](actions/validate-retired-repo-links/action.yaml) |
-| [validate-shell-pipelines](actions/validate-shell-pipelines/README.md) | Detect early-exit assertions that can invert results under pipefail | [action.yaml](actions/validate-shell-pipelines/action.yaml) |
+| Reference                                                                    | Purpose                                                                                                     | Source                                                         |
+|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
+| [aggregate-job-checks](actions/aggregate-job-checks/README.md)               | Aggregate multiple job results into a single required check                                                 | [action.yaml](actions/aggregate-job-checks/action.yaml)        |
+| [approve-pr](actions/approve-pr/README.md)                                   | Approve a PR using a GitHub App identity                                                                    | [action.yaml](actions/approve-pr/action.yaml)                  |
+| [check-ci-run-budget](actions/check-ci-run-budget/README.md)                 | Opt-in, metadata-only 15-minute budget check for one exact completed workflow run                           | [action.yaml](actions/check-ci-run-budget/action.yaml)         |
+| [cleanup-ghcr-packages](actions/cleanup-ghcr-packages/README.md)             | Clean up old GHCR packages                                                                                  | [action.yaml](actions/cleanup-ghcr-packages/action.yaml)       |
+| [create-issues-from-todos](actions/create-issues-from-todos/README.md)       | Create GitHub issues from TODO comments, with optional project integration                                  | [action.yaml](actions/create-issues-from-todos/action.yaml)    |
+| [dependency-review](actions/dependency-review/README.md)                     | Scan a PR's dependency changes for vulnerabilities and disallowed licenses                                  | [action.yaml](actions/dependency-review/action.yaml)           |
+| [diagnose-flux](actions/diagnose-flux/README.md)                             | Dump Flux reconcile state, controller logs, and failing pod logs on a stuck deploy                          | [action.yaml](actions/diagnose-flux/action.yaml)               |
+| [enable-auto-merge-on-pr](actions/enable-auto-merge-on-pr/README.md)         | Enable auto-merge on a pull request                                                                         | [action.yaml](actions/enable-auto-merge-on-pr/action.yaml)     |
+| [free-disk-space](actions/free-disk-space/README.md)                         | Reclaim runner disk by removing large preinstalled toolchains                                               | [action.yaml](actions/free-disk-space/action.yaml)             |
+| [login-to-ghcr](actions/login-to-ghcr/README.md)                             | Login to GitHub Container Registry                                                                          | [action.yaml](actions/login-to-ghcr/action.yaml)               |
+| [publish-app](actions/publish-app/README.md)                                 | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml)                 |
+| [run-dotnet-tests](actions/run-dotnet-tests/README.md)                       | Test .NET solution or project with coverage                                                                 | [action.yaml](actions/run-dotnet-tests/action.yaml)            |
+| [setup-container-builder](actions/setup-container-builder/README.md)         | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)     |
+| [setup-go-toolchain](actions/setup-go-toolchain/README.md)                   | Setup Go with private module discovery                                                                      | [action.yaml](actions/setup-go-toolchain/action.yaml)          |
+| [setup-ksail-cli](actions/setup-ksail-cli/README.md)                         | Install KSail CLI via Homebrew                                                                              | [action.yaml](actions/setup-ksail-cli/action.yaml)             |
+| [upload-coverage](actions/upload-coverage/README.md)                         | Upload a Cobertura coverage report to GitHub Code Quality                                                   | [action.yaml](actions/upload-coverage/action.yaml)             |
+| [upsert-issue](actions/upsert-issue/README.md)                               | Create, update, reopen, or close a GitHub issue by title                                                    | [action.yaml](actions/upsert-issue/action.yaml)                |
+| [triage-stale-issues](actions/triage-stale-issues/README.md)                 | Remind inactive issues, then close after a further grace period                                             | [action.yaml](actions/triage-stale-issues/action.yaml)         |
+| [validate-naming](actions/validate-naming/README.md)                         | Validate Kubernetes manifest and machine patch names                                                        | [action.yaml](actions/validate-naming/action.yaml)             |
+| [validate-retired-repo-links](actions/validate-retired-repo-links/README.md) | Catch links to retired repositories with documented historical exceptions                                   | [action.yaml](actions/validate-retired-repo-links/action.yaml) |
+| [validate-shell-pipelines](actions/validate-shell-pipelines/README.md)       | Detect early-exit assertions that can invert results under pipefail                                         | [action.yaml](actions/validate-shell-pipelines/action.yaml)    |
 
 </details>
 
@@ -119,11 +120,11 @@ commits in their public repositories.
 
 ### Marketplace actions
 
-| Action | Purpose | Catalogue source |
-| --- | --- | --- |
-| [setup-agent-skills-action](https://github.com/devantler-tech/setup-agent-skills-action) | Install skills for one or more coding agents | [actions/setup-agent-skills](https://github.com/devantler-tech/setup-agent-skills-action/blob/f526e71368c09f8f670d5f1b85f44cb3821f3763/action.yml) |
-| [update-agent-skills-action](https://github.com/devantler-tech/update-agent-skills-action) | Update installed skills and open reviewable update PRs | [actions/update-agent-skills](https://github.com/devantler-tech/update-agent-skills-action/blob/31a0f0bf3fd4c8bd58ead01f5d182ea31ce17296/action.yml) |
-| [guard-installed-skill-edits-action](https://github.com/devantler-tech/guard-installed-skill-edits-action) | Refuse edits that bypass a skill's upstream source | [actions/guard-installed-skill-edits](https://github.com/devantler-tech/guard-installed-skill-edits-action/blob/166e2c3061fccd1f3147b6fc0949156e1c82809e/action.yml) |
+| Action                                                                                                     | Purpose                                                | Catalogue source                                                                                                                                                     |
+|------------------------------------------------------------------------------------------------------------|--------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [setup-agent-skills-action](https://github.com/devantler-tech/setup-agent-skills-action)                   | Install skills for one or more coding agents           | [actions/setup-agent-skills](https://github.com/devantler-tech/setup-agent-skills-action/blob/f526e71368c09f8f670d5f1b85f44cb3821f3763/action.yml)                   |
+| [update-agent-skills-action](https://github.com/devantler-tech/update-agent-skills-action)                 | Update installed skills and open reviewable update PRs | [actions/update-agent-skills](https://github.com/devantler-tech/update-agent-skills-action/blob/31a0f0bf3fd4c8bd58ead01f5d182ea31ce17296/action.yml)                 |
+| [guard-installed-skill-edits-action](https://github.com/devantler-tech/guard-installed-skill-edits-action) | Refuse edits that bypass a skill's upstream source     | [actions/guard-installed-skill-edits](https://github.com/devantler-tech/guard-installed-skill-edits-action/blob/166e2c3061fccd1f3147b6fc0949156e1c82809e/action.yml) |
 
 Use the public repository and a full release commit pin in workflows. The submodules retain the
 usual catalogue locations for source navigation. The update repository also owns the reusable
@@ -138,13 +139,14 @@ interface is not a reason to centralize a single-product pipeline.
 <details>
 <summary>Browse available interfaces</summary>
 
-| Reference | Purpose | Source |
-|-----------|---------|--------|
-| [Create release](#workflow-create-release) | Calculate a version and publish a GitHub release | [create-release.yaml](.github/workflows/create-release.yaml) |
-| [Scan TODO comments](#workflow-scan-todos) | Turn actionable TODOs into tracked work | [scan-for-todo-comments.yaml](.github/workflows/scan-for-todo-comments.yaml) |
-| [Template sync](#workflow-template-sync) | Open updates from an upstream template | [template-sync.yaml](.github/workflows/template-sync.yaml) |
-| [Triage stale issues](#workflow-triage-stale-issues) | Apply the shared 90-day reminder and 30-day closure policy | [triage-stale-issues.yaml](.github/workflows/triage-stale-issues.yaml) |
-| [Validate Go project](#workflow-validate-go) | Validate Go modules; also an organization PR gate | [validate-go-project.yaml](.github/workflows/validate-go-project.yaml) |
+| Reference                                                                  | Purpose                                                                 | Source                                                                                 |
+|----------------------------------------------------------------------------|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [Create release](#workflow-create-release)                                 | Calculate a version and publish a GitHub release                        | [create-release.yaml](.github/workflows/create-release.yaml)                           |
+| [Scan TODO comments](#workflow-scan-todos)                                 | Turn actionable TODOs into tracked work                                 | [scan-for-todo-comments.yaml](.github/workflows/scan-for-todo-comments.yaml)           |
+| [Template sync](#workflow-template-sync)                                   | Open updates from an upstream template                                  | [template-sync.yaml](.github/workflows/template-sync.yaml)                             |
+| [Triage stale issues](#workflow-triage-stale-issues)                       | Apply the shared 90-day reminder and 30-day closure policy              | [triage-stale-issues.yaml](.github/workflows/triage-stale-issues.yaml)                 |
+| [Validate Go project](#workflow-validate-go)                               | Validate Go modules; also an organization PR gate                       | [validate-go-project.yaml](.github/workflows/validate-go-project.yaml)                 |
+| [Validate with MegaLinter](#workflow-validate-megalinter)                  | Require a complete scan with zero findings                              | [validate-megalinter.yaml](.github/workflows/validate-megalinter.yaml)                 |
 | [Validate retired repository links](#workflow-validate-retired-repo-links) | Check consumer documentation and exercise the validator's refusal cases | [validate-retired-repo-links.yaml](.github/workflows/validate-retired-repo-links.yaml) |
 
 </details>
@@ -153,11 +155,11 @@ interface is not a reason to centralize a single-product pipeline.
 
 These operate this catalogue itself; they are not reusable consumer interfaces.
 
-| Reference | Description | Source |
-|---|---|---|
-| [Inspect release recovery](#workflow-inspect-recovery) | Diagnose a stranded stable release without publication authority | [inspect-release-recovery.yaml](.github/workflows/inspect-release-recovery.yaml) |
-| [Publish release recovery](#workflow-publish-recovery) | Recover this catalogue's stranded stable release; default-off and confirmation-gated | [publish-release-recovery.yaml](.github/workflows/publish-release-recovery.yaml) |
-| [Stale issue pilot](#workflow-triage-stale-issues) | Daily triage and manual read-only preview using this repository's reviewed shared policy | [stale-issues.yaml](.github/workflows/stale-issues.yaml) |
+| Reference                                              | Description                                                                              | Source                                                                           |
+|--------------------------------------------------------|------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [Inspect release recovery](#workflow-inspect-recovery) | Diagnose a stranded stable release without publication authority                         | [inspect-release-recovery.yaml](.github/workflows/inspect-release-recovery.yaml) |
+| [Publish release recovery](#workflow-publish-recovery) | Recover this catalogue's stranded stable release; default-off and confirmation-gated     | [publish-release-recovery.yaml](.github/workflows/publish-release-recovery.yaml) |
+| [Stale issue pilot](#workflow-triage-stale-issues)     | Daily triage and manual read-only preview using this repository's reviewed shared policy | [stale-issues.yaml](.github/workflows/stale-issues.yaml)                         |
 
 ## Organization-required workflow sources
 
@@ -167,14 +169,14 @@ Reviewed repository admission also serves multiple products while each product o
 World's product-specific evaluator lives in its own repository. Its former singleton source
 was retired after native positive and tampering controls passed under the shared runner.
 
-| Reference | Current responsibility | Source |
-|---|---|---|
-| [Dependency review](#workflow-dependency-review) | Shared dependency-security PR gate | [dependency-review.yaml](.github/workflows/dependency-review.yaml) |
-| [Enable auto-merge](#workflow-enable-auto-merge) | Shared trusted-author PR merge policy | [enable-auto-merge.yaml](.github/workflows/enable-auto-merge.yaml) |
-| [Scan workflow vulnerabilities](#workflow-scan-workflows) | Shared workflow-security PR gate | [scan-for-workflow-vulnerabilities.yaml](.github/workflows/scan-for-workflow-vulnerabilities.yaml) |
-| [Check GitHub token broker policies](#workflow-github-broker-policies) | Shared token-broker grant PR gate | [check-github-broker-policies.yaml](.github/workflows/check-github-broker-policies.yaml) |
-| [Validate Go project](#workflow-validate-go) | Shared Go validation, also reused by repository-owned jobs | [validate-go-project.yaml](.github/workflows/validate-go-project.yaml) |
-| [Repository PR admission](#workflow-repository-admission) | Shared read-only runner for each enrolled product's reviewed-base validation | [repository-pr-admission.yaml](.github/workflows/repository-pr-admission.yaml) |
+| Reference                                                              | Current responsibility                                                       | Source                                                                                             |
+|------------------------------------------------------------------------|------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [Dependency review](#workflow-dependency-review)                       | Shared dependency-security PR gate                                           | [dependency-review.yaml](.github/workflows/dependency-review.yaml)                                 |
+| [Enable auto-merge](#workflow-enable-auto-merge)                       | Shared trusted-author PR merge policy                                        | [enable-auto-merge.yaml](.github/workflows/enable-auto-merge.yaml)                                 |
+| [Scan workflow vulnerabilities](#workflow-scan-workflows)              | Shared workflow-security PR gate                                             | [scan-for-workflow-vulnerabilities.yaml](.github/workflows/scan-for-workflow-vulnerabilities.yaml) |
+| [Check GitHub token broker policies](#workflow-github-broker-policies) | Shared token-broker grant PR gate                                            | [check-github-broker-policies.yaml](.github/workflows/check-github-broker-policies.yaml)           |
+| [Validate Go project](#workflow-validate-go)                           | Shared Go validation, also reused by repository-owned jobs                   | [validate-go-project.yaml](.github/workflows/validate-go-project.yaml)                             |
+| [Repository PR admission](#workflow-repository-admission)              | Shared read-only runner for each enrolled product's reviewed-base validation | [repository-pr-admission.yaml](.github/workflows/repository-pr-admission.yaml)                     |
 
 An ownership migration must prove the replacement's live enforcement before retiring an older
 gate; a passing local caller alone is insufficient.
@@ -184,8 +186,8 @@ gate; a passing local caller alone is insufficient.
 These workflows belong only to this repository and are not reusable exports or organization-wide
 required workflow associations. Protected reviewed-base validation is enforced by shared admission.
 
-| Reference | Current responsibility | Source |
-|---|---|---|
+| Reference                                | Current responsibility                                          | Source                                                     |
+|------------------------------------------|-----------------------------------------------------------------|------------------------------------------------------------|
 | [Deploy guards](#workflow-deploy-guards) | Repository-local feedback for release and deletion declarations | [deploy-guards.yaml](.github/workflows/deploy-guards.yaml) |
 
 ## Internal job components and fixtures
@@ -193,17 +195,17 @@ required workflow associations. Protected reviewed-base validation is enforced b
 These support the catalogue itself. They are not new consumer entrypoints; repeated fixture calls
 do not establish a product need for a shared workflow.
 
-| Reference | Description | Source |
-|---|---|---|
-| [Applied-fix signing](#workflow-applied-fixes) | Isolated, shared signer for eligible fixer artifacts | [apply-signed-fixes.yaml](.github/workflows/apply-signed-fixes.yaml) |
-| [Auto-merge dry-run CI](#workflow-enable-auto-merge-dry-run) | Generated broker-free projection for the auto-merge self-tests | [enable-auto-merge-dry-run.yaml](.github/workflows/enable-auto-merge-dry-run.yaml) |
-| [Release offline CI](#workflow-create-release-offline) | Generated broker-free projection for the release self-tests | [create-release-offline.yaml](.github/workflows/create-release-offline.yaml) |
-| [Applied-fix signing CI](#workflow-applied-fixes-ci) | Generated broker-free projection for the signer self-tests | [apply-signed-fixes-ci.yaml](.github/workflows/apply-signed-fixes-ci.yaml) |
-| [TODO read-only smoke](#workflow-todos-readonly) | Generated projection for credential-free scanner tests | [scan-for-todo-comments-readonly.yaml](.github/workflows/scan-for-todo-comments-readonly.yaml) |
-| [TODO default fixture](#workflow-todos-fixture) | Offline dependencies for testing the production defaults | [scan-for-todo-comments-default-fixture.yaml](.github/workflows/scan-for-todo-comments-default-fixture.yaml) |
-| [Release-recovery offline fixture](#workflow-recovery-fixture) | Generated complete offline build/refusal job, with no publisher or secret interface | [release-recovery-offline-fixture.yaml](.github/workflows/release-recovery-offline-fixture.yaml) |
-| [Go read-only projection](#workflow-go-readonly) | Generated Go validation with Code Quality uploads but no repository-mutation credentials; not a consumer interface | [validate-go-project-readonly.yaml](.github/workflows/validate-go-project-readonly.yaml) |
-| [Go validation CI](#workflow-go-ci) | Generated broker-free projection for the Go validation interface self-test | [validate-go-project-ci.yaml](.github/workflows/validate-go-project-ci.yaml) |
+| Reference                                                      | Description                                                                                                        | Source                                                                                                       |
+|----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
+| [Applied-fix signing](#workflow-applied-fixes)                 | Isolated, shared signer for eligible fixer artifacts                                                               | [apply-signed-fixes.yaml](.github/workflows/apply-signed-fixes.yaml)                                         |
+| [Auto-merge dry-run CI](#workflow-enable-auto-merge-dry-run)   | Generated broker-free projection for the auto-merge self-tests                                                     | [enable-auto-merge-dry-run.yaml](.github/workflows/enable-auto-merge-dry-run.yaml)                           |
+| [Release offline CI](#workflow-create-release-offline)         | Generated broker-free projection for the release self-tests                                                        | [create-release-offline.yaml](.github/workflows/create-release-offline.yaml)                                 |
+| [Applied-fix signing CI](#workflow-applied-fixes-ci)           | Generated broker-free projection for the signer self-tests                                                         | [apply-signed-fixes-ci.yaml](.github/workflows/apply-signed-fixes-ci.yaml)                                   |
+| [TODO read-only smoke](#workflow-todos-readonly)               | Generated projection for credential-free scanner tests                                                             | [scan-for-todo-comments-readonly.yaml](.github/workflows/scan-for-todo-comments-readonly.yaml)               |
+| [TODO default fixture](#workflow-todos-fixture)                | Offline dependencies for testing the production defaults                                                           | [scan-for-todo-comments-default-fixture.yaml](.github/workflows/scan-for-todo-comments-default-fixture.yaml) |
+| [Release-recovery offline fixture](#workflow-recovery-fixture) | Generated complete offline build/refusal job, with no publisher or secret interface                                | [release-recovery-offline-fixture.yaml](.github/workflows/release-recovery-offline-fixture.yaml)             |
+| [Go read-only projection](#workflow-go-readonly)               | Generated Go validation with Code Quality uploads but no repository-mutation credentials; not a consumer interface | [validate-go-project-readonly.yaml](.github/workflows/validate-go-project-readonly.yaml)                     |
+| [Go validation CI](#workflow-go-ci)                            | Generated broker-free projection for the Go validation interface self-test                                         | [validate-go-project-ci.yaml](.github/workflows/validate-go-project-ci.yaml)                                 |
 
 Some required sources also expose `workflow_call` for their native regression fixtures. Those
 fixture calls do not make them public reusable products. Every declared input and secret remains
@@ -279,13 +281,13 @@ arbitrary commands, so it never runs in a job holding a write-scoped token. Call
 auto-fixing is enabled; everything visible from the pull request itself — event type, forks, and
 dependency-bot branches — is gated here, so a caller cannot omit it.
 
-Whether a patch is eligible for automatic commitment is passed in as `fixes-created` (boolean,
-default `true`) rather than used by the caller to skip the call. Committing raises `synchronize`,
-which can start a replacement run and cancel the committing one before it verifies its own commit; the replacement
-run's fixer then finds the work already done and reports no patch. The branch-tip signature check
-therefore runs on every call, before the App token is minted and independently of `fixes-created`,
-while every step that needs write access is skipped when it is `false`. A caller that omits the input
-keeps its previous behaviour.
+The branch-tip signature check runs on every call before the App token is minted.
+The `fixes-created` input defaults to `true` and controls whether the signer applies a patch.
+Committing raises `synchronize`, which can start a replacement run before the committing run
+verifies its own commit. For every eligible pull request, `validate-go-project` verifies the
+triggering head for all three fixers in a single read-only job, including when path filters skip
+all fixers. The Go workflow calls the signer only for successful fixers that produced an eligible
+patch.
 
 Both MegaLinter workflows keep the signer's token limited to file contents. Opt in with
 `manual-workflow-fixes: true` to recover workflow-file edits manually. The option defaults to `false`,
@@ -303,12 +305,12 @@ Consumer rollout and flag removal are tracked in [#275](https://github.com/devan
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-|-----|------|---------|----------|-------------|
-| `artifact-name` | Input (string) | `megalinter-fixes` | No | Uploaded artifact containing one `<artifact-name>.patch` file |
-| `commit-message` | Input (string) | `chore: Apply megalinter fixes` | No | Commit message for the applied patch |
-| `pr-owner` | Input (string) | `""` | No | Pull request author login used to suppress commits to dependency-bot branches |
-| `fixes-created` | Input (boolean) | `true` | No | Whether a patch exists; false skips signing and retains the branch-tip signature check |
+| Key              | Type            | Default                         | Required | Description                                                                            |
+|------------------|-----------------|---------------------------------|----------|----------------------------------------------------------------------------------------|
+| `artifact-name`  | Input (string)  | `megalinter-fixes`              | No       | Uploaded artifact containing one `<artifact-name>.patch` file                          |
+| `commit-message` | Input (string)  | `chore: Apply megalinter fixes` | No       | Commit message for the applied patch                                                   |
+| `pr-owner`       | Input (string)  | `""`                            | No       | Pull request author login used to suppress commits to dependency-bot branches          |
+| `fixes-created`  | Input (boolean) | `true`                          | No       | Whether a patch exists; false skips signing and retains the branch-tip signature check |
 
 The signing token comes from the GitHub token broker
 ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md))
@@ -339,12 +341,12 @@ production independently. Consumers use `apply-signed-fixes.yaml`.
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-|-----|------|---------|----------|-------------|
-| `artifact-name` | Input (string) | `megalinter-fixes` | No | Preserved production input |
-| `commit-message` | Input (string) | `chore: Apply megalinter fixes` | No | Preserved production input; CI callers pass a sentinel |
-| `pr-owner` | Input (string) | `""` | No | Preserved production input; one CI caller passes a dependency bot |
-| `fixes-created` | Input (boolean) | `true` | No | Preserved production input; one CI caller sets it false |
+| Key              | Type            | Default                         | Required | Description                                                       |
+|------------------|-----------------|---------------------------------|----------|-------------------------------------------------------------------|
+| `artifact-name`  | Input (string)  | `megalinter-fixes`              | No       | Preserved production input                                        |
+| `commit-message` | Input (string)  | `chore: Apply megalinter fixes` | No       | Preserved production input; CI callers pass a sentinel            |
+| `pr-owner`       | Input (string)  | `""`                            | No       | Preserved production input; one CI caller passes a dependency bot |
+| `fixes-created`  | Input (boolean) | `true`                          | No       | Preserved production input; one CI caller sets it false           |
 
 </details>
 
@@ -359,7 +361,7 @@ production independently. Consumers use `apply-signed-fixes.yaml`.
 
 The release is published with a GitHub App token from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)), from either botantler App, since the release-tag ruleset lets both create tags. No App key is passed or read: the calling job grants `id-token: write`, and the job proves its identity with an OIDC token. Two trust policies hold the grants, both scoped to the calling repository and admitting only a devantler-tech repository's `main` running this workflow on `main` or at a commit it pins. The organization-required broker policy check proves every such pin is a commit on this repository's `main`. By default the token is [`create-release-with-hooks`](.github/chainguard/create-release-with-hooks.sts.yaml): `contents: write` for tags and releases, plus `issues: write` and `pull-requests: write` for semantic-release's success and fail hooks. Set `disable-issue-side-effects: true` to suppress those hooks and get [`create-release`](.github/chainguard/create-release.sts.yaml) instead, with `contents: write` only.
 
-Npm alignment runs unconditionally. Release runs read requirements from the consumer's `packageManager` field and npm entries under `devEngines.packageManager` after checkout. An exact stable `packageManager` version is installed exactly; integrity-suffixed descriptors fail explicitly because this workflow cannot verify their digest. Otherwise, blocking `devEngines` entries must describe complete npm majors (`11`, `11.x`, `^11.0.0`, or `>=11.0.0 <12.0.0`). Arrays are alternatives: versionless npm entries satisfy the contract, and when no entry matches the final alternative's `onFail` controls the result. Without an exact npm `packageManager` requirement, `warn` and `ignore` keep the current npm; `error` and `download` align to a supported complete-major alternative or fail. Compatible declarations resolve to the exact `packageManager` version, consumers with neither an exact npm `packageManager` requirement nor a blocking npm `devEngines` version keep the bundled npm, and explicit nulls, unknown properties, malformed, contradictory, prerelease, or otherwise unenforceable contracts fail explicitly.
+Npm alignment runs unconditionally. Release runs read requirements from the consumer's `packageManager` field and npm entries under `devEngines.packageManager` after checkout. An exact stable `packageManager` version is installed exactly; integrity-suffixed descriptors fail explicitly because this workflow cannot verify their digest. Otherwise, blocking `devEngines` entries must describe complete npm majors (`11`, `11.x`, `^11.0.0`, or `>=11.0.0 <12.0.0`). Arrays are alternatives: npm entries without a version satisfy the contract, and when no entry matches the final alternative's `onFail` controls the result. Without an exact npm `packageManager` requirement, `warn` and `ignore` keep the current npm; `error` and `download` align to a supported complete-major alternative or fail. Compatible declarations resolve to the exact `packageManager` version, consumers with neither an exact npm `packageManager` requirement nor a blocking npm `devEngines` version keep the bundled npm, and explicit nulls, unknown properties, malformed, contradictory, prerelease, or otherwise unenforceable contracts fail explicitly.
 
 Before updating an existing caller, remove the retired `align-npm-with-consumer-contract` and `protected-release` inputs. Previously published revisions retain their original interfaces. The release API now lives in this catalogue after [the old catalogue retirement](https://github.com/devantler-tech/.github/issues/392).
 
@@ -391,12 +393,12 @@ jobs:
 
 #### Inputs
 
-| Key                          | Type            | Default | Required | Description                                                               |
-|------------------------------|-----------------|---------|----------|---------------------------------------------------------------------------|
-| `disable-issue-side-effects` | Input (boolean) | `false` | No       | Disable success/fail hooks and omit issue/pull-request token permissions  |
+| Key                          | Type            | Default | Required | Description                                                                           |
+|------------------------------|-----------------|---------|----------|---------------------------------------------------------------------------------------|
+| `disable-issue-side-effects` | Input (boolean) | `false` | No       | Disable success/fail hooks and omit issue/pull-request token permissions              |
 | `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Warn about missing explicit breaking-header handling in supported JSON configurations |
-| `dry-run`                    | Input (boolean) | `false` | No       | Run semantic-release in dry-run mode (no tags or publishes)               |
-| `offline-test`               | Input (boolean) | `false` | No       | Run secret-free catalogue release-decision fixtures; requires dry-run     |
+| `dry-run`                    | Input (boolean) | `false` | No       | Run semantic-release in dry-run mode (no tags or publishes)                           |
+| `offline-test`               | Input (boolean) | `false` | No       | Run secret-free catalogue release-decision fixtures; requires dry-run                 |
 
 The release job blocks outbound hosts outside its allow-list.
 
@@ -424,11 +426,11 @@ mode and tests reachability in audit mode. Consumers use `create-release.yaml`.
 
 #### Inputs
 
-| Key                          | Type            | Default | Required | Description |
-|------------------------------|-----------------|---------|----------|-------------|
-| `disable-issue-side-effects` | Input (boolean) | `false` | No       | Preserved production input; CI exercises both states |
-| `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Preserved production input |
-| `dry-run`                    | Input (boolean) | `false` | No       | CI callers set it with `offline-test` |
+| Key                          | Type            | Default | Required | Description                                           |
+|------------------------------|-----------------|---------|----------|-------------------------------------------------------|
+| `disable-issue-side-effects` | Input (boolean) | `false` | No       | Preserved production input; CI exercises both states  |
+| `warn-missing-breaking-bang` | Input (boolean) | `false` | No       | Preserved production input                            |
+| `dry-run`                    | Input (boolean) | `false` | No       | CI callers set it with `offline-test`                 |
 | `offline-test`               | Input (boolean) | `false` | No       | CI callers set it to run the credential-free fixtures |
 
 </details>
@@ -456,19 +458,19 @@ jobs:
 
 #### Inputs
 
-| Name | Description | Default |
-|------|-------------|---------|
-| `fail-on-severity` | Block on vulnerabilities of this severity or higher (`low`, `moderate`, `high`, `critical`); only when `warn-only` is false. | `critical` |
-| `fail-on-scopes` | Comma-separated scopes to block on (`runtime`, `development`, `unknown`). | `runtime` |
-| `allow-licenses` | Comma-separated SPDX allow-list (empty = not enforced). Mutually exclusive with `deny-licenses`. | `""` |
-| `deny-licenses` | Comma-separated SPDX deny-list (empty = not enforced). Mutually exclusive with `allow-licenses`. | `""` |
-| `comment-summary-in-pr` | Post the summary as a PR comment (`always`, `on-failure`, `never`); anything but `never` requires the `repo-token` secret below. | `never` |
-| `warn-only` | Report findings as warnings and always succeed (non-blocking); set `false` to enforce. | `true` |
+| Name                    | Description                                                                                                                      | Default    |
+|-------------------------|----------------------------------------------------------------------------------------------------------------------------------|------------|
+| `fail-on-severity`      | Block on vulnerabilities of this severity or higher (`low`, `moderate`, `high`, `critical`); only when `warn-only` is false.     | `critical` |
+| `fail-on-scopes`        | Comma-separated scopes to block on (`runtime`, `development`, `unknown`).                                                        | `runtime`  |
+| `allow-licenses`        | Comma-separated SPDX allow-list (empty = not enforced). Mutually exclusive with `deny-licenses`.                                 | `""`       |
+| `deny-licenses`         | Comma-separated SPDX deny-list (empty = not enforced). Mutually exclusive with `allow-licenses`.                                 | `""`       |
+| `comment-summary-in-pr` | Post the summary as a PR comment (`always`, `on-failure`, `never`); anything but `never` requires the `repo-token` secret below. | `never`    |
+| `warn-only`             | Report findings as warnings and always succeed (non-blocking); set `false` to enforce.                                           | `true`     |
 
 #### Secrets
 
-| Name | Description | Required |
-|------|-------------|----------|
+| Name         | Description                                                                                                                                | Required                   |
+|--------------|--------------------------------------------------------------------------------------------------------------------------------------------|----------------------------|
 | `repo-token` | Repository-scoped token with **Contents: read** and **Pull requests: write**. Required for `always` and `on-failure`; ignored for `never`. | Only when posting comments |
 
 #### Posting a summary comment
@@ -495,7 +497,7 @@ jobs:
 ```
 
 A missing token fails with a specific setup message before dependency review starts;
-the API enforces the supplied token's actual permissions. Secretless callers and
+the API enforces the supplied token's actual permissions. Callers without secrets and
 organization-required runs retain the comments-off default. Secrets are unavailable
 to fork pull requests, so use the default there and enable comments only in trusted
 caller contexts where the independent credential is available.
@@ -689,13 +691,13 @@ apply only to `workflow_call` runs.
 
 #### Inputs
 
-| Key                    | Type   | Default | Required | Description                                                               |
-|------------------------|--------|---------|----------|---------------------------------------------------------------------------|
-| `dry-run`              | Input  | `false` | No       | Run read-only offline decision fixtures without changing a pull request  |
-| `enforce-actor-trust`  | Input  | `false` | No       | Opt-in trusted-trigger enforcement with fail-closed revocation            |
-| `enforce-review-gates` | Input  | `false` | No       | Opt-in fail-closed gate before approval; agent arms after live pentad     |
-| `queue-pending-evaluations` | Input | `false` | No | Deprecated and ignored: every run retains pending evaluations |
-| `concurrency-key`      | Input  | `""`    | No       | Recommended with actor trust; omitted calls share a safe fallback lane    |
+| Key                         | Type  | Default | Required | Description                                                             |
+|-----------------------------|-------|---------|----------|-------------------------------------------------------------------------|
+| `dry-run`                   | Input | `false` | No       | Run read-only offline decision fixtures without changing a pull request |
+| `enforce-actor-trust`       | Input | `false` | No       | Opt-in trusted-trigger enforcement with fail-closed revocation          |
+| `enforce-review-gates`      | Input | `false` | No       | Opt-in fail-closed gate before approval; agent arms after live pentad   |
+| `queue-pending-evaluations` | Input | `false` | No       | Deprecated and ignored: every run retains pending evaluations           |
+| `concurrency-key`           | Input | `""`    | No       | Recommended with actor trust; omitted calls share a safe fallback lane  |
 
 </details>
 
@@ -722,13 +724,13 @@ production file. Consumers and the required-workflow ruleset use `enable-auto-me
 
 #### Inputs
 
-| Key                    | Type   | Default | Required | Description |
-|------------------------|--------|---------|----------|-------------|
-| `dry-run`              | Input  | `false` | No       | CI callers set it to run the offline decision fixtures |
-| `enforce-actor-trust`  | Input  | `false` | No       | Preserved production input; one CI caller enables it |
-| `enforce-review-gates` | Input  | `false` | No       | Preserved production input |
-| `queue-pending-evaluations` | Input | `false` | No | Preserved deprecated input; one CI caller sets it |
-| `concurrency-key`      | Input  | `""`    | No       | Preserved production input; each CI caller sets its own |
+| Key                         | Type  | Default | Required | Description                                             |
+|-----------------------------|-------|---------|----------|---------------------------------------------------------|
+| `dry-run`                   | Input | `false` | No       | CI callers set it to run the offline decision fixtures  |
+| `enforce-actor-trust`       | Input | `false` | No       | Preserved production input; one CI caller enables it    |
+| `enforce-review-gates`      | Input | `false` | No       | Preserved production input                              |
+| `queue-pending-evaluations` | Input | `false` | No       | Preserved deprecated input; one CI caller sets it       |
+| `concurrency-key`           | Input | `""`    | No       | Preserved production input; each CI caller sets its own |
 
 </details>
 
@@ -757,11 +759,11 @@ jobs:
 
 #### Inputs
 
-| Key               | Type            | Default | Required | Description                                                |
-|-------------------|-----------------|---------|----------|------------------------------------------------------------|
-| `dry-run`         | Input (boolean) | `false` | No       | Exercise the action wrapper offline without creating issues |
-| `ignore`          | Input (string)  | `""`    | No       | Regular expression matching repository-relative paths to ignore |
-| `project` | Input (string) | `organization/devantler-tech/5` | No | Project selection; set empty to omit integration |
+| Key       | Type            | Default                         | Required | Description                                                     |
+|-----------|-----------------|---------------------------------|----------|-----------------------------------------------------------------|
+| `dry-run` | Input (boolean) | `false`                         | No       | Exercise the action wrapper offline without creating issues     |
+| `ignore`  | Input (string)  | `""`                            | No       | Regular expression matching repository-relative paths to ignore |
+| `project` | Input (string)  | `organization/devantler-tech/5` | No       | Project selection; set empty to omit integration                |
 
 The organization project token comes from the GitHub token broker
 ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md))
@@ -808,11 +810,11 @@ an empty project and every source path excluded. All three grant only
 
 #### Inputs
 
-| Key               | Type            | Default | Required | Description |
-|-------------------|-----------------|---------|----------|-------------|
-| `dry-run`         | Input (boolean) | `false` | No       | Catalogue callers explicitly enable offline execution |
-| `ignore`          | Input (string)  | `""`    | No       | Repository-relative path expression forwarded to the wrapper |
-| `project` | Input (string) | `organization/devantler-tech/5` | No | Preserved project selection; the no-project evaluation sets it empty |
+| Key       | Type            | Default                         | Required | Description                                                          |
+|-----------|-----------------|---------------------------------|----------|----------------------------------------------------------------------|
+| `dry-run` | Input (boolean) | `false`                         | No       | Catalogue callers explicitly enable offline execution                |
+| `ignore`  | Input (string)  | `""`                            | No       | Repository-relative path expression forwarded to the wrapper         |
+| `project` | Input (string)  | `organization/devantler-tech/5` | No       | Preserved project selection; the no-project evaluation sets it empty |
 
 Generate it with `bash .github/scripts/generate-todo-readonly.sh`. The complete production
 workflow is preserved, with only its display name changed and its issue and `id-token`
@@ -842,12 +844,12 @@ This is wrapper coverage, not live token generation or project-adoption proof.
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-| --- | --- | --- | --- | --- |
-| `dry-run` | Input | `false` | No | Retained production default; the fixture executes the production branch |
-| `ignore` | Input | `""` | No | Forwarded scanner exclusion pattern |
-| `project` | Input | `organization/devantler-tech/5` | No | Retained project default, checked by the offline dependency |
-| `fixture-skip-app-token` | Input | `false` | No | Fixture-only deliberate fault proving missing token output is rejected |
+| Key                      | Type  | Default                         | Required | Description                                                             |
+|--------------------------|-------|---------------------------------|----------|-------------------------------------------------------------------------|
+| `dry-run`                | Input | `false`                         | No       | Retained production default; the fixture executes the production branch |
+| `ignore`                 | Input | `""`                            | No       | Forwarded scanner exclusion pattern                                     |
+| `project`                | Input | `organization/devantler-tech/5` | No       | Retained project default, checked by the offline dependency             |
+| `fixture-skip-app-token` | Input | `false`                         | No       | Fixture-only deliberate fault proving missing token output is rejected  |
 
 </details>
 
@@ -892,7 +894,7 @@ jobs:
 <details>
 <summary>Purpose, interface and usage</summary>
 
-[.github/workflows/template-sync.yaml](.github/workflows/template-sync.yaml) keeps a repository in sync with an upstream template repository via [AndreasAugustin/actions-template-sync](https://github.com/AndreasAugustin/actions-template-sync), opening a PR with any incoming template changes. List the files this repository *owns* (and that must never be overwritten by the template) in a `.templatesyncignore` file at the repo root — everything else the template ships is kept in sync.
+[.github/workflows/template-sync.yaml](.github/workflows/template-sync.yaml) keeps a repository in sync with an upstream template repository via [AndreasAugustin/actions-template-sync](https://github.com/AndreasAugustin/actions-template-sync), opening a PR with any incoming template changes. List the files this repository _owns_ (and that must never be overwritten by the template) in a `.templatesyncignore` file at the repo root — everything else the template ships is kept in sync.
 
 A run passes without a pull request only when this repository is already up to date, or when the template's changes all fall under the ignore file. If the pull from the template fails (the template cannot be reached or signed in to, the branch does not exist, git refuses the merge, or the merge leaves a conflict), the run fails with an annotation naming the cause instead of passing with nothing synced.
 
@@ -969,18 +971,18 @@ list. With `use-app-token: true`, the merge and the sync are signed as one commi
 
 #### Inputs
 
-| Key                              | Type            | Default                                          | Required | Description                                                                 |
-|----------------------------------|-----------------|--------------------------------------------------|----------|-----------------------------------------------------------------------------|
-| `source-repo-path`               | Input (string)  | -                                                | Yes      | `owner/repo` of the upstream template to sync from                          |
-| `upstream-branch`                | Input (string)  | `main`                                           | No       | Branch of the template repository to sync from                              |
-| `pr-title`                       | Input (string)  | `chore: sync changes from the upstream template` | No       | Title of the sync PR (Conventional-Commit by default)                       |
-| `pr-commit-msg`                  | Input (string)  | `chore: sync changes from the upstream template` | No       | Commit message for the sync PR                                              |
-| `pr-labels`                      | Input (string)  | `dependencies,automation`                        | No       | Comma-separated labels for the sync PR                                      |
-| `pr-branch-name-prefix`          | Input (string)  | `chore/template-sync`                            | No       | Prefix for the branch the sync PR is opened from                            |
-| `template-sync-ignore-file-path` | Input (string)  | `.templatesyncignore`                            | No       | Path to the file listing consumer-owned (non-synced) files                  |
+| Key                              | Type            | Default                                          | Required | Description                                                                   |
+|----------------------------------|-----------------|--------------------------------------------------|----------|-------------------------------------------------------------------------------|
+| `source-repo-path`               | Input (string)  | -                                                | Yes      | `owner/repo` of the upstream template to sync from                            |
+| `upstream-branch`                | Input (string)  | `main`                                           | No       | Branch of the template repository to sync from                                |
+| `pr-title`                       | Input (string)  | `chore: sync changes from the upstream template` | No       | Title of the sync PR (Conventional-Commit by default)                         |
+| `pr-commit-msg`                  | Input (string)  | `chore: sync changes from the upstream template` | No       | Commit message for the sync PR                                                |
+| `pr-labels`                      | Input (string)  | `dependencies,automation`                        | No       | Comma-separated labels for the sync PR                                        |
+| `pr-branch-name-prefix`          | Input (string)  | `chore/template-sync`                            | No       | Prefix for the branch the sync PR is opened from                              |
+| `template-sync-ignore-file-path` | Input (string)  | `.templatesyncignore`                            | No       | Path to the file listing consumer-owned (non-synced) files                    |
 | `merge-template-ignore-entries`  | Input (boolean) | `false`                                          | No       | Add the template's ignore entries this repository's list lacks before syncing |
-| `use-app-token`                  | Input (boolean) | `false`                                          | No       | Opt in to a signed App-authored sync PR that triggers the caller's CI      |
-| `dry-run`                        | Input (boolean) | `false`                                          | No       | Skip the sync and PR creation (validate workflow interface only)            |
+| `use-app-token`                  | Input (boolean) | `false`                                          | No       | Opt in to a signed App-authored sync PR that triggers the caller's CI         |
+| `dry-run`                        | Input (boolean) | `false`                                          | No       | Skip the sync and PR creation (validate workflow interface only)              |
 
 > **Note:** The calling workflow runs the sync job with `contents: write` and `pull-requests: write` (declared by the reusable workflow).
 
@@ -1026,24 +1028,24 @@ jobs:
 ```
 
 > **Note:** The calling workflow must grant `code-quality: write` so coverage can be uploaded to GitHub Code Quality. Coverage requires the repo's **Code Quality** to be enabled (_Settings → Code quality_).
-
+>
 > **Note:** The calling job must also grant `id-token: write`. The signed-fix jobs call the [signer](#workflow-applied-fixes), which gets its token from the GitHub token broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). GitHub checks a called job's permissions when the run starts, so a caller that omits the grant fails even with `apply-signed-fixes: false`. The workflow declares no secrets, so a caller that passes an App key fails to start. Catalogue CI calls the generated [broker-free projection](#workflow-go-ci).
 
 #### Inputs
 
-| Key               | Type           | Default | Required | Description                                                         |
-|-------------------|----------------|---------|----------|---------------------------------------------------------------------|
-| `pr-owner`            | Input (string)  | -       | No       | Pull request author login. Signed fixes exclude exactly dependabot[bot], dependabot, renovate[bot], renovatebot and renovate                                                                                                                                                             |
-| `apply-signed-fixes`  | Input (boolean) | `true`  | No       | Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit (on by default; the org-required direct run is opted in by its workflow ref). Pass false to keep a caller read-only. Forks, Dependabot/Renovate branches and non-PR events are always read-only and fail with their diff if changes remain; other same-repository automation branches (release, bot-authored) do receive fixer commits like any contributor branch                                                                                                               |
-| `working-directory`   | Input (string)  | `""`    | No       | Tracked module directory. Empty called inputs select the root; input-free required runs prefer a tracked root module, otherwise the sole tracked nested module. Unsafe or ambiguous selection fails. |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No | Opt in to the module-local PostgreSQL 17 fixture declaration; input-free required runs use only an explicit tracked declaration. No production endpoints or credentials are accepted. |
-| `enable-test-parallelism` | Input (boolean) | `false` | No | Opt in to bounded Go test workers in both Test and race/atomic Coverage. |
-| `test-parallelism` | Input (number) | `8` | No | Worker count from 1 through 8; used only when the parallelism opt-in is true. |
-| `go-memory-limit` | Input (string) | `8GiB` | No | Soft Go heap limit for deadcode and vulnerability analysis; lower it for smaller runners. Decimal Go units are accepted up to 8GiB; total runner memory is not capped. |
-| `minimum-free-disk-gib` | Input (number) | `0` | No | Opt in to retaining toolchains when a complete root-filesystem observation meets a measured whole-number GiB budget (1–1024). Zero and unknown capacity retain cleanup. |
-| `measure-disk-usage` | Input (boolean) | `false` | No | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup and Go results stay unchanged. |
-| `manual-workflow-fixes` | Input (boolean) | `false` | No | Opt in to complete workflow-file patches for manual application, including after lint errors; existing upload eligibility still applies |
-| `test-default-branch` | Input (boolean) | `true`  | No       | Run the Go test suite on every default-branch run, not just when the diff touched a Go file. On by default: a test can take a non-Go file as its subject, so a diff-only gate leaves the default branch reporting green over a suite it never ran. Set to `false` to accept a default branch that can report green without the suite having run          |
+| Key                         | Type            | Default | Required | Description                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+|-----------------------------|-----------------|---------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login. Signed fixes exclude exactly dependabot[bot], dependabot, renovate[bot], renovatebot and renovate                                                                                                                                                                                                                                                                                                                              |
+| `apply-signed-fixes`        | Input (boolean) | `true`  | No       | Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit (on by default; the org-required direct run is opted in by its workflow ref). Pass false to keep a caller read-only. Forks, Dependabot/Renovate branches and non-PR events are always read-only and fail with their diff if changes remain; other same-repository automation branches (release, bot-authored) do receive fixer commits like any contributor branch |
+| `working-directory`         | Input (string)  | `""`    | No       | Tracked module directory. Empty called inputs select the root; input-free required runs prefer a tracked root module, otherwise the sole tracked nested module. Unsafe or ambiguous selection fails.                                                                                                                                                                                                                                                      |
+| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the module-local PostgreSQL 17 fixture declaration; input-free required runs use only an explicit tracked declaration. No production endpoints or credentials are accepted.                                                                                                                                                                                                                                                                     |
+| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Go test workers in both Test and race/atomic Coverage.                                                                                                                                                                                                                                                                                                                                                                                  |
+| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8; used only when the parallelism opt-in is true.                                                                                                                                                                                                                                                                                                                                                                             |
+| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for deadcode and vulnerability analysis; lower it for smaller runners. Decimal Go units are accepted up to 8GiB; total runner memory is not capped.                                                                                                                                                                                                                                                                                    |
+| `minimum-free-disk-gib`     | Input (number)  | `0`     | No       | Opt in to retaining toolchains when a complete root-filesystem observation meets a measured whole-number GiB budget (1–1024). Zero and unknown capacity retain cleanup.                                                                                                                                                                                                                                                                                   |
+| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup and Go results stay unchanged.                                                                                                                                                                                                                                                                                                                        |
+| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Opt in to complete workflow-file patches for manual application, including after lint errors; existing upload eligibility still applies                                                                                                                                                                                                                                                                                                                   |
+| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the Go test suite on every default-branch run, not just when the diff touched a Go file. On by default: a test can take a non-Go file as its subject, so a diff-only gate leaves the default branch reporting green over a suite it never ran. Set to `false` to accept a default branch that can report green without the suite having run                                                                                                           |
 
 #### Bounded Go test workers
 
@@ -1089,9 +1091,9 @@ Before SQL, the provisioner verifies the bound container's fixed image, environm
 and state. A cleanly stopped service is started once, then checked for TCP readiness;
 failed or unproven states fail without fixture URLs or a replayed SQL batch.
 After successful provisioning, tests receive `EXAMPLE_TEST_DATABASE_URL` and
-`EXAMPLE_TEST_MIGRATION_DATABASE_URL` for `127.0.0.1:5432`, with the synthetic
-fixture password. Unconfigured consumers start no service. Opted-in test runs
-disable cached verdicts with `-count=1`, retaining full scope and race/coverage
+`EXAMPLE_TEST_MIGRATION_DATABASE_URL` for `127.0.0.1:5432`, using the fixture password
+supplied by the workflow. Opted-in test runs disable cached verdicts with
+`-count=1`, retaining full scope and race/coverage
 settings. This is disposable CI infrastructure, never a production connection.
 Pilot adoption and release-gate retirement remain in [#573](https://github.com/devantler-tech/.github/issues/573).
 
@@ -1107,15 +1109,11 @@ The tiny CI fixtures request a 32 GiB budget; other fixture scenarios retain unc
 cleanup. This budget is deliberately conservative for the small module and is not a
 production default. Choose a consumer budget only after measuring its build and race
 coverage, including cache restoration. Cleanup receipts report capacity before the
-decision, its outcome and capacity afterwards; an unreadable observation never permits
-a bypass. The default-off `Measure Go disk capacity` workflow runs only on reviewed
-main and compares unconditional cleanup with a 64 GiB experimental budget for a pinned
-KSail build and race coverage on four separate cold runners. Small receipt artifacts retain
-the actual cleanup decision, sampled headroom, source/run/attempt, toolchain and runner image,
-including partial evidence when a command fails. Incomplete observations fail the evaluation.
-See the [evaluation procedure](docs/go-disk-evaluation.md) for the budget calculation and
-matched-workload comparison. It changes no KSail workflow or production setting.
-Broader rollout remains in #527.
+decision, its outcome and capacity afterwards. Unreadable capacity triggers
+cleanup. The [completed Go disk evaluation](docs/go-disk-evaluation.md) records
+the four cold KSail build and race coverage runs and the 64 GiB trial budget.
+Measure current consumers through the shared Go workflows before choosing
+their budgets.
 
 Pass `measure-disk-usage: true` to collect disk headroom before and after runner
 cleanup and while the original Go commands run. Cleanup records use the phases
@@ -1165,19 +1163,19 @@ generator and regenerate it; CI checks the complete projection and credential bo
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-|-----|------|---------|----------|-------------|
-| `pr-owner` | Input (string) | - | No | Pull request author login |
-| `working-directory` | Input (string) | `""` | No | Go module directory; empty selects the repository root |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No | Opt in to the tracked module-local PostgreSQL 17 test fixture |
-| `enable-test-parallelism` | Input (boolean) | `false` | No | Opt in to bounded Test and Coverage workers |
-| `test-parallelism` | Input (number) | `8` | No | Worker count from 1 through 8 when the parallelism opt-in is true |
-| `go-memory-limit` | Input (string) | `8GiB` | No | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling |
-| `minimum-free-disk-gib` | Input (number) | `0` | No | Opt in to retaining toolchains when a complete root-filesystem observation meets a measured whole-number GiB budget (1–1024). Zero and unknown capacity retain cleanup. |
-| `measure-disk-usage` | Input (boolean) | `false` | No | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup stays enabled |
-| `apply-signed-fixes` | Input (boolean) | `false` | No | Ignored: signed fixes are always disabled |
-| `manual-workflow-fixes` | Input (boolean) | `false` | No | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail |
-| `test-default-branch` | Input (boolean) | `true` | No | Run the suite on default-branch invocations |
+| Key                         | Type            | Default | Required | Description                                                                                                                                                             |
+|-----------------------------|-----------------|---------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login                                                                                                                                               |
+| `working-directory`         | Input (string)  | `""`    | No       | Go module directory; empty selects the repository root                                                                                                                  |
+| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the tracked module-local PostgreSQL 17 test fixture                                                                                                           |
+| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                             |
+| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                                       |
+| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                                   |
+| `minimum-free-disk-gib`     | Input (number)  | `0`     | No       | Opt in to retaining toolchains when a complete root-filesystem observation meets a measured whole-number GiB budget (1–1024). Zero and unknown capacity retain cleanup. |
+| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup stays enabled                                                       |
+| `apply-signed-fixes`        | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                               |
+| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                                 |
+| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                             |
 
 </details>
 
@@ -1203,19 +1201,54 @@ use `validate-go-project.yaml`.
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-|-----|------|---------|----------|-------------|
-| `pr-owner` | Input (string) | - | No | Preserved production input |
-| `apply-signed-fixes` | Input (boolean) | `true` | No | Preserved production input; the CI caller passes `false` |
-| `working-directory` | Input (string) | `""` | No | Preserved production input; the CI caller passes `""`, so no job executes |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No | Preserved production input |
-| `enable-test-parallelism` | Input (boolean) | `false` | No | Preserved production input |
-| `test-parallelism` | Input (number) | `8` | No | Preserved production input |
-| `go-memory-limit` | Input (string) | `8GiB` | No | Preserved production input |
-| `minimum-free-disk-gib` | Input (number) | `0` | No | Preserved production input |
-| `measure-disk-usage` | Input (boolean) | `false` | No | Preserved production input |
-| `manual-workflow-fixes` | Input (boolean) | `false` | No | Preserved production input |
-| `test-default-branch` | Input (boolean) | `true` | No | Preserved production input |
+| Key                         | Type            | Default | Required | Description                                                               |
+|-----------------------------|-----------------|---------|----------|---------------------------------------------------------------------------|
+| `pr-owner`                  | Input (string)  | -       | No       | Preserved production input                                                |
+| `apply-signed-fixes`        | Input (boolean) | `true`  | No       | Preserved production input; the CI caller passes `false`                  |
+| `working-directory`         | Input (string)  | `""`    | No       | Preserved production input; the CI caller passes `""`, so no job executes |
+| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Preserved production input                                                |
+| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Preserved production input                                                |
+| `test-parallelism`          | Input (number)  | `8`     | No       | Preserved production input                                                |
+| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Preserved production input                                                |
+| `minimum-free-disk-gib`     | Input (number)  | `0`     | No       | Preserved production input                                                |
+| `measure-disk-usage`        | Input (boolean) | `false` | No       | Preserved production input                                                |
+| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Preserved production input                                                |
+| `test-default-branch`       | Input (boolean) | `true`  | No       | Preserved production input                                                |
+
+</details>
+
+<a name="workflow-validate-megalinter"></a>
+
+### Validate with MegaLinter
+
+<details>
+<summary>Purpose, interface and usage</summary>
+
+[validate-megalinter.yaml](.github/workflows/validate-megalinter.yaml) scans the
+caller’s complete checkout with the pinned MegaLinter cupcake or Go flavor.
+It requires a report from a scan that examined files and found zero errors
+and warnings. Configure the applicable linters in the caller’s root
+`.mega-linter.yml`.
+
+```yaml
+jobs:
+  megalinter:
+    permissions:
+      contents: read
+    uses: devantler-tech/.github/.github/workflows/validate-megalinter.yaml@<full-commit-sha> # vX.Y.Z
+```
+
+Include the caller job in the required aggregate check.
+
+#### Inputs
+
+| Key                        | Type            | Default   | Required | Description                                                                                           |
+|----------------------------|-----------------|-----------|----------|-------------------------------------------------------------------------------------------------------|
+| `flavor`                   | Input (string)  | `cupcake` | No       | Select `cupcake` or `go`.                                                                             |
+| `catalogue-fixture`        | Input (boolean) | `false`   | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default.                |
+| `validate-workflow-queues` | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
+| `use-current-actionlint`   | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
+| `use-current-zizmor`       | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
 
 </details>
 
@@ -1247,9 +1280,9 @@ workflow takes no secrets.
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-|-----|------|---------|----------|-------------|
-| `catalogue-fixture` | Input (boolean) | `false` | No | Select the built-in fixture for catalogue CI. Other repositories must use the default. |
+| Key                 | Type            | Default | Required | Description                                                                            |
+|---------------------|-----------------|---------|----------|----------------------------------------------------------------------------------------|
+| `catalogue-fixture` | Input (boolean) | `false` | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default. |
 
 </details>
 
@@ -1301,16 +1334,16 @@ the independently checked tag remains authoritative for the source in both cases
 
 #### Secrets and Inputs
 
-| Key | Type | Default | Required | Description |
-| --- | --- | --- | --- | --- |
-| `enable-inspection` | Input (boolean) | `false` | No | Explicitly run diagnosis without publication authority |
-| `repository` | Input (string) | — | Yes | Public target repository, such as `devantler-tech/platform` |
-| `tag` | Input (string) | — | Yes | Existing stable tag, such as `v1.2.3` |
-| `source-sha` | Input (string) | — | Yes | Original full source commit SHA |
-| `run-id` | Input (string) | — | Yes | Original failed release run ID |
-| `run-attempt` | Input (string) | — | Yes | Original failed run attempt |
-| `producer-ref` | Input (string) | — | Yes | Original catalogue workflow path at its full commit SHA |
-| `GITHUB_TOKEN` | Built-in token | — | When enabled | The job's own token, with Contents and Actions read on this repository only; no secret, App key or broker token is used |
+| Key                 | Type            | Default | Required     | Description                                                                                                             |
+|---------------------|-----------------|---------|--------------|-------------------------------------------------------------------------------------------------------------------------|
+| `enable-inspection` | Input (boolean) | `false` | No           | Explicitly run diagnosis without publication authority                                                                  |
+| `repository`        | Input (string)  | —       | Yes          | Public target repository, such as `devantler-tech/platform`                                                             |
+| `tag`               | Input (string)  | —       | Yes          | Existing stable tag, such as `v1.2.3`                                                                                   |
+| `source-sha`        | Input (string)  | —       | Yes          | Original full source commit SHA                                                                                         |
+| `run-id`            | Input (string)  | —       | Yes          | Original failed release run ID                                                                                          |
+| `run-attempt`       | Input (string)  | —       | Yes          | Original failed run attempt                                                                                             |
+| `producer-ref`      | Input (string)  | —       | Yes          | Original catalogue workflow path at its full commit SHA                                                                 |
+| `GITHUB_TOKEN`      | Built-in token  | —       | When enabled | The job's own token, with Contents and Actions read on this repository only; no secret, App key or broker token is used |
 
 The manual job prints the JSON diagnosis. Failed or ambiguous reads fail the job and produce
 no successful diagnosis. No tags, release records, channel notes or aliases are written.
@@ -1365,16 +1398,16 @@ Any future extraction requires real repeated production use and protected rollou
 
 #### Secrets and Inputs
 
-| Key | Type | Default | Required | Description |
-| --- | --- | --- | --- | --- |
-| `confirm-publication` | Input (boolean) | `false` | No | Explicit operator consent; required on every run |
-| `offline-test` | Input (boolean) | `false` | No | Build the publisher and check its credential refusal without credentials |
-| `tag` | Input (string) | — | Yes | Existing stable tag, such as `v1.2.3` |
-| `source-sha` | Input (string) | — | Yes | Original full source commit SHA |
-| `run-id` | Input (string) | — | Yes | Original failed release run ID |
-| `run-attempt` | Input (string) | — | Yes | Original failed run attempt |
-| `producer-ref` | Input (string) | — | Yes | Original catalogue workflow path at its full commit SHA |
-| `id-token: write` | Job permission | — | When enabled | Proves the job to the GitHub token broker for its two tokens, both scoped to this repository: [`release-recovery-read`](.github/chainguard/release-recovery-read.sts.yaml) (read) and [`release-recovery-publish`](.github/chainguard/release-recovery-publish.sts.yaml) (contents write, from either botantler App); no App key is read |
+| Key                   | Type            | Default | Required     | Description                                                                                                                                                                                                                                                                                                                              |
+|-----------------------|-----------------|---------|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `confirm-publication` | Input (boolean) | `false` | No           | Explicit operator consent; required on every run                                                                                                                                                                                                                                                                                         |
+| `offline-test`        | Input (boolean) | `false` | No           | Build the publisher and check its credential refusal without credentials                                                                                                                                                                                                                                                                 |
+| `tag`                 | Input (string)  | —       | Yes          | Existing stable tag, such as `v1.2.3`                                                                                                                                                                                                                                                                                                    |
+| `source-sha`          | Input (string)  | —       | Yes          | Original full source commit SHA                                                                                                                                                                                                                                                                                                          |
+| `run-id`              | Input (string)  | —       | Yes          | Original failed release run ID                                                                                                                                                                                                                                                                                                           |
+| `run-attempt`         | Input (string)  | —       | Yes          | Original failed run attempt                                                                                                                                                                                                                                                                                                              |
+| `producer-ref`        | Input (string)  | —       | Yes          | Original catalogue workflow path at its full commit SHA                                                                                                                                                                                                                                                                                  |
+| `id-token: write`     | Job permission  | —       | When enabled | Proves the job to the GitHub token broker for its two tokens, both scoped to this repository: [`release-recovery-read`](.github/chainguard/release-recovery-read.sts.yaml) (read) and [`release-recovery-publish`](.github/chainguard/release-recovery-publish.sts.yaml) (contents write, from either botantler App); no App key is read |
 
 Run `bash .github/tests/test-publish-release-recovery.sh` after changing the workflow. It checks the
 consent, scope, immutable-source and read-before-write boundaries and the exact grants of both
@@ -1401,9 +1434,9 @@ Regenerate it after changing the source; the independent parity and mutation che
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-| --- | --- | --- | --- | --- |
-| `offline-test` | Input (boolean) | `false` | No | Run the real build and credential-refusal control without credentials |
+| Key            | Type            | Default | Required | Description                                                           |
+|----------------|-----------------|---------|----------|-----------------------------------------------------------------------|
+| `offline-test` | Input (boolean) | `false` | No       | Run the real build and credential-refusal control without credentials |
 
 </details>
 
@@ -1428,9 +1461,9 @@ preview before upgrading. The permanent `dry-run` option is unchanged.
 
 #### Inputs
 
-| Key | Type | Default | Required | Description |
-| --- | --- | --- | --- | --- |
-| `dry-run` | Input (boolean) | `false` | No | Preview with read-only permissions and no issue or cursor mutation |
+| Key       | Type            | Default | Required | Description                                                        |
+|-----------|-----------------|---------|----------|--------------------------------------------------------------------|
+| `dry-run` | Input (boolean) | `false` | No       | Preview with read-only permissions and no issue or cursor mutation |
 
 There are no secrets to forward. The live job uses `issues: write` and
 `actions: write` for upstream progress-cache replacement; preview executes

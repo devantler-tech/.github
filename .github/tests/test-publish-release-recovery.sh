@@ -9,7 +9,10 @@ ci="${2:-$root/.github/workflows/ci.yaml}"
 work="$(mktemp -d)"
 work="$(CDPATH='' cd -- "$work" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
-fail() { printf 'release recovery: %s\n' "$1" >&2; exit 1; }
+fail() {
+  printf 'release recovery: %s\n' "$1" >&2
+  exit 1
+}
 [[ -f "$workflow" ]] || fail 'recovery workflow is missing'
 # Collect, keyed by identity, every broker trust policy in $1 that could admit the workflow ref $3:
 # one whose name or content matches $2, one whose job_workflow_ref (anchored, as the broker matches
@@ -37,10 +40,10 @@ collect_policies() {
 }
 policy_names='release-recovery'
 policy_ref='devantler-tech/.github/.github/workflows/publish-release-recovery.yaml@refs/heads/main'
-collect_policies "$root/.github/chainguard" "$policy_names" "$policy_ref" > "$work/policies.json"
+collect_policies "$root/.github/chainguard" "$policy_names" "$policy_ref" >"$work/policies.json"
 # The collector must see every policy shape that could admit the publisher, and only those.
 mkdir "$work/chainguard-control"
-cat > "$work/chainguard-control/.release-recovery-extra.sts.yaml" <<'YAML'
+cat >"$work/chainguard-control/.release-recovery-extra.sts.yaml" <<'YAML'
 issuer: https://token.actions.githubusercontent.com
 subject: repo:devantler-tech/.github:ref:refs/heads/main
 claim_pattern:
@@ -49,38 +52,59 @@ claim_pattern:
 permissions:
   contents: write
 YAML
-sed 's#publish-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-extra.sts.yaml" > "$work/chainguard-control/generic.sts.yaml"
-sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-extra.sts.yaml" > "$work/chainguard-control/unpinned.sts.yaml"
-sed 's#publish-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-extra.sts.yaml" > "$work/chainguard-control/other.sts.yaml"
+sed 's#publish-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-extra.sts.yaml" >"$work/chainguard-control/generic.sts.yaml"
+sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-extra.sts.yaml" >"$work/chainguard-control/unpinned.sts.yaml"
+sed 's#publish-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-extra.sts.yaml" >"$work/chainguard-control/other.sts.yaml"
 # A policy for the cluster's own tokens cannot admit a workflow. It counts once its name or content
 # matches, its issuer is spelled in any other way, or it has any field but these three and the list of
 # repositories its token is for: the broker reads field names in any case.
-cat > "$work/chainguard-control/cluster.sts.yaml" <<'YAML'
+cat >"$work/chainguard-control/cluster.sts.yaml" <<'YAML'
 issuer: https://oidc.platform.devantler.tech
 subject: system:serviceaccount:example:example
 permissions:
   contents: read
 YAML
-sed 's#:example$#:release-recovery-inspect#' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-named.sts.yaml"
-sed 's#^issuer: .*#&/#' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-slash.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; echo 'issuer_pattern: .*'; } > "$work/chainguard-control/cluster-pattern.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; echo 'Issuer_Pattern: .*'; } > "$work/chainguard-control/cluster-case.sts.yaml"
-sed '/^issuer:/d' "$work/chainguard-control/cluster.sts.yaml" > "$work/chainguard-control/cluster-none.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'repositories:\n  - example\n'; } > "$work/chainguard-control/cluster-repositories.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'Repositories:\n  - example\n'; } > "$work/chainguard-control/cluster-spelled.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'repository_ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-repository-ids.sts.yaml"
-{ cat "$work/chainguard-control/cluster.sts.yaml"; printf 'Repository_Ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-repository-ids-spelled.sts.yaml"
-{ cat "$work/chainguard-control/cluster-repositories.sts.yaml"; printf 'repository_ids:\n  - 123\n'; } > "$work/chainguard-control/cluster-two-selectors.sts.yaml"
+sed 's#:example$#:release-recovery-inspect#' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-named.sts.yaml"
+sed 's#^issuer: .*#&/#' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-slash.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  echo 'issuer_pattern: .*'
+} >"$work/chainguard-control/cluster-pattern.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  echo 'Issuer_Pattern: .*'
+} >"$work/chainguard-control/cluster-case.sts.yaml"
+sed '/^issuer:/d' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-none.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'repositories:\n  - example\n'
+} >"$work/chainguard-control/cluster-repositories.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'Repositories:\n  - example\n'
+} >"$work/chainguard-control/cluster-spelled.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'repository_ids:\n  - 123\n'
+} >"$work/chainguard-control/cluster-repository-ids.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster.sts.yaml"
+  printf 'Repository_Ids:\n  - 123\n'
+} >"$work/chainguard-control/cluster-repository-ids-spelled.sts.yaml"
+{
+  cat "$work/chainguard-control/cluster-repositories.sts.yaml"
+  printf 'repository_ids:\n  - 123\n'
+} >"$work/chainguard-control/cluster-two-selectors.sts.yaml"
 [[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-extra","cluster-case","cluster-named","cluster-none","cluster-pattern","cluster-repository-ids-spelled","cluster-slash","cluster-spelled","cluster-two-selectors","generic","unpinned"]' ]] ||
   fail 'the trust policy collector misclassified a policy for the publisher'
-yq -o=json '.' "$workflow" > "$work/workflow.json"
-yq -o=json '.' "$ci" > "$work/ci.json"
+yq -o=json '.' "$workflow" >"$work/workflow.json"
+yq -o=json '.' "$ci" >"$work/ci.json"
 fixture="$root/.github/workflows/release-recovery-offline-fixture.yaml"
 [[ -f "$fixture" ]] || fail 'internal recovery fixture is missing'
-yq -o=json '.' "$fixture" > "$work/fixture.json"
+yq -o=json '.' "$fixture" >"$work/fixture.json"
 jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" --slurpfile f "$work/fixture.json" --slurpfile p "$work/policies.json" \
-  '{w:$w[0],c:$c[0],f:$f[0],p:$p[0]}' > "$work/bundle.json"
-cat > "$work/guard.jq" <<'JQ'
+  '{w:$w[0],c:$c[0],f:$f[0],p:$p[0]}' >"$work/bundle.json"
+cat >"$work/guard.jq" <<'JQ'
   .w as $w | .c as $c | $w.jobs.recover as $j | $j.steps as $s | $w.jobs["offline-test"] as $o |
   def ordinary: .if == null and .["continue-on-error"] == null;
   def writer: .if == "steps.read-admission.outputs.missing == 'true'" and .["continue-on-error"] == null;
@@ -147,10 +171,10 @@ JQ
 jq -e -f "$work/guard.jq" "$work/bundle.json" >/dev/null || fail 'workflow authority, provenance or required coverage is unsafe'
 # Exercise the generator too; the independent parsed equality above is the oracle.
 bash "$root/.github/scripts/generate-release-recovery-fixture.sh" "$workflow" "$work/regenerated.yaml"
-yq -o=json '.' "$work/regenerated.yaml" | jq -S . > "$work/regenerated.json"
-jq -S . "$work/fixture.json" > "$work/checked.json"
+yq -o=json '.' "$work/regenerated.yaml" | jq -S . >"$work/regenerated.json"
+jq -S . "$work/fixture.json" >"$work/checked.json"
 cmp -s "$work/regenerated.json" "$work/checked.json" || fail 'internal recovery fixture needs regeneration'
-jq -S . "$work/bundle.json" > "$work/bundle-sorted.json"
+jq -S . "$work/bundle.json" >"$work/bundle-sorted.json"
 # shellcheck disable=SC2016 # Keep GitHub expressions literal in refusal controls.
 for mutation in \
   '.w.on.workflow_call={}' \
@@ -211,7 +235,7 @@ for mutation in \
   '.f.jobs["offline-test"].steps[4].if="false"' \
   '.f.on.workflow_call.inputs["offline-test"].default=true' \
   '.c.jobs["test-publish-release-recovery"].uses="./.github/workflows/publish-release-recovery.yaml"'; do
-  jq -S "$mutation" "$work/bundle.json" > "$work/mutated.json"
+  jq -S "$mutation" "$work/bundle.json" >"$work/mutated.json"
   if cmp -s "$work/bundle-sorted.json" "$work/mutated.json"; then fail "mutation changed nothing: $mutation"; fi
   if jq -e -f "$work/guard.jq" "$work/mutated.json" >/dev/null; then fail "accepted mutation: $mutation"; fi
 done
@@ -234,7 +258,7 @@ true true offline
 ROUTING
 # Run the shipped admission block: only a confirmed manual dispatch on the default branch of one
 # public portfolio repository may continue.
-yq -r '.jobs.recover.steps[1].run' "$workflow" > "$work/admit.sh"
+yq -r '.jobs.recover.steps[1].run' "$workflow" >"$work/admit.sh"
 admit() {
   local confirmation="$2" private="$4"
   [[ "$confirmation" != EMPTY ]] || confirmation=""
@@ -265,9 +289,9 @@ workflow_dispatch true devantler-tech/../platform false refs/heads/main
 CASES
 # Run the shipped read admission against a stand-in inspector: only a missing release asks for
 # the writer token; a present release is a verified no-op; anything else fails.
-yq -r '.jobs.recover.steps[6].run' "$workflow" > "$work/read-admission.sh"
+yq -r '.jobs.recover.steps[6].run' "$workflow" >"$work/read-admission.sh"
 read_admission() {
-  printf '#!/usr/bin/env bash\nprintf %%s %q\nexit %s\n' "$1" "$2" > "$work/runner/inspect-release-recovery"
+  printf '#!/usr/bin/env bash\nprintf %%s %q\nexit %s\n' "$1" "$2" >"$work/runner/inspect-release-recovery"
   chmod +x "$work/runner/inspect-release-recovery"
   rm -f "$work/output"
   RUNNER_TEMP="$work/runner" GITHUB_OUTPUT="$work/output" REPOSITORY=devantler-tech/platform TAG=v1.2.3 \
@@ -284,18 +308,18 @@ for refused in '{"diagnosis":"other"}:0' '{}:0' 'not json:0' '{"diagnosis":"miss
 done
 # Execute the shipped source retrieval with only the HTTP transport replaced. Ambient
 # credentials must not cross the anonymous immutable-source boundary.
-yq -r '.jobs.recover.steps[2].run' "$workflow" > "$work/download.sh"
-yq -r '.jobs["offline-test"].steps[1].run' "$workflow" > "$work/offline-download.sh"
+yq -r '.jobs.recover.steps[2].run' "$workflow" >"$work/download.sh"
+yq -r '.jobs["offline-test"].steps[1].run' "$workflow" >"$work/offline-download.sh"
 cmp -s "$work/download.sh" "$work/offline-download.sh" || fail 'offline and production source retrieval differ'
 [[ "$(yq -r '.jobs.recover.steps[4].run' "$workflow")" == "$(yq -r '.jobs["offline-test"].steps[3].run' "$workflow")" ]] ||
   fail 'offline and production builds differ'
 source_dir="$work/archive/catalogue/.github/scripts/inspect-release-recovery"
 mkdir -p "$work/bin" "$source_dir/cmd/publish-release-recovery"
-printf 'module fixture\n\ngo 1.23.0\n' > "$source_dir/go.mod"
-printf 'package main\nfunc main() {}\n' > "$source_dir/main.go"
-printf 'package main\nfunc main() {}\n' > "$source_dir/cmd/publish-release-recovery/main.go"
+printf 'module fixture\n\ngo 1.23.0\n' >"$source_dir/go.mod"
+printf 'package main\nfunc main() {}\n' >"$source_dir/main.go"
+printf 'package main\nfunc main() {}\n' >"$source_dir/cmd/publish-release-recovery/main.go"
 tar -czf "$work/payload.tar.gz" -C "$work/archive" catalogue
-cat > "$work/bin/curl" <<'CURL'
+cat >"$work/bin/curl" <<'CURL'
 #!/usr/bin/env bash
 set -euo pipefail
 fixture="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -336,7 +360,7 @@ if download devantler-tech/.github aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; the
 # Build the real publisher and run the shipped offline refusal step against it.
 GOWORK=off GOFLAGS='' GOTOOLCHAIN=local CGO_ENABLED=0 go -C "$root/.github/scripts/inspect-release-recovery" \
   build -trimpath -o "$work/runner/publish-release-recovery" ./cmd/publish-release-recovery
-yq -r '.jobs["offline-test"].steps[4].run' "$workflow" > "$work/refuse.sh"
+yq -r '.jobs["offline-test"].steps[4].run' "$workflow" >"$work/refuse.sh"
 RUNNER_TEMP="$work/runner" GH_TOKEN=must-be-unset bash -euo pipefail "$work/refuse.sh" >/dev/null 2>&1 ||
   fail 'offline credential refusal failed against the real publisher'
 printf '%s\n' 'PASS: default-off confirmed recovery, scoped read-then-write authority, exact trust policies, immutable source and offline refusal'

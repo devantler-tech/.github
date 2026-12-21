@@ -162,9 +162,18 @@ for scenario in du-partial du-fast-failure du-malformed du-empty du-deadline; do
   result=invalid-output
   code=0
   case "$scenario" in
-    du-partial) result=command-failed; code=23 ;;
-    du-fast-failure) result=command-failed; code=1 ;;
-    du-deadline) result=command-failed; code=124 ;;
+  du-partial)
+    result=command-failed
+    code=23
+    ;;
+  du-fast-failure)
+    result=command-failed
+    code=1
+    ;;
+  du-deadline)
+    result=command-failed
+    code=124
+    ;;
   esac
   jq -e --arg result "$result" --argjson code "$code" '.complete==false and
     any(.frames[-1].entries[];.label=="go-temp" and .componentStatus=="unknown" and .componentKiB==null and

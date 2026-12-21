@@ -13,20 +13,50 @@ fail() {
 prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
 head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 key="go-mod-v1-Linux-X64-tests/go-postgresql-fixture-$(printf '%064d' 1)"
+
+# The observer reads the fixture's cache namespace, independently of its runner.
+yq -o=json '.' "$root/.github/workflows/ci.yaml" | jq -e \
+  --arg key "go-mod-v1-Linux-X64-tests/go-postgresql-fixture-\${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}" '
+    .jobs["test-go-cache-native-observer"] as $observer |
+    .jobs["test-validate-go-postgresql-fixture"] as $fixture |
+    $observer["runs-on"] == "ubuntu-24.04-arm" and
+    $observer.needs == ["select-ci-tests", "test-validate-go-postgresql-fixture"] and
+    $fixture.uses == "$/.github/workflows/validate-go-project-readonly.yaml" and
+    $fixture.with["working-directory"] == "tests/go-postgresql-fixture" and
+    ([$observer.steps[] | select(.run == "bash .github/scripts/observe-go-cache.sh observe") |
+      .env.MODULE_CACHE_KEY] == [$key])
+  ' >/dev/null || fail 'the observer must use the exact x64 fixture cache key from Arm64'
+
+fixture_cache_runners_are_x64() {
+  jq -e '
+    .jobs as $jobs |
+    all("build", "golangci-lint", "deadcode", "tidy", "test", "coverage", "lint", "govulncheck";
+      . as $id | $jobs[$id]["runs-on"] == "ubuntu-latest")
+  ' >/dev/null
+}
+yq -o=json '.' "$root/.github/workflows/validate-go-project-readonly.yaml" >"$scratch/fixture-workflow.json"
+fixture_cache_runners_are_x64 <"$scratch/fixture-workflow.json" ||
+  fail 'the observer must follow any architecture change in the fixture cache jobs'
+jq '.jobs.test["runs-on"] = "ubuntu-24.04-arm"' "$scratch/fixture-workflow.json" >"$scratch/wrong-architecture.json"
+if fixture_cache_runners_are_x64 <"$scratch/wrong-architecture.json"; then
+  fail 'a change to the fixture cache architecture was accepted without changing the observer'
+fi
+
 mkdir "$scratch/logs"
 jq -n --arg head "$head" '{id:23,run_attempt:2,head_sha:$head,event:"pull_request",repository:{full_name:"devantler-tech/.github"}}' >"$scratch/run.json"
 jq -n --arg prefix "$prefix" --arg head "$head" '
   def step($name): {name:$name,status:"completed",conclusion:"success"};
-  ["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan"] |
+  ["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan","Require zero MegaLinter findings"] |
   to_entries | map(.key as $index | .value as $name |
-    {id:(100+$index),run_id:23,run_attempt:2,head_sha:$head,name:($prefix+$name),status:"completed",conclusion:"success",steps:
-      (if $name == "🔍 Detect Changes" then []
+    {id:(100+$index),run_id:23,run_attempt:2,head_sha:$head,name:($prefix+$name),status:"completed",
+     conclusion:(if $name == "Require zero MegaLinter findings" then "skipped" else "success" end),steps:
+      (if $name | IN("🔍 Detect Changes", "Require zero MegaLinter findings") then []
        elif $name == "🛡️ Vulnerability Scan" then [step("Prepare the vulnerability scanner"),step("🛡️ Scan for known vulnerabilities")]
        else [step("Restore Go module cache")] +
          (if $name == "🧪 Test" then [{name:"Save Go module cache",status:"completed",conclusion:"skipped"},{name:"Save Go compilation cache",status:"completed",conclusion:"skipped"}]
           elif $name == "📊 Code Coverage" then [{name:"Save Go compilation cache",status:"completed",conclusion:"skipped"}]
           else [] end) end)}) |
-  [{total_count:9,jobs:.[0:4]},{total_count:9,jobs:.[4:]}]
+  [{total_count:10,jobs:.[0:4]},{total_count:10,jobs:.[4:]}]
 ' >"$scratch/jobs.json"
 printf '[{"total_count":0,"actions_caches":[]}]\n' >"$scratch/caches.json"
 for id in 101 102 103 104 105 106 107 108; do
@@ -36,6 +66,14 @@ done
 check() { bash "$helper" check "$1" 23 2 "$head" "$key" "$scratch/run.json" "$scratch/jobs.json" "$scratch/caches.json" "$scratch/logs"; }
 check pr >"$scratch/out" 2>"$scratch/error" || fail "complete PR evidence must pass: $(cat "$scratch/error")"
 grep -q 'PASS: native Go cache policy' "$scratch/out" || fail 'observer did not publish a positive verdict'
+if bash "$helper" check pr 23 2 "$head" "${key/Linux-X64/Linux-ARM64}" \
+  "$scratch/run.json" "$scratch/jobs.json" "$scratch/caches.json" "$scratch/logs" \
+  >"$scratch/out" 2>"$scratch/error"; then
+  fail 'the observer accepted an Arm64 cache key for the x64 fixture'
+fi
+if [[ -s "$scratch/out" ]] || ! grep -q 'invalid exact fixture cache key' "$scratch/error"; then
+  fail 'the observer did not reject the key for the wrong fixture architecture'
+fi
 cp "$scratch/jobs.json" "$scratch/good-jobs.json"
 # reject_jobs — Mutate the known-good jobs and require refusal without any positive verdict.
 reject_jobs() {
@@ -47,12 +85,15 @@ reject_jobs '.[1].jobs[1].steps[1].conclusion = "success"'
 reject_jobs '.[0].jobs[1].steps[0].conclusion = "skipped"'
 reject_jobs '.[1].jobs |= .[1:]'
 reject_jobs '.[1].jobs[0] = .[1].jobs[1]'
-reject_jobs '.[0].total_count = 10'
+reject_jobs '.[0].total_count = 11'
 reject_jobs '.[1].jobs[0].run_attempt = 1'
 reject_jobs '.[1].jobs[0].head_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'
 reject_jobs '.[1].jobs[0].status = "in_progress"'
 reject_jobs '.[1].jobs[0].name += " unexpected"'
 reject_jobs '.[1].jobs[1].steps |= map(select(.name != "Save Go module cache"))'
+reject_jobs '.[1].jobs[5].conclusion = "failure"'
+reject_jobs '.[1].jobs[5].conclusion = "success"'
+reject_jobs '.[1].jobs |= .[0:5] | map(.total_count = 9)'
 # reject_restore_with_summary — Require a rejected restore to expose only the expected sanitized diagnostic.
 reject_restore_with_summary() {
   reject_jobs "$1"
@@ -103,26 +144,26 @@ reject_jobs_with_summary() {
   ' <<<"$summary" >/dev/null || fail 'diagnostic exposed unapproved fields or unbounded values'
   jq -e "$2" <<<"$summary" >/dev/null || fail 'diagnostic does not identify the rejected invariant'
 }
-reject_jobs_with_summary '.[0].total_count = 10' \
-  '.pages == 2 and .reported_totals == [9,10] and .fetched_jobs == 9 and .duplicate_ids == 0 and .fixture_jobs == 9'
+reject_jobs_with_summary '.[0].total_count = 11' \
+  '.pages == 2 and .reported_totals == [10,11] and .fetched_jobs == 10 and .duplicate_ids == 0 and .fixture_jobs == 10'
 reject_jobs_with_summary '.[1].jobs |= .[1:]' \
-  '.reported_totals == [9] and .fetched_jobs == 8 and .duplicate_ids == 0 and .fixture_jobs == 8'
+  '.reported_totals == [10] and .fetched_jobs == 9 and .duplicate_ids == 0 and .fixture_jobs == 9'
 reject_jobs_with_summary '.[1].jobs[0] = .[1].jobs[1]' \
-  '.fetched_jobs == 9 and .duplicate_ids == 1 and .fixture_jobs == 9'
+  '.fetched_jobs == 10 and .duplicate_ids == 1 and .fixture_jobs == 10'
 reject_jobs_with_summary '.[1].jobs[0].run_attempt = 1' \
-  '.fixture_invalid == 1 and .fixture_jobs == 9 and .duplicate_ids == 0 and .fixture_wrong_attempt == 1 and .fixture_not_completed == 0 and .fixture_wrong_run == 0'
+  '.fixture_invalid == 1 and .fixture_jobs == 10 and .duplicate_ids == 0 and .fixture_wrong_attempt == 1 and .fixture_not_completed == 0 and .fixture_wrong_run == 0'
 reject_jobs_with_summary '.[1].jobs[0].status = "in_progress"' \
-  '.fixture_invalid == 1 and .fixture_jobs == 9 and .fixture_not_completed == 1 and .fixture_wrong_attempt == 0 and .fixture_not_success == 0'
+  '.fixture_invalid == 1 and .fixture_jobs == 10 and .fixture_not_completed == 1 and .fixture_wrong_attempt == 0 and .fixture_not_success == 0'
 # Every fixture rejected at once must still say which invariant each job failed.
 reject_jobs_with_summary 'map(.jobs |= map(.status = "in_progress" | .conclusion = null))' \
-  '.fixture_invalid == 9 and .fixture_not_completed == 9 and .fixture_not_success == 9 and .fixture_wrong_head == 0 and .fixture_bad_steps == 0'
+  '.fixture_invalid == 10 and .fixture_not_completed == 10 and .fixture_not_success == 10 and .fixture_wrong_head == 0 and .fixture_bad_steps == 0'
 reject_jobs_with_summary '.[0].jobs[1].head_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" | .[1].jobs[1].steps += .[1].jobs[1].steps' \
   '.fixture_invalid == 2 and .fixture_wrong_head == 1 and .fixture_bad_steps == 1 and .fixture_wrong_run == 0 and .fixture_bad_id == 0'
 reject_jobs_with_summary '.[1].jobs[0].name += " unexpected"' \
-  '.fixture_jobs == 9 and .fixture_invalid == 0 and .fixture_unexpected_names == 1 and .fixture_missing_names == 1'
+  '.fixture_jobs == 10 and .fixture_invalid == 0 and .fixture_unexpected_names == 1 and .fixture_missing_names == 1'
 reject_jobs_with_summary '.[1].jobs[2].steps += ["not-a-step"]' \
   '.fixture_invalid == 1 and .fixture_bad_steps == 1 and .fixture_not_completed == 0'
-reject_jobs_with_summary '. + [range(10;22) | {total_count:.,jobs:[]}]' \
+reject_jobs_with_summary '. + [range(11;23) | {total_count:.,jobs:[]}]' \
   '.pages == 14 and .total_count_variants == 13 and (.reported_totals | length == 8)'
 # Only scalar counts may leave rejected evidence; never echo native names,
 # identifiers, arbitrary response text or parser diagnostics.
@@ -291,6 +332,29 @@ for evidence in failed-jobs.json lagging-stale-jobs.json; do
   if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then fail "re-read admitted $evidence"; fi
   [[ "$(count_calls '/jobs?per_page=50$')" == 1 && "$(count_calls '^sleep ')" == 0 ]] || fail "$evidence was re-read instead of rejected at once"
 done
+# The run can gain a job between two pages of one read, so the pages disagree
+# on the total. That says nothing about any job: it is read again within the
+# same six-read bound, and the last read still meets the strict check.
+jq '.[0].total_count = 9' "$scratch/jobs.json" >"$scratch/torn-total-jobs.json"
+jq '.[1].jobs |= .[0:5]' "$scratch/jobs.json" >"$scratch/torn-short-jobs.json"
+jq '.[1].jobs += [.[0].jobs[0]] | .[1].jobs |= .[1:]' "$scratch/jobs.json" >"$scratch/torn-duplicate-jobs.json"
+for evidence in torn-total-jobs.json torn-short-jobs.json torn-duplicate-jobs.json; do
+  : >"$scratch/calls"
+  PATH="$scratch/bin:$PATH" LAG_READS=2 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error" ||
+    fail "collector rejected a job list that changed while it was read and then settled ($evidence): $(cat "$scratch/error")"
+  grep -q 'PASS: native Go cache policy' "$scratch/out" || fail 'settled job list did not publish a verdict'
+  [[ "$(count_calls '/jobs?per_page=50$')" == 3 && "$(count_calls '^sleep 15$')" == 2 ]] || fail "settled job list was not re-read exactly until consistent ($evidence)"
+  : >"$scratch/calls"
+  if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then fail "a job list that never settled passed ($evidence)"; fi
+  [[ ! -s "$scratch/out" ]] || fail 'unsettled job list published success'
+  [[ "$(count_calls '/jobs?per_page=50$')" == 6 && "$(count_calls '^sleep ')" == 5 ]] || fail "unsettled job list was not bounded to six reads ($evidence)"
+  grep -q 'job-evidence-summary=' "$scratch/error" || fail 'unsettled job list lacks its diagnostic'
+done
+# A malformed inventory is not a changed one, and is rejected at once.
+jq '.[0].total_count = "private-response-sentinel"' "$scratch/jobs.json" >"$scratch/malformed-total-jobs.json"
+: >"$scratch/calls"
+if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS=malformed-total-jobs.json bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then fail 'a malformed job inventory passed'; fi
+[[ "$(count_calls '/jobs?per_page=50$')" == 1 && "$(count_calls '^sleep ')" == 0 ]] || fail 'a malformed job inventory was re-read instead of rejected at once'
 # A completed, successful job can arrive before its step rows (#735). The
 # collector must obtain complete step evidence before evaluating the unchanged
 # cache policy; a successful job alone never establishes a successful restore.
@@ -299,13 +363,20 @@ jq '.[1].jobs[4].steps = []' "$scratch/jobs.json" >"$scratch/empty-scanner-jobs.
 jq '.[1].jobs[4].steps |= map(select(.name != "Prepare the vulnerability scanner"))' "$scratch/jobs.json" >"$scratch/missing-scanner-prepare.json"
 jq '.[1].jobs[1].steps |= map(select(.name != "Save Go module cache"))' "$scratch/jobs.json" >"$scratch/missing-save-jobs.json"
 jq 'map(.jobs |= map(.steps = [{name:"Set up job",status:"completed",conclusion:"success"}]))' "$scratch/jobs.json" >"$scratch/partial-steps-jobs.json"
+# A step row can also arrive before its final state: the job is completed and
+# successful while the API still shows its restore or save step unfinished
+# (status in_progress, or one the diagnostics call unrecognized, and no
+# conclusion yet). That is the same lag, not a contradiction.
+jq '.[1].jobs[1].steps |= map(if .name == "Restore Go module cache" then .status = "in_progress" | .conclusion = null else . end)' "$scratch/jobs.json" >"$scratch/lagging-restore-step-jobs.json"
+jq '.[1].jobs[1].steps |= map(if .name == "Restore Go module cache" then .status = "pending" | .conclusion = null else . end)' "$scratch/jobs.json" >"$scratch/pending-restore-step-jobs.json"
+jq '.[1].jobs[1].steps |= map(if .name == "Save Go module cache" then .status = "in_progress" | .conclusion = null else . end)' "$scratch/jobs.json" >"$scratch/lagging-save-step-jobs.json"
 cp "$scratch/run.json" "$scratch/collector-main-run.json"
 for collector_mode in main pr; do
   if [[ "$collector_mode" == pr ]]; then
     jq '.event = "pull_request"' "$scratch/collector-main-run.json" >"$scratch/run.json"
     export GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/37/merge
   fi
-  for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-scanner-prepare.json missing-save-jobs.json partial-steps-jobs.json; do
+  for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-scanner-prepare.json missing-save-jobs.json partial-steps-jobs.json lagging-restore-step-jobs.json pending-restore-step-jobs.json lagging-save-step-jobs.json; do
     : >"$scratch/calls"
     PATH="$scratch/bin:$PATH" LAG_READS=2 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error" ||
       fail "collector rejected completed jobs whose step metadata later arrived ($collector_mode, $evidence): $(cat "$scratch/error")"
@@ -316,7 +387,7 @@ for collector_mode in main pr; do
 done
 cp "$scratch/collector-main-run.json" "$scratch/run.json"
 export GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main
-for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-save-jobs.json; do
+for evidence in empty-steps-jobs.json empty-scanner-jobs.json missing-save-jobs.json lagging-restore-step-jobs.json pending-restore-step-jobs.json; do
   : >"$scratch/calls"
   if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then
     fail "persistent missing step evidence passed ($evidence)"
@@ -330,7 +401,9 @@ done
 jq '.[0].jobs[1].head_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"' "$scratch/empty-steps-jobs.json" >"$scratch/empty-stale-jobs.json"
 jq '.[0].jobs[1].conclusion = "failure"' "$scratch/empty-steps-jobs.json" >"$scratch/empty-failed-jobs.json"
 jq '.[0].jobs[1].steps = [{name:"Restore Go module cache",status:"completed",conclusion:"failure"}]' "$scratch/empty-steps-jobs.json" >"$scratch/empty-bad-restore-jobs.json"
-for evidence in empty-stale-jobs.json empty-failed-jobs.json empty-bad-restore-jobs.json; do
+# An unfinished status with a conclusion already set is contradictory, not lag.
+jq '.[0].jobs[1].steps = [{name:"Restore Go module cache",status:"in_progress",conclusion:"failure"}]' "$scratch/empty-steps-jobs.json" >"$scratch/unfinished-concluded-restore-jobs.json"
+for evidence in empty-stale-jobs.json empty-failed-jobs.json empty-bad-restore-jobs.json unfinished-concluded-restore-jobs.json; do
   : >"$scratch/calls"
   if PATH="$scratch/bin:$PATH" LAG_READS=99 LAG_JOBS="$evidence" bash "$helper" observe >"$scratch/out" 2>"$scratch/error"; then
     fail "contradictory evidence passed during hydration ($evidence)"

@@ -6,15 +6,15 @@ Validation reads files without modifying them or contacting a cluster.
 
 ## Inputs
 
-| Name | Description | Required | Default |
-|------|-------------|----------|---------|
-| `config-file` | Configuration path, relative to `working-directory` or absolute. | No | `.github/manifest-naming.yaml` |
-| `working-directory` | Repository directory, relative to `GITHUB_WORKSPACE` or absolute. | No | `.` |
+| Name                | Description                                                       | Required | Default                        |
+|---------------------|-------------------------------------------------------------------|----------|--------------------------------|
+| `config-file`       | Configuration path, relative to `working-directory` or absolute.  | No       | `.github/manifest-naming.yaml` |
+| `working-directory` | Repository directory, relative to `GITHUB_WORKSPACE` or absolute. | No       | `.`                            |
 
 ## Outputs
 
-| Name | Description |
-|------|-------------|
+| Name        | Description                                                  |
+|-------------|--------------------------------------------------------------|
 | `validated` | `true` after successful validation; empty when unsuccessful. |
 
 ## Usage
@@ -62,14 +62,14 @@ match existing, non-overlapping directories and collectively contain at least on
 `..`, absolute paths, or symlinks. Unknown configuration fields, malformed YAML,
 and multiple configuration documents fail validation.
 
-| Field | Scope |
-|-------|-------|
-| `resource-roots` | Directory paths or patterns recursively checked as Kubernetes manifests. |
-| `patch-roots` | Directory paths or patterns recursively checked as machine configuration patches; `talos*` includes new environments automatically. |
-| `cr-directories` | Directories whose resource files use instance/purpose names; descendants inherit this exception. |
-| `multi-resource-files` | Exact files exempt only from the one-resource rule, for upstream bundles. |
-| `kind-prefix-exempt-files` | Files exempt only from the ordinary resource kind prefix. Supports Go `path.Match` patterns: `*` stays within one path segment; `**` has no special meaning. |
-| `filename-exempt-directories` | Directories whose YAML filename stems may retain upstream names. Other checks still apply. |
+| Field                         | Scope                                                                                                                                                        |
+|-------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `resource-roots`              | Directory paths or patterns recursively checked as Kubernetes manifests.                                                                                     |
+| `patch-roots`                 | Directory paths or patterns recursively checked as machine configuration patches; `talos*` includes new environments automatically.                          |
+| `cr-directories`              | Directories whose resource files use instance/purpose names; descendants inherit this exception.                                                             |
+| `multi-resource-files`        | Exact files exempt only from the one-resource rule, for upstream bundles.                                                                                    |
+| `kind-prefix-exempt-files`    | Files exempt only from the ordinary resource kind prefix. Supports Go `path.Match` patterns: `*` stays within one path segment; `**` has no special meaning. |
+| `filename-exempt-directories` | Directories whose YAML filename stems may retain upstream names. Other checks still apply.                                                                   |
 
 All lists are optional except that `resource-roots` and `patch-roots` cannot both
 be empty. Exception paths may be absent, allowing configurations to retain an

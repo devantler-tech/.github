@@ -45,35 +45,187 @@
       "values_editable_by": "org_and_repo_actors"
     }
   ],
-  "retire": [
-    "LintDocumentation",
-    "AutomaticallyRequestCopilotCodeReview"
-  ],
+  "retire": ["LintDocumentation", "AutomaticallyRequestCopilotCodeReview"],
   "repositories": {
-    ".github": {"type": "Metadata", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "agent-plugins": {"type": "Marketplace", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "application-template": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "ascoachingogvaner": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "aws": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "bookkeeper": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "business-site": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "cloudflare": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "fleet-gitops": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "guard-installed-skill-edits-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "homebrew-tap": {"type": "Marketplace", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "khoist": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "ksail": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "kyverno-policies": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "monorepo": {"type": "Metadata", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "platform": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": true},
-    "platform-template": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "provider-healthchecks": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "provider-umami": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "provider-upjet-unifi": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "setup-agent-skills-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "unifi": {"type": "Infrastructure", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "update-agent-skills-action": {"type": "Library", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "wedding-app": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false},
-    "world-at-ruin": {"type": "Application", "auto_merge": true, "scan_actions": true, "always_validate_go": false}
+    ".github": {
+      "type": "Metadata",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "agent-plugins": {
+      "type": "Marketplace",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "anthropic": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "application-template": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "ascoachingogvaner": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "aws": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "bookkeeper": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "business-site": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "cloudflare": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "fleetdm": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "guard-installed-skill-edits-action": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "healthchecks": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "homebrew-tap": {
+      "type": "Marketplace",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "khoist": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "ksail": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "kyverno-policies": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "monorepo": {
+      "type": "Metadata",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "platform": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": true
+    },
+    "platform-template": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "provider-anthropic": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "provider-cloudflare": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "provider-healthchecks": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "provider-stalwart": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "provider-umami": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "provider-upjet-unifi": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "setup-agent-skills-action": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "unifi": {
+      "type": "Infrastructure",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "update-agent-skills-action": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "wedding-app": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
+    "world-at-ruin": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    }
   }
 }

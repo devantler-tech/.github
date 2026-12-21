@@ -95,7 +95,8 @@ readonly KEY_PROGRAM='
 # GraphQL exposes these settings even when the REST repository object omits
 # them. Only fill missing declared settings; a present, valid REST value
 # remains authoritative for this read.
-readonly SETTINGS_PROGRAM='
+SETTINGS_PROGRAM="$(
+  cat <<'JQ'
   def setting_types: {
     allow_auto_merge: "boolean",
     allow_squash_merge: "boolean",
@@ -113,8 +114,11 @@ readonly SETTINGS_PROGRAM='
     . as $value | setting_types[$key] as $expected
     | if $expected == "boolean" then type == "boolean"
       else ($value | type == "string") and ($expected | index($value)) != null end;
-'
-SETTINGS_QUERY=$(cat <<'GRAPHQL'
+JQ
+)"
+readonly SETTINGS_PROGRAM
+SETTINGS_QUERY=$(
+  cat <<'GRAPHQL'
 query RepositorySettings($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     id nameWithOwner isPrivate

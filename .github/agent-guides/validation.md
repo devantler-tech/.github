@@ -38,8 +38,8 @@ required; this fixture never proves live token generation or project association
 
 **Configuration caller guard:** The platform trusts exactly this repository's `cd.yaml` on a release
 tag as the `github-config` signer, and a caller of a reusable workflow signs with that workflow's
-identity. `.github/scripts/check-manifests-caller.sh` therefore admits only the exact tag-only,
-uncallable `cd.yaml` shape that runs `actions/publish-app` in manifests mode. Keep
+identity. `.github/scripts/check-manifests-caller.sh` therefore admits only the tag-only `cd.yaml`
+that runs `actions/publish-app` in manifests mode and cannot be invoked by another workflow. Keep
 `.github/tests/test-manifests-caller.sh`, which checks the shipped `cd.yaml` and every refusal
 mutation, in required CI.
 
@@ -123,4 +123,3 @@ Configuration belongs to each consumer; never hard-code retired portfolio names
 or blanket historical exemptions in the action. Exceptions require an exact
 file, repository and reason. The `enabled` input is a supported off switch, not a
 temporary rollout flag ([#269](https://github.com/devantler-tech/.github/issues/269)).
-

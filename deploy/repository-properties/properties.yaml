@@ -124,6 +124,66 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
+  name: anthropic-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "anthropic"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Infrastructure"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: anthropic-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "anthropic"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: anthropic-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "anthropic"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: anthropic-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "anthropic"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
   name: application-template-type
 spec:
   managementPolicies: [Observe, Create, Update]
@@ -484,11 +544,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-type
+  name: fleetdm-type
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: Type
     propertyType: single_select
     propertyValue: ["Infrastructure"]
@@ -499,11 +559,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-enableautomerge
+  name: fleetdm-enableautomerge
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: EnableAutoMerge
     propertyType: true_false
     propertyValue: ["true"]
@@ -514,11 +574,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-scangithubactions
+  name: fleetdm-scangithubactions
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: ScanGitHubActions
     propertyType: true_false
     propertyValue: ["true"]
@@ -529,11 +589,11 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
-  name: fleet-gitops-alwaysvalidategoproject
+  name: fleetdm-alwaysvalidategoproject
 spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
-    repository: "fleet-gitops"
+    repository: "fleetdm"
     propertyName: AlwaysValidateGoProject
     propertyType: true_false
     propertyValue: ["false"]
@@ -594,6 +654,66 @@ spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
     repository: "guard-installed-skill-edits-action"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: healthchecks-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Infrastructure"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: healthchecks-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: healthchecks-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: healthchecks-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "healthchecks"
     propertyName: AlwaysValidateGoProject
     propertyType: true_false
     propertyValue: ["false"]
@@ -1024,6 +1144,126 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
+  name: provider-anthropic-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-anthropic"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Library"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-anthropic-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-anthropic"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-anthropic-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-anthropic"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-anthropic-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-anthropic"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-cloudflare-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-cloudflare"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Library"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-cloudflare-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-cloudflare"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-cloudflare-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-cloudflare"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-cloudflare-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-cloudflare"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
   name: provider-healthchecks-type
 spec:
   managementPolicies: [Observe, Create, Update]
@@ -1074,6 +1314,66 @@ spec:
   managementPolicies: [Observe, Create, Update]
   forProvider:
     repository: "provider-healthchecks"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-stalwart-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-stalwart"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Library"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-stalwart-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-stalwart"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-stalwart-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-stalwart"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: provider-stalwart-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "provider-stalwart"
     propertyName: AlwaysValidateGoProject
     propertyType: true_false
     propertyValue: ["false"]

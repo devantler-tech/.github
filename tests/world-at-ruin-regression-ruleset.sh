@@ -65,8 +65,14 @@ grep -Fq 'The 15 imported org rulesets' "${inventory}" ||
 # policy in the complete render. Empty, duplicate or mismatched rosters fail.
 managed_inventory_valid() {
   # shellcheck disable=SC2016
-  awk -F'|' '$2 ~ /^ `[a-z-]+\.yaml` $/ && $4 ~ /^ Managed \(Create\)/ {
-    gsub(/[ `]/, "", $2); sub(/\.yaml$/, "", $2); print $2
+  awk -F'|' '{
+    filename = $2
+    gsub(/^[[:blank:]]+|[[:blank:]]+$/, "", filename)
+    if (filename ~ /^`[a-z-]+\.yaml`$/ && $4 ~ /^[[:blank:]]*Managed \(Create\)/) {
+      sub(/^`/, "", filename)
+      sub(/\.yaml`$/, "", filename)
+      print filename
+    }
   }' "$1" | sort >"$inventory_work/documented" || return 1
   yq -N 'select(.kind == "OrganizationRuleset" and (.spec.managementPolicies | contains(["Create"]))) | .metadata.name' "$render" |
     sort >"$inventory_work/rendered" || return 1

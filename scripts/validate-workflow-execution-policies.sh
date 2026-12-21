@@ -43,11 +43,17 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dir="${1:-$repo_root/workflow-execution-policies}"
-[ -d "$dir" ] || { echo "validate-workflow-execution-policies: no directory $dir" >&2; exit 2; }
+[ -d "$dir" ] || {
+  echo "validate-workflow-execution-policies: no directory $dir" >&2
+  exit 2
+}
 
 shopt -s nullglob
 files=("$dir"/*.json)
-[ "${#files[@]}" -gt 0 ] || { echo "validate-workflow-execution-policies: no policy files in $dir" >&2; exit 2; }
+[ "${#files[@]}" -gt 0 ] || {
+  echo "validate-workflow-execution-policies: no policy files in $dir" >&2
+  exit 2
+}
 
 # The values GET/POST /orgs/{org}/actions/policies accepts (REST API, 2026-09-17 GA).
 events='["branch_protection_rule","check_run","check_suite","create","delete","deployment",
@@ -62,7 +68,7 @@ actor_types='["User","Bot","Team","BusinessTeam","EnterpriseTeam","IntegrationIn
 # Policy files the maintainer has approved to be active, by exact file name. Adding a name here is
 # the approval: each activation changes this list in its own reviewed pull request. See the README's
 # "Testing a policy before it blocks".
-approved_active='["restrict-deploy-starters-go-template.json","restrict-deploy-starters-data-product-controller.json","restrict-deploy-starters-world-at-ruin.json"]'
+approved_active='["restrict-deploy-starters-data-product-controller.json","restrict-deploy-starters-world-at-ruin.json"]'
 
 failed=0
 for f in "${files[@]}"; do

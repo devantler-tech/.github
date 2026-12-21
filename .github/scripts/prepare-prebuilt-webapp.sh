@@ -15,16 +15,16 @@ unset ci_read_token
 ci_read_token="${PREBUILT_CI_READ_TOKEN:-}"
 unset PREBUILT_CI_READ_TOKEN
 case "$ci_auth_mode" in
-  anonymous) [[ -z "$ci_read_token" ]] || fail 'a CI read credential requires explicit job-token mode' ;;
-  job-token)
-    [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] ||
-      fail 'job-token mode requires an isolated GitHub-hosted CI job'
-    # Opaque transport data, including stateless installation tokens. Exclude
-    # whitespace, controls and curl-config quoting without parsing token identity.
-    [[ -n "$ci_read_token" && "$ci_read_token" != *[!A-Za-z0-9._~+/=-]* ]] ||
-      fail 'missing or unsafe explicit CI read credential'
-    ;;
-  *) fail 'unsupported public CI authentication mode' ;;
+anonymous) [[ -z "$ci_read_token" ]] || fail 'a CI read credential requires explicit job-token mode' ;;
+job-token)
+  [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] ||
+    fail 'job-token mode requires an isolated GitHub-hosted CI job'
+  # Opaque transport data, including stateless installation tokens. Exclude
+  # whitespace, controls and curl-config quoting without parsing token identity.
+  [[ -n "$ci_read_token" && "$ci_read_token" != *[!A-Za-z0-9._~+/=-]* ]] ||
+    fail 'missing or unsafe explicit CI read credential'
+  ;;
+*) fail 'unsupported public CI authentication mode' ;;
 esac
 [[ "${REPOSITORY:-}" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}$ ]] || fail 'invalid caller repository'
 [[ "${REPOSITORY#*/}" != . && "${REPOSITORY#*/}" != .. ]] || fail 'invalid caller repository'
@@ -37,7 +37,7 @@ esac
 release_version="${WEBAPP_RELEASE_VERSION:-}"
 if [[ -n "$release_version" ]]; then
   [[ "$release_version" =~ ^(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})\.(0|[1-9][0-9]{0,14})$ &&
-     "${GITHUB_REF:-}" == "refs/tags/v$release_version" ]] || fail 'WebApp version must match the stable release tag'
+    "${GITHUB_REF:-}" == "refs/tags/v$release_version" ]] || fail 'WebApp version must match the stable release tag'
 fi
 path="${DEPLOY_PATH#./}"
 [[ -n "$path" && "$path" != /* && "$path" != */ && "$path" != *//* ]] || fail 'require a relative deployment directory'
@@ -49,7 +49,7 @@ manifest="${APP_MANIFEST:-webapp.yaml}"
 # directory and no component may be `.`, `..`, hidden or unusual.
 walk() {
   local component components
-  IFS=/ read -r -a components <<< "$1"
+  IFS=/ read -r -a components <<<"$1"
   for component in "${components[@]}"; do
     [[ "$component" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*$ && "$component" != . && "$component" != .. ]] || fail "unsafe $2"
     cursor="$cursor/$component"
@@ -69,23 +69,23 @@ unsafe="$(find "$deploy_dir" ! -type f ! -type d -print -quit)" || fail 'cannot 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 if [[ "$ci_auth_mode" == job-token ]]; then
-  printf 'header = "Authorization: Bearer %s"\n' "$ci_read_token" > "$work/auth.curlrc"
+  printf 'header = "Authorization: Bearer %s"\n' "$ci_read_token" >"$work/auth.curlrc"
 fi
 unset ci_read_token
 # A complete parse precedes all observations and mutations. Keep unrelated documents.
-yq -o=json -I=0 '.' "$file" > "$work/documents.json" || fail 'manifest cannot be parsed'
+yq -o=json -I=0 '.' "$file" >"$work/documents.json" || fail 'manifest cannot be parsed'
 jq -se --arg name "$APP_NAME" '
   [.[] | select(.apiVersion == "kro.run/v1alpha1" and .kind == "WebApp")] as $apps |
   ($apps | length) == 1 and
   ($apps[0] | .metadata.name == $name and .metadata.namespace == $name and
     .spec.name == $name and (.spec.image | type) == "string" and (.spec.image | length) > 0)
-' "$work/documents.json" > /dev/null || fail 'require exactly one matching WebApp name, namespace and image'
+' "$work/documents.json" >/dev/null || fail 'require exactly one matching WebApp name, namespace and image'
 if [[ -n "$release_version" ]]; then
   jq -se '
     [.[] | select(.apiVersion == "kro.run/v1alpha1" and .kind == "WebApp") |
       (.spec.args // []) | type == "array" and all(.[];
         type == "string" and (test("^-+release-version(=|$)") | not))] == [true]
-  ' "$work/documents.json" > /dev/null || fail 'invalid or duplicate WebApp release arguments'
+  ' "$work/documents.json" >/dev/null || fail 'invalid or duplicate WebApp release arguments'
 fi
 image="ghcr.io/$(printf '%s' "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
 ref="$image@$PREBUILT_IMAGE_DIGEST"
@@ -114,12 +114,12 @@ read_run() {
     -H 'Accept: application/vnd.github+json')
   if [[ "$ci_auth_mode" == job-token ]]; then curl_args+=(--config "$work/auth.curlrc"); fi
   for attempt in 1 2 3; do
-    : > "$work/run.json"
-    : > "$work/run.headers"
+    : >"$work/run.json"
+    : >"$work/run.headers"
     curl_status=0
     http_code="$(curl "${curl_args[@]}" "$1")" || curl_status=$?
     if [[ "$curl_status" == 0 && "$http_code" == 200 ]]; then break; fi
-    [[ "$curl_status" == 22 && ( "$http_code" == 403 || "$http_code" == 429 ) ]] ||
+    [[ "$curl_status" == 22 && ("$http_code" == 403 || "$http_code" == 429) ]] ||
       fail 'cannot read complete public CI evidence'
     retry_after="$(response_header retry-after)" || fail 'cannot read public CI rate-limit headers'
     remaining="$(response_header x-ratelimit-remaining)" || fail 'cannot read public CI rate-limit headers'
@@ -153,7 +153,7 @@ read_run() {
     .head_repository.full_name == $repo and .head_repository.private == false and
     .head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/ci.yaml" and
     .event == "push" and .status == "completed" and .conclusion == "success")
-  ' "$work/run.json" > /dev/null || fail 'original CI source, attempt or success does not match'
+  ' "$work/run.json" >/dev/null || fail 'original CI source, attempt or success does not match'
 }
 read_run "$run_url"
 read_run "$run_url/attempts/$PREBUILT_CI_RUN_ATTEMPT"
@@ -170,15 +170,15 @@ annotations=(
 )
 cosign verify --certificate-identity "$identity" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  "${annotations[@]}" "$ref" > "$work/signature.json" || fail 'original image signature or claims do not verify'
+  "${annotations[@]}" "$ref" >"$work/signature.json" || fail 'original image signature or claims do not verify'
 jq -se --arg ref "$ref" --arg digest "$PREBUILT_IMAGE_DIGEST" '
   length == 1 and (.[0] | type == "array" and length > 0 and all(.[];
     .critical.identity["docker-reference"] == $ref and
     .critical.image["docker-manifest-digest"] == $digest))
-' "$work/signature.json" > /dev/null || fail 'verified signature has a different image subject'
+' "$work/signature.json" >/dev/null || fail 'verified signature has a different image subject'
 cosign verify-attestation --type slsaprovenance --certificate-identity "$identity" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  "$ref" > "$work/attestation.json" || fail 'original provenance does not verify'
+  "$ref" >"$work/attestation.json" || fail 'original provenance does not verify'
 jq -es --arg identity "$identity" --arg image "$image" --arg digest "${PREBUILT_IMAGE_DIGEST#sha256:}" \
   --arg source "$SOURCE_SHA" --arg repo "$REPOSITORY" --arg run "$PREBUILT_CI_RUN_ID" \
   --arg attempt "$PREBUILT_CI_RUN_ATTEMPT" --arg public "$PREBUILT_PUBLIC_DIGEST" '
@@ -195,7 +195,7 @@ jq -es --arg identity "$identity" --arg image "$image" --arg digest "${PREBUILT_
     .predicate.materials == [{uri:("git+https://github.com/" + $repo),digest:{sha1:$source}}] and
     .predicate.metadata.buildInvocationId == ("https://github.com/" + $repo + "/actions/runs/" + $run)
   )
-' "$work/attestation.json" > /dev/null || fail 'signed provenance does not bind the exact source, build and public artifact'
+' "$work/attestation.json" >/dev/null || fail 'signed provenance does not bind the exact source, build and public artifact'
 # A newer rerun must not silently replace the completed attempt during verification.
 read_run "$run_url"
 PREBUILT_IMAGE="$ref" WEBAPP_RELEASE_VERSION="$release_version" yq -i '
@@ -204,16 +204,16 @@ PREBUILT_IMAGE="$ref" WEBAPP_RELEASE_VERSION="$release_version" yq -i '
     with(select(strenv(WEBAPP_RELEASE_VERSION) != "");
       .spec.args = ((.spec.args // []) + ["--release-version", strenv(WEBAPP_RELEASE_VERSION)])))
 ' "$file" || fail 'cannot pin the verified image'
-yq -o=json -I=0 '.' "$file" > "$work/pinned.json" || fail 'cannot read back pinned manifests'
+yq -o=json -I=0 '.' "$file" >"$work/pinned.json" || fail 'cannot read back pinned manifests'
 jq -s --arg image "$ref" --arg version "$release_version" '
   map(if .apiVersion == "kro.run/v1alpha1" and .kind == "WebApp" then
     .spec.image = $image |
     if $version != "" then .spec.args = ((.spec.args // []) + ["--release-version",$version]) else . end
   else . end)
-' "$work/documents.json" > "$work/expected.json"
-jq -s '.' "$work/pinned.json" > "$work/actual.json"
+' "$work/documents.json" >"$work/expected.json"
+jq -s '.' "$work/pinned.json" >"$work/actual.json"
 cmp -s "$work/expected.json" "$work/actual.json" || fail 'pin readback changed other manifest data'
 {
   printf 'digest=%s\n' "$PREBUILT_IMAGE_DIGEST"
   printf 'public-digest=%s\n' "$PREBUILT_PUBLIC_DIGEST"
-} >> "$GITHUB_OUTPUT"
+} >>"$GITHUB_OUTPUT"
