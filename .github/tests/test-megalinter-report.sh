@@ -54,12 +54,17 @@ grep -Fq 'MegaLinter flavor must be cupcake or go.' "$scratch/unknown.log"
 queue_precheck="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "workflow-queues").run' "$workflow")"
 yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["validate-workflow-queues"].default == false and
+  .on.workflow_call.inputs["use-current-actionlint"].default == false and
   .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
   .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
   .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
   (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
-    (.jobs["scan-go"].steps | map(select(.id != "scan"))) and
+    (.jobs["scan-go"].steps | map(select(.id != "scan" and .id != "current-actionlint-fixture"))) and
+  (.jobs["scan-go"].steps[-1] |
+    .id == "current-actionlint-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-actionlint" and
+    (.run | contains("ACTION_ACTIONLINT") and contains(".files_number == 1")) and
+    (has("continue-on-error") | not)) and
   all(.jobs | to_entries[] | select(.key | startswith("scan-"));
     (.key | sub("^scan-"; "")) as $flavor |
     .value.if == ("inputs.flavor == "+($flavor | @sh)) and
@@ -69,32 +74,45 @@ yq -o=json . "$workflow" | jq -e '
       ([.[] | .uses // "" | select(startswith("oxsecurity/megalinter/flavors/"))] |
         length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
       (map(.id) | index("scope") < index("workflow-queues") and
-        index("workflow-queues") < index("copy-paste-policy") and
+        index("workflow-queues") < index("current-actionlint") and
+        index("current-actionlint") < index("copy-paste-policy") and
         index("copy-paste-policy") < index("scan") and index("scan") < index("report")) and
       (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
+        (has("continue-on-error") | not))) and
+      (any(.[]; .id == "current-actionlint" and .if == "inputs.use-current-actionlint" and
+        .uses == "$/.github/actions/setup-current-actionlint" and
         (has("continue-on-error") | not))) and
       (any(.[]; .id == "copy-paste-policy" and .uses == "$/.github/actions/require-zero-jscpd" and
         (has("if") | not) and (has("continue-on-error") | not))) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
 ' >/dev/null
+export RUNNER_TEMP="$scratch"
 (
   # Execute the shipped step with offline transport and checksum controls.
-  curl() { printf '%s\n' 'exit "${VALIDATOR_STATUS:?}"'; }
-  sha256sum() {
-    cat >/dev/null
-    return "$CHECKSUM_STATUS"
-  }
-  export -f curl sha256sum
-  export RUNNER_TEMP="$scratch" GITHUB_WORKSPACE="$scratch" SCAN_WORKSPACE=/github/workspace
+  mkdir "$scratch/queue-bin"
+  cat >"$scratch/queue-bin/curl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "exit \"\${VALIDATOR_STATUS:?}\""
+STUB
+  cat >"$scratch/queue-bin/sha256sum" <<'STUB'
+#!/usr/bin/env bash
+cat >/dev/null
+exit "$CHECKSUM_STATUS"
+STUB
+  chmod +x "$scratch/queue-bin/curl" "$scratch/queue-bin/sha256sum"
+  export GITHUB_WORKSPACE="$scratch" SCAN_WORKSPACE=/github/workspace
   export GITHUB_ENV="$scratch/queue-env"
   queue_args="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").env.ACTION_ACTIONLINT_ARGUMENTS' "$go_workflow")"
-  export CHECKSUM_STATUS=0 VALIDATOR_STATUS=0
-  bash --noprofile --norc -eo pipefail -c "$queue_precheck"
+  export CHECKSUM_STATUS=0 VALIDATOR_STATUS=0 USE_CURRENT_ACTIONLINT=false
+  PATH="$scratch/queue-bin:$PATH" bash --noprofile --norc -eo pipefail -c "$queue_precheck"
   grep -Fxq "ACTION_ACTIONLINT_ARGUMENTS=$queue_args" "$GITHUB_ENV"
+  : >"$GITHUB_ENV"
+  PATH="$scratch/queue-bin:$PATH" USE_CURRENT_ACTIONLINT=true bash --noprofile --norc -eo pipefail -c "$queue_precheck"
+  [[ ! -s "$GITHUB_ENV" ]]
   for status_pair in '1 0' '0 1'; do
     read -r CHECKSUM_STATUS VALIDATOR_STATUS <<<"$status_pair"
     : >"$GITHUB_ENV"
-    if bash --noprofile --norc -eo pipefail -c "$queue_precheck"; then
+    if PATH="$scratch/queue-bin:$PATH" bash --noprofile --norc -eo pipefail -c "$queue_precheck"; then
       echo 'The queue compatibility step must reject a bad checksum or a failed validator.' >&2
       exit 1
     fi
@@ -102,7 +120,6 @@ yq -o=json . "$workflow" | jq -e '
   done
 )
 
-export RUNNER_TEMP="$scratch"
 report="$scratch/megalinter-report/mega-linter-report.json"
 mkdir -p "$(dirname "$report")"
 guard="$(yq -er '.runs.steps[] | select(.id == "report").run' "$verdict_action")"

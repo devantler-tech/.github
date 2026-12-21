@@ -63,14 +63,18 @@ blocks 'a download that cannot fail the job' '(.runs.steps[] | select((.run // "
 blocks 'a skippable download' '(.runs.steps[] | select((.run // "") | contains("download.sh")) | .if) = "false"'
 blocks 'a skipped scan outside preparation' '(.runs.steps[] | select(.id == "scan") | .if) = "false"'
 blocks 'a different Go toolchain from the scan' '(.runs.steps[] | select((.run // "") | contains("download.sh")) | .env.GOTOOLCHAIN) = "auto"'
-blocks 'a retried scan' '(.runs.steps[] | select(.id == "scan") | .run) = "bash \"$ACTION_PATH/../../../.scripts/retry.sh\" bash \"$ACTION_PATH/scan.sh\""'
+blocks 'a retried scan' "$(
+  cat <<'JQ'
+(.runs.steps[] | select(.id == "scan") | .run) = "bash \"$ACTION_PATH/../../../.scripts/retry.sh\" bash \"$ACTION_PATH/scan.sh\""
+JQ
+)"
 
 # The load must cover exactly what the scan reads: the same ./... pattern, without tests.
 script="$root/.github/actions/govulncheck/download.sh"
 retry="$root/.scripts/retry.sh"
-grep -qF '"${scan_command[@]}" -format=json -scan=symbol ./...)' "$root/.github/actions/govulncheck/scan.sh" ||
+grep -qF "\"\${scan_command[@]}\" -format=json -scan=symbol ./...)" "$root/.github/actions/govulncheck/scan.sh" ||
   fail 'the scan must load ./... without tests, as the download does'
-grep -qF 'bash "$retry" go list -deps ./... >/dev/null' "$script" ||
+grep -qF "bash \"\$retry\" go list -deps ./... >/dev/null" "$script" ||
   fail 'the download must load the packages the scan reads, through the retry helper'
 echo 'PASS: the download loads exactly the packages the scan reads'
 

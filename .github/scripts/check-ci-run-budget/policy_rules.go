@@ -1,3 +1,4 @@
+// Package main applies the rules that determine which runs count toward the budget.
 package main
 
 import (
