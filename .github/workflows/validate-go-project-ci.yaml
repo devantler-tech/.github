@@ -411,7 +411,14 @@ jobs:
       fixes-created: ${{ needs.golangci-lint.outputs.fixes-created == 'true' }}
   apply-fixes:
     name: "\U0001F9F9 Lint - apply fixes"
-    needs: [changes, lint, verify-fix-head, apply-tidy-fixes, apply-golangci-lint-fixes]
+    needs:
+      [
+        changes,
+        lint,
+        verify-fix-head,
+        apply-tidy-fixes,
+        apply-golangci-lint-fixes,
+      ]
     if: >-
       ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.verify-fix-head.result == 'success' && needs.lint.result == 'success' && needs.lint.outputs.fixes-created == 'true' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
     uses: $/.github/workflows/apply-signed-fixes-ci.yaml
