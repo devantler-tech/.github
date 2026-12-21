@@ -49,3 +49,4 @@ jobs:
       catalogue-fixture: false
       flavor: go
       use-current-actionlint: true
+      use-current-zizmor: true

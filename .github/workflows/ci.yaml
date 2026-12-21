@@ -4660,6 +4660,7 @@ jobs:
       catalogue-fixture: true
       flavor: ${{ matrix.flavor }}
       use-current-actionlint: true
+      use-current-zizmor: true
 
   test-megalinter-advisory:
     name: "[Test] MegaLinter - Reject advisory findings and applied fixes"

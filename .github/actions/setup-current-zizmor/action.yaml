@@ -1,0 +1,39 @@
+name: Set up current zizmor
+description: Install the pinned zizmor release that supports current GitHub Actions syntax
+author: devantler-tech
+runs:
+  using: composite
+  steps:
+    - name: Verify the zizmor release archive
+      shell: bash
+      run: |
+        case "$RUNNER_ARCH" in
+          X64)
+            architecture=x86_64
+            checksum=3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+            ;;
+          ARM64)
+            architecture=aarch64
+            checksum=aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35
+            ;;
+          *) echo "::error::Unsupported zizmor architecture: $RUNNER_ARCH"; exit 1 ;;
+        esac
+
+        version=1.33.1
+        directory="$RUNNER_TEMP/current-zizmor"
+        mkdir -m 0755 "$directory"
+        archive="$directory/zizmor.tar.gz"
+        trap 'rm -f -- "$archive"' EXIT
+
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+          --retry 2 --max-time 60 \
+          "https://github.com/zizmorcore/zizmor/releases/download/v${version}/zizmor-${architecture}-unknown-linux-gnu.tar.gz" \
+          --output "$archive"
+        if ! printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status; then
+          echo '::error::The zizmor release archive failed checksum verification.'
+          exit 1
+        fi
+        tar -xzf "$archive" -C "$directory" zizmor
+        test -x "$directory/zizmor"
+        "$directory/zizmor" --version
+        printf '%s\n' 'ACTION_ZIZMOR_CLI_EXECUTABLE=/github/runner_temp/current-zizmor/zizmor' >> "$GITHUB_ENV"
