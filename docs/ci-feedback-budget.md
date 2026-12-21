@@ -125,6 +125,13 @@ and can precede the final upload, so the clock also includes the last analysis
 job. Unsupported attempts or incomplete evidence withhold the receipt. Managed
 Code Quality still contributes its own native clock.
 
+For this repository-owned proof, a fine-grained credential also needs read access
+to the repository's **Administration** and **Code scanning alerts** permissions.
+The observer uses them to read the default setup configuration and native
+analysis records, respectively. If either read is unavailable, the observer
+returns unknown evidence and exits 2.
+[GitHub code scanning API permissions](https://docs.github.com/en/rest/code-scanning/code-scanning#get-a-code-scanning-default-setup-configuration)
+
 The feedback clock starts at the earliest required workflow's original creation
 and ends at the last required completion. It spans overlapping workflows and
 counts runner admission, setup, job dependencies and teardown. A current, complete
