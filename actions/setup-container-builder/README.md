@@ -4,10 +4,10 @@ Set up QEMU and install Docker Buildx on a Linux runner for multi-platform conta
 
 ## Inputs
 
-| Name | Description | Required | Default |
-| ---- | ----------- | -------- | ------- |
-| `buildx-version` | Exact Docker Buildx version to install | Yes | |
-| `cache-binary` | Use `true` to cache the binary in CI or `false` to install a fresh copy | Yes | |
+| Name             | Description                                                             | Required | Default |
+|------------------|-------------------------------------------------------------------------|----------|---------|
+| `buildx-version` | Exact Docker Buildx version to install                                  | Yes      |         |
+| `cache-binary`   | Use `true` to cache the binary in CI or `false` to install a fresh copy | Yes      |         |
 
 ## Usage
 
