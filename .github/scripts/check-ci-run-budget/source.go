@@ -1,3 +1,4 @@
+// Package main retrieves the observations used by budget checks.
 package main
 
 import (

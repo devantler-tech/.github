@@ -1,3 +1,4 @@
+// Package guard runs the TODO scanner with an environment scoped to the guard.
 package guard
 
 import (

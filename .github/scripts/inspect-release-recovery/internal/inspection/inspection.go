@@ -1,4 +1,4 @@
-// inspect-release-recovery diagnoses one interrupted public GitHub-only release.
+// Package inspection diagnoses one interrupted public GitHub-only release.
 // It has no publication operation, write request, or configurable production API.
 package inspection
 

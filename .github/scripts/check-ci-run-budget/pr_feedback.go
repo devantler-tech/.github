@@ -1,3 +1,4 @@
+// Package main measures feedback delivered to pull requests.
 package main
 
 import (

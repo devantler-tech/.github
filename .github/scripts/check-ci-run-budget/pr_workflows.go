@@ -1,3 +1,4 @@
+// Package main correlates pull requests with their workflow runs.
 package main
 
 import (

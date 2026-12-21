@@ -1,3 +1,4 @@
+// Package main checks repository paths against naming conventions.
 package main
 
 import (
