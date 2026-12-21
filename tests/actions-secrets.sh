@@ -676,7 +676,7 @@ yq -o=json '.' "$root/.github/chainguard/actions-secrets-check.sts.yaml" | jq -e
 # proves the live sharing; this proves the two declarations never drift apart.
 variables="$root/deploy/actions-variables"
 (
-  cd "$variables"
+  cd "$variables" || exit 1
   set --
   for file in *.yaml; do
     [[ -f "$file" && "$file" != kustomization.yaml ]] || continue
