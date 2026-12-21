@@ -1,3 +1,4 @@
+// Package main checks shell pipelines for early termination hazards.
 package main
 
 import (

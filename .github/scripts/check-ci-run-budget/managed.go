@@ -1,3 +1,4 @@
+// Package main loads managed repository inputs for CI budget checks.
 package main
 
 import (

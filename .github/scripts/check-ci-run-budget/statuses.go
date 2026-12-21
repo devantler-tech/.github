@@ -1,3 +1,4 @@
+// Package main interprets GitHub check and status outcomes for budget checks.
 package main
 
 import (

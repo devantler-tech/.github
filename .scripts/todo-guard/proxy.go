@@ -1,3 +1,4 @@
+// Package guard routes TODO scanner API traffic through its configured guard.
 package guard
 
 import (

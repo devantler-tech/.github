@@ -1,3 +1,4 @@
+// Package main identifies the change that a merge-group run validates.
 package main
 
 import (
