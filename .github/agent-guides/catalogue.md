@@ -242,4 +242,5 @@ pass; the generic budget bound is not permission to omit tests or declare that o
 | `repository-pr-admission.yaml`           | Shared read-only organization admission plumbing; product validators remain local                                       |
 | `stale-repository-identifier.yaml`       | This repository                                                                                                         |
 | `stale-issues.yaml`                      | This repository; scheduled/manual pilot of the shared inactive-issue policy                                             |
+| `verify-github-app-federation-denial.yaml` | This repository; verifies GitHub denies a separate workflow using the same pilot app                                    |
 | `verify-github-app-federation.yaml`      | This repository; manual read-only pilot using the dedicated app's public client ID                                      |

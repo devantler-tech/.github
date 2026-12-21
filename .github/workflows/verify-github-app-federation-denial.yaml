@@ -1,0 +1,52 @@
+---
+name: Verify GitHub App federation denial
+on:
+  workflow_dispatch:
+    inputs:
+      app_client_id:
+        description: The same public client ID that passed the federation pilot
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  verify-denial:
+    name: Verify the separate workflow cannot authenticate as the app
+    if: >-
+      github.repository == 'devantler-tech/.github' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write # Presents this workflow's identity to the GitHub App API.
+    steps:
+      - name: Confirm GitHub rejects the workflow identity
+        env:
+          APP_CLIENT_ID: ${{ inputs.app_client_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${APP_CLIENT_ID:?Set the pilot app client ID}"
+          : "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:?GitHub did not supply the OIDC request credential}"
+          : "${ACTIONS_ID_TOKEN_REQUEST_URL:?GitHub did not supply the OIDC request endpoint}"
+
+          token=$(
+            printf 'header = "Authorization: Bearer %s"\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" |
+              curl --disable --config - --fail --silent --show-error --get \
+                --data-urlencode 'audience=https://github.com/login/oauth' "$ACTIONS_ID_TOKEN_REQUEST_URL" |
+              jq -er '.value | strings | select(test("^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$"))'
+          )
+          status=$(
+            printf 'header = "Authorization: Bearer %s"\n' "$token" |
+              curl --disable --config - --silent --show-error --get \
+                --header 'Accept: application/vnd.github+json' \
+                --data-urlencode "client_id=$APP_CLIENT_ID" --output /dev/null --write-out '%{http_code}' \
+                https://api.github.com/app
+          )
+          if [[ "$status" != 401 ]]; then
+            printf 'Expected GitHub to deny App authentication with HTTP 401, got %s.\n' "$status" >&2
+            exit 1
+          fi
+          printf '%s\n' 'GitHub denied App authentication for the separate workflow.'
