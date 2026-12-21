@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Replay the shipped alignment with real npm in disposable installation prefixes.
+# Replay the shipped alignment with Node's bundled tools in disposable job directories.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 workflow="$root/.github/workflows/create-release.yaml"
@@ -27,28 +27,25 @@ yq -r '.jobs.release.steps[] | select(.name == "📦 Align npm with consumer con
 base_path="$PATH"
 base_version="$(npm --version)"
 [[ "${base_version%%.*}" == 10 ]] || fail 'native proof requires the production Node 22 bundled npm 10'
-mkdir -p "$work/cache"
 : >"$work/user.npmrc"
 : >"$work/global.npmrc"
 run_case() {
-  local name="$1" contract="$2" expected="$3" prefix workspace runner version
-  prefix="$work/$name/prefix"
+  local name="$1" contract="$2" expected="$3" workspace runner github_path toolchain version npx_version
   workspace="$work/$name/workspace"
   runner="$work/$name/runner"
-  mkdir -p "$prefix" "$workspace" "$runner"
+  github_path="$runner/github-path"
+  mkdir -p "$workspace" "$runner"
+  : >"$github_path"
   printf '%s\n' "$contract" >"$workspace/package.json"
-  # A new prefix intentionally leaves the bundled executable untouched. Disable
-  # Bash command hashing so the newly installed prefix is resolved on the next call.
   if ! (
     cd "$workspace"
-    # shellcheck disable=SC2016 # $1 expands in the inner Bash process.
-    env -i PATH="$prefix/bin:$base_path" GITHUB_WORKSPACE="$workspace" RUNNER_TEMP="$runner" \
-      npm_config_prefix="$prefix" npm_config_cache="$work/cache" \
+    env -i PATH="$base_path" GITHUB_WORKSPACE="$workspace" RUNNER_TEMP="$runner" GITHUB_PATH="$github_path" \
+      COREPACK_INTEGRITY_KEYS=invalid-json \
       npm_config_userconfig="$work/user.npmrc" npm_config_globalconfig="$work/global.npmrc" \
-      bash -euo pipefail -c 'set +h; source "$1"' fixture "$work/alignment.sh"
+      bash -euo pipefail "$work/alignment.sh"
   ) >"$work/$name.log" 2>&1; then
     if [[ "$expected" == rejected ]] && grep -F 'Unsupported packageManager npm descriptor' "$work/$name.log" >/dev/null; then
-      [[ ! -e "$prefix/lib/node_modules/npm" ]] || fail 'malformed contract installed npm'
+      [[ ! -s "$github_path" ]] || fail 'malformed contract changed the job PATH'
       [[ "$(cat "$workspace/package.json")" == "$contract" ]] || fail "$name changed the consumer contract"
       echo "PASS: actual npm rejects $name before installation"
       return 0
@@ -57,17 +54,25 @@ run_case() {
     fail "actual npm replay failed: $name"
   fi
   [[ "$expected" != rejected ]] || fail 'malformed contract was accepted'
-  version="$(env -i PATH="$prefix/bin:$base_path" npm_config_userconfig="$work/user.npmrc" npm_config_globalconfig="$work/global.npmrc" npm --version)"
-  if [[ "$expected" == aligned ]]; then
-    [[ "${version%%.*}" == 11 && -e "$prefix/lib/node_modules/npm/package.json" ]] || fail "$name did not activate npm 11"
+  if [[ "$expected" == unchanged ]]; then
+    version="$base_version"
+    [[ ! -s "$github_path" ]] || fail "$name changed the job PATH"
   else
-    [[ "$version" == "$base_version" && ! -e "$prefix/lib/node_modules/npm" ]] || fail "$name changed bundled npm"
+    toolchain="$(cat "$github_path")"
+    [[ "$toolchain" == "$runner/release-npm."* && -x "$toolchain/npm" && -x "$toolchain/npx" ]] ||
+      fail "$name did not publish both job-local shims"
+    version="$(env -i PATH="$toolchain:$base_path" npm --version)"
+    npx_version="$(env -i PATH="$toolchain:$base_path" npx --version)"
+    [[ "$npx_version" == "$version" ]] || fail "$name selected different npm and npx versions"
+    [[ "$version" == "$expected" || ("$expected" == 11 && "${version%%.*}" == 11) ]] ||
+      fail "$name activated npm $version instead of $expected"
   fi
   [[ "$(cat "$workspace/package.json")" == "$contract" ]] || fail "$name changed the consumer contract"
   echo "PASS: actual npm $name ($version)"
 }
 contract='{"devEngines":{"packageManager":{"name":"npm","version":"^11.0.0","onFail":"error"}}}'
-run_case npm-contract "$contract" aligned
+run_case npm-contract "$contract" 11
+run_case exact-npm '{"packageManager":"npm@11.2.0"}' 11.2.0
 run_case no-contract '{"name":"fixture"}' unchanged
 run_case non-npm-object '{"devEngines":{"packageManager":{"name":"pnpm"}}}' unchanged
 run_case non-npm-alternatives '{"devEngines":{"packageManager":[{"name":"pnpm"},{"name":"yarn","version":"4.x"}]}}' unchanged

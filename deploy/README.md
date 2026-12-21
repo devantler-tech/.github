@@ -47,7 +47,7 @@ out-of-band changes made in the GitHub UI.
 - `repository-rulesets/` — one `RepositoryRuleset` per file (`<verb>-on-<repo>.yaml`),
   each a repo-scoped rule adopted Observe-first.
 - `environments/` — repository deployment environments and their branch policies.
-  The `fleet-production` environment in `fleetdm` admits only the `main` branch.
+  FleetDM's `fleet-production` and Platform's `stage` admit only `main`.
 - `repository-permissions/` — one `RepositoryPermissions` per active (non-archived) managed repo enforcing
   **Require actions to be pinned to a full-length commit SHA**
   (`sha_pinning_required`). The policy is asserted once via a shared patch in
@@ -110,10 +110,9 @@ Neither the provider nor what fetches the token holds an App key: a refresher in
 platform cluster proves who it is with its service-account token, gets a one-hour token
 under [`crossplane-github.sts.yaml`](../.github/chainguard/crossplane-github.sts.yaml)
 every five minutes, and writes it to the `brokered-github-credentials` Secret that
-[`provider-config.yaml`](provider-config.yaml) names. The refresher is the platform's
-([`github-tokens`](https://github.com/devantler-tech/platform/tree/main/k8s/providers/hetzner/github-tokens)),
-and so are the Secret and the right to write it
-([`github-config-token`](https://github.com/devantler-tech/platform/tree/main/k8s/providers/hetzner/apps/github-config-token)).
+[`provider-config.yaml`](provider-config.yaml) names. Platform manages the
+[token refresher](https://github.com/devantler-tech/platform/tree/main/k8s/bases/infrastructure/github-credentials/runtime/tokens/crossplane-github)
+and the [credential Secret and its write grant](https://github.com/devantler-tech/platform/tree/main/k8s/bases/infrastructure/github-credentials/crossplane).
 Three operational consequences:
 
 - **What the provider may do is that policy.** `check-github-broker-policies.yaml` lists

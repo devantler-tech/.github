@@ -137,7 +137,7 @@ func TestGitDiffRetainsBothRenameSurfaces(t *testing.T) {
 	}
 	git("mv", "actions/one/action.yaml", "actions/two/action.yaml")
 	git("commit", "-qm", "rename")
-	paths, err := changedPaths(dir, base, git("rev-parse", "HEAD"))
+	paths, err := changedPaths(dir, base, git("rev-parse", "HEAD"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,11 +152,11 @@ func TestGitDiffRetainsBothRenameSurfaces(t *testing.T) {
 func TestGitEvidenceMustBeImmutableAndComplete(t *testing.T) {
 	dir, base, _ := gitFixture(t)
 	for _, head := range []string{"HEAD", "main", strings.Repeat("a", 40), "--help", ""} {
-		if _, err := changedPaths(dir, base, head); err == nil {
+		if _, err := changedPaths(dir, base, head, nil); err == nil {
 			t.Fatalf("accepted unresolved or mutable head %q", head)
 		}
 	}
-	if _, err := changedPaths(t.TempDir(), base, base); err == nil {
+	if _, err := changedPaths(t.TempDir(), base, base, nil); err == nil {
 		t.Fatal("accepted missing Git history")
 	}
 }
@@ -171,7 +171,7 @@ func TestCrissCrossMergeBasesAreNotPartialEvidence(t *testing.T) {
 	if bases := strings.Fields(git("merge-base", "--all", ab, ba)); len(bases) != 2 {
 		t.Fatalf("fixture must have exactly two best bases: %v", bases)
 	}
-	if _, err := changedPaths(dir, ab, ba); err == nil || !strings.Contains(err.Error(), "ambiguous merge base") {
+	if _, err := changedPaths(dir, ab, ba, nil); err == nil || !strings.Contains(err.Error(), "ambiguous merge base") {
 		t.Fatalf("ambiguous Git evidence was accepted: %v", err)
 	}
 }

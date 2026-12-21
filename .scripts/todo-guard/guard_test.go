@@ -178,7 +178,7 @@ func TestUnexpectedRoutesAndCredentialsNeverReachUpstream(t *testing.T) {
 	for _, spec := range []struct{ method, path, token string }{{"POST", "/repos/other/fixture/issues", "token fixture-token"}, {"DELETE", "/repos/offline/fixture/issues/7", "token fixture-token"}, {"GET", "/search/issues?q=repo%3Aother%2Ffixture+is%3Aissue+in%3Atitle+Task", "token fixture-token"}, {"GET", "/repos/offline/fixture/issues", "token wrong"}} {
 		t.Run(spec.method+spec.path+spec.token, func(t *testing.T) {
 			calls := 0
-			g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) { calls++; io.WriteString(w, "[]") })
+			g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) { calls++; io.WriteString(w, "[]") })
 			r := httptest.NewRequest(spec.method, spec.path, nil)
 			r.Header.Set("Authorization", spec.token)
 			w := httptest.NewRecorder()
@@ -227,7 +227,7 @@ func TestHealthyDiffAndBoundFallback(t *testing.T) {
 }
 func TestOrdinaryReferencedCommentRemainsAvailable(t *testing.T) {
 	writes := 0
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
+	g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) {
 		writes++
 		w.WriteHeader(201)
 		io.WriteString(w, `{"id":9}`)
@@ -238,7 +238,7 @@ func TestOrdinaryReferencedCommentRemainsAvailable(t *testing.T) {
 	}
 }
 func TestPullRequestRowsDoNotInvalidateCompleteIssueRead(t *testing.T) {
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
+	g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, `[{"number":4,"title":"Task","state":"open","html_url":"https://example.invalid/offline/fixture/pull/4","pull_request":{"url":"https://api.example.invalid/repos/offline/fixture/pulls/4"}},{"number":11,"title":"Task","state":"open","html_url":"https://example.invalid/offline/fixture/issues/11"}]`)
 	})
 	w := request(t, g, "GET", "/repos/offline/fixture/issues?per_page=100&page=1&state=open", "")
@@ -253,7 +253,7 @@ func TestPullRequestRowsDoNotInvalidateCompleteIssueRead(t *testing.T) {
 }
 
 func TestCurrentCommentIDRemainsValid(t *testing.T) {
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
+	g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(201)
 		io.WriteString(w, `{"id":5956146819}`)
 	})
@@ -263,7 +263,7 @@ func TestCurrentCommentIDRemainsValid(t *testing.T) {
 	}
 }
 func TestCompressedNativeResponses(t *testing.T) {
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
+	g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Encoding", "gzip")
 		z := gzip.NewWriter(w)
 		defer z.Close()
@@ -452,11 +452,11 @@ func TestStaleSearchCannotOverwriteVerifiedRename(t *testing.T) {
 }
 
 func TestIntegerRequiresRepresentableIdentity(t *testing.T) {
-	max, overflow := "9223372036854775807", "9223372036854775808"
+	largest, overflow := "9223372036854775807", "9223372036854775808"
 	if strconv.IntSize == 32 {
-		max, overflow = "2147483647", "2147483648"
+		largest, overflow = "2147483647", "2147483648"
 	}
-	if n, ok := integer(json.Number(max)); !ok || strconv.Itoa(n) != max {
+	if n, ok := integer(json.Number(largest)); !ok || strconv.Itoa(n) != largest {
 		t.Fatalf("largest identity lost: %d, %v", n, ok)
 	}
 	for _, input := range []string{overflow, "-" + overflow + "0", "1.5", "1e3"} {
@@ -503,7 +503,7 @@ func TestLargeDiffWithinDiffBoundIsServed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			maxDiffResponse = tc.bound
 			calls := 0
-			g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) { calls++; io.WriteString(w, tc.body) })
+			g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) { calls++; io.WriteString(w, tc.body) })
 			g.cfg.Before = "fixture-base"
 			r := httptest.NewRequest("GET", tc.path, nil)
 			r.Header.Set("Authorization", "token fixture-token")

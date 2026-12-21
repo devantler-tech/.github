@@ -20,7 +20,7 @@ jq -e -s '
     (.jobs | keys) == ["publish-manifests"] and
     (.jobs["publish-manifests"] |
       ((keys - ["name", "runs-on", "timeout-minutes", "concurrency", "permissions", "steps"]) | length == 0) and
-      .["runs-on"] == "ubuntu-latest" and .["timeout-minutes"] == 60 and
+      .["runs-on"] == "ubuntu-24.04-arm" and .["timeout-minutes"] == 60 and
       .concurrency == {"group":"publish-verified-devantler-tech/github-config","queue":"max","cancel-in-progress":false} and
       .permissions == {"contents":"read","packages":"write","id-token":"write"} and
       (.steps | length == 3) and
