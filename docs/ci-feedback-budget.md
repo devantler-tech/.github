@@ -163,6 +163,5 @@ qualification before an all-skipped run can count. GitHub excludes merge groups
 from Code Scanning merge protection. The observer reports unknown when an active
 Code Quality rule lacks verified merge-group applicability or outcomes. [GitHub Code Scanning rule applicability](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations)
 
-
 The catalogue action is opt-in and default-off. Required current-head reporting,
 consumer adoption, and rollout-switch retirement are tracked in issue #654.
