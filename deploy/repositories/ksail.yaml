@@ -21,29 +21,7 @@ spec:
     pages:
       - buildType: workflow
         cname: ksail.devantler.tech
-    topics:
-      [
-        "argocd",
-        "chat",
-        "cli",
-        "cloud-native",
-        "developer-tool",
-        "devops",
-        "docker",
-        "flux",
-        "github-copilot",
-        "gitops",
-        "helm",
-        "k3s",
-        "kind",
-        "kubernetes",
-        "local-development",
-        "mcp-server",
-        "provisioner",
-        "talos",
-        "tui",
-        "vcluster",
-      ]
+    topics: ["argocd", "chat", "cli", "cloud-native", "developer-tool", "devops", "docker", "flux", "github-copilot", "gitops", "helm", "k3s", "kind", "kubernetes", "local-development", "mcp-server", "provisioner", "talos", "tui", "vcluster"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

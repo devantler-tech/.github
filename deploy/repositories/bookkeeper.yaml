@@ -13,16 +13,7 @@ spec:
     description: "Automatically sends supplier invoice attachments from a JMAP inbox to Numina. Self-hosted with Helm."
     homepageUrl: "https://devantler.tech/projects/#bookkeeper-integration"
     hasIssues: true
-    topics:
-      [
-        "bookkeeping",
-        "numina",
-        "jmap",
-        "helm-chart",
-        "go",
-        "accounting-automation",
-        "invoice-automation",
-      ]
+    topics: ["bookkeeping", "numina", "jmap", "helm-chart", "go", "accounting-automation", "invoice-automation"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

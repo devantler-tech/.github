@@ -22,8 +22,7 @@ spec:
     archived: false
     description: "Declarative configuration of my Healthchecks.io checks, as Crossplane managed resources reconciled by provider-healthchecks. A platform tenant."
     hasIssues: true
-    topics:
-      ["crossplane", "flux", "gitops", "healthchecks", "iac", "platform-tenant"]
+    topics: ["crossplane", "flux", "gitops", "healthchecks", "iac", "platform-tenant"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

@@ -19,16 +19,7 @@ spec:
     archived: false
     description: "Declarative device management for company computers with Fleet, applied by Fleet's own GitOps. A platform tenant."
     hasIssues: true
-    topics:
-      [
-        "device-management",
-        "fleet",
-        "fleetdm",
-        "gitops",
-        "mdm",
-        "osquery",
-        "platform-tenant",
-      ]
+    topics: ["device-management", "fleet", "fleetdm", "gitops", "mdm", "osquery", "platform-tenant"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

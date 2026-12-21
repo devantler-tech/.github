@@ -21,17 +21,7 @@ spec:
     homepageUrl: https://khoist.devantler.tech/
     # Issues are used here; an undeclared bool takes the provider default (false) on update (#311).
     hasIssues: true
-    topics:
-      [
-        "controller",
-        "data-catalog",
-        "data-mesh",
-        "data-products",
-        "golang",
-        "kubernetes",
-        "kubernetes-controller",
-        "operator",
-      ]
+    topics: ["controller", "data-catalog", "data-mesh", "data-products", "golang", "kubernetes", "kubernetes-controller", "operator"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
