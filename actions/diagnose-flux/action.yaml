@@ -9,11 +9,11 @@ inputs:
   request-timeout-seconds:
     description: Maximum time for each diagnostic command, from 1 to 30 seconds.
     required: false
-    default: '5'
+    default: "5"
   collection-timeout-seconds:
     description: Overall collection budget, from 1 to 120 seconds; omitted evidence is reported.
     required: false
-    default: '120'
+    default: "120"
 runs:
   using: composite
   steps:
