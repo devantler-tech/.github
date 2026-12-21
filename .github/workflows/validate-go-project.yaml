@@ -1304,7 +1304,14 @@ jobs:
 
   apply-fixes:
     name: 🧹 Lint - apply fixes
-    needs: [changes, lint, verify-fix-head, apply-tidy-fixes, apply-golangci-lint-fixes]
+    needs:
+      [
+        changes,
+        lint,
+        verify-fix-head,
+        apply-tidy-fixes,
+        apply-golangci-lint-fixes,
+      ]
     if: >-
       ${{ !cancelled()
       && needs.changes.outputs.signed-fixes == 'true'
@@ -1755,7 +1762,7 @@ jobs:
       - name: Observe Go storage after setup
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: bash "$RUNNER_TEMP/measure-go-disk.sh" snapshot after-setup
@@ -1839,7 +1846,7 @@ jobs:
       - name: Observe Go storage after restore
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           GO_DISK_MODULE_PRIMARY_KEY: ${{ steps.go-mod-cache.outputs.cache-primary-key }}
@@ -1914,7 +1921,7 @@ jobs:
         id: disk-observation-report
         if: ${{ !cancelled() && needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: |
