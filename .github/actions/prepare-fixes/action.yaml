@@ -7,13 +7,13 @@ inputs:
     required: true
   upload-enabled:
     description: Caller's audited signed-fixes and pull-request eligibility decision
-    default: 'false'
+    default: "false"
   mode:
     description: ordinary for Go tools, workflow for MegaLinter manual recovery
     default: ordinary
   manual-workflow-fixes:
     description: Preserve workflow edits for manual application, including after lint failure
-    default: 'false'
+    default: "false"
 outputs:
   artifact-name:
     description: Patch artifact name
