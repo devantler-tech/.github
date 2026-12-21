@@ -456,11 +456,11 @@ check_block_egress() {
   hosts="${hosts% sts.platform.devantler.tech}"
   [[ "$(yq -o=json -I=0 "$probe | $hardening" "$ci_file")" == "$(yq -o=json -I=0 ".jobs.release | $hardening" "$wf")" ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe.strategy" "$ci_file")" == '{"fail-fast":false,"matrix":{"policy":["block","audit"]}}' ]] || return 1
-  [[ "$(yq -r "$probe.steps[0].with.\"egress-policy\"" "$ci_file")" == '${{ matrix.policy }}' ]] || return 1
+  [[ "$(yq -r "$probe.steps[0].with.\"egress-policy\"" "$ci_file")" == "\${{ matrix.policy }}" ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe.steps[1].env" "$ci_file")" == "{\"BLOCK_EGRESS\":\"\${{ matrix.policy == 'block' }}\"}" ]] || return 1
   [[ "$(yq -r "$probe.if" "$ci_file")" == "$(yq -r '.jobs."test-create-release".if' "$ci_file")" ]] || return 1
   [[ "$(yq -e '.jobs."ci-required-checks".needs[] | select(. == "test-create-release-egress")' "$ci_file")" == "test-create-release-egress" ]] || return 1
-  [[ "$(yq -r '.jobs."ci-required-checks".steps[].env.JOB_RESULTS // ""' "$ci_file")" == *'${{ needs.test-create-release-egress.result }}'* ]] || return 1
+  [[ "$(yq -r '.jobs."ci-required-checks".steps[].env.JOB_RESULTS // ""' "$ci_file")" == *"\${{ needs.test-create-release-egress.result }}"* ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe | [.permissions, (.\"continue-on-error\" // false), (.steps | length)]" "$ci_file")" == '[{},false,2]' ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe.steps | map([(.if // \"none\"), (.\"continue-on-error\" // false)])" "$ci_file")" == '[["none",false],["none",false]]' ]] || return 1
   probe_run="$(yq -r "$probe.steps[1].run" "$ci_file")"
