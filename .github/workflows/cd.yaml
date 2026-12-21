@@ -29,7 +29,7 @@ permissions: {}
 jobs:
   publish-manifests:
     name: 🗳️ Publish manifests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     # Serialize this repository's publishers and never cancel or drop a pending release.
     concurrency:

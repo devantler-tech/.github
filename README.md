@@ -100,6 +100,7 @@ declaration. These are steps inside a caller-owned job, not required workflows.
 | [login-to-ghcr](actions/login-to-ghcr/README.md)                             | Login to GitHub Container Registry                                                                          | [action.yaml](actions/login-to-ghcr/action.yaml)               |
 | [publish-app](actions/publish-app/README.md)                                 | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml)                 |
 | [run-dotnet-tests](actions/run-dotnet-tests/README.md)                       | Test .NET solution or project with coverage                                                                 | [action.yaml](actions/run-dotnet-tests/action.yaml)            |
+| [setup-container-builder](actions/setup-container-builder/README.md)       | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)    |
 | [setup-go-toolchain](actions/setup-go-toolchain/README.md)                   | Setup Go with private module discovery                                                                      | [action.yaml](actions/setup-go-toolchain/action.yaml)          |
 | [setup-ksail-cli](actions/setup-ksail-cli/README.md)                         | Install KSail CLI via Homebrew                                                                              | [action.yaml](actions/setup-ksail-cli/action.yaml)             |
 | [upload-coverage](actions/upload-coverage/README.md)                         | Upload a Cobertura coverage report to GitHub Code Quality                                                   | [action.yaml](actions/upload-coverage/action.yaml)             |
@@ -280,13 +281,13 @@ arbitrary commands, so it never runs in a job holding a write-scoped token. Call
 auto-fixing is enabled; everything visible from the pull request itself — event type, forks, and
 dependency-bot branches — is gated here, so a caller cannot omit it.
 
-Whether a patch is eligible for automatic commitment is passed in as `fixes-created` (boolean,
-default `true`) rather than used by the caller to skip the call. Committing raises `synchronize`,
-which can start a replacement run and cancel the committing one before it verifies its own commit; the replacement
-run's fixer then finds the work already done and reports no patch. The branch-tip signature check
-therefore runs on every call, before the App token is minted and independently of `fixes-created`,
-while every step that needs write access is skipped when it is `false`. A caller that omits the input
-keeps its previous behaviour.
+The branch-tip signature check runs on every call before the App token is minted.
+The `fixes-created` input defaults to `true` and controls whether the signer applies a patch.
+Committing raises `synchronize`, which can start a replacement run before the committing run
+verifies its own commit. For every eligible pull request, `validate-go-project` verifies the
+triggering head for all three fixers in a single read-only job, including when path filters skip
+all fixers. The Go workflow calls the signer only for successful fixers that produced an eligible
+patch.
 
 Both MegaLinter workflows keep the signer's token limited to file contents. Opt in with
 `manual-workflow-fixes: true` to recover workflow-file edits manually. The option defaults to `false`,

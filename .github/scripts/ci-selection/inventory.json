@@ -1,16 +1,26 @@
 {
   "always": ["lint-shell-pipelines", "lint-readme-parity", "lint-ci-coverage-parity", "test-go-storage-contracts", "test-publish-contracts", "validate-manifests", "test-declared-names"],
+  "runner_migrations": {
+    ".github/workflows/dependency-review.yaml": {
+      "job": "dependency-review",
+      "fixture": "test-dependency-review-workflow"
+    },
+    ".github/workflows/validate-retired-repo-links.yaml": {
+      "job": "retired-repo-links",
+      "fixture": "test-retired-link-consumer-workflow"
+    }
+  },
   "catalogue_optional": [
     "test-aggregate-job-checks-empty", "test-aggregate-job-checks-failure",
     "test-aggregate-job-checks-success", "test-approve-pr", "test-cleanup-ghcr-packages", "test-diagnose-flux",
     "test-enable-auto-merge-queue", "test-free-disk-space", "test-free-disk-space-keep",
     "test-govulncheck-allowlist-honored", "test-govulncheck-strict-blocks", "test-govulncheck-timeout-retry-live",
-    "test-validate-megalinter-workflow", "test-megalinter-advisory",
+    "test-validate-megalinter-workflow",
     "test-lint-blocks", "test-login-to-ghcr", "test-login-to-ghcr-empty-token",
     "test-prepare-fixes", "test-publish-app", "test-retry-script", "test-run-dotnet-tests", "test-run-dotnet-tests-blocks",
     "test-run-dotnet-tests-coverage-inline-lockstep", "test-run-dotnet-tests-gate-lockstep",
     "test-run-dotnet-tests-missing-working-directory", "test-run-dotnet-tests-preserves-source-mapping",
-    "test-setup-go-toolchain",
+    "test-setup-container-builder", "test-setup-container-builder-cache", "test-setup-go-toolchain",
     "test-setup-go-toolchain-invalid-version", "test-setup-go-toolchain-private-modules",
     "test-upload-coverage",
     "test-validate-go-project-concurrency-key", "test-validate-go-test-blocks", "test-validate-naming",
@@ -86,6 +96,8 @@
     "test-run-dotnet-tests-mtp": ["actions/run-dotnet-tests/", "actions/upload-coverage/", ".github/actions/test-dotnet-fixture/action.yaml"],
     "test-run-dotnet-tests-gate-lockstep": ["actions/run-dotnet-tests/", "actions/upload-coverage/", ".github/actions/test-dotnet-fixture/action.yaml"],
     "test-run-dotnet-tests-coverage-inline-lockstep": ["actions/run-dotnet-tests/", "actions/upload-coverage/"],
+    "test-setup-container-builder": ["actions/setup-container-builder/"],
+    "test-setup-container-builder-cache": ["actions/setup-container-builder/"],
     "test-setup-go-toolchain": ["actions/setup-go-toolchain/"],
     "test-setup-go-toolchain-private-modules": ["actions/setup-go-toolchain/"],
     "test-setup-go-toolchain-invalid-version": ["actions/setup-go-toolchain/"],

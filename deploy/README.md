@@ -47,7 +47,7 @@ out-of-band changes made in the GitHub UI.
 - `repository-rulesets/` — one `RepositoryRuleset` per file (`<verb>-on-<repo>.yaml`),
   each a repo-scoped rule adopted Observe-first.
 - `environments/` — repository deployment environments and their branch policies.
-  The `fleet-production` environment in `fleet-gitops` admits only the `main` branch.
+  FleetDM's `fleet-production` and Platform's `stage` admit only `main`.
 - `repository-permissions/` — one `RepositoryPermissions` per active (non-archived) managed repo enforcing
   **Require actions to be pinned to a full-length commit SHA**
   (`sha_pinning_required`). The policy is asserted once via a shared patch in
@@ -175,7 +175,8 @@ reports the repository archived. `tests/repository-update-policy.sh` admits that
 update only for the repositories it lists as being archived, bound to their external
 names. `go-template` and `dotnet-template` (ADR 0018, devantler-tech/monorepo#5062),
 `zitadel` and `provider-upjet-zitadel` (devantler-tech/monorepo#5328) were archived
-this way, and then deleted on 2026-12-08, so no repository is archived now.
+this way, and then deleted on 2026-12-08. `fleet-gitops` (devantler-tech/monorepo#5509) was
+archived this way on 2026-12-19 and withdrawn for deletion, so no repository is archived now.
 
 Archived repository mirrors are withdrawn before explicit repository deletion
 ([#679](https://github.com/devantler-tech/.github/issues/679)). Removing a mirror

@@ -5,6 +5,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 workflow="$root/.github/workflows/validate-megalinter.yaml"
 go_workflow="$root/.github/workflows/validate-go-project.yaml"
 verdict_action="$root/.github/actions/read-megalinter-verdict/action.yaml"
+copy_paste_action="$root/.github/actions/require-zero-jscpd/action.yaml"
 production_pin="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "scan").uses' "$workflow")"
 go_pin="$(yq -er '.jobs["scan-go"].steps[] | select(.id == "scan").uses' "$workflow")"
 shared_go_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").uses' "$go_workflow")"
@@ -62,13 +63,18 @@ yq -o=json . "$workflow" | jq -e '
   all(.jobs | to_entries[] | select(.key | startswith("scan-"));
     (.key | sub("^scan-"; "")) as $flavor |
     .value.if == ("inputs.flavor == "+($flavor | @sh)) and
+    (any(.value.steps[]; .id == "report" and
+      .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}")) and
     (.value.steps |
       ([.[] | .uses // "" | select(startswith("oxsecurity/megalinter/flavors/"))] |
         length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
       (map(.id) | index("scope") < index("workflow-queues") and
-        index("workflow-queues") < index("scan") and index("scan") < index("report")) and
+        index("workflow-queues") < index("copy-paste-policy") and
+        index("copy-paste-policy") < index("scan") and index("scan") < index("report")) and
       (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
         (has("continue-on-error") | not))) and
+      (any(.[]; .id == "copy-paste-policy" and .uses == "$/.github/actions/require-zero-jscpd" and
+        (has("if") | not) and (has("continue-on-error") | not))) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
 ' >/dev/null
 (
@@ -102,6 +108,41 @@ mkdir -p "$(dirname "$report")"
 guard="$(yq -er '.runs.steps[] | select(.id == "report").run' "$verdict_action")"
 go_gate="$(yq -er '.jobs["require-clean-megalinter"].steps[] | select(.name == "Require a clean report").run' "$go_workflow")"
 
+copy_paste_setup="$(yq -er '.runs.steps[0].run' "$copy_paste_action")"
+GITHUB_ENV="$scratch/copy-paste.env" bash -euo pipefail -c "$copy_paste_setup"
+copy_paste_command="$(sed -n 's|^COPYPASTE_JSCPD_CLI_EXECUTABLE=/github/runner_temp/||p' "$scratch/copy-paste.env")"
+test -x "$scratch/$copy_paste_command"
+mkdir "$scratch/bin"
+cat >"$scratch/bin/jscpd" <<'BASH'
+#!/usr/bin/env bash
+printf '%s\n' "$@"
+exit "${JSCPD_STUB_STATUS:-0}"
+BASH
+chmod +x "$scratch/bin/jscpd"
+(
+  export PATH="$scratch/bin:$PATH"
+  "$scratch/$copy_paste_command" --threshold 5 --ignore 'path with spaces/**' >"$scratch/copy-paste-arguments"
+  printf '%s\n' --ignore 'path with spaces/**' --threshold 0 >"$scratch/expected-arguments"
+  cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
+  "$scratch/$copy_paste_command" --threshold=5 -t 6 -t7 -t=8 -- 'input with spaces' >"$scratch/copy-paste-arguments"
+  printf '%s\n' --threshold 0 -- 'input with spaces' >"$scratch/expected-arguments"
+  cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
+  "$scratch/$copy_paste_command" -abt100 -st=75 -at 50 '-itest/**' -- -t >"$scratch/copy-paste-arguments"
+  printf '%s\n' -ab -s -a '-itest/**' --threshold 0 -- -t >"$scratch/expected-arguments"
+  cmp "$scratch/expected-arguments" "$scratch/copy-paste-arguments"
+  result=0
+  "$scratch/$copy_paste_command" --threshold --ignore another-path >/dev/null 2>"$scratch/copy-paste-error" || result=$?
+  test "$result" = 2
+  grep -Fq 'The copy-paste threshold option requires a value.' "$scratch/copy-paste-error"
+  result=0
+  "$scratch/$copy_paste_command" -abt -- >/dev/null 2>"$scratch/copy-paste-error" || result=$?
+  test "$result" = 2
+  grep -Fq 'The copy-paste threshold option requires a value.' "$scratch/copy-paste-error"
+  result=0
+  JSCPD_STUB_STATUS=1 "$scratch/$copy_paste_command" --threshold 5 >/dev/null || result=$?
+  test "$result" = 1
+)
+
 workflow_gate="$(yq -er '.jobs.lint.steps[0].run' "$workflow")"
 FLAVOR=cupcake CUPCAKE_RESULT=success GO_RESULT=skipped bash -euo pipefail -c "$workflow_gate"
 FLAVOR=go CUPCAKE_RESULT=skipped GO_RESULT=success bash -euo pipefail -c "$workflow_gate"
@@ -119,6 +160,11 @@ done
 yq -o=json . "$go_workflow" | jq -e '
   .jobs["require-clean-megalinter"].needs == ["changes", "lint"] and
   (.jobs["apply-fixes"].needs | index("require-clean-megalinter") == null) and
+  (.jobs.lint.steps | map(.id) | index("copy-paste-policy") < index("ml")) and
+  (.jobs.lint.steps[] | select(.id == "copy-paste-policy") |
+    .uses == "$/.github/actions/require-zero-jscpd" and
+    .if == "needs.changes.outputs.require-clean-megalinter == '\''true'\''" and
+    (has("continue-on-error") | not)) and
   (.jobs.lint.steps | map(.id) | index("verdict") < index("fixes")) and
   (.jobs.lint.steps[] | select(.id == "verdict") |
     .uses == "$/.github/actions/read-megalinter-verdict" and
@@ -164,6 +210,22 @@ jq '.linters[0].number_fixed = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "an applied fix with exit zero"
 jq '.has_updated_sources = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "a checkout changed by the scan"
+
+annotations="$(yq -er '.runs.steps[] | select(.name == "Annotate linter findings").run' "$verdict_action")"
+jq '.linters[0] += {name: "YAML_YAMLLINT"}' "$scratch/clean.json" >"$report"
+[[ -z "$(bash -euo pipefail -c "$annotations")" ]]
+jq '.linters[0] += {total_number_errors: 2, total_number_warnings: 3, number_fixed: 1}' "$report" >"$scratch/findings.json"
+cp "$scratch/findings.json" "$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter findings::YAML_YAMLLINT: errors=2, warnings=3, fixes=1' ]]
+jq '[range(11) as $index | .linters[0] | .name = "LINTER_\($index)"] as $linters | .linters = $linters' \
+  "$scratch/findings.json" >"$report"
+bash -euo pipefail -c "$annotations" >"$scratch/annotations"
+[[ "$(wc -l <"$scratch/annotations")" -eq 10 ]]
+grep -Fq 'LINTER_9: errors=2, warnings=3, fixes=1; LINTER_10: errors=2, warnings=3, fixes=1' "$scratch/annotations"
+jq '.linters[0].name = "YAML_YAMLLINT\n::error::injected"' "$scratch/findings.json" >"$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
+rm "$report"
+[[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
 
 LINT_RESULT=success FINDINGS_CLEAN=true bash -euo pipefail -c "$go_gate"
 for pair in 'success false' 'success' 'skipped true' 'failure true'; do
