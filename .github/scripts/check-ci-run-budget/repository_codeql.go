@@ -26,7 +26,7 @@ type repositoryScanEvidence struct {
 
 // Only the repository and protected workflow whose coverage was checked are enrolled.
 func usesRepositoryCodeQL(o statusOptions, repoID uint64, services []string, dynamicRuns []candidateWorkflowRun) bool {
-	return o.repositoryCodeQL && o.repository == "devantler-tech/ksail" && repoID == 737584922 && o.branch == "main" &&
+	return o.repository == "devantler-tech/ksail" && repoID == 737584922 && o.branch == "main" &&
 		slices.Contains(services, "code-scanning") && !slices.ContainsFunc(dynamicRuns, func(run candidateWorkflowRun) bool {
 		return run.Path == "dynamic/github-code-scanning/codeql"
 	})

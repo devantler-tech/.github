@@ -17,10 +17,9 @@ import (
 
 type statusOptions struct {
 	policyOptions
-	head             string
-	pullRequest      uint64
-	groupBranch      string
-	repositoryCodeQL bool
+	head        string
+	pullRequest uint64
+	groupBranch string
 }
 
 func (o statusOptions) event() string {
