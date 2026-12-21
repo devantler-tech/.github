@@ -152,7 +152,8 @@ still reds the check. Only wrap the **network** commands — leave local operati
 unwrapped. It is used by `setup-ksail-cli` (`brew tap` / `brew install`).
 The standalone [setup](https://github.com/devantler-tech/setup-agent-skills-action)
 and [update](https://github.com/devantler-tech/update-agent-skills-action) actions
-own their installer and registry retry helpers.
+own their installer and registry retry helpers as part of the reliability pillar
+(tracked in issue 247 of the former Actions repository).
 
 ## Commits
 
