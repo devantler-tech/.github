@@ -19,6 +19,10 @@ on:
         description: Use the pinned actionlint release with current GitHub Actions workflow syntax.
         type: boolean
         default: false
+      use-current-zizmor:
+        description: Use the pinned zizmor release with current GitHub Actions workflow syntax.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -105,6 +109,10 @@ jobs:
         id: current-actionlint
         if: inputs.use-current-actionlint
         uses: $/.github/actions/setup-current-actionlint
+      - name: Set up current zizmor
+        id: current-zizmor
+        if: inputs.use-current-zizmor
+        uses: $/.github/actions/setup-current-zizmor
       - name: Require zero copy-paste findings
         id: copy-paste-policy
         uses: $/.github/actions/require-zero-jscpd
@@ -204,6 +212,10 @@ jobs:
         id: current-actionlint
         if: inputs.use-current-actionlint
         uses: $/.github/actions/setup-current-actionlint
+      - name: Set up current zizmor
+        id: current-zizmor
+        if: inputs.use-current-zizmor
+        uses: $/.github/actions/setup-current-zizmor
       - name: Require zero copy-paste findings
         id: copy-paste-policy
         uses: $/.github/actions/require-zero-jscpd
@@ -230,6 +242,13 @@ jobs:
         shell: bash
         run: |
           jq -e 'any(.linters[]; .name == "ACTION_ACTIONLINT" and .files_number == 1)' \
+            "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
+      - name: Verify the workflow security fixture was scanned
+        id: current-zizmor-fixture
+        if: inputs.catalogue-fixture && inputs.use-current-zizmor
+        shell: bash
+        run: |
+          jq -e 'any(.linters[]; .name == "ACTION_ZIZMOR" and .files_number == 1)' \
             "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
   lint:

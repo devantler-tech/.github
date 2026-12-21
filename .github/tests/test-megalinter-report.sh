@@ -55,15 +55,21 @@ queue_precheck="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "workflo
 yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["validate-workflow-queues"].default == false and
   .on.workflow_call.inputs["use-current-actionlint"].default == false and
+  .on.workflow_call.inputs["use-current-zizmor"].default == false and
   .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
   .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
   .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
   (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
-    (.jobs["scan-go"].steps | map(select(.id != "scan" and .id != "current-actionlint-fixture"))) and
-  (.jobs["scan-go"].steps[-1] |
+    (.jobs["scan-go"].steps | map(select(.id != "scan" and
+      .id != "current-actionlint-fixture" and .id != "current-zizmor-fixture"))) and
+  (.jobs["scan-go"].steps[-2] |
     .id == "current-actionlint-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-actionlint" and
     (.run | contains("ACTION_ACTIONLINT") and contains(".files_number == 1")) and
+    (has("continue-on-error") | not)) and
+  (.jobs["scan-go"].steps[-1] |
+    .id == "current-zizmor-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-zizmor" and
+    (.run | contains("ACTION_ZIZMOR") and contains(".files_number == 1")) and
     (has("continue-on-error") | not)) and
   all(.jobs | to_entries[] | select(.key | startswith("scan-"));
     (.key | sub("^scan-"; "")) as $flavor |
@@ -75,12 +81,16 @@ yq -o=json . "$workflow" | jq -e '
         length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
       (map(.id) | index("scope") < index("workflow-queues") and
         index("workflow-queues") < index("current-actionlint") and
-        index("current-actionlint") < index("copy-paste-policy") and
+        index("current-actionlint") < index("current-zizmor") and
+        index("current-zizmor") < index("copy-paste-policy") and
         index("copy-paste-policy") < index("scan") and index("scan") < index("report")) and
       (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
         (has("continue-on-error") | not))) and
       (any(.[]; .id == "current-actionlint" and .if == "inputs.use-current-actionlint" and
         .uses == "$/.github/actions/setup-current-actionlint" and
+        (has("continue-on-error") | not))) and
+      (any(.[]; .id == "current-zizmor" and .if == "inputs.use-current-zizmor" and
+        .uses == "$/.github/actions/setup-current-zizmor" and
         (has("continue-on-error") | not))) and
       (any(.[]; .id == "copy-paste-policy" and .uses == "$/.github/actions/require-zero-jscpd" and
         (has("if") | not) and (has("continue-on-error") | not))) and
