@@ -1,3 +1,4 @@
+// Package main reads the policy that defines CI feedback budgets.
 package main
 
 import (
