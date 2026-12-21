@@ -77,24 +77,30 @@ yq -o=json . "$workflow" | jq -e '
         (has("if") | not) and (has("continue-on-error") | not))) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
 ' >/dev/null
+export RUNNER_TEMP="$scratch"
 (
   # Execute the shipped step with offline transport and checksum controls.
-  curl() { printf '%s\n' 'exit "${VALIDATOR_STATUS:?}"'; }
-  sha256sum() {
-    cat >/dev/null
-    return "$CHECKSUM_STATUS"
-  }
-  export -f curl sha256sum
-  export RUNNER_TEMP="$scratch" GITHUB_WORKSPACE="$scratch" SCAN_WORKSPACE=/github/workspace
+  mkdir "$scratch/queue-bin"
+  cat >"$scratch/queue-bin/curl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "exit \"\${VALIDATOR_STATUS:?}\""
+STUB
+  cat >"$scratch/queue-bin/sha256sum" <<'STUB'
+#!/usr/bin/env bash
+cat >/dev/null
+exit "$CHECKSUM_STATUS"
+STUB
+  chmod +x "$scratch/queue-bin/curl" "$scratch/queue-bin/sha256sum"
+  export GITHUB_WORKSPACE="$scratch" SCAN_WORKSPACE=/github/workspace
   export GITHUB_ENV="$scratch/queue-env"
   queue_args="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").env.ACTION_ACTIONLINT_ARGUMENTS' "$go_workflow")"
   export CHECKSUM_STATUS=0 VALIDATOR_STATUS=0
-  bash --noprofile --norc -eo pipefail -c "$queue_precheck"
+  PATH="$scratch/queue-bin:$PATH" bash --noprofile --norc -eo pipefail -c "$queue_precheck"
   grep -Fxq "ACTION_ACTIONLINT_ARGUMENTS=$queue_args" "$GITHUB_ENV"
   for status_pair in '1 0' '0 1'; do
     read -r CHECKSUM_STATUS VALIDATOR_STATUS <<<"$status_pair"
     : >"$GITHUB_ENV"
-    if bash --noprofile --norc -eo pipefail -c "$queue_precheck"; then
+    if PATH="$scratch/queue-bin:$PATH" bash --noprofile --norc -eo pipefail -c "$queue_precheck"; then
       echo 'The queue compatibility step must reject a bad checksum or a failed validator.' >&2
       exit 1
     fi
@@ -102,7 +108,6 @@ yq -o=json . "$workflow" | jq -e '
   done
 )
 
-export RUNNER_TEMP="$scratch"
 report="$scratch/megalinter-report/mega-linter-report.json"
 mkdir -p "$(dirname "$report")"
 guard="$(yq -er '.runs.steps[] | select(.id == "report").run' "$verdict_action")"
