@@ -19,7 +19,16 @@ spec:
     description: "Shared Kyverno policy library for the devantler-tech platforms — the single source the platform and platform-template consume instead of vendoring per-repo copies."
     visibility: public
     hasIssues: true
-    topics: ["admission-control", "kubernetes", "kubernetes-security", "kyverno", "kyverno-policies", "policy-as-code", "security"]
+    topics:
+      [
+        "admission-control",
+        "kubernetes",
+        "kubernetes-security",
+        "kyverno",
+        "kyverno-policies",
+        "policy-as-code",
+        "security",
+      ]
     # Shared kustomization patch supplies the squash-only merge policy and the
     # org-enforced commit signoff; nothing repo-specific needed here.
   providerConfigRef:
