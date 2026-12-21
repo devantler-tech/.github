@@ -82,9 +82,9 @@ pr_is_current() {
 result=0
 pr_is_current || result=$?
 case "$result" in
-  0) ;;
-  1) no_action 'pull request is closed or has a different head' ;;
-  *) exit "$result" ;;
+0) ;;
+1) no_action 'pull request is closed or has a different head' ;;
+*) exit "$result" ;;
 esac
 queued="$(gh api --method GET "repos/$repo/actions/workflows/$workflow_id/runs" --paginate --slurp \
   -f event=pull_request -f status=queued -f branch="$branch" -F per_page=100)"
@@ -169,9 +169,9 @@ recheck() {
 result=0
 recheck || result=$?
 case "$result" in
-  0) ;;
-  1) no_action 'run, verdict or pull request changed before cancellation' ;;
-  *) exit "$result" ;;
+0) ;;
+1) no_action 'run, verdict or pull request changed before cancellation' ;;
+*) exit "$result" ;;
 esac
 printf 'PR %s replacement %s waits on superseded run %s, unassigned verdict %s.\n' \
   "$number" "$replacement_id" "$old_id" "$old_job"
@@ -186,8 +186,11 @@ recheck || result=$?
 # GitHub accepts cancellation by run ID. A runner may start the obsolete
 # verdict after the final check. The replacement still runs its own checks.
 case "$result" in
-  0) gh api --method POST "repos/$repo/actions/runs/$old_id/force-cancel" --silent ;;
-  1) printf 'No force cancellation requested for run %s; the run or PR state changed.\n' "$old_id"; exit 0 ;;
-  *) exit "$result" ;;
+0) gh api --method POST "repos/$repo/actions/runs/$old_id/force-cancel" --silent ;;
+1)
+  printf 'No force cancellation requested for run %s; the run or PR state changed.\n' "$old_id"
+  exit 0
+  ;;
+*) exit "$result" ;;
 esac
 printf 'Requested force cancellation of superseded run %s.\n' "$old_id"

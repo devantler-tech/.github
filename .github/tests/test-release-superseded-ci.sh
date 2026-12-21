@@ -149,7 +149,7 @@ check() {
     settled) [[ "$result" == 0 ]] && grep -q '^No force cancellation requested' "$work/output" ;;
     error) [[ "$result" != 0 ]] ;;
     *) false ;;
-  esac; then
+    esac then
     printf 'FAIL: expected %s for %s, got exit %s\n' "$outcome" "$scenario" "$result" >&2
     cat "$work/output" >&2
     exit 1
@@ -185,9 +185,9 @@ for scenario in happy no-pending pending-pages-missing; do
   result=0
   CASE="$scenario" bash "$root/.github/scripts/release-superseded-ci.sh" apply >"$work/output" 2>&1 || result=$?
   case "$scenario" in
-    happy) [[ "$result" == 0 && "$(cat "$work/posts")" == $'cancel\nforce-cancel' ]] ;;
-    no-pending) [[ "$result" == 0 && ! -s "$work/posts" ]] ;;
-    pending-pages-missing) [[ "$result" != 0 && ! -s "$work/posts" ]] ;;
+  happy) [[ "$result" == 0 && "$(cat "$work/posts")" == $'cancel\nforce-cancel' ]] ;;
+  no-pending) [[ "$result" == 0 && ! -s "$work/posts" ]] ;;
+  pending-pages-missing) [[ "$result" != 0 && ! -s "$work/posts" ]] ;;
   esac
 done
 

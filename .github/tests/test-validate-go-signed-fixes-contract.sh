@@ -158,9 +158,21 @@ verify_step="${verify}.steps[1]"
 earlier_writers=()
 for apply_job in apply-tidy-fixes apply-golangci-lint-fixes apply-fixes; do
   case "$apply_job" in
-  apply-tidy-fixes) source_job=tidy; label=tidy; subject="chore: tidy go modules" ;;
-  apply-golangci-lint-fixes) source_job=golangci-lint; label=golangci; subject="chore: apply golangci-lint fixes" ;;
-  apply-fixes) source_job=lint; label=megalinter; subject="chore: Apply megalinter fixes" ;;
+  apply-tidy-fixes)
+    source_job=tidy
+    label=tidy
+    subject="chore: tidy go modules"
+    ;;
+  apply-golangci-lint-fixes)
+    source_job=golangci-lint
+    label=golangci
+    subject="chore: apply golangci-lint fixes"
+    ;;
+  apply-fixes)
+    source_job=lint
+    label=megalinter
+    subject="chore: Apply megalinter fixes"
+    ;;
   esac
   apply=".jobs.\"${apply_job}\""
   [[ "$(yq -r "${apply}.with.\"artifact-name\" // \"\"" "$workflow")" == "\${{ needs.${source_job}.outputs.fixes-artifact }}" ]] ||

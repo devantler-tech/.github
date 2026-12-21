@@ -368,7 +368,7 @@ for outcome in missing skipped failure cancelled abandoned; do
     else ."test-retired-link-consumer-workflow".result = $outcome end
   ' <<<"$needs")"
   if JOB_RESULTS="$(jq -r '[.[].result] | join(" ")' <<<"$bad_needs")" CATALOGUE_REQUIRED=true SELECTOR_RESULT=success \
-    SELECTED_JOBS="$selected" NEEDS_JSON="$bad_needs" run_reducer >/dev/null 2>&1; then
+  SELECTED_JOBS="$selected" NEEDS_JSON="$bad_needs" run_reducer >/dev/null 2>&1; then
     echo "FAIL: required migration fixture was $outcome without rejection" >&2
     exit 1
   fi
