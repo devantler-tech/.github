@@ -12,25 +12,26 @@ import (
 )
 
 type feedbackReceipt struct {
-	Schema         int                 `json:"schema"`
-	State          string              `json:"state"`
-	Scope          string              `json:"scope"`
-	Reason         string              `json:"reason"`
-	Repository     string              `json:"repository,omitempty"`
-	PullRequest    uint64              `json:"pull_request,omitempty"`
-	Head           string              `json:"head_sha,omitempty"`
-	BaseBranch     string              `json:"base_branch,omitempty"`
-	BaseSHA        string              `json:"base_sha,omitempty"`
-	Fingerprint    string              `json:"policy_sha256,omitempty"`
-	BudgetSeconds  int                 `json:"budget_seconds"`
-	ElapsedSeconds *float64            `json:"elapsed_seconds"`
-	CreatedAt      string              `json:"created_at,omitempty"`
-	CompletedAt    string              `json:"completed_at,omitempty"`
-	LastRunID      uint64              `json:"last_run_id,omitempty"`
-	Statuses       []statusEvidence    `json:"statuses,omitempty"`
-	Workflows      []workflowEvidence  `json:"workflows,omitempty"`
-	Managed        []receipt           `json:"managed_analyses,omitempty"`
-	Queue          *mergeGroupIdentity `json:"queue,omitempty"`
+	Schema         int                     `json:"schema"`
+	State          string                  `json:"state"`
+	Scope          string                  `json:"scope"`
+	Reason         string                  `json:"reason"`
+	Repository     string                  `json:"repository,omitempty"`
+	PullRequest    uint64                  `json:"pull_request,omitempty"`
+	Head           string                  `json:"head_sha,omitempty"`
+	BaseBranch     string                  `json:"base_branch,omitempty"`
+	BaseSHA        string                  `json:"base_sha,omitempty"`
+	Fingerprint    string                  `json:"policy_sha256,omitempty"`
+	BudgetSeconds  int                     `json:"budget_seconds"`
+	ElapsedSeconds *float64                `json:"elapsed_seconds"`
+	CreatedAt      string                  `json:"created_at,omitempty"`
+	CompletedAt    string                  `json:"completed_at,omitempty"`
+	LastRunID      uint64                  `json:"last_run_id,omitempty"`
+	Statuses       []statusEvidence        `json:"statuses,omitempty"`
+	Workflows      []workflowEvidence      `json:"workflows,omitempty"`
+	Managed        []receipt               `json:"managed_analyses,omitempty"`
+	RepositoryScan *repositoryScanEvidence `json:"repository_code_scanning,omitempty"`
+	Queue          *mergeGroupIdentity     `json:"queue,omitempty"`
 }
 
 func collectFeedbackManaged(ctx context.Context, api reader, o statusOptions, services []string,
@@ -117,6 +118,12 @@ func (r *feedbackReceipt) measure() int {
 			return 2
 		}
 	}
+	if scan := r.RepositoryScan; scan != nil {
+		if !clock.observe(scan.Run.CreatedAt, scan.Run.CompletedAt, scan.Run.RunID) ||
+			!clock.observe(scan.Run.CreatedAt, scan.CheckCompleted, scan.Run.RunID) {
+			return 2
+		}
+	}
 	if clock.start.IsZero() || clock.end.IsZero() {
 		return 2
 	}
@@ -182,8 +189,20 @@ func inspectPRFeedback(ctx context.Context, api reader, o statusOptions, now tim
 	}
 	var managed []receipt
 	var managedFailed bool
-	if !workflows.Failed {
-		managed, valid, managedFailed = collectFeedbackManaged(ctx, api, o, required.Managed, dynamicRuns, now)
+	services := required.Managed
+	var repositoryScan *repositoryScanEvidence
+	var repositoryScanFailed bool
+	if !workflows.Failed && usesRepositoryCodeQL(o, repoID, services, dynamicRuns) {
+		services = slices.DeleteFunc(slices.Clone(services), func(service string) bool { return service == "code-scanning" })
+		var scan repositoryScanEvidence
+		scan, valid, repositoryScanFailed = collectRepositoryCodeQL(ctx, api, o, repoID, pullRuns, now)
+		if !valid {
+			return unknown("repository_code_scanning_unverified")
+		}
+		repositoryScan = &scan
+	}
+	if !workflows.Failed && !repositoryScanFailed {
+		managed, valid, managedFailed = collectFeedbackManaged(ctx, api, o, services, dynamicRuns, now)
 		if !valid {
 			return unknown("managed_outcomes_unverified")
 		}
@@ -209,6 +228,18 @@ func inspectPRFeedback(ctx context.Context, api reader, o statusOptions, now tim
 			return unknown("workflow_source_ref_changed")
 		}
 	}
+	if repositoryScan != nil {
+		final, valid, failed := collectRepositoryCodeQL(ctx, api, o, repoID, pullAfter, now)
+		if !valid || failed != repositoryScanFailed {
+			return unknown("repository_code_scanning_changed")
+		}
+		// GitHub can regenerate its merge commit. Each read already verified
+		// identical ordered parents and trees against the immutable scanned commit.
+		repositoryScan.IntegrationSHA = final.IntegrationSHA
+		if !reflect.DeepEqual(*repositoryScan, final) {
+			return unknown("repository_code_scanning_changed")
+		}
+	}
 	finalPolicy, code := inspectPolicy(ctx, o.policyOptions, api)
 	prAfter, valid := readStatusPullRequest(ctx, api, o, repoID)
 	if code != 0 || finalPolicy.Fingerprint != policy.Fingerprint || !valid || prAfter != pr {
@@ -221,11 +252,15 @@ func inspectPRFeedback(ctx context.Context, api reader, o statusOptions, now tim
 	case managedFailed:
 		result.State, result.Reason = "ci_failed", "required_managed_analysis_failed"
 		return result, 1
+	case repositoryScanFailed:
+		result.State, result.Reason = "ci_failed", "required_repository_code_scanning_failed"
+		return result, 1
 	}
 
 	measured := result
 	measured.Fingerprint, measured.Statuses = policy.Fingerprint, statuses
 	measured.Workflows, measured.Managed = workflows.Evidence, managed
+	measured.RepositoryScan = repositoryScan
 	code = measured.measure()
 	if code == 2 {
 		return unknown("ci_clock_unverified")
@@ -242,6 +277,7 @@ func executePRFeedback(args []string, out io.Writer, api reader, now time.Time) 
 	flags.StringVar(&o.branch, "base-branch", "", "")
 	flags.StringVar(&o.baseSHA, "base-sha", "", "")
 	flags.Uint64Var(&o.pullRequest, "pull-request", 0, "")
+	flags.BoolVar(&o.repositoryCodeQL, "repository-codeql", false, "")
 	result := initialFeedbackReceipt()
 	code := 2
 	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {

@@ -115,6 +115,17 @@ the configured repository and file. A SHA-pinned rule requires that SHA. A
 branch rule requires the executed source to be on the verified ancestry of the
 protected ref. The command records the ref and executed source separately.
 
+For KSail, opt into repository-owned CodeQL observation with
+`pull-request --repository-codeql`. Its branch rule must require CodeQL and
+repository default setup must be disabled. The observer verifies
+the original first attempt, the workflow file against the protected base, and
+one successful native upload inside each expected language job's interval. It
+matches the analyzed content and its ordered base and head parents against
+GitHub's current PR integration. A successful native CodeQL check is necessary
+and can precede the final upload, so the clock also includes the last analysis
+job. Unsupported attempts or incomplete evidence withhold the receipt. Managed
+Code Quality still contributes its own native clock.
+
 The feedback clock starts at the earliest required workflow's original creation
 and ends at the last required completion. It spans overlapping workflows and
 counts runner admission, setup, job dependencies and teardown. A current, complete
