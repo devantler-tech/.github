@@ -1,0 +1,22 @@
+---
+name: Current workflow syntax fixture
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  code-quality: read
+
+concurrency:
+  group: current-workflow-syntax-fixture
+  queue: max
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the workflow identity
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: test -n "$WORKFLOW_SHA"
