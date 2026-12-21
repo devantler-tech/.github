@@ -1,3 +1,4 @@
+// Package main validates the declared migration of workflows between runners.
 package main
 
 import (

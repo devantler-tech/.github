@@ -252,12 +252,12 @@ func TestCompletePaginationAndStableAttempt(t *testing.T) {
 	job := one["jobs"].([]any)[0].(map[string]any)
 	var first []any
 	for i := 0; i < 100; i++ {
-		copy := map[string]any{}
+		jobCopy := map[string]any{}
 		for k, v := range job {
-			copy[k] = v
+			jobCopy[k] = v
 		}
-		copy["id"] = i + 1
-		first = append(first, copy)
+		jobCopy["id"] = i + 1
+		first = append(first, jobCopy)
 	}
 	page1, err := json.Marshal(map[string]any{"total_count": 101, "jobs": first})
 	if err != nil {

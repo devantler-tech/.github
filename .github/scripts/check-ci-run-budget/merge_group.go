@@ -1,3 +1,4 @@
+// Package main measures CI feedback for merge groups.
 package main
 
 import (

@@ -82,7 +82,7 @@ func TestProjectIncompleteEvidenceDeniesLaterMutation(t *testing.T) {
 	for _, body := range []string{`{"errors":[{"message":"denied"}],"data":{"organization":{"projectsV2":{"nodes":[]}}}}`, `{"data":null}`, `{"data":{"organization":{"projectsV2":{"nodes":[],"pageInfo":{"hasNextPage":true,"endCursor":null}}}}}`, `{"data":{"organization":{"projectsV2":{"nodes":[{"id":"PVT_first","title":"Other"}],"pageInfo":{"hasNextPage":false,"endCursor":"end"}}}}}`} {
 		t.Run(body, func(t *testing.T) {
 			calls := 0
-			g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) { calls++; io.WriteString(w, body) })
+			g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) { calls++; io.WriteString(w, body) })
 			g.cfg.Project = "organization/offline/Selected"
 			g.cfg.ProjectToken = "fixture-project-token"
 			projectRequest(t, g, projectDocument, map[string]any{"owner": "offline"})
@@ -97,7 +97,7 @@ func TestFailedProjectAdditionMakesResultIncomplete(t *testing.T) {
 	for _, body := range []string{`{"errors":[{"message":"denied"}],"data":{"addProjectV2ItemById":{"item":{"id":"PVTI_fixture"}}}}`, `{"data":{"addProjectV2ItemById":{"item":null}}}`, `{"data":{"addProjectV2ItemById":{"item":{"id":""}}}}`} {
 		t.Run(body, func(t *testing.T) {
 			calls := 0
-			g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) { calls++; io.WriteString(w, body) })
+			g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) { calls++; io.WriteString(w, body) })
 			g.cfg.Project = "organization/offline/5"
 			g.cfg.ProjectToken = "fixture-project-token"
 			g.issueIDs["I_fixture"] = true
@@ -117,7 +117,7 @@ func TestUnknownProjectDocumentsAndIdentityCannotReachAPI(t *testing.T) {
 	for i, doc := range []string{projectDocument, issueDocument, addDocument, "mutation { deleteProjectV2(input:{projectId:\"PVT_fixture\"}){clientMutationId} }"} {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			calls := 0
-			g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) { calls++; io.WriteString(w, "{}") })
+			g := fixtureGuard(t, func(w http.ResponseWriter, _ *http.Request) { calls++; io.WriteString(w, "{}") })
 			g.cfg.Project = "organization/offline/5"
 			g.cfg.ProjectToken = "fixture-project-token"
 			projectRequest(t, g, doc, map[string]any{"owner": "other", "repo": "fixture", "issue_number": 7, "projectId": "PVT_foreign", "contentId": "I_foreign"})
