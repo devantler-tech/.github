@@ -102,6 +102,7 @@ jobs:
             printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
           fi
       - name: Set up current actionlint
+        id: current-actionlint
         if: inputs.use-current-actionlint
         uses: $/.github/actions/setup-current-actionlint
       - name: Require zero copy-paste findings
@@ -200,6 +201,7 @@ jobs:
             printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
           fi
       - name: Set up current actionlint
+        id: current-actionlint
         if: inputs.use-current-actionlint
         uses: $/.github/actions/setup-current-actionlint
       - name: Require zero copy-paste findings
@@ -223,6 +225,7 @@ jobs:
           echo '::error::MegaLinter must scan files and report zero findings and fixes.'
           exit 1
       - name: Verify the current workflow syntax fixture was scanned
+        id: current-actionlint-fixture
         if: inputs.catalogue-fixture && inputs.use-current-actionlint
         shell: bash
         run: |
