@@ -15,8 +15,8 @@
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
     "timeline": [
-      {"type": "ReopenedEvent", "createdAt": "2026-07-28T19:59:59Z"},
-      {"type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:00Z"}
+      { "type": "ReopenedEvent", "createdAt": "2026-07-28T19:59:59Z" },
+      { "type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:00Z" }
     ],
     "expected_exit": 0
   },
@@ -27,7 +27,7 @@
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
     "timeline": [
-      {"type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z"}
+      { "type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z" }
     ],
     "expected_exit": 0
   },
@@ -38,8 +38,8 @@
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
     "timeline": [
-      {"type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z"},
-      {"type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:00Z"}
+      { "type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z" },
+      { "type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:00Z" }
     ],
     "expected_exit": 1
   },
@@ -50,8 +50,8 @@
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
     "timeline": [
-      {"type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z"},
-      {"type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z"}
+      { "type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z" },
+      { "type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z" }
     ],
     "expected_exit": 1
   },
@@ -62,8 +62,8 @@
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
     "timeline": [
-      {"type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z"},
-      {"type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:00Z"}
+      { "type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:00Z" },
+      { "type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:00Z" }
     ],
     "expected_exit": 1
   },
@@ -128,7 +128,7 @@
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
     "timeline": [
-      {"type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:01Z"}
+      { "type": "ReopenedEvent", "createdAt": "2026-07-28T20:00:01Z" }
     ],
     "expected_exit": 1
   },
@@ -139,7 +139,7 @@
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
     "timeline": [
-      {"type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:02Z"}
+      { "type": "ReadyForReviewEvent", "createdAt": "2026-07-28T20:00:02Z" }
     ],
     "expected_exit": 1
   },
@@ -149,9 +149,7 @@
     "event_before": "",
     "event_head": "head-a",
     "event_updated_at": "2026-07-28T20:00:00Z",
-    "timeline": [
-      {"type": "ReopenedEvent"}
-    ],
+    "timeline": [{ "type": "ReopenedEvent" }],
     "expected_exit": 2
   }
 ]
