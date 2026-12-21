@@ -7,7 +7,7 @@ inputs:
     description: GitHub App Client ID (preferred over the deprecated app-id)
     required: false
   app-id:
-    description: 'GitHub App ID. Deprecated: use client-id instead.'
+    description: "GitHub App ID. Deprecated: use client-id instead."
     required: false
   app-private-key:
     description: GitHub App Private Key (required unless dry-run is true)

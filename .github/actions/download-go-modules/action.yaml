@@ -18,6 +18,6 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         MODULE_DIR: ${{ inputs.module-directory }}
-        RETRY_MAX_ATTEMPTS: '3'
-        RETRY_BASE_DELAY: '5'
+        RETRY_MAX_ATTEMPTS: "3"
+        RETRY_BASE_DELAY: "5"
       run: bash "$ACTION_PATH/download.sh" "$MODULE_DIR" "$ACTION_PATH/../../../.scripts/retry.sh"

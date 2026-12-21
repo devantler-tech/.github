@@ -2709,8 +2709,6 @@ jobs:
         shell: bash
         run: bash .github/tests/test-test-script-wiring.sh
 
-
-
       - name: 🔐 Check TODO self-tests have no issue-write ceiling
         shell: bash
         run: bash .github/tests/test-todo-workflow-readonly.sh
@@ -3480,7 +3478,6 @@ jobs:
       - name: 🧪 Verify the release PR lifecycle-label guard
         run: bash .github/tests/test-check-release-pr-lifecycle.sh
 
-
   test-scan-for-todo-comments:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Test] Scan for TODO Comments - Dry Run (vendor exclusion)"
@@ -3582,7 +3579,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.25.14', '1.26.9', '1.27.2']
+        go: ["1.25.14", "1.26.9", "1.27.2"]
         fixture: [govulncheck-allowlist, govulncheck-generics]
     runs-on: ubuntu-latest
     permissions:
@@ -3637,7 +3634,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.25.14', '1.26.9', '1.27.2']
+        go: ["1.25.14", "1.26.9", "1.27.2"]
         fixture: [govulncheck-allowlist, govulncheck-generics]
     runs-on: ubuntu-latest
     permissions:
@@ -5010,11 +5007,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {scenario: ordinary, mode: ordinary, manual: 'false', upload: 'true'}
-          - {scenario: manual, mode: workflow, manual: 'true', upload: 'true'}
-          - {scenario: clean, mode: ordinary, manual: 'false', upload: 'true'}
-          - {scenario: read-only, mode: ordinary, manual: 'false', upload: 'false'}
-          - {scenario: export-failure, mode: workflow, manual: 'true', upload: 'true'}
+          - {
+              scenario: ordinary,
+              mode: ordinary,
+              manual: "false",
+              upload: "true",
+            }
+          - { scenario: manual, mode: workflow, manual: "true", upload: "true" }
+          - { scenario: clean, mode: ordinary, manual: "false", upload: "true" }
+          - {
+              scenario: read-only,
+              mode: ordinary,
+              manual: "false",
+              upload: "false",
+            }
+          - {
+              scenario: export-failure,
+              mode: workflow,
+              manual: "true",
+              upload: "true",
+            }
     defaults:
       run:
         # The composite must override a consumer's nested-module default.
