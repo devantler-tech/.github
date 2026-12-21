@@ -14,9 +14,11 @@ The scanner cannot hide failure by exiting zero.
 
 `InitialReads` replaces issue/milestone responses; `StopAfterInitialFailure` ends the
 upstream plan after a failed initial read. `Headers` supplies literal pagination
-metadata, and `Project` enables synthetic project authentication. Expected payloads
-are literal fixtures. Native negative controls remove source markers or corrupt
-a payload expectation; each must fail for its own reason alongside healthy runs.
+metadata, and `Project` enables synthetic project authentication. The replay plan
+expands `@offline-loopback@` in pagination headers to the local fixture origin.
+Expected payloads are literal fixtures. Native negative controls remove source
+markers or corrupt a payload expectation. Each must fail for its own reason
+alongside healthy runs.
 
 The image is acquired before isolation. Docker disables networking for every scanner
 execution. The test entrypoint imports the production supervisor and invokes the

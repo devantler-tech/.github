@@ -785,7 +785,7 @@
         "Status": 200,
         "Response": "{\"total_count\":2,\"incomplete_results\":false,\"items\":[{\"number\":19,\"title\":\"Already tracked later\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/19\"}]}",
         "Headers": {
-          "Link": "<http://127.0.0.1/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Already+tracked&per_page=30&page=2>; rel=\"next\", <http://127.0.0.1/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Already+tracked&per_page=30&page=2>; rel=\"last\""
+          "Link": "<@offline-loopback@/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Already+tracked&per_page=30&page=2>; rel=\"next\", <@offline-loopback@/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Already+tracked&per_page=30&page=2>; rel=\"last\""
         }
       },
       {
@@ -843,7 +843,7 @@
         "Status": 200,
         "Response": "[{\"number\":11,\"title\":\"Completed task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/11\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repos/offline/fixture/issues?per_page=100&page=2&state=open>; rel=\"next\""
+          "Link": "<@offline-loopback@/repos/offline/fixture/issues?per_page=100&page=2&state=open>; rel=\"next\""
         }
       },
       {
@@ -1164,7 +1164,7 @@
         "Status": 200,
         "Response": "[{\"number\":11,\"title\":\"Completed task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/11\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repos/offline/fixture/issues?per_page=100&page=2&state=open>; rel=\"next\", <http://127.0.0.1/repos/offline/fixture/issues?per_page=100&page=3&state=open>; rel=\"last\""
+          "Link": "<@offline-loopback@/repos/offline/fixture/issues?per_page=100&page=2&state=open>; rel=\"next\", <@offline-loopback@/repos/offline/fixture/issues?per_page=100&page=3&state=open>; rel=\"last\""
         }
       },
       {
@@ -1262,7 +1262,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
         }
       },
       {
@@ -1271,7 +1271,7 @@
         "Status": 200,
         "Response": "[{\"number\":11,\"title\":\"Completed task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/11\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
         }
       },
       {
@@ -1323,7 +1323,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4243/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4243/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
         }
       }
     ],
@@ -1357,7 +1357,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=closed&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=closed&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
         }
       }
     ],
@@ -1391,7 +1391,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=1&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=1&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
         }
       }
     ],
@@ -1425,7 +1425,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&after=Y3Vyc29yOjI%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&after=Y3Vyc29yOjI%3D&page=2>; rel=\"next\""
         }
       }
     ],
@@ -1459,7 +1459,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&before=Y3Vyc29yOjI%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&before=Y3Vyc29yOjI%3D&page=2>; rel=\"next\""
         }
       }
     ],
@@ -1493,7 +1493,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
         }
       }
     ],
@@ -1527,7 +1527,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
         }
       },
       {
@@ -1567,7 +1567,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\", <http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjM%3D&page=3>; rel=\"last\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\", <@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjM%3D&page=3>; rel=\"last\""
         }
       },
       {
@@ -1576,7 +1576,7 @@
         "Status": 200,
         "Response": "[{\"number\":11,\"title\":\"Completed task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/11\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
         }
       }
     ],
@@ -1610,7 +1610,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\""
         }
       },
       {
@@ -1619,7 +1619,7 @@
         "Status": 200,
         "Response": "[{\"number\":11,\"title\":\"Completed task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/11\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
         }
       }
     ],
@@ -1668,7 +1668,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\", <http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"last\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\", <@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"last\""
         }
       },
       {
@@ -1677,7 +1677,7 @@
         "Status": 200,
         "Response": "[{\"number\":11,\"title\":\"Completed task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/11\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&before=Y3Vyc29yOjI%3D&page=1>; rel=\"prev\""
         }
       },
       {
@@ -1729,7 +1729,7 @@
         "Status": 200,
         "Response": "[{\"number\":7,\"title\":\"Earlier task\",\"state\":\"open\",\"html_url\":\"https://example.invalid/offline/fixture/issues/7\"}]",
         "Headers": {
-          "Link": "<http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\", <http://127.0.0.1/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjI%3D&page=2>; rel=\"last\""
+          "Link": "<@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjE%3D&page=2>; rel=\"next\", <@offline-loopback@/repositories/4242/issues?state=open&per_page=100&after=Y3Vyc29yOjI%3D&page=2>; rel=\"last\""
         }
       }
     ],
