@@ -48,3 +48,4 @@ jobs:
     with:
       catalogue-fixture: false
       flavor: go
+      use-current-actionlint: true

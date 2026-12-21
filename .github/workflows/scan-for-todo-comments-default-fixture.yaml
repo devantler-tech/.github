@@ -60,19 +60,9 @@
                 "with": { "persist-credentials": false },
               },
               {
-                "name": "📥 Checkout devantler-tech/.github (this workflow's commit)",
-                "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-                "with":
-                  {
-                    "repository": "${{ job.workflow_repository }}",
-                    "ref": "${{ job.workflow_sha }}",
-                    "path": ".devantler-tech-actions",
-                    "persist-credentials": false,
-                  },
-              },
-              {
                 "name": "Prepare default-path offline dependencies",
-                "shell": "bash",
+                "uses": "$/.github/actions/todo-default-fixture-runtime",
+                "with": { "phase": "prepare" },
                 "env":
                   {
                     "TODO_EXPECTED_TOKEN": "${{ github.token }}",
@@ -84,7 +74,6 @@
                     "TODO_EXPECTED_PROJECT_SECRET": "offline-project-token",
                     "TODO_FIXTURE_SKIP_TOKEN": "${{ inputs.fixture-skip-app-token }}",
                   },
-                "run": "bash .devantler-tech-actions/.github/tests/todo-production-default-fixture.sh prepare",
               },
               {
                 "name": "📝 Create issues from TODOs",
@@ -99,27 +88,15 @@
                 "continue-on-error": true,
               },
               {
-                "name": "📥 Restore devantler-tech/.github for post-cleanup",
-                "if": "${{ always() }}",
-                "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-                "with":
-                  {
-                    "repository": "${{ job.workflow_repository }}",
-                    "ref": "${{ job.workflow_sha }}",
-                    "path": ".devantler-tech-actions",
-                    "persist-credentials": false,
-                  },
-              },
-              {
                 "name": "Verify native default-path replay",
                 "if": "${{ always() }}",
-                "shell": "bash",
+                "uses": "$/.github/actions/todo-default-fixture-runtime",
+                "with": { "phase": "verify" },
                 "env":
                   {
                     "TODO_FIXTURE_OUTCOME": "${{ steps.fixture-scan.outcome }}",
                     "TODO_FIXTURE_SKIP_TOKEN": "${{ inputs.fixture-skip-app-token }}",
                   },
-                "run": "bash .devantler-tech-actions/.github/tests/todo-production-default-fixture.sh verify",
               },
             ],
         },
