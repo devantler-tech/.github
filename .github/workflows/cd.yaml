@@ -9,8 +9,8 @@ name: 🚀 CD
 # invalid OCI path component (leading dot), hence the oci-name override.
 #
 # The action runs directly in this workflow, so the cosign certificate identity
-# (OIDC subject) is this repository's own release workflow on its tag:
-# https://github.com/devantler-tech/.github/.github/workflows/cd.yaml@refs/tags/vX.Y.Z
+# (OIDC subject) is this repository's own .github/workflows/cd.yaml on its
+# release tag, identified by the refs/tags/vX.Y.Z ref suffix.
 # (monorepo ADR 0017). The platform `github-config` OCIRepository accepts exactly
 # that file on a release tag (k8s/bases/apps/github-config/oci-repository.yaml in
 # devantler-tech/platform). This repository also hosts reusable workflows, and a

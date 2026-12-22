@@ -185,7 +185,7 @@ jobs:
   dry-run:
     if: inputs.dry-run
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     defaults:
@@ -222,7 +222,7 @@ jobs:
     if: "!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"
     permissions: {}
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     env:
       ACTOR_TRUST_ENFORCED: ${{ (inputs.enforce-actor-trust || vars.ENFORCE_ACTOR_TRUST == 'true') && 'true' || 'false' }}
     outputs:
