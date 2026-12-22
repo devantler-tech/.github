@@ -24,6 +24,8 @@ guard() {
     (.on.workflow_call.inputs | keys == ["dry-run","fixture-skip-app-token","ignore","project"]) and
     .on.workflow_call.inputs.project.default == "organization/devantler-tech/5" and
     .on.workflow_call.inputs["fixture-skip-app-token"].default == false and
+    ([.jobs.todos.steps[] | select(.uses | strings | startswith("actions/checkout@"))] |
+      length == 1 and all(.with == {"persist-credentials":false})) and
     ([.jobs.todos.steps[] | select(.id == "fixture-scan")] | length == 1 and all(
       .uses == "$/.github/actions/test-todo-default-fixture" and
       .with["fixture-skip-app-token"] == "${{ inputs.fixture-skip-app-token }}" and
@@ -38,15 +40,15 @@ guard() {
       .env.TODO_EXPECTED_IGNORE == "${{ inputs.ignore || \u0027^(vendor|third_party)/\u0027 }}" and
       .env.TODO_FIXTURE_SKIP_TOKEN == "${{ inputs.fixture-skip-app-token }}" and
       (.env | keys) == ["TODO_EXPECTED_BEFORE","TODO_EXPECTED_COMMITS","TODO_EXPECTED_DIFF","TODO_EXPECTED_IGNORE","TODO_EXPECTED_PROJECT","TODO_EXPECTED_PROJECT_SECRET","TODO_EXPECTED_TOKEN","TODO_FIXTURE_SKIP_TOKEN"] and
-      .shell == "bash" and .if == null and (.["continue-on-error"] // false) == false and
-      .run == "bash .devantler-tech-actions/.github/tests/todo-production-default-fixture.sh prepare")) and
+      .uses == "$/.github/actions/todo-default-fixture-runtime" and .with == {phase:"prepare"} and
+      .if == null and (.["continue-on-error"] // false) == false and .run == null)) and
     ([.jobs.todos.steps[] | select(.name == "Verify native default-path replay")] | length == 1 and all(
       .if == "${{ always() }}" and
       .env.TODO_FIXTURE_OUTCOME == "${{ steps.fixture-scan.outcome }}" and
       .env.TODO_FIXTURE_SKIP_TOKEN == "${{ inputs.fixture-skip-app-token }}" and
       (.env | keys) == ["TODO_FIXTURE_OUTCOME","TODO_FIXTURE_SKIP_TOKEN"] and
-      .shell == "bash" and (.["continue-on-error"] // false) == false and
-      .run == "bash .devantler-tech-actions/.github/tests/todo-production-default-fixture.sh verify"))
+      .uses == "$/.github/actions/todo-default-fixture-runtime" and .with == {phase:"verify"} and
+      (.["continue-on-error"] // false) == false and .run == null))
   ' "$1" >/dev/null || return 1
   jq -e '
     . as $ci | ["test-scan-for-todo-comments-default", "test-scan-for-todo-comments-default-control"] | all(. as $id |
@@ -64,8 +66,14 @@ guard() {
   ' "$2" >/dev/null
 }
 guard "$work/fixture.json" "$work/ci.json" || fail 'production defaults replay lost its native routing or read-only boundary'
-# The two fixture steps and invocation bookkeeping are the only behavioral edits.
-jq -S 'del(.name, .jobs["dry-run"], .jobs.todos.permissions.issues, .jobs.todos.permissions["id-token"])' "$work/source.json" >"$work/expected.json"
+# The fixture uses workflow-local actions. Their code is already available in the
+# runner's action bundle, including after the offline scanner has finished.
+jq -e '[.jobs.todos.steps[] | select(.with.path == ".devantler-tech-actions" and
+  ((.uses // "") | startswith("actions/checkout@")))] | length == 2' "$work/source.json" >/dev/null ||
+  fail 'production auxiliary checkout shape changed'
+jq -S 'del(.name, .jobs["dry-run"], .jobs.todos.permissions.issues, .jobs.todos.permissions["id-token"]) |
+  .jobs.todos.steps |= map(select((.with.path == ".devantler-tech-actions" and
+    ((.uses // "") | startswith("actions/checkout@"))) | not))' "$work/source.json" >"$work/expected.json"
 jq -S '
   del(.name, .on.workflow_call.inputs["fixture-skip-app-token"]) |
   .jobs.todos.steps |= map(select(.name != "Prepare default-path offline dependencies" and
@@ -82,6 +90,8 @@ for mutation in \
   '.on.workflow_call.inputs["optional-project-auth"]={type:"boolean",default:true}' \
   '.jobs.todos.steps |= map(if .name=="Verify native default-path replay" then .["continue-on-error"]=true else . end)' \
   '.jobs.todos.steps |= map(if .name=="Verify native default-path replay" then .if="false" else . end)' \
+  '.jobs.todos.steps |= map(if .name=="Prepare default-path offline dependencies" then .with.phase="verify" else . end)' \
+  '.jobs.todos.steps |= map(if (.uses // "") | startswith("actions/checkout@") then .with.ref="outside-commit" else . end)' \
   '.jobs.todos.steps |= map(if .name=="Prepare default-path offline dependencies" then .env.EXTRA="\u0024{{ secrets.APP_PRIVATE_KEY }}" else . end)' \
   '.jobs.todos.steps |= map(if .name=="Prepare default-path offline dependencies" then .env.TODO_EXPECTED_IGNORE="" else . end)' \
   '.jobs.todos.steps |= map(if .name=="Verify native default-path replay" then .env.TODO_FIXTURE_OUTCOME="success" else . end)'; do
@@ -130,4 +140,4 @@ printf 'other-failure\n' >"$runtime/credential-mismatch"
 if TODO_FIXTURE_SKIP_TOKEN=true TODO_FIXTURE_OUTCOME=failure bash "$root/.github/tests/todo-production-default-fixture.sh" verify >"$work/result" 2>&1; then fail 'unrelated failure accepted as routing control'; fi
 printf 'empty-project-secret\n' >"$runtime/credential-mismatch"
 if TODO_FIXTURE_SKIP_TOKEN=true TODO_FIXTURE_OUTCOME=success bash "$root/.github/tests/todo-production-default-fixture.sh" verify >"$work/result" 2>&1; then fail 'successful wrapper accepted as failed control'; fi
-echo 'PASS: source-derived native default-path replay, 16 boundaries and five runtime controls'
+echo 'PASS: source-derived native default-path replay, 18 boundaries and five runtime controls'

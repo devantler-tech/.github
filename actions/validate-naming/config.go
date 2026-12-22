@@ -1,3 +1,4 @@
+// Package main reads the naming policy applied to repository files.
 package main
 
 import (
