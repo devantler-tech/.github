@@ -1,3 +1,4 @@
+// Package main runs a TODO scanner with the configured repository access policy.
 package main
 
 import (

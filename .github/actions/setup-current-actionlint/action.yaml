@@ -1,0 +1,41 @@
+name: Set up current actionlint
+description: Install the pinned actionlint release that supports current GitHub Actions syntax
+author: devantler-tech
+runs:
+  using: composite
+  steps:
+    - name: Verify the actionlint release archive
+      shell: bash
+      run: |
+        case "$RUNNER_ARCH" in
+          X64)
+            architecture=amd64
+            checksum=6bfe0f49f0e108b9b23732baf7de63bfa4d89174fa40f9cb98feb9676df3318f
+            ;;
+          ARM64)
+            architecture=arm64
+            checksum=81fa498f30f5dfadcc87fff0ff073281703fc56e9b50bc523b415c69aef0cccc
+            ;;
+          *) echo "::error::Unsupported actionlint architecture: $RUNNER_ARCH"; exit 1 ;;
+        esac
+
+        version=1.17.1
+        releases="https://github.com/kjanat/actionlint/releases"
+        asset="actionlint_${version}_linux_${architecture}.tar.gz"
+        directory="$RUNNER_TEMP/current-actionlint"
+        mkdir -m 0755 "$directory"
+        archive="$directory/actionlint.tar.gz"
+        trap 'rm -f -- "$archive"' EXIT
+
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+          --retry 2 --max-time 60 \
+          "$releases/download/v${version}/$asset" \
+          --output "$archive"
+        if ! printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status; then
+          echo '::error::The actionlint release archive failed checksum verification.'
+          exit 1
+        fi
+        tar -xzf "$archive" -C "$directory" actionlint
+        test -x "$directory/actionlint"
+        "$directory/actionlint" -version
+        printf '%s\n' 'ACTION_ACTIONLINT_CLI_EXECUTABLE=/github/runner_temp/current-actionlint/actionlint' >> "$GITHUB_ENV"

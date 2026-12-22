@@ -3,9 +3,7 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "provider-stalwart"
-      ],
+      "include": ["provider-stalwart"],
       "exclude": []
     },
     "workflow_path": {
