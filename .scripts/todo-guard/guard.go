@@ -16,6 +16,7 @@ import (
 	"time"
 )
 
+// Config describes the repository and API settings for the guard.
 type Config struct {
 	API                                                           *url.URL
 	Repository, Server, Token, SHA, Before, Project, ProjectToken string
@@ -37,8 +38,11 @@ type guard struct {
 	projectIDs      map[string]bool
 	diffPending     bool
 }
+
+// Guard checks whether scanner API requests comply with the repository policy.
 type Guard = guard
 
+// New constructs a guard that forwards approved requests using client.
 func New(c Config, client *http.Client) *Guard { return newGuard(c, client) }
 func newGuard(c Config, client *http.Client) *guard {
 	if client == nil {

@@ -75,12 +75,25 @@ if EVENT_NAME=push RUN_CATALOGUE=true CATALOGUE_SCOPE=true GITHUB_OUTPUT="$work/
 fi
 grep -q 'incomplete or unbound .NET workflow owner' "$work/ownerless.log"
 [[ ! -e "$work/ownerless-output" ]]
+jq '.jobs["test-setup-container-builder-cache"].needs = ["select-ci-tests"]' \
+  "$work/workflow.json" >"$work/builder-without-matrix-dependency.json"
+if EVENT_NAME=push RUN_CATALOGUE=true CATALOGUE_SCOPE=true GITHUB_OUTPUT="$work/builder-without-dependency-output" \
+  go -C "$root/.github/scripts/ci-selection" run . "$root" "$root/.github/scripts/ci-selection/inventory.json" \
+  "$work/builder-without-matrix-dependency.json" >"$work/builder-without-dependency.log" 2>&1; then
+  echo 'FAIL: cache observer accepted without its matrix dependency' >&2
+  exit 1
+fi
+grep -q 'invalid selector contract for test-setup-container-builder-cache' "$work/builder-without-dependency.log"
+[[ ! -e "$work/builder-without-dependency-output" ]]
 touch "$work/output"
 EVENT_NAME=push RUN_CATALOGUE=true CATALOGUE_SCOPE=true GITHUB_OUTPUT="$work/output" \
   go -C "$root/.github/scripts/ci-selection" run . "$root" "$root/.github/scripts/ci-selection/inventory.json" "$work/workflow.json"
 selected="$(sed -n 's/^selected=//p' "$work/output")"
+full_selection="$selected"
 # The skill action executions moved with their standalone repositories; all remaining executions stay selected.
-jq -e 'length == 64 and index("test-lint-workflow") == null and
+jq -e 'length == 66 and index("test-setup-container-builder") != null and
+  index("test-setup-container-builder-cache") != null and
+  index("test-lint-workflow") == null and
   index("test-lint-workflow-manual-fixes") == null' <<<"$selected" >/dev/null
 jq -e 'index("test-validate-megalinter-workflow") != null' <<<"$selected" >/dev/null
 jq -e 'index("test-megalinter-advisory") != null' <<<"$selected" >/dev/null
@@ -293,7 +306,7 @@ jq -e --argjson a "$action_only" --argjson r "$readme_readers" '. == ($a + $r | 
   }
 for kinds in 'agents' 'readme agents' 'readme unknown' 'action agents unknown' 'readme-renamed'; do
   # shellcheck disable=SC2086 # Each kinds word is one fixture change.
-  jq -e 'length == 64' <<<"$(select_docs $kinds)" >/dev/null ||
+  jq -e --argjson full "$full_selection" 'sort == ($full | sort)' <<<"$(select_docs $kinds)" >/dev/null ||
     {
       echo "FAIL: root-document change '$kinds' narrowed full coverage" >&2
       exit 1
@@ -314,4 +327,66 @@ for kinds in 'readme' 'action readme agents'; do
     done
   done
 done
+
+# Replay the retired-link workflow edit through the actual selector and reducer.
+# Only the reviewed runner line may change, and the fixture must report success.
+migration_root="$work/migration"
+migration_path=.github/workflows/validate-retired-repo-links.yaml
+mkdir -p "$migration_root/.github/workflows"
+git -C "$migration_root" init -q
+git -C "$migration_root" config user.name "CI fixture"
+git -C "$migration_root" config user.email "fixture@example.invalid"
+git -C "$migration_root" config commit.gpgsign false
+cp "$ci" "$migration_root/.github/workflows/ci.yaml"
+# Keep the production workflow body and construct both runner states explicitly.
+# The production job can already be on Arm64 when this fixture runs.
+sed -E 's/^    runs-on: .+$/    runs-on: ubuntu-latest/' "$root/$migration_path" >"$migration_root/$migration_path"
+test "$(grep -c '^    runs-on: ubuntu-latest$' "$migration_root/$migration_path")" -eq 1
+migrated_workflow="$work/migrated-retired-repo-links.yaml"
+sed 's/^    runs-on: ubuntu-latest$/    runs-on: ubuntu-24.04-arm/' "$migration_root/$migration_path" >"$migrated_workflow"
+git -C "$migration_root" add -- .github/workflows/ci.yaml "$migration_path"
+git -C "$migration_root" commit -qm 'baseline'
+migration_base="$(git -C "$migration_root" rev-parse HEAD)"
+cp "$migrated_workflow" "$migration_root/$migration_path"
+git -C "$migration_root" add -- "$migration_path"
+git -C "$migration_root" commit -qm 'move hosted runner'
+
+select_migration() {
+  : >"$work/migration-output"
+  EVENT_NAME=pull_request RUN_CATALOGUE=true CATALOGUE_SCOPE=true BASE_SHA="$migration_base" \
+    HEAD_SHA="$(git -C "$migration_root" rev-parse HEAD)" GITHUB_OUTPUT="$work/migration-output" \
+    go -C "$root/.github/scripts/ci-selection" run . "$migration_root" "$inventory" "$work/workflow.json" >/dev/null
+  sed -n 's/^selected=//p' "$work/migration-output"
+}
+selected="$(select_migration)"
+jq -e '. == ["test-retired-link-consumer-workflow"]' <<<"$selected" >/dev/null
+needs='{"test-retired-link-consumer-workflow":{"result":"success"},"test-go-workflow-guards":{"result":"skipped"},"test-enable-auto-merge-queue":{"result":"skipped"}}'
+JOB_RESULTS='success skipped' CATALOGUE_REQUIRED=true SELECTOR_RESULT=success SELECTED_JOBS="$selected" NEEDS_JSON="$needs" run_reducer >/dev/null
+for outcome in missing skipped failure cancelled abandoned; do
+  bad_needs="$(jq --arg outcome "$outcome" '
+    if $outcome == "missing" then del(."test-retired-link-consumer-workflow")
+    else ."test-retired-link-consumer-workflow".result = $outcome end
+  ' <<<"$needs")"
+  if JOB_RESULTS="$(jq -r '[.[].result] | join(" ")' <<<"$bad_needs")" CATALOGUE_REQUIRED=true SELECTOR_RESULT=success \
+  SELECTED_JOBS="$selected" NEEDS_JSON="$bad_needs" run_reducer >/dev/null 2>&1; then
+    echo "FAIL: required migration fixture was $outcome without rejection" >&2
+    exit 1
+  fi
+done
+
+printf '\n# Unreviewed workflow change\n' >>"$migration_root/$migration_path"
+git -C "$migration_root" add -- "$migration_path"
+git -C "$migration_root" commit -qm 'change workflow alongside runner'
+jq -e --argjson full "$full_selection" 'sort == ($full | sort)' <<<"$(select_migration)" >/dev/null
+
+git -C "$migration_root" switch -qc intermediate-caller "$migration_base"
+printf 'jobs:\n  nested:\n    uses: $/%s\n' "$migration_path" >"$migration_root/.github/workflows/nested.yaml"
+git -C "$migration_root" add -- .github/workflows/nested.yaml
+git -C "$migration_root" commit -qm 'add another reusable caller'
+migration_base="$(git -C "$migration_root" rev-parse HEAD)"
+cp "$migrated_workflow" "$migration_root/$migration_path"
+git -C "$migration_root" add -- "$migration_path"
+git -C "$migration_root" commit -qm 'move runner with an unreviewed caller'
+jq -e --argjson full "$full_selection" 'sort == ($full | sort)' <<<"$(select_migration)" >/dev/null
+echo 'PASS: isolated runner migration retains its native fixture; other workflow edits retain full coverage'
 echo 'PASS: complete job inventory, owner coverage and preserved scheduling'

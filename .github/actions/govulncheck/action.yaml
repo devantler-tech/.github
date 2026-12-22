@@ -4,16 +4,16 @@ author: devantler-tech
 inputs:
   work-dir:
     description: Module directory, relative to the caller checkout
-    default: '.'
+    default: "."
   go-version-file:
     description: Caller Go version file, relative to the checkout
     required: true
   allow-file:
     description: Optional accepted advisory IDs, relative to the checkout
-    default: ''
+    default: ""
   output-file:
     description: Optional raw JSON report, relative to the checkout
-    default: ''
+    default: ""
   phase:
     description: Run all steps, prepare the current job, or scan with the prepared toolchain and modules
     default: all
@@ -81,8 +81,8 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         WORK_DIR: ${{ inputs.work-dir }}
         GOTOOLCHAIN: local
-        RETRY_MAX_ATTEMPTS: '3'
-        RETRY_BASE_DELAY: '5'
+        RETRY_MAX_ATTEMPTS: "3"
+        RETRY_BASE_DELAY: "5"
       run: bash "$ACTION_PATH/download.sh" "$WORK_DIR" "$ACTION_PATH/../../../.scripts/retry.sh"
     - name: Install the reviewed scanner version
       if: ${{ inputs.phase != 'scan' }}
@@ -93,7 +93,7 @@ runs:
         # The scanner's parser must support the newest Go version we test.
         # Scanning below still uses the caller's setup-go installation.
         GOTOOLCHAIN: go1.27.2
-        GOWORK: 'off'
+        GOWORK: "off"
       run: go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
     - name: Scan and enforce reachable findings
       id: scan

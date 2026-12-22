@@ -1,3 +1,4 @@
+// Package guard validates GraphQL operations used by the TODO scanner.
 package guard
 
 import (

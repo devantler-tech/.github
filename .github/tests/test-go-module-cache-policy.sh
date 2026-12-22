@@ -126,7 +126,11 @@ reject workflow '(.jobs.tidy.steps[] | select((.uses // "") | startswith("action
 reject workflow $'(.jobs.test.steps[] | select(.name == "Save Go module cache") | .if) = "success() && steps.go-mod-cache.outputs.cache-hit != \'true\'"'
 reject workflow '(.jobs.test.steps[] | select(.name == "Save Go module cache") | .if) = "always()"'
 reject workflow $'(.jobs.coverage.steps[] | select(.name == "Save Go compilation cache") | .if) = "success() && steps.go-build-cache.outputs.cache-hit != \'true\'"'
-reject workflow '.jobs.build.steps += [{"name": "Save Go module cache", "uses": "actions/cache/save@x", "with": {"path": "${{ steps.go-mod-cache-path.outputs.path }}", "key": "k"}}]'
+reject workflow "$(
+  cat <<'JQ'
+.jobs.build.steps += [{"name": "Save Go module cache", "uses": "actions/cache/save@x", "with": {"path": "${{ steps.go-mod-cache-path.outputs.path }}", "key": "k"}}]
+JQ
+)"
 reject workflow '(.jobs.lint.steps[] | select(.id == "go-mod-cache") | .uses) |= sub("actions/cache/restore@"; "actions/cache@")'
 reject action '(.runs.steps[] | select((.uses // "") | startswith("actions/setup-go@")) | .with.cache) = true'
 reject action '(.runs.steps[] | select((.uses // "") | startswith("actions/setup-go@")) | .with["cache-dependency-path"]) = "go.sum"'
@@ -144,7 +148,11 @@ reject action '(.runs.steps[] | select(.id == "go-mod-cache") | .if) = null'
 reject action '(.runs.steps[] | select(.id == "go-mod-cache") | .with.key) |= sub("go-mod-v1"; "go-mod-v2")'
 # Every consumer rejects incompatible archives before any tool or saver can use them.
 reject workflow '.jobs.build.steps |= map(select(.id != "validate-go-mod-cache"))'
-reject workflow '(.jobs["golangci-lint"].steps[] | select(.id == "validate-go-mod-cache") | .with["matched-key"]) = "${{ steps.go-mod-cache.outputs.cache-primary-key }}"'
+reject workflow "$(
+  cat <<'JQ'
+(.jobs["golangci-lint"].steps[] | select(.id == "validate-go-mod-cache") | .with["matched-key"]) = "${{ steps.go-mod-cache.outputs.cache-primary-key }}"
+JQ
+)"
 reject workflow '(.jobs.test.steps[] | select(.id == "validate-go-mod-cache") | ."continue-on-error") = true'
 reject workflow '(.jobs.test.steps[] | select(.id == "validate-go-mod-cache") | .with["fallback-prefix"]) = (.jobs["golangci-lint"].steps[] | select(.id == "validate-go-mod-cache") | .with["fallback-prefix"])'
 reject workflow '.jobs.tidy.steps |= (map(select(.id == "validate-go-mod-cache")) + map(select(.id != "validate-go-mod-cache")))'
@@ -171,7 +179,11 @@ reject workflow '(.jobs.lint.steps[] | select(.id == "ml") | .env.GOMODCACHE) = 
 reject workflow '(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | .run) = "true"'
 reject workflow '(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | .run) |= gsub("stat -c %d"; "true")'
 reject workflow '(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | .run) |= sub("(?<m> *)mv "; "\(.m)# mv ")'
-reject workflow '(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | .run) |= sub("if \\[\\[ \"\\$\\(stat"; "# if [[ \"$(stat")'
+reject workflow "$(
+  cat <<'JQ'
+(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | .run) |= sub("if \\[\\[ \"\\$\\(stat"; "# if [[ \"$(stat")
+JQ
+)"
 reject workflow '.jobs.lint.steps |= (map(select(.name == "Share Go module cache with MegaLinter")) + map(select(.name != "Share Go module cache with MegaLinter")))'
 # Drive the shared post-restore action with the restore action's documented outputs.
 # Cleanup is confined to this test's owned cache, including its unsafe-path control.
