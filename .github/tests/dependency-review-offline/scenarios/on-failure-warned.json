@@ -55,9 +55,7 @@
     "outcome": "success",
     "comment": "created",
     "comment-includes": "GHSA-ffff-gggg-hhhh",
-    "blocked-hosts": [
-      "api.securityscorecards.dev"
-    ],
+    "blocked-hosts": ["api.securityscorecards.dev"],
     "annotations": [
       {
         "level": "warning",

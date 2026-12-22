@@ -51,7 +51,7 @@ for job in "${jobs[@]}"; do
 
   expected_policy=audit
   if [ "$job" = test-create-release-egress ]; then
-    expected_policy='${{ matrix.policy }}'
+    expected_policy="\${{ matrix.policy }}"
     matrix="$(JOB_ID="$job" yq -o=json -I=0 '.jobs[strenv(JOB_ID)].strategy.matrix' "$workflow")"
     [ "$matrix" = '{"policy":["block","audit"]}' ] ||
       fail "$job must exercise exactly block and audit"
