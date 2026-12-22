@@ -3,14 +3,10 @@
   "enforcement": "active",
   "conditions": {
     "repository_id": {
-      "repository_ids": [
-        1350892700
-      ]
+      "repository_ids": [1350892700]
     },
     "workflow_path": {
-      "include": [
-        ".github/workflows/release.yaml"
-      ],
+      "include": [".github/workflows/release.yaml"],
       "exclude": []
     }
   },

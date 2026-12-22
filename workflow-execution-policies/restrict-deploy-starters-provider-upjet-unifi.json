@@ -3,9 +3,7 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "provider-upjet-unifi"
-      ],
+      "include": ["provider-upjet-unifi"],
       "exclude": []
     },
     "workflow_path": {

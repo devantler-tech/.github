@@ -354,7 +354,7 @@ cases=$((cases + 1))
 # --- Shared workflow pins must be commits on devantler-tech/.github main --------
 yq '.jobs.check.steps[] | select(.name == "🔗 Check shared workflow pins are merged") | .run' "$workflow" >"$tmp/pins.sh"
 [[ -s "$tmp/pins.sh" ]] || fail 'the pin check step has no script'
-[[ "$(yq '.jobs.check.steps[] | select(.name == "🔗 Check shared workflow pins are merged") | .env.GH_TOKEN' "$workflow")" == '${{ github.token }}' ]] ||
+[[ "$(yq '.jobs.check.steps[] | select(.name == "🔗 Check shared workflow pins are merged") | .env.GH_TOKEN' "$workflow")" == "\${{ github.token }}" ]] ||
   fail 'the pin check reads the public repository with the job token only'
 # A stand-in for gh: the commit's first character picks GitHub's answer.
 mkdir -p "$tmp/bin"
