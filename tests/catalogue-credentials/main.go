@@ -1,3 +1,4 @@
+// Package main checks credential boundaries in shared workflow definitions.
 package main
 
 import (
