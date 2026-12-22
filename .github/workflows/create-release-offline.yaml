@@ -29,7 +29,7 @@ jobs:
     if: "!inputs.offline-test"
     name: Release
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     # One release at a time per repository and ref, so overlapping merges cannot compute the same
     # version and fail on each other's tag. Queued runs are kept in order rather than cancelled or
     # replaced, because a dropped run is a lost release. Callers inherit this and need no block of

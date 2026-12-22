@@ -30,7 +30,7 @@ jobs:
     if: "!inputs.offline-test"
     name: Release
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     # The release token comes from the GitHub token broker, so the job proves its
     # identity with an OIDC token. Callers must grant id-token: write too: a reusable
     # job that asks for more than its caller grants fails at startup. Nothing here
