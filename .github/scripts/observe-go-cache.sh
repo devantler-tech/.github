@@ -160,7 +160,7 @@ normalize_log() {
 restore_section() {
   # Select only the action group with this exact key and its following result.
   # Source echoed inside a shell step cannot impersonate a cache-action result.
-  normalize_log "$1" | awk -v key="$key" '
+  normalize_log "$1" | awk -v key="$2" '
     /##\[group\]/ {
       if (wanted) { printf "%s", block; matches++; }
       block=""; wanted=0; restore=($0 ~ /##\[group\]Run actions\/cache\/restore@/)
@@ -193,6 +193,7 @@ check() {
   test_id=''
   module_save=''
   test_restore=''
+  local restore_key
   while IFS=$'\t' read -r id name; do
     log="$logs/$id.log"
     [[ -s "$log" && ! -L "$log" ]] || fail 'missing native Go job log'
@@ -236,7 +237,14 @@ check() {
         fail 'Go job did not restore its module cache'
       }
     fi
-    section="$(restore_section "$log")" || fail 'missing or ambiguous exact module restore action'
+    restore_key="$key"
+    if [[ "$name" == "${prefix}📦 Tidy" ]]; then
+      jq -e --argjson id "$id" '
+        any(.[].jobs[]; .id == $id and .labels == ["ubuntu-24.04-arm"])
+      ' "$jobs" >/dev/null || fail 'Tidy did not use the expected Arm64 runner'
+      restore_key="${key/#go-mod-v1-Linux-X64-/go-mod-v1-Linux-ARM64-}"
+    fi
+    section="$(restore_section "$log" "$restore_key")" || fail 'missing or ambiguous exact module restore action'
     outcomes="$(grep -E '^Cache (restored from key:|not found for input keys:)' <<<"$section" || true)"
     [[ "$(grep -c . <<<"$outcomes" || true)" == 1 ]] || fail 'module restore action has no unique completed outcome'
     # Main lint is read-only, so a compatible archive cannot accumulate into a
@@ -246,9 +254,9 @@ check() {
     while IFS= read -r outcome; do
       if [[ "$outcome" == 'Cache restored from key: '* ]]; then
         restored_key="${outcome#Cache restored from key: }"
-        [[ "$restored_key" == "$key" || ("$allow_fallback" == true && "$restored_key" == "${key%-*}-"* && "${restored_key#"${key%-*}-"}" =~ ^[a-f0-9]{64}$) ]] || fail 'module restore returned a key outside its allowed namespace'
+        [[ "$restored_key" == "$restore_key" || ("$allow_fallback" == true && "$restored_key" == "${restore_key%-*}-"* && "${restored_key#"${restore_key%-*}-"}" =~ ^[a-f0-9]{64}$) ]] || fail 'module restore returned a key outside its allowed namespace'
       else
-        [[ "$outcome" == "Cache not found for input keys: $key" || ("$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $key, ${key%-*}-") ]] || fail 'module miss did not name the requested key'
+        [[ "$outcome" == "Cache not found for input keys: $restore_key" || ("$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $restore_key, ${restore_key%-*}-") ]] || fail 'module miss did not name the requested key'
       fi
     done <<<"$outcomes"
     if [[ "$name" == "${prefix}🧪 Test" ]]; then

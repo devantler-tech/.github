@@ -140,7 +140,7 @@ jobs:
   tidy:
     name: "\U0001F4E6 Tidy"
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     needs: [changes]
     defaults:
       run:
