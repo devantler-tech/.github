@@ -10,9 +10,19 @@ spec:
     name: bookkeeper
     visibility: public
     archived: false
-    description: "Deterministic bookkeeping automation for Numina, packaged with a Helm chart"
+    description: "Automatically sends supplier invoice attachments from a JMAP inbox to Numina. Self-hosted with Helm."
+    homepageUrl: "https://devantler.tech/projects/#bookkeeper-integration"
     hasIssues: true
-    topics: ["bookkeeping", "numina", "jmap", "helm-chart", "go"]
+    topics:
+      [
+        "bookkeeping",
+        "numina",
+        "jmap",
+        "helm-chart",
+        "go",
+        "accounting-automation",
+        "invoice-automation",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

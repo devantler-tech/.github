@@ -143,7 +143,7 @@ func TestScenarioRejectsTrimmedHeaderValues(t *testing.T) {
 	}
 }
 
-func TestRunProcessHelper(t *testing.T) {
+func TestRunProcessHelper(_ *testing.T) {
 	if os.Getenv("OFFLINE_RUN_PROCESS_TEST") != "1" {
 		return
 	}
