@@ -3,15 +3,11 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "monorepo"
-      ],
+      "include": ["monorepo"],
       "exclude": []
     },
     "workflow_path": {
-      "include": [
-        ".github/workflows/publish-pages.yaml"
-      ],
+      "include": [".github/workflows/publish-pages.yaml"],
       "exclude": []
     }
   },

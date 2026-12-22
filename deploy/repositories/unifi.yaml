@@ -18,7 +18,16 @@ spec:
   forProvider:
     name: unifi
     description: "Declarative configuration of my UniFi network, as Crossplane managed resources reconciled by provider-upjet-unifi. A platform tenant."
-    topics: ["crossplane", "flux", "gitops", "iac", "platform-tenant", "ubiquiti", "unifi"]
+    topics:
+      [
+        "crossplane",
+        "flux",
+        "gitops",
+        "iac",
+        "platform-tenant",
+        "ubiquiti",
+        "unifi",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

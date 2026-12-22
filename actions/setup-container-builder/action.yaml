@@ -1,0 +1,24 @@
+---
+name: Set up container builder
+description: Set up QEMU and Docker Buildx for multi-platform container builds.
+author: devantler-tech
+inputs:
+  buildx-version:
+    description: Docker Buildx version to install.
+    required: true
+  cache-binary:
+    description: Whether to restore and save the Buildx binary in the Actions cache.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Set up QEMU
+      uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      with:
+        platforms: all
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      with:
+        version: ${{ inputs.buildx-version }}
+        cache-binary: ${{ inputs.cache-binary }}

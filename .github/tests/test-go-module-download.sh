@@ -13,7 +13,8 @@ fail() {
   exit 1
 }
 
-wiring='
+wiring="$(
+  cat <<'JQ'
   .runs.steps[0] as $download |
   .runs.using == "composite" and (.runs.steps | length == 1) and
   $download.shell == "bash" and
@@ -26,7 +27,8 @@ wiring='
   ($download["continue-on-error"] // false) == false and
   ($download.if // null) == null and
   .inputs["module-directory"].required == true
-'
+JQ
+)"
 yq -o=json . "$action" | jq -e "$wiring" >/dev/null ||
   fail 'the job must run one unconditional, 3-attempt retried module download'
 [[ -f "$(dirname "$action")/../../../.scripts/retry.sh" ]] || fail 'the shared retry helper must resolve from the action'
@@ -57,7 +59,7 @@ blocks 'a download outside the retry' '.runs.steps[0].run = "go mod download"'
 # Only the download is retried, and only downloads run: never a build, test or lint.
 script="$root/.github/actions/download-go-modules/download.sh"
 retry="$root/.scripts/retry.sh"
-grep -qF 'bash "$retry" go mod download; then' "$script" ||
+grep -qF "bash \"\$retry\" go mod download; then" "$script" ||
   fail 'the script must download the modules through the retry helper'
 echo 'PASS: the script downloads the modules through the retry helper'
 

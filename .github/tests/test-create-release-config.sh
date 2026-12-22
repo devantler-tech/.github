@@ -88,6 +88,7 @@ fi
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 mkdir -p "$tmp_dir/bin" "$tmp_dir/runner" "$tmp_dir/workspace"
+export GITHUB_PATH="$tmp_dir/runner/github-path"
 cat >"$tmp_dir/bin/npm" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -95,21 +96,37 @@ if [[ "$#" == 1 && "$1" == "--version" ]]; then
   cat "$RUNNER_TEMP/npm-version"
   exit 0
 fi
-if [[ "$#" == 3 && "$1" == "install" && "$2" == "--global" ]]; then
-  case "$3" in
-    npm@11) printf '%s\n' '11.6.2' > "$RUNNER_TEMP/npm-version" ;;
-    npm@11.2.0) printf '%s\n' '11.2.0' > "$RUNNER_TEMP/npm-version" ;;
-    *) exit 1 ;;
-  esac
-  printf '%s\n' "$3" >> "$RUNNER_TEMP/npm-installs"
-  exit 0
-fi
 printf 'unexpected npm invocation: %q' "$1" >&2
 printf ' %q' "${@:2}" >&2
 printf '\n' >&2
 exit 1
 EOF
-chmod +x "$tmp_dir/bin/npm"
+cat >"$tmp_dir/bin/corepack" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ -z "${COREPACK_INTEGRITY_KEYS+x}" && "$COREPACK_ENV_FILE" == 0 ]]
+if [[ "$#" == 3 && "$1" == "install" && "$2" == "--global" ]]; then
+  [[ "$PWD" == "$RUNNER_TEMP" ]]
+  mkdir -p "$COREPACK_HOME"
+  case "$3" in
+    npm@11) printf '%s\n' '11.6.2' > "$COREPACK_HOME/npm-version" ;;
+    npm@11.2.0) printf '%s\n' '11.2.0' > "$COREPACK_HOME/npm-version" ;;
+    *) exit 1 ;;
+  esac
+  printf '%s\n' "$3" >> "$RUNNER_TEMP/npm-installs"
+  exit 0
+fi
+if [[ "$#" == 2 && ( "$1" == npm || "$1" == npx ) && "$2" == "--version" ]]; then
+  [[ "$COREPACK_ENABLE_PROJECT_SPEC" == 0 && "$COREPACK_ENABLE_NETWORK" == 0 ]]
+  cat "$COREPACK_HOME/npm-version"
+  exit 0
+fi
+printf 'unexpected Corepack invocation: %q' "$1" >&2
+printf ' %q' "${@:2}" >&2
+printf '\n' >&2
+exit 1
+EOF
+chmod +x "$tmp_dir/bin/npm" "$tmp_dir/bin/corepack"
 
 cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
@@ -456,11 +473,11 @@ check_block_egress() {
   hosts="${hosts% sts.platform.devantler.tech}"
   [[ "$(yq -o=json -I=0 "$probe | $hardening" "$ci_file")" == "$(yq -o=json -I=0 ".jobs.release | $hardening" "$wf")" ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe.strategy" "$ci_file")" == '{"fail-fast":false,"matrix":{"policy":["block","audit"]}}' ]] || return 1
-  [[ "$(yq -r "$probe.steps[0].with.\"egress-policy\"" "$ci_file")" == '${{ matrix.policy }}' ]] || return 1
+  [[ "$(yq -r "$probe.steps[0].with.\"egress-policy\"" "$ci_file")" == "\${{ matrix.policy }}" ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe.steps[1].env" "$ci_file")" == "{\"BLOCK_EGRESS\":\"\${{ matrix.policy == 'block' }}\"}" ]] || return 1
   [[ "$(yq -r "$probe.if" "$ci_file")" == "$(yq -r '.jobs."test-create-release".if' "$ci_file")" ]] || return 1
   [[ "$(yq -e '.jobs."ci-required-checks".needs[] | select(. == "test-create-release-egress")' "$ci_file")" == "test-create-release-egress" ]] || return 1
-  [[ "$(yq -r '.jobs."ci-required-checks".steps[].env.JOB_RESULTS // ""' "$ci_file")" == *'${{ needs.test-create-release-egress.result }}'* ]] || return 1
+  [[ "$(yq -r '.jobs."ci-required-checks".steps[].env.JOB_RESULTS // ""' "$ci_file")" == *"\${{ needs.test-create-release-egress.result }}"* ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe | [.permissions, (.\"continue-on-error\" // false), (.steps | length)]" "$ci_file")" == '[{},false,2]' ]] || return 1
   [[ "$(yq -o=json -I=0 "$probe.steps | map([(.if // \"none\"), (.\"continue-on-error\" // false)])" "$ci_file")" == '[["none",false],["none",false]]' ]] || return 1
   probe_run="$(yq -r "$probe.steps[1].run" "$ci_file")"
