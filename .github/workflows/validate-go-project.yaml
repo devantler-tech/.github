@@ -625,7 +625,7 @@ jobs:
 
   deadcode:
     name: 🔍 Dead Code Analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -1272,7 +1272,7 @@ jobs:
       && needs.verify-fix-head.result == 'success'
       && needs.tidy.result == 'success'
       && needs.tidy.outputs.fixes-created == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@c1b899d8d7169adb849e3765f2722b7f19fec533 # v26.21.23
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1292,7 +1292,7 @@ jobs:
       && needs.golangci-lint.result == 'success'
       && needs.golangci-lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@c1b899d8d7169adb849e3765f2722b7f19fec533 # v26.21.23
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1320,7 +1320,7 @@ jobs:
       && needs.lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped')
       && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@c1b899d8d7169adb849e3765f2722b7f19fec533 # v26.21.23
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1333,7 +1333,7 @@ jobs:
   build:
     name: 🏗️ Build
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -1468,7 +1468,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1728,7 +1728,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -2119,7 +2119,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured

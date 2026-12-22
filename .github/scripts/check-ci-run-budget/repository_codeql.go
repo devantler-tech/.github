@@ -1,3 +1,4 @@
+// Package main records repository CodeQL observations for budget checks.
 package main
 
 import (

@@ -27,11 +27,12 @@ yq -o=json '.' "$root/.github/workflows/ci.yaml" | jq -e \
       .env.MODULE_CACHE_KEY] == [$key])
   ' >/dev/null || fail 'the observer must use the exact x64 fixture cache key from Arm64'
 
+# fixture_cache_runners_are_x64 — Accept only the GitHub-hosted labels that are x64, floating or pinned.
 fixture_cache_runners_are_x64() {
   jq -e '
     .jobs as $jobs |
     all("build", "golangci-lint", "deadcode", "tidy", "test", "coverage", "lint", "govulncheck";
-      . as $id | $jobs[$id]["runs-on"] == "ubuntu-latest")
+      . as $id | $jobs[$id]["runs-on"] | IN("ubuntu-latest", "ubuntu-26.04"))
   ' >/dev/null
 }
 yq -o=json '.' "$root/.github/workflows/validate-go-project-readonly.yaml" >"$scratch/fixture-workflow.json"
@@ -40,6 +41,10 @@ fixture_cache_runners_are_x64 <"$scratch/fixture-workflow.json" ||
 jq '.jobs.test["runs-on"] = "ubuntu-24.04-arm"' "$scratch/fixture-workflow.json" >"$scratch/wrong-architecture.json"
 if fixture_cache_runners_are_x64 <"$scratch/wrong-architecture.json"; then
   fail 'a change to the fixture cache architecture was accepted without changing the observer'
+fi
+jq '.jobs.build["runs-on"] = "ubuntu-26.04-arm"' "$scratch/fixture-workflow.json" >"$scratch/wrong-architecture.json"
+if fixture_cache_runners_are_x64 <"$scratch/wrong-architecture.json"; then
+  fail 'a pinned Arm64 build runner was accepted as x64'
 fi
 
 mkdir "$scratch/logs"

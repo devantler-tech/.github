@@ -100,7 +100,7 @@ declaration. These are steps inside a caller-owned job, not required workflows.
 | [login-to-ghcr](actions/login-to-ghcr/README.md)                             | Login to GitHub Container Registry                                                                          | [action.yaml](actions/login-to-ghcr/action.yaml)               |
 | [publish-app](actions/publish-app/README.md)                                 | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml)                 |
 | [run-dotnet-tests](actions/run-dotnet-tests/README.md)                       | Test .NET solution or project with coverage                                                                 | [action.yaml](actions/run-dotnet-tests/action.yaml)            |
-| [setup-container-builder](actions/setup-container-builder/README.md)       | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)    |
+| [setup-container-builder](actions/setup-container-builder/README.md)         | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)     |
 | [setup-go-toolchain](actions/setup-go-toolchain/README.md)                   | Setup Go with private module discovery                                                                      | [action.yaml](actions/setup-go-toolchain/action.yaml)          |
 | [setup-ksail-cli](actions/setup-ksail-cli/README.md)                         | Install KSail CLI via Homebrew                                                                              | [action.yaml](actions/setup-ksail-cli/action.yaml)             |
 | [upload-coverage](actions/upload-coverage/README.md)                         | Upload a Cobertura coverage report to GitHub Code Quality                                                   | [action.yaml](actions/upload-coverage/action.yaml)             |
@@ -1247,6 +1247,8 @@ Include the caller job in the required aggregate check.
 | `flavor`                   | Input (string)  | `cupcake` | No       | Select `cupcake` or `go`.                                                                             |
 | `catalogue-fixture`        | Input (boolean) | `false`   | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default.                |
 | `validate-workflow-queues` | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
+| `use-current-actionlint`   | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
+| `use-current-zizmor`       | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
 
 </details>
 

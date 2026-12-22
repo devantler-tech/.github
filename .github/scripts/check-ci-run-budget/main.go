@@ -1,3 +1,4 @@
+// Package main evaluates whether CI checks deliver feedback within their declared budgets.
 package main
 
 import (

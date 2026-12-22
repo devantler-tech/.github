@@ -201,7 +201,7 @@ jobs:
         run: echo "::error::This copy proves the interface only; no job may run." && exit 1
   deadcode:
     name: "\U0001F50D Dead Code Analysis"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -411,7 +411,14 @@ jobs:
       fixes-created: ${{ needs.golangci-lint.outputs.fixes-created == 'true' }}
   apply-fixes:
     name: "\U0001F9F9 Lint - apply fixes"
-    needs: [changes, lint, verify-fix-head, apply-tidy-fixes, apply-golangci-lint-fixes]
+    needs:
+      [
+        changes,
+        lint,
+        verify-fix-head,
+        apply-tidy-fixes,
+        apply-golangci-lint-fixes,
+      ]
     if: >-
       ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.verify-fix-head.result == 'success' && needs.lint.result == 'success' && needs.lint.outputs.fixes-created == 'true' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
     uses: $/.github/workflows/apply-signed-fixes-ci.yaml
@@ -425,7 +432,7 @@ jobs:
   build:
     name: "\U0001F3D7️ Build"
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
