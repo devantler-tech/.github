@@ -256,10 +256,28 @@ jobs:
             exit 0
           fi
 
-          cd "$RUNNER_TEMP"
-          npm install --global "npm@$npm_target"
+          corepack_bin="$(type -P corepack)"
+          npm_toolchain="$(mktemp -d "$RUNNER_TEMP/release-npm.XXXXXX")"
+          (
+            cd "$RUNNER_TEMP"
+            unset COREPACK_INTEGRITY_KEYS
+            COREPACK_HOME="$npm_toolchain/cache" COREPACK_ENV_FILE=0 COREPACK_DEFAULT_TO_LATEST=0 \
+              "$corepack_bin" install --global "npm@$npm_target"
+          )
+
+          # Keep the selected npm and npx for subsequent steps without changing the
+          # bundled npm or allowing another package-manager selection from the project.
+          for tool in npm npx; do
+            {
+              printf '%s\n' '#!/usr/bin/env bash' 'unset COREPACK_INTEGRITY_KEYS'
+              printf 'export COREPACK_HOME=%q COREPACK_ENV_FILE=0 COREPACK_DEFAULT_TO_LATEST=0\n' "$npm_toolchain/cache"
+              printf '%s\n' 'export COREPACK_ENABLE_PROJECT_SPEC=0 COREPACK_ENABLE_NETWORK=0'
+              printf 'exec %q %q "$@"\n' "$corepack_bin" "$tool"
+            } > "$npm_toolchain/$tool"
+            chmod +x "$npm_toolchain/$tool"
+          done
           cd "$GITHUB_WORKSPACE"
-          installed_npm="$(npm --version)"
+          installed_npm="$("$npm_toolchain/npm" --version)"
           if (( target_is_exact == 1 )) && [[ "$installed_npm" != "$npm_target" ]]; then
             echo "::error::npm $npm_target was requested, but npm $installed_npm is active." >&2
             exit 1
@@ -267,6 +285,7 @@ jobs:
             echo "::error::npm major $npm_major was requested, but npm $installed_npm is active." >&2
             exit 1
           fi
+          printf '%s\n' "$npm_toolchain" >> "$GITHUB_PATH"
       - name: "\U0001F50E Check breaking-change configuration"
         id: breaking-bang-guard
         if: ${{ inputs.warn-missing-breaking-bang }}

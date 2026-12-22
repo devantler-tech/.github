@@ -3,92 +3,94 @@
   "name": "Internal TODO default-path fixture",
   "description": "Generated offline dependencies for the complete TODO default-path replay",
   "author": "devantler-tech",
-  "inputs": {
-    "project": {
-      "description": "GitHub Project to add issues to",
-      "required": false
-    },
-    "ignore": {
-      "description": "Regular expression matching repository-relative paths to ignore",
-      "required": false,
-      "default": ""
-    },
-    "fixture-skip-app-token": {
-      "description": "Deliberately skip the offline token dependency for the refusal control",
-      "required": false,
-      "default": "false"
-    }
-  },
-  "runs": {
-    "using": "composite",
-    "steps": [
-      {
-        "name": "🔑 Get the project token from the GitHub token broker",
-        "if": "${{ (inputs.project != '') && inputs.fixture-skip-app-token != 'true' }}",
-        "id": "app-token",
-        "env": {
-          "BROKER_ACTION": "octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05",
-          "BROKER_DOMAIN": "sts.platform.devantler.tech",
-          "BROKER_SCOPE": "devantler-tech",
-          "BROKER_IDENTITY": "scan-for-todo-comments",
-          "BROKER_INPUTS": "domain,identity,scope",
-          "PROJECT": "${{ inputs.project }}",
-          "ACTION_SCRIPT": "${{ github.action_path }}/../../../.github/tests/todo-production-default-fixture.sh"
+  "inputs":
+    {
+      "project":
+        { "description": "GitHub Project to add issues to", "required": false },
+      "ignore":
+        {
+          "description": "Regular expression matching repository-relative paths to ignore",
+          "required": false,
+          "default": "",
         },
-        "shell": "bash",
-        "run": "bash \"$ACTION_SCRIPT\" app-token"
-      },
-      {
-        "name": "Setup TODO supervisor compiler",
-        "uses": "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
-        "with": {
-          "go-version": "1.26.9",
-          "cache": false
-        }
-      },
-      {
-        "name": "🧰 Preserve retry helper",
-        "shell": "bash",
-        "run": "set -euo pipefail\nsupervisor=\"${RUNNER_TEMP}/devantler-todo-guard\"\nGOWORK=off GOENV=off GOFLAGS='' GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \\\n  go build -C \"${GITHUB_ACTION_PATH}/../../../.scripts/todo-guard\" -o \"$supervisor\" ./cmd/todo-guard\nretry_helper=\"${RUNNER_TEMP}/devantler-actions-retry.sh\"\ncp \"${GITHUB_ACTION_PATH}/../../../.scripts/retry.sh\" \"$retry_helper\"\nchmod +x \"$retry_helper\"\n"
-      },
-      {
-        "shell": "bash",
-        "run": "echo Offline checkout dependency: no workspace changes"
-      },
-      {
-        "name": "Select conventional vendor exclusion",
-        "id": "vendored-ignore",
-        "if": "${{ inputs.ignore == '' }}",
-        "shell": "bash",
-        "run": "printf 'ignore=^(vendor|third_party)/\\n' >>\"$GITHUB_OUTPUT\"\n"
-      },
-      {
-        "name": "📝 Create issues from TODOs",
-        "shell": "bash",
-        "env": {
-          "INPUT_REPO": "${{ github.repository }}",
-          "INPUT_REPOSITORY_ID": "${{ github.repository_id }}",
-          "INPUT_BEFORE": "${{ github.event.before || github.base_ref }}",
-          "INPUT_COMMITS": "${{ toJSON(github.event.commits) }}",
-          "INPUT_DIFF_URL": "${{ github.event.pull_request.diff_url }}",
-          "INPUT_SHA": "${{ github.sha }}",
-          "INPUT_TOKEN": "${{ github.token }}",
-          "INPUT_CLOSE_ISSUES": "true",
-          "INPUT_AUTO_P": "true",
-          "INPUT_PROJECT": "${{ inputs.project }}",
-          "INPUT_PROJECTS_SECRET": "${{ steps.app-token.outputs.token }}",
-          "INPUT_AUTO_ASSIGN": "true",
-          "INPUT_ACTOR": "${{ github.actor }}",
-          "INPUT_GITHUB_URL": "${{ github.api_url }}",
-          "INPUT_GITHUB_SERVER_URL": "${{ github.server_url }}",
-          "INPUT_ESCAPE": "true",
-          "INPUT_NO_STANDARD": "false",
-          "INPUT_INSERT_ISSUE_URLS": "false",
-          "INPUT_IGNORE": "${{ inputs.ignore || steps.vendored-ignore.outputs.ignore }}",
-          "TODO_TO_ISSUE_IMAGE": "ghcr.io/alstr/todo-to-issue-action:v5.1.15@sha256:a1794cab7e7a0306d6f74dd5249734f2c0b49e47d7549c6cdca4421bced67c9d"
+      "fixture-skip-app-token":
+        {
+          "description": "Deliberately skip the offline token dependency for the refusal control",
+          "required": false,
+          "default": "false",
         },
-        "run": "set -euo pipefail\nretry() { bash \"${RUNNER_TEMP}/devantler-actions-retry.sh\" \"$@\"; }\n\nretry docker pull \"$TODO_TO_ISSUE_IMAGE\"\ndocker run --rm --pull never \\\n  --entrypoint /opt/todo-guard \\\n  --volume \"${RUNNER_TEMP}/devantler-todo-guard:/opt/todo-guard:ro\" \\\n  --workdir /github/workspace \\\n  --volume \"$GITHUB_WORKSPACE:/github/workspace\" \\\n  --env GITHUB_ACTIONS=true \\\n  --env GITHUB_WORKSPACE=/github/workspace \\\n  --env CI=true \\\n  --env INPUT_REPO \\\n  --env INPUT_REPOSITORY_ID \\\n  --env INPUT_BEFORE \\\n  --env INPUT_COMMITS \\\n  --env INPUT_DIFF_URL \\\n  --env INPUT_SHA \\\n  --env INPUT_TOKEN \\\n  --env INPUT_CLOSE_ISSUES \\\n  --env INPUT_AUTO_P \\\n  --env INPUT_PROJECT \\\n  --env INPUT_PROJECTS_SECRET \\\n  --env INPUT_AUTO_ASSIGN \\\n  --env INPUT_ACTOR \\\n  --env INPUT_GITHUB_URL \\\n  --env INPUT_GITHUB_SERVER_URL \\\n  --env INPUT_ESCAPE \\\n  --env INPUT_NO_STANDARD \\\n  --env INPUT_INSERT_ISSUE_URLS \\\n  --env INPUT_IGNORE \\\n  \"$TODO_TO_ISSUE_IMAGE\"\n"
-      }
-    ]
-  }
+    },
+  "runs":
+    {
+      "using": "composite",
+      "steps":
+        [
+          {
+            "name": "🔑 Get the project token from the GitHub token broker",
+            "if": "${{ (inputs.project != '') && inputs.fixture-skip-app-token != 'true' }}",
+            "id": "app-token",
+            "env":
+              {
+                "BROKER_ACTION": "octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05",
+                "BROKER_DOMAIN": "sts.platform.devantler.tech",
+                "BROKER_SCOPE": "devantler-tech",
+                "BROKER_IDENTITY": "scan-for-todo-comments",
+                "BROKER_INPUTS": "domain,identity,scope",
+                "PROJECT": "${{ inputs.project }}",
+                "ACTION_SCRIPT": "${{ github.action_path }}/../../../.github/tests/todo-production-default-fixture.sh",
+              },
+            "shell": "bash",
+            "run": 'bash "$ACTION_SCRIPT" app-token',
+          },
+          {
+            "name": "Setup TODO supervisor compiler",
+            "uses": "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "with": { "go-version": "1.26.9", "cache": false },
+          },
+          {
+            "name": "🧰 Preserve retry helper",
+            "shell": "bash",
+            "run": "set -euo pipefail\nsupervisor=\"${RUNNER_TEMP}/devantler-todo-guard\"\nGOWORK=off GOENV=off GOFLAGS='' GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \\\n  go build -C \"${GITHUB_ACTION_PATH}/../../../.scripts/todo-guard\" -o \"$supervisor\" ./cmd/todo-guard\nretry_helper=\"${RUNNER_TEMP}/devantler-actions-retry.sh\"\ncp \"${GITHUB_ACTION_PATH}/../../../.scripts/retry.sh\" \"$retry_helper\"\nchmod +x \"$retry_helper\"\n",
+          },
+          {
+            "shell": "bash",
+            "run": "echo Offline checkout dependency: no workspace changes",
+          },
+          {
+            "name": "Select conventional vendor exclusion",
+            "id": "vendored-ignore",
+            "if": "${{ inputs.ignore == '' }}",
+            "shell": "bash",
+            "run": "printf 'ignore=^(vendor|third_party)/\\n' >>\"$GITHUB_OUTPUT\"\n",
+          },
+          {
+            "name": "📝 Create issues from TODOs",
+            "shell": "bash",
+            "env":
+              {
+                "INPUT_REPO": "${{ github.repository }}",
+                "INPUT_REPOSITORY_ID": "${{ github.repository_id }}",
+                "INPUT_BEFORE": "${{ github.event.before || github.base_ref }}",
+                "INPUT_COMMITS": "${{ toJSON(github.event.commits) }}",
+                "INPUT_DIFF_URL": "${{ github.event.pull_request.diff_url }}",
+                "INPUT_SHA": "${{ github.sha }}",
+                "INPUT_TOKEN": "${{ github.token }}",
+                "INPUT_CLOSE_ISSUES": "true",
+                "INPUT_AUTO_P": "true",
+                "INPUT_PROJECT": "${{ inputs.project }}",
+                "INPUT_PROJECTS_SECRET": "${{ steps.app-token.outputs.token }}",
+                "INPUT_AUTO_ASSIGN": "true",
+                "INPUT_ACTOR": "${{ github.actor }}",
+                "INPUT_GITHUB_URL": "${{ github.api_url }}",
+                "INPUT_GITHUB_SERVER_URL": "${{ github.server_url }}",
+                "INPUT_ESCAPE": "true",
+                "INPUT_NO_STANDARD": "false",
+                "INPUT_INSERT_ISSUE_URLS": "false",
+                "INPUT_IGNORE": "${{ inputs.ignore || steps.vendored-ignore.outputs.ignore }}",
+                "TODO_TO_ISSUE_IMAGE": "ghcr.io/alstr/todo-to-issue-action:v5.1.15@sha256:a1794cab7e7a0306d6f74dd5249734f2c0b49e47d7549c6cdca4421bced67c9d",
+              },
+            "run": "set -euo pipefail\nretry() { bash \"${RUNNER_TEMP}/devantler-actions-retry.sh\" \"$@\"; }\n\nretry docker pull \"$TODO_TO_ISSUE_IMAGE\"\ndocker run --rm --pull never \\\n  --entrypoint /opt/todo-guard \\\n  --volume \"${RUNNER_TEMP}/devantler-todo-guard:/opt/todo-guard:ro\" \\\n  --workdir /github/workspace \\\n  --volume \"$GITHUB_WORKSPACE:/github/workspace\" \\\n  --env GITHUB_ACTIONS=true \\\n  --env GITHUB_WORKSPACE=/github/workspace \\\n  --env CI=true \\\n  --env INPUT_REPO \\\n  --env INPUT_REPOSITORY_ID \\\n  --env INPUT_BEFORE \\\n  --env INPUT_COMMITS \\\n  --env INPUT_DIFF_URL \\\n  --env INPUT_SHA \\\n  --env INPUT_TOKEN \\\n  --env INPUT_CLOSE_ISSUES \\\n  --env INPUT_AUTO_P \\\n  --env INPUT_PROJECT \\\n  --env INPUT_PROJECTS_SECRET \\\n  --env INPUT_AUTO_ASSIGN \\\n  --env INPUT_ACTOR \\\n  --env INPUT_GITHUB_URL \\\n  --env INPUT_GITHUB_SERVER_URL \\\n  --env INPUT_ESCAPE \\\n  --env INPUT_NO_STANDARD \\\n  --env INPUT_INSERT_ISSUE_URLS \\\n  --env INPUT_IGNORE \\\n  \"$TODO_TO_ISSUE_IMAGE\"\n",
+          },
+        ],
+    },
 }

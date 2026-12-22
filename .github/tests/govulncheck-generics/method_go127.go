@@ -1,5 +1,6 @@
 //go:build go1.27
 
+// Package main exercises Go 1.27 generic methods in the scanner fixture.
 package main
 
 import "fmt"

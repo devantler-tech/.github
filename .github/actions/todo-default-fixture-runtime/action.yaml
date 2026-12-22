@@ -1,0 +1,22 @@
+---
+name: TODO default fixture runtime
+description: Prepare or verify the offline TODO fixture using the calling workflow's action bundle
+
+inputs:
+  phase:
+    description: Fixture phase, either prepare or verify
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Run the offline fixture phase
+      shell: bash
+      env:
+        FIXTURE_PHASE: ${{ inputs.phase }}
+      run: |
+        case "$FIXTURE_PHASE" in
+          prepare | verify) ;;
+          *) echo "::error::Unexpected offline fixture phase"; exit 2 ;;
+        esac
+        bash "$GITHUB_ACTION_PATH/../../tests/todo-production-default-fixture.sh" "$FIXTURE_PHASE"

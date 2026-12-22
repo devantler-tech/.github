@@ -88,6 +88,7 @@ fi
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 mkdir -p "$tmp_dir/bin" "$tmp_dir/runner" "$tmp_dir/workspace"
+export GITHUB_PATH="$tmp_dir/runner/github-path"
 cat >"$tmp_dir/bin/npm" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -95,21 +96,37 @@ if [[ "$#" == 1 && "$1" == "--version" ]]; then
   cat "$RUNNER_TEMP/npm-version"
   exit 0
 fi
-if [[ "$#" == 3 && "$1" == "install" && "$2" == "--global" ]]; then
-  case "$3" in
-    npm@11) printf '%s\n' '11.6.2' > "$RUNNER_TEMP/npm-version" ;;
-    npm@11.2.0) printf '%s\n' '11.2.0' > "$RUNNER_TEMP/npm-version" ;;
-    *) exit 1 ;;
-  esac
-  printf '%s\n' "$3" >> "$RUNNER_TEMP/npm-installs"
-  exit 0
-fi
 printf 'unexpected npm invocation: %q' "$1" >&2
 printf ' %q' "${@:2}" >&2
 printf '\n' >&2
 exit 1
 EOF
-chmod +x "$tmp_dir/bin/npm"
+cat >"$tmp_dir/bin/corepack" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ -z "${COREPACK_INTEGRITY_KEYS+x}" && "$COREPACK_ENV_FILE" == 0 ]]
+if [[ "$#" == 3 && "$1" == "install" && "$2" == "--global" ]]; then
+  [[ "$PWD" == "$RUNNER_TEMP" ]]
+  mkdir -p "$COREPACK_HOME"
+  case "$3" in
+    npm@11) printf '%s\n' '11.6.2' > "$COREPACK_HOME/npm-version" ;;
+    npm@11.2.0) printf '%s\n' '11.2.0' > "$COREPACK_HOME/npm-version" ;;
+    *) exit 1 ;;
+  esac
+  printf '%s\n' "$3" >> "$RUNNER_TEMP/npm-installs"
+  exit 0
+fi
+if [[ "$#" == 2 && ( "$1" == npm || "$1" == npx ) && "$2" == "--version" ]]; then
+  [[ "$COREPACK_ENABLE_PROJECT_SPEC" == 0 && "$COREPACK_ENABLE_NETWORK" == 0 ]]
+  cat "$COREPACK_HOME/npm-version"
+  exit 0
+fi
+printf 'unexpected Corepack invocation: %q' "$1" >&2
+printf ' %q' "${@:2}" >&2
+printf '\n' >&2
+exit 1
+EOF
+chmod +x "$tmp_dir/bin/npm" "$tmp_dir/bin/corepack"
 
 cat >"$tmp_dir/workspace/package.json" <<'EOF'
 {
