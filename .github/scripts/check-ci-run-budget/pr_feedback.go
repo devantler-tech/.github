@@ -278,7 +278,6 @@ func executePRFeedback(args []string, out io.Writer, api reader, now time.Time) 
 	flags.StringVar(&o.branch, "base-branch", "", "")
 	flags.StringVar(&o.baseSHA, "base-sha", "", "")
 	flags.Uint64Var(&o.pullRequest, "pull-request", 0, "")
-	flags.BoolVar(&o.repositoryCodeQL, "repository-codeql", false, "")
 	result := initialFeedbackReceipt()
 	code := 2
 	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {

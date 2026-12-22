@@ -21,7 +21,7 @@ const ksailCurrentMerge = "abababababababababababababababababababab"
 func repositoryScanFixture(t *testing.T) (statusOptions, *feedbackFixtureAPI, []candidateWorkflowRun) {
 	t.Helper()
 	o := statusOptions{policyOptions: policyOptions{repository: ksailScanRepo, branch: "main", baseSHA: managedBase},
-		head: head, pullRequest: 71, repositoryCodeQL: true}
+		head: head, pullRequest: 71}
 	fixture := &feedbackFixtureAPI{statusFixtureAPI: statusFixtureAPI{responses: map[string]string{}, calls: map[string]int{}}}
 	workflowURL := fmt.Sprintf("https://api.github.com/%s/actions/workflows/%d", ksailScanFixturePrefix, ksailScanWorkflowID)
 	linkedPR := fmt.Sprintf(`[{"number":71,"head":{"sha":%q},"base":{"sha":%q,"ref":"main","repo":{"id":%d}}}]`,
@@ -140,8 +140,8 @@ func TestKnownRepositoryCodeQLRequiresOneOriginalRun(t *testing.T) {
 		usesRepositoryCodeQL(o, ksailScanRepoID, []string{"code-quality"}, nil) {
 		t.Fatal("unexpected repository-owned scan selection")
 	}
-	o.repositoryCodeQL = false
+	o.repository = "example/repo"
 	if usesRepositoryCodeQL(o, ksailScanRepoID, services, nil) {
-		t.Fatal("repository-owned scanning must be opt-in")
+		t.Fatal("repository-owned scanning must stay on the enrolled repository")
 	}
 }
