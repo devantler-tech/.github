@@ -34,7 +34,7 @@ mutation 'and ((map(.jobs | length) | add) == .[0].total_count)' \
   '' 'extra uncounted job accepted invalid evidence'
 mutation 'and ([.[] | .jobs[].id] | length == (unique | length))' \
   '' 'duplicate job identity accepted invalid evidence'
-mutation 'and .head_sha == $head' '' 'different head accepted invalid evidence'
+mutation "and .head_sha == \$head" '' 'different head accepted invalid evidence'
 mutation '.status == "completed" and .conclusion == "success"' \
   '.status == "completed"' 'failed queue slot accepted invalid evidence'
 

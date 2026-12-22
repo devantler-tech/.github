@@ -40,7 +40,7 @@ jobs:
       ))
     steps:
       - id: govulncheck-allow
-        run: 'true'
+        run: "true"
       - uses: devantler/govulncheck-action@v0
         with:
           allow-file: ${{ steps.govulncheck-allow.outputs.present == 'true' && '.govulncheck-allow.txt' || '' }}
