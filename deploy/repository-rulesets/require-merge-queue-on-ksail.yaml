@@ -3,8 +3,11 @@
 # Every merge used to leave the other open PRs behind main. In the 40 PRs merged up to
 # 23 December 2026, main was merged back into a branch 89 times, and each time the whole check
 # ran again. The queue checks the exact result each PR would land as, without those updates.
-# ksail's CI, its CodeQL scan and its required workflows all run on `merge_group`, and its
-# TestMergeQueue tests keep CI jobs from leaving the queue unnoticed.
+# ksail's CI builds the change, runs all Go tests and runs the cluster tests on `merge_group`.
+#
+# The shared Go workflow skips its lint, tidy, dead code and vulnerability jobs in the queue, and
+# generated files are not compared there. Every PR passes those checks first, and main runs them
+# again after the merge.
 #
 # ALLGREEN matters here: CI picks its jobs from one entry's own changes, so a green entry says
 # nothing about a failing one ahead of it.
@@ -12,7 +15,7 @@
 # "Require CI on the current base" also stays in force on ksail. A pull request behind main can
 # still join the queue (proven by devantler-tech/monorepo#5584).
 #
-# One check takes about 40 minutes, so three entries are checked at once. The two-hour limit
+# One check takes about 30 minutes, so three entries are checked at once. The two-hour limit
 # leaves room for runner backlogs.
 #
 # Net-new and managed: no external-name, so Crossplane creates it on first reconcile.
