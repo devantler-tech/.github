@@ -1,36 +1,29 @@
-# Welcome to DevantlerTech 🚀
+# Devantler Tech
 
-Here we build tools and frameworks that simplify modern software development.
+Tools with public source code for running Kubernetes and working with AI agents, and custom software for businesses. Built in Denmark by [Nikolai Emil Damm](https://devantler.tech/).
 
-Founded by [Nikolai Emil Damm](https://devantler.tech/), a Danish software engineer passionate about cloud-native technologies, open-source collaboration, and developer experience, our mission is to make working with cutting-edge technologies more accessible and enjoyable.
+## Projects
+
+| Project | What it does | Start here |
+|---|---|---|
+| **[KSail](https://github.com/devantler-tech/ksail)** | Creates and runs Kubernetes clusters, locally or in the cloud, from one tool. | [Quickstart](https://ksail.devantler.tech/start/quickstart/) |
+| **[Agent Plugins](https://github.com/devantler-tech/agent-plugins)** | Teaches VS Code, GitHub Copilot CLI and Claude Code new skills, and connects them to tools. | [Install](https://github.com/devantler-tech/agent-plugins#start-here) |
+| **[Platform Template](https://github.com/devantler-tech/platform-template)** | Sets up your own Kubernetes platform on Hetzner Cloud, managed through Git. | [What you get](https://github.com/devantler-tech/platform-template#what-you-get) |
+| **[Platform](https://github.com/devantler-tech/platform)** | The live platform behind our own services, shared as a reference. | [How it is built](https://github.com/devantler-tech/platform/blob/main/docs/architecture.md) |
+| **[KHoist](https://github.com/devantler-tech/khoist)** | Lists a team's data products, their owners and their dependencies as Kubernetes resources. | [Try it locally](https://github.com/devantler-tech/khoist#try-it-locally) |
+| **[World at Ruin](https://github.com/devantler-tech/world-at-ruin)** | A role-playing game built almost entirely by AI agents. Early but playable; online play is in development. | [Play it](https://github.com/devantler-tech/world-at-ruin#play-it) |
+
+**Crossplane providers** let you manage these services as Kubernetes resources: [Cloudflare](https://github.com/devantler-tech/provider-cloudflare), [UniFi](https://github.com/devantler-tech/provider-upjet-unifi), [Anthropic](https://github.com/devantler-tech/provider-anthropic), [Stalwart](https://github.com/devantler-tech/provider-stalwart), [Umami](https://github.com/devantler-tech/provider-umami) and [Healthchecks.io](https://github.com/devantler-tech/provider-healthchecks).
+
+## Custom software
 
 Need to replace a manual step or connect two systems?
 [See Devantler Tech's fixed-price web apps and integrations](https://devantler.tech/#services).
 
-## What We Do
+## Follow the work
 
-We focus on creating innovative solutions in the cloud-native ecosystem, with particular emphasis on:
+- [Journal](https://devantler.tech/blog/): what we build and learn
+- [Project board](https://github.com/orgs/devantler-tech/projects/5): planned and ongoing work
+- [Finding applications and workflow results](https://github.com/devantler-tech/.github/blob/main/docs/github-navigation.md)
 
-- 🚀 **Developer Experience** — Building tools that streamline workflows and boost productivity
-- ☁️ **Cloud-Native Technologies** — Working with Kubernetes, Docker, and CNCF tools
-- 🤝 **Open-Source Collaboration** — Sharing knowledge and code with the community
-- ⚡ **Automation & Simplification** — Making complex processes simple and efficient
-
-## Our Stack
-
-We work primarily with **Go**, **AI**, **Kubernetes**, and various cloud-native tools, always with a focus on quality, simplicity, and agile development practices.
-
-## Find an application or its status
-
-Start with the [organization's repositories](https://github.com/orgs/devantler-tech/repositories)
-or the pinned projects below. An application's README explains how to use it; its CI badges and
-**Actions** tab lead to workflow results. The [project board](https://github.com/orgs/devantler-tech/projects/5)
-shows planned and ongoing work.
-
-The [GitHub navigation guide](https://github.com/devantler-tech/.github/blob/main/docs/github-navigation.md)
-walks through an example, explains missing status signals, and shows where an authorized maintainer
-can inspect a manual-run form. Viewing results and authorizing an operation are separate steps.
-
----
-
-*Interested in collaborating or learning more? Check out our projects below!*
+Found a problem or have an idea? Open an issue in the project it concerns. Each project states its own licence.
