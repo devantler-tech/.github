@@ -67,8 +67,8 @@ assert.deepEqual(safe.outputs, production.jobs.lint.outputs);
 assert.equal(safe['continue-on-error'] ?? false, false);
 assert.equal(production.jobs.lint.steps.find(s => s.id === 'ml').env.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}', 'normal reporting token lost');
 assert.deepEqual(production.jobs.lint.permissions, {contents: 'read', issues: 'write', 'pull-requests': 'write'});
-const retained = Object.keys(production.jobs).filter(id => !id.startsWith('apply-')).sort();
-assert.deepEqual(Object.keys(w.jobs).sort(), retained, 'validation removed or signer remains reachable');
+const retained = Object.keys(production.jobs).filter(id => !id.startsWith('apply-') && id !== 'verify-fix-head').sort();
+assert.deepEqual(Object.keys(w.jobs).sort(), retained, 'validation removed or signed-fix job remains reachable');
 const scalars = value => typeof value === 'string' ? [value] :
   value && typeof value === 'object' ? Object.values(value).flatMap(scalars) : [];
 for (const [id, job] of Object.entries(w.jobs)) {
@@ -131,6 +131,7 @@ const enrolled = [
   'devantler-tech/provider-anthropic',
   'devantler-tech/provider-cloudflare',
   'devantler-tech/provider-healthchecks',
+  'devantler-tech/provider-stalwart',
   'devantler-tech/provider-umami',
   'devantler-tech/provider-upjet-unifi',
 ];

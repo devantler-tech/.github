@@ -675,8 +675,15 @@ yq -o=json '.' "$root/.github/chainguard/actions-secrets-check.sts.yaml" | jq -e
 # holds its value at the same level and place, and every resource there has its entry. The daily check
 # proves the live sharing; this proves the two declarations never drift apart.
 variables="$root/deploy/actions-variables"
-yq -o=json '.resources' "$variables/kustomization.yaml" | jq -e --args '(. | sort) == ($ARGS.positional | sort)' \
-  $(cd "$variables" && ls -- *.yaml | grep -vx kustomization.yaml) >/dev/null ||
+(
+  cd "$variables" || exit 1
+  set --
+  for file in *.yaml; do
+    [[ -f "$file" && "$file" != kustomization.yaml ]] || continue
+    set -- "$@" "$file"
+  done
+  yq -o=json '.resources' kustomization.yaml | jq -e --args '(. | sort) == ($ARGS.positional | sort)' "$@"
+) >/dev/null ||
   fail 'deploy/actions-variables/kustomization.yaml must list exactly the files beside it'
 yq -o=json '.variables' "$root/.github/actions-secrets.yaml" >"$work/vcensus.json"
 for file in $(yq -r '.resources[]' "$variables/kustomization.yaml"); do yq -o=json '.' "$variables/$file"; done |

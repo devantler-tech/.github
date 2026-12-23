@@ -2,7 +2,9 @@
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: Environment
 metadata:
-  name: fleet-production
+  name: platform-stage
+  annotations:
+    crossplane.io/external-name: platform:stage
 spec:
   managementPolicies:
     - Observe
@@ -10,8 +12,9 @@ spec:
     - Update
   forProvider:
     repositoryRef:
-      name: fleet-gitops
-    environment: fleet-production
+      name: platform-settings
+    environment: stage
+    canAdminsBypass: true
     deploymentBranchPolicy:
       - customBranchPolicies: true
         protectedBranches: false
@@ -22,17 +25,17 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: EnvironmentDeploymentPolicy
 metadata:
-  name: fleet-production-main
+  name: platform-stage-main
+  annotations:
+    crossplane.io/external-name: platform:stage:71791382
 spec:
   managementPolicies:
     - Observe
-    - Create
-    - Update
   forProvider:
     repositoryRef:
-      name: fleet-gitops
+      name: platform-settings
     # The reference resolves a composite ID. The API requires the environment name.
-    environment: fleet-production
+    environment: stage
     branchPattern: main
   providerConfigRef:
     kind: ProviderConfig

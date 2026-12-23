@@ -89,6 +89,22 @@ jobs_predicate() {
         ([.steps[].name] | length == (unique | length))))
   ' "$jobs" >/dev/null 2>&1
 }
+# Eligibility for another read, never a verdict. A run can gain a job between
+# two pages of one paginated read, so a well-formed inventory whose pages
+# disagree on the total, whose rows do not add up to it, or that repeats a row
+# is a read that changed underneath, and says nothing about any job.
+# inventory_changed_during_read — Detect a well-formed job inventory that is not one consistent snapshot.
+inventory_changed_during_read() {
+  jq -e '
+    def positive: type == "number" and . > 0 and floor == .;
+    type == "array" and length > 0 and
+    all(.[]; type == "object" and (.total_count | positive) and (.jobs | type == "array") and
+      all(.jobs[]; type == "object" and (.id | positive))) and
+    (([.[].total_count] | unique | length > 1) or
+     ([.[].jobs[]] | length) != .[0].total_count or
+     ([.[].jobs[].id] | length != (unique | length)))
+  ' "$jobs" >/dev/null 2>&1
+}
 # validate_jobs — Require final successful fixture jobs and diagnose any strict-validation failure.
 validate_jobs() {
   jobs_predicate false || {
@@ -144,7 +160,7 @@ normalize_log() {
 restore_section() {
   # Select only the action group with this exact key and its following result.
   # Source echoed inside a shell step cannot impersonate a cache-action result.
-  normalize_log "$1" | awk -v key="$key" '
+  normalize_log "$1" | awk -v key="$2" '
     /##\[group\]/ {
       if (wanted) { printf "%s", block; matches++; }
       block=""; wanted=0; restore=($0 ~ /##\[group\]Run actions\/cache\/restore@/)
@@ -177,6 +193,7 @@ check() {
   test_id=''
   module_save=''
   test_restore=''
+  local restore_key
   while IFS=$'\t' read -r id name; do
     log="$logs/$id.log"
     [[ -s "$log" && ! -L "$log" ]] || fail 'missing native Go job log'
@@ -220,7 +237,14 @@ check() {
         fail 'Go job did not restore its module cache'
       }
     fi
-    section="$(restore_section "$log")" || fail 'missing or ambiguous exact module restore action'
+    restore_key="$key"
+    if [[ "$name" == "${prefix}📦 Tidy" ]]; then
+      jq -e --argjson id "$id" '
+        any(.[].jobs[]; .id == $id and .labels == ["ubuntu-24.04-arm"])
+      ' "$jobs" >/dev/null || fail 'Tidy did not use the expected Arm64 runner'
+      restore_key="${key/#go-mod-v1-Linux-X64-/go-mod-v1-Linux-ARM64-}"
+    fi
+    section="$(restore_section "$log" "$restore_key")" || fail 'missing or ambiguous exact module restore action'
     outcomes="$(grep -E '^Cache (restored from key:|not found for input keys:)' <<<"$section" || true)"
     [[ "$(grep -c . <<<"$outcomes" || true)" == 1 ]] || fail 'module restore action has no unique completed outcome'
     # Main lint is read-only, so a compatible archive cannot accumulate into a
@@ -230,9 +254,9 @@ check() {
     while IFS= read -r outcome; do
       if [[ "$outcome" == 'Cache restored from key: '* ]]; then
         restored_key="${outcome#Cache restored from key: }"
-        [[ "$restored_key" == "$key" || ("$allow_fallback" == true && "$restored_key" == "${key%-*}-"* && "${restored_key#"${key%-*}-"}" =~ ^[a-f0-9]{64}$) ]] || fail 'module restore returned a key outside its allowed namespace'
+        [[ "$restored_key" == "$restore_key" || ("$allow_fallback" == true && "$restored_key" == "${restore_key%-*}-"* && "${restored_key#"${restore_key%-*}-"}" =~ ^[a-f0-9]{64}$) ]] || fail 'module restore returned a key outside its allowed namespace'
       else
-        [[ "$outcome" == "Cache not found for input keys: $key" || ("$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $key, ${key%-*}-") ]] || fail 'module miss did not name the requested key'
+        [[ "$outcome" == "Cache not found for input keys: $restore_key" || ("$allow_fallback" == true && "$outcome" == "Cache not found for input keys: $restore_key, ${restore_key%-*}-") ]] || fail 'module miss did not name the requested key'
       fi
     done <<<"$outcomes"
     if [[ "$name" == "${prefix}🧪 Test" ]]; then
@@ -307,6 +331,8 @@ observe() {
     if jobs_predicate false; then
       restore_metadata_pending || break
       lag_reason='fixture restore metadata incomplete'
+    elif inventory_changed_during_read; then
+      lag_reason='job inventory changed while it was read'
     elif ! jobs_predicate true; then
       break
     fi

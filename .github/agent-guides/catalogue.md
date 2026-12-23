@@ -172,6 +172,10 @@ This repository releases through `release.yaml`, which runs the catalogue's own
 `docs:`, `test:`) do not release. A catalogue change that consumers must receive promptly is
 committed as `fix:` (or `feat:`), not `ci:`/`refactor:`.
 
+Changes anywhere under `deploy/`, including its documentation, require a release-driving squash
+subject. On a single-commit branch, that subject comes from the commit. On a branch with multiple
+commits, it comes from the pull request title.
+
 ### Adding a New Action
 
 1. Create `actions/<action-name>/action.yaml` and `actions/<action-name>/README.md` (template in [actions/CONTRIBUTING.md](../../actions/CONTRIBUTING.md))
@@ -179,12 +183,9 @@ committed as `fix:` (or `feat:`), not `ci:`/`refactor:`.
 3. Add a `test-<action-name>` job to `.github/workflows/ci.yaml` (`persist-credentials: false` on checkout), wired into `ci-required-checks` (both `needs:` and the inline summary step's `JOB_RESULTS` value)
 4. Run `zizmor` locally before pushing
 
-
 ### Actionlint compatibility
 
-
 `actionlint` 1.7.x does not yet recognise the `code-quality` permission scope (used by the coverage-upload jobs); that single warning is expected and not a defect.
-
 
 ### Repository workflows
 
@@ -218,27 +219,28 @@ The maintainer explicitly decoupled World at Ruin's workflow ownership cleanup f
 runtime target (#1495 in that repository). Keep that performance issue open until its own measurements
 pass; the generic budget bound is not permission to omit tests or declare that outcome fixed.
 
-| Workflow | Ownership |
-| --- | --- |
-| `apply-workflow-execution-policies.yaml` | This repository |
-| `check-github-broker-policies.yaml` | Shared organization-required check of every repository's token broker trust policies; each repository owns its policies |
-| `actions-secrets-check.yaml` | This repository |
-| `actions-secrets-apply.yaml` | This repository |
-| `apply-custom-properties.yaml` | This repository; organization schema only, repository values reconcile through Crossplane |
-| `cd.yaml` | This repository |
-| `ci.yaml` | This repository |
-| `deploy-guards.yaml` | This repository |
-| `governance-audits.yaml` | This repository |
-| `inspect-release-recovery.yaml` | This repository; default-off manual diagnosis, not a reusable consumer interface |
-| `organization-settings-audit.yaml` | This repository |
-| `pr-metadata-guards.yaml` | This repository |
-| `publish-release-recovery.yaml` | This repository; default-off confirmed manual recovery, not a reusable consumer interface |
-| `reconcile-parked-merges.yaml` | This repository; scheduled revocation of pending merges on PRs labelled `blocked` |
-| `release.yaml` | This repository |
-| `repository-admin-team-audit.yaml` | This repository |
-| `repository-coverage-check.yaml` | This repository |
-| `repository-drift-check.yaml` | This repository |
-| `repository-pr-admission.yaml` | Shared read-only organization admission plumbing; product validators remain local |
-| `stale-repository-identifier.yaml` | This repository |
-| `stale-issues.yaml` | This repository; scheduled/manual pilot of the shared inactive-issue policy |
-| `verify-broker-deployment-read.yaml` | This repository. The manual check verifies access to deployment records in a private repository. |
+| Workflow                                 | Ownership                                                                                                               |
+|------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| `apply-workflow-execution-policies.yaml` | This repository                                                                                                         |
+| `check-github-broker-policies.yaml`      | Shared organization-required check of every repository's token broker trust policies; each repository owns its policies |
+| `actions-secrets-check.yaml`             | This repository                                                                                                         |
+| `actions-secrets-apply.yaml`             | This repository                                                                                                         |
+| `apply-custom-properties.yaml`           | This repository; organization schema only, repository values reconcile through Crossplane                               |
+| `cd.yaml`                                | This repository                                                                                                         |
+| `ci.yaml`                                | This repository                                                                                                         |
+| `deploy-guards.yaml`                     | This repository                                                                                                         |
+| `governance-audits.yaml`                 | This repository                                                                                                         |
+| `inspect-release-recovery.yaml`          | This repository; default-off manual diagnosis, not a reusable consumer interface                                        |
+| `megalinter-baseline.yaml`               | This repository. The manual check runs a read-only scan of the full catalogue on protected main.                        |
+| `organization-settings-audit.yaml`       | This repository                                                                                                         |
+| `pr-metadata-guards.yaml`                | This repository                                                                                                         |
+| `publish-release-recovery.yaml`          | This repository; default-off confirmed manual recovery, not a reusable consumer interface                               |
+| `reconcile-parked-merges.yaml`           | This repository; scheduled revocation of pending merges on PRs labelled `blocked`                                       |
+| `release-superseded-ci.yaml`             | This repository; scheduled release of an obsolete PR run whose only unfinished job is an unassigned verdict             |
+| `release.yaml`                           | This repository                                                                                                         |
+| `repository-admin-team-audit.yaml`       | This repository                                                                                                         |
+| `repository-coverage-check.yaml`         | This repository                                                                                                         |
+| `repository-drift-check.yaml`            | This repository                                                                                                         |
+| `repository-pr-admission.yaml`           | Shared read-only organization admission plumbing; product validators remain local                                       |
+| `stale-repository-identifier.yaml`       | This repository                                                                                                         |
+| `stale-issues.yaml`                      | This repository; scheduled/manual pilot of the shared inactive-issue policy                                             |

@@ -80,7 +80,7 @@ jobs:
     name: Template sync
     if: ${{ !inputs.dry-run }}
     timeout-minutes: 60
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       pull-requests: write
@@ -194,6 +194,21 @@ jobs:
             precommit:
               commands:
                 - 'if [ ! -f "$(git rev-parse --git-path SQUASH_MSG)" ]; then echo "::error title=Template pull failed::The pull from the template did not complete (unreachable source, refused sign-in, missing branch or refused merge), so nothing was synced."; exit 1; fi'
+                - >-
+                  set -euo pipefail;
+                  git ls-files --unmerged -z | while IFS= read -r -d '' entry; do
+                  IFS=' ' read -r mode blob stage <<< "${entry%%$'\t'*}";
+                  path="${entry#*$'\t'}";
+                  if [[ "$stage" == 2 ]]; then
+                  ours_path="$path"; ours_blob="$blob"; ours_mode="$mode";
+                  elif [[ "$stage" == 3 && "$path" == "${ours_path-}" && "$blob" == "${ours_blob-}" ]]; then
+                  case "$ours_mode:$mode" in
+                  100644:100755|100755:100644)
+                  git --literal-pathspecs checkout --theirs -- "$path";
+                  git update-index --cacheinfo "$mode,$blob,$path";;
+                  esac;
+                  fi;
+                  done
                 - 'if [ -n "$(git ls-files --unmerged)" ]; then echo "::error title=Template merge conflict::The pull from the template left unmerged paths:"; git ls-files --unmerged | cut -f2 | sort -u; exit 1; fi'
 
       - name: 📑 Checkout shared signing helper

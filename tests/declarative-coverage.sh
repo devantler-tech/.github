@@ -57,9 +57,6 @@ dimensions=(
 # silence a fresh failure without a tracked reason. The guard fails on a stale
 # exemption, so this list cannot rot.
 exemptions=(
-  # fleet-gitops is private; the Maintainers team deliberately stays off it
-  # (maintainer decision on #115, 2026-09-25).
-  "team-maintainers/fleet-gitops"
 )
 
 is_exempt() {

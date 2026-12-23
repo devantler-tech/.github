@@ -62,7 +62,7 @@ on:
 jobs:
   dependency-review:
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     # Dependency Review needs a PR diff (base..head is auto-resolved only on pull_request /
     # pull_request_target). On any other caller event — push, merge_group, schedule, … — the
     # underlying action has no diff to inspect and errors out, so guard with an allow-list of the

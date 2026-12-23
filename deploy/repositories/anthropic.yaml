@@ -22,7 +22,8 @@ spec:
     archived: false
     description: "Declarative configuration of my Anthropic organization (workspaces, service accounts and workload identity federation), as Crossplane managed resources reconciled by provider-anthropic. A platform tenant."
     hasIssues: true
-    topics: ["anthropic", "crossplane", "flux", "gitops", "iac", "platform-tenant"]
+    topics:
+      ["anthropic", "crossplane", "flux", "gitops", "iac", "platform-tenant"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

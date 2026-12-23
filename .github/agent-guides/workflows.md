@@ -2,9 +2,9 @@
 
 Read this guide before changing catalogue implementations, tests or workflows. Read the [catalogue reference rules](catalogue.md) alongside it. Commands and code paths are relative to the repository root.
 
-### Adding / Changing a Reusable Workflow
+## Adding / Changing a Reusable Workflow
 
-#### All reusable workflows must
+### All reusable workflows must
 
 Choose the ownership boundary before adding a workflow. Organization-required workflows are
 PR-only, cross-product concerns such as scanning and linting. A reusable workflow needs more
@@ -21,7 +21,7 @@ restored without a new ownership decision; immutable historical releases remain 
 6. **Conventional commits.** Releases follow the rules under *Releases* above. A workflow/action change consumers must receive promptly is committed as `fix:` (or `feat:`), not `ci:`/`refactor:`. The reusable `create-release.yaml` product runs semantic-release with each consumer's own configuration.
 7. **Document secrets and inputs** in `README.md` with usage examples.
 
-#### Required workflow triggers
+### Required workflow triggers
 
 Workflows used as [org-level repository rulesets](https://docs.github.com/en/organizations/managing-organization-settings/managing-rulesets-for-repositories-in-your-organization) must also include `pull_request` and `merge_group`:
 
@@ -35,7 +35,7 @@ on:
   ##################################
 ```
 
-#### Test jobs
+### Test jobs
 
 **Catalogue runner deadlines:** Every direct runner job in `ci.yaml` has a literal
 1–15 minute execution limit, including the workspace-independent reducer. The
@@ -67,7 +67,7 @@ inline observer from `ci.yaml` without network access.
 
 Actions and reusable workflows are exercised as jobs inside [`ci.yaml`](../../.github/workflows/ci.yaml): `test-<action>` jobs call the action via `uses: $/actions/<action>`; `[Test] <Workflow> - <Scenario>` jobs call the workflow via `uses: $/.github/workflows/<x>.yaml` with safe parameters (dry-run, fixtures from `.github/tests/` or `.github/fixtures/` — never destructive). Every new action/workflow gets a job, wired into the `ci-required-checks` job (display `CI - Required Checks`) in **two** places: the `needs:` list **and** `${{ needs.<job-id>.result }}` in the inline summary step's `JOB_RESULTS` value. `ci-required-checks` runs `if: ${{ always() }}`, holds `permissions: {}`, executes no checked-out action, and fails if any listed result is not `success` or `skipped`, so it is the single required status check — a job added to `needs:` but omitted from `JOB_RESULTS` would have its failure silently ignored. The `lint-ci-coverage-parity` job **guards this**: it fails the PR if any composite action lacks an exact native or classic action step in a test job, if any reusable workflow (`workflow_call`) lacks a `uses: $/.github/workflows/<x>.yaml` test job, if `ci-required-checks.needs` and `JOB_RESULTS` name different sets of jobs, or if the gate regains a workspace-dependent step (so the silent-ignore and risks from executing candidate code cannot recur). When a reusable-workflow test-job id would collide with an action's (for example, `test-dependency-review`), the workflow job carries a `-workflow` suffix.
 
-`ci-required-checks` must stay action-free to preserve its workspace-independent trust boundary. `lint-ci-coverage-parity` verifies that every other step-bearing CI job starts with SHA-pinned `step-security/harden-runner`. The release egress fixture must use exactly its block and audit matrix. The other jobs that harden the runner directly use audit mode.
+`ci-required-checks` must stay action-free to preserve its workspace-independent trust boundary. `lint-ci-coverage-parity` verifies that each runner job hardens the runner first. The workspace fixture calls the native composite first with contents-read permissions. The guard checks that the composite starts with SHA-pinned `step-security/harden-runner` in audit mode and follows it with a SHA-pinned checkout with persistence disabled. All other step-bearing CI jobs use SHA-pinned Harden Runner directly. The release egress fixture must use exactly its block and audit matrix. The other jobs that harden the runner directly use audit mode.
 
 Reusable-workflow coverage reads parsed job-level `uses` values and requires an exact classic
 `./.github/workflows/` or native `$/.github/workflows/` match. New same-repository calls use native
@@ -267,16 +267,18 @@ rename destinations keep full coverage. The authenticated caller's original
 event/author admission remains outside mandatory execution selection.
 Shared helpers, other workflows, tests,
 fixtures, root configuration and unknown paths retain full coverage; missing Git
-evidence fails the selector. Root documents are the only exception and need ordinary
-regular-file modifications: the root `README.md` selects exactly the gated jobs whose
+evidence fails the selector. The reviewed documentation paths require ordinary
+regular-file modifications. The root `README.md` selects exactly the gated jobs whose
 executed scripts read it, and the always-on documentation gates still run. Root
 `AGENTS.md` has no gated reader, so it adds nothing beside a recognized non-Markdown
-change; alone, with the README or with only Markdown it keeps full coverage. There is
-no general Markdown exemption. `ci-selection-document-readers.sh` (run by
+change; alone or with only Markdown it keeps full coverage. Ordinary edits to the exact
+organization profile file, `profile/README.md`, add no catalogue self-tests. GitHub renders
+it on the organization page, and the always-on validation and shared workflows still run.
+Other changed files keep their normal routing. `ci-selection-document-readers.sh` (run by
 `test-ci-selection.sh`) derives the reader set from the workflow and every script,
 action and Go module a gated job executes, and fails when the inventory's `README.md`
-owners differ from it, when a gated job reads `AGENTS.md`, or when one copies or walks
-the whole checkout. A new README-consuming check joins routing by adding `README.md`
+owners differ from it, when a gated job reads `AGENTS.md` or the organization profile, or
+when one copies or walks the whole checkout. A new README-consuming check joins routing by adding `README.md`
 to its inventory owners and its job id to the selector's reviewed reader list; a line
 that only mentions a document (fixture data, a message or a comment) joins that
 script's reviewed non-reading list with its exact text. Classification runs from the immutable trusted base
@@ -318,7 +320,7 @@ included. Run `bash .scripts/check-workflow-readme.sh` locally; its behavioral r
 `.github/tests/test-workflow-readme-parity.sh`. This checks documentation presence and input/secret
 classification; default values, descriptions, outputs, and reverse parity remain review concerns.
 
-#### Shipping a new capability behind an opt-in flag (feature-flag-first)
+### Shipping a new capability behind an opt-in flag (feature-flag-first)
 
 **Release egress:** `create-release.yaml` blocks unlisted hosts by default after the consumer trial.
 Keep the explicit audit setting during the [rollout](https://github.com/devantler-tech/.github/issues/914).
@@ -350,4 +352,3 @@ failed job successful; cancelled runs do not force recovery. `test-lint-recovery
 the status and eligibility boundaries. Omitted/false inputs preserve prior routing. Both flag states
 must remain instantiated in CI, and the read-only failure and credential-boundary tests remain green.
 Consumer rollout and flag removal are tracked in [#275](https://github.com/devantler-tech/.github/issues/275).
-

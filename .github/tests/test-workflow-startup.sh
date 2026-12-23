@@ -10,12 +10,15 @@ mkdir -p "$work/bin" "$work/runner"
 yq -o=json . "$action" >"$work/action.json"
 jq -e '
   .inputs["check-workflow-startup"].default == "false" and
+  .inputs["require-complete-ci"].default == "false" and
   .outputs["startup-clear"].value == "${{ steps.startup.outputs.clear }}" and
   .outputs["startup-receipt"].value == "${{ steps.startup.outputs.receipt }}" and
-  (.runs.steps | length == 5) and
+  (.runs.steps | length == 6) and
   .runs.steps[0].name == "📊 Summarize workflow result" and
+  .runs.steps[0].env.REQUIRE_COMPLETE_CI == "${{ inputs.require-complete-ci }}" and
   .runs.steps[1].id == "startup-admit" and
-  ([.runs.steps[2:][] | .if] | all(. == "steps.startup-admit.outputs.enabled == '\''true'\''")) and
+  .runs.steps[1].env.REQUIRE_COMPLETE_CI == "${{ inputs.require-complete-ci }}" and
+  ([.runs.steps[2:5][] | .if] | all(. == "steps.startup-admit.outputs.enabled == '\''true'\''")) and
   (.runs.steps[2].uses | test("^actions/setup-go@[a-f0-9]{40}$")) and
   .runs.steps[2].with.cache == false and
   .runs.steps[2].with["go-version-file"] == "${{ github.action_path }}/../../.github/scripts/check-ci-run-budget/go.mod" and
@@ -28,6 +31,9 @@ jq -e '
   .runs.steps[4].env.RUN_ATTEMPT == "${{ github.run_attempt }}" and
   .runs.steps[4].env.EVENT_NAME == "${{ github.event_name }}" and
   .runs.steps[4].env.GH_TOKEN == "${{ inputs.github-token || github.token }}" and
+  .runs.steps[5].name == "Require workflow startup evidence" and
+  .runs.steps[5].if == "inputs.require-complete-ci == '\''true'\'' && steps.startup.outputs.clear != '\''true'\''" and
+  .runs.steps[5].shell == "bash" and
   ([.runs.steps[] | .["continue-on-error"]] | all(. == null or . == false))
 ' "$work/action.json" >/dev/null
 yq -o=json '.jobs.test-aggregate-job-checks-unknown' "$root/.github/workflows/ci.yaml" >"$work/job.json"
@@ -35,30 +41,45 @@ jq -e '
   .permissions == {contents:"read",actions:"read"} and
   ([.steps[] | select(.name == "Verify native workflow startup snapshot")
     | select(.uses == "$/actions/aggregate-job-checks"
-      and .with["check-workflow-startup"] == "true"
+      and .id == "complete-ci"
+      and .with["require-complete-ci"] == "true"
+      and .with["check-workflow-startup"] == null
       and (.if == null or .if == true)
       and (.["continue-on-error"] == null or .["continue-on-error"] == false))] | length == 1) and
+  ([.steps[] | select(.id == "skipped")
+    | select(.uses == "$/actions/aggregate-job-checks"
+      and .with["require-complete-ci"] == "true"
+      and .with["job-results"] == "success skipped"
+      and (.if == null or .if == true)
+      and .["continue-on-error"] == true)] | length == 1) and
   ([.steps[] | select(.run == "bash .github/tests/test-workflow-startup.sh")
     | select((.if == null or .if == true)
       and (.["continue-on-error"] == null or .["continue-on-error"] == false))] | length == 1)
 ' "$work/job.json" >/dev/null
+guard=$(jq -er '.runs.steps[5].run' "$work/action.json")
+guard_status=0
+bash -c "$guard" >"$work/startup-guard" 2>&1 || guard_status=$?
+[[ "$guard_status" -eq 1 ]]
+grep -qF 'A complete workflow startup snapshot is required.' "$work/startup-guard"
 go -C "$root/.github/scripts/check-ci-run-budget" test -race ./...
 go -C "$root/.github/scripts/check-ci-run-budget" vet ./...
 for id in startup-admit startup-build startup; do
   yq -r ".runs.steps[] | select(.id == \"$id\") | .run" "$action" >"$work/$id.sh"
 done
 for enabled in '' false; do
-  ENABLED="$enabled" GITHUB_OUTPUT="$work/off" bash "$work/startup-admit.sh"
+  ENABLED="$enabled" REQUIRE_COMPLETE_CI=false GITHUB_OUTPUT="$work/off" bash "$work/startup-admit.sh"
   [[ "$(cat "$work/off")" == enabled=false ]]
   rm "$work/off"
 done
-if ENABLED=invalid GITHUB_OUTPUT="$work/invalid" bash "$work/startup-admit.sh" >/dev/null 2>&1; then
+if ENABLED=invalid REQUIRE_COMPLETE_CI=true GITHUB_OUTPUT="$work/invalid" bash "$work/startup-admit.sh" >/dev/null 2>&1; then
   echo 'invalid startup opt-in was admitted' >&2
   exit 1
 fi
 [[ ! -e "$work/invalid" ]]
-ENABLED=true GITHUB_OUTPUT="$work/on" bash "$work/startup-admit.sh"
+ENABLED=true REQUIRE_COMPLETE_CI=false GITHUB_OUTPUT="$work/on" bash "$work/startup-admit.sh"
 [[ "$(cat "$work/on")" == enabled=true ]]
+ENABLED=false REQUIRE_COMPLETE_CI=true GITHUB_OUTPUT="$work/complete-ci" bash "$work/startup-admit.sh"
+[[ "$(cat "$work/complete-ci")" == enabled=true ]]
 export RUNNER_TEMP="$work/runner" GITHUB_ACTION_PATH="$root/actions/aggregate-job-checks"
 GOWORK=off GOFLAGS='' GOTOOLCHAIN=local CGO_ENABLED=0 GITHUB_OUTPUT="$work/build" bash "$work/startup-build.sh"
 compiled="$(sed -n 's/^binary=//p' "$work/build")"
