@@ -1917,10 +1917,12 @@ jobs:
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
-          set --
+          # Go stops a package after 10 minutes by default, which failed large suites at random.
+          # A hung test still ends here, with its stack, before the job limit.
+          set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
-            set -- -parallel "$GO_TEST_PARALLELISM"
+            set -- "$@" -parallel "$GO_TEST_PARALLELISM"
           fi
           # External fixtures are fresh each job; never reuse cached test verdicts.
           if [[ "${FIXTURE_ENABLED:-false}" == true ]]; then
@@ -2277,10 +2279,12 @@ jobs:
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
-          set --
+          # Go stops a package after 10 minutes by default, which failed large suites at random.
+          # A hung test still ends here, with its stack, before the job limit.
+          set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
-            set -- -parallel "$GO_TEST_PARALLELISM"
+            set -- "$@" -parallel "$GO_TEST_PARALLELISM"
           fi
           if [[ "${FIXTURE_ENABLED:-false}" == true ]]; then
             if [[ "$MEASURE_DISK_USAGE" == true ]]; then
