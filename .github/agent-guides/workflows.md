@@ -216,9 +216,9 @@ retain component/inode/cache provenance without uploading private paths or probe
 failed collection never means complete and never replaces the Go result. Missing paths
 are described, not created. See [its bounds and acceptance](../../docs/go-storage-observation.md).
 Publication, consumer opt-in/off proof and native ordinary-run evidence remain under #838.
-The optional `minimum-free-disk-gib` budget defaults to zero (unconditional cleanup).
-A complete bounded capacity read can retain toolchains only when the opted-in budget
-is met; unknown capacity retains reclamation. Keep `test-go-disk-cleanup.sh` passing.
+The `minimum-free-disk-gib` budget defaults to 64, also for the organization-required run.
+A complete bounded capacity read keeps the toolchains only when the budget is met;
+unknown capacity retains reclamation, and 1024 always reclaims. Keep `test-go-disk-cleanup.sh` passing.
 After cleanup, build, test and coverage route only the go command's work directory
 (`GOTMPDIR`) to `RUNNER_TEMP` on the runner disk, because some images mount the system
 temporary directory as a small tmpfs (#838). The tests' `TMPDIR` is unchanged; unknown

@@ -1,7 +1,7 @@
 # Go runner disk evaluation
 
-The shared Go workflows default to unconditional cleanup. Small CI fixtures use a
-32 GiB budget measured for their workload.
+The shared Go workflows clean up only when less than 64 GiB is free, the budget the
+trial below measured. Small CI fixtures use a 32 GiB budget measured for their workload.
 
 Capacity reads retain a five-second timeout and one-second forced-stop allowance.
 On Ubuntu 26, they select the supplied `gnutimeout` command so a hung observer's

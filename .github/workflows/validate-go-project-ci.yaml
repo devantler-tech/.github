@@ -45,8 +45,8 @@ on:
       minimum-free-disk-gib:
         required: false
         type: number
-        default: 0
-        description: "Skip toolchain reclamation only when measured root capacity meets this whole-number GiB budget (1–1024). Zero retains unconditional cleanup. Unknown capacity always reclaims. Choose a budget from representative build and race-coverage measurements; rollout: devantler-tech/.github#527."
+        default: 64
+        description: "Skip toolchain reclamation only when measured root capacity meets this whole-number GiB budget (1–1024). Unset or zero uses 64, measured on KSail's build and race coverage (devantler-tech/.github#527). Use 1024 to always reclaim. Unknown capacity always reclaims."
       measure-disk-usage:
         required: false
         type: boolean
@@ -83,7 +83,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 0 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 permissions: {}
 jobs:
