@@ -138,6 +138,10 @@ directory. The resolver comes from the workflow's immutable source and is remove
 before consumer validation. Existing non-Go skips remain skips. Keep
 `test-go-module-resolution.sh` and the generated read-only projection passing.
 
+**Go tests run once per pull request:** Code Coverage runs the whole suite with the race
+detector, so Test is skipped on a pull request unless storage is being measured. Test still
+runs on the default branch. `test-go-build-cache.sh` keeps Code Coverage running for every Go change.
+
 **Go compilation caches:** Test and race coverage retain separate `GOCACHE` archives,
 keyed by job, runner OS/architecture, installed Go version, working directory and that
 module's `go.mod`/`go.sum`. An exact compiler-cache hit reuses build outputs; both

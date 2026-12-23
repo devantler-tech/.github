@@ -52,6 +52,33 @@ if ! check_contract "$work/workflow.json"; then
   echo 'FAIL: both test modes need distinct compiler cache identities, restore-before-test and save-after-success' >&2
   exit 1
 fi
+# A pull request skips the Test job because Code Coverage runs the same tests there. That is
+# only safe while Code Coverage runs for every Go change and still tests every package.
+runs_tests_once() {
+  jq -e '
+    (.jobs.test.if | contains("github.event_name != '\''pull_request'\''")) and
+    (.jobs.coverage.if | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")) == "needs.changes.outputs.go == '\''true'\''" and
+    .jobs.coverage["continue-on-error"] == null and
+    (.jobs.coverage.steps[] | select(.name == "📄 Generate coverage") |
+      .if == null and .["continue-on-error"] == null and
+      ([.run | scan("-race -coverprofile=coverage.txt -covermode=atomic ./\\.\\.\\.")] | length) == 4)
+  ' "$1" >/dev/null
+}
+runs_tests_once "$work/workflow.json" || {
+  echo 'FAIL: a pull request that skips Test must still run every test in Code Coverage' >&2
+  exit 1
+}
+for mutation in \
+  '.jobs.coverage.if = "false"' \
+  '.jobs.coverage["continue-on-error"] = true' \
+  '(.jobs.coverage.steps[] | select(.name == "📄 Generate coverage"))["continue-on-error"] = true' \
+  '(.jobs.coverage.steps[] | select(.name == "📄 Generate coverage") | .run) |= sub("atomic ./\\.\\.\\."; "atomic .")'; do
+  jq "$mutation" "$work/workflow.json" >"$work/unsafe.json"
+  if runs_tests_once "$work/unsafe.json"; then
+    echo "FAIL: a pull request could skip its tests: $mutation" >&2
+    exit 1
+  fi
+done
 for mutation in \
   '.jobs.test.steps |= map(select(.name != "Save Go compilation cache"))' \
   '(.jobs.coverage.steps[] | select(.id == "go-build-cache") | .with.key) = "shared"' \

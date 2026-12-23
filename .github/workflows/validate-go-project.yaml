@@ -1610,9 +1610,21 @@ jobs:
     #
     # The input is compared against both the boolean and the string because a workflow
     # reachable from more than one trigger receives it either way (AGENTS.md, *Gotchas*).
+    #
+    # A pull request skips this job: Code Coverage runs the same tests there with the race
+    # detector, under the same condition, and fails on the same failures. Storage
+    # measurements still need this job.
     if: |
       (
-        needs.changes.outputs.go == 'true'
+        (
+          needs.changes.outputs.go == 'true'
+          && (
+            github.event_name != 'pull_request'
+            || needs.changes.outputs.disk-observation == 'true'
+            || inputs.measure-disk-usage == true
+            || inputs.measure-disk-usage == 'true'
+          )
+        )
         || (
           (inputs.test-default-branch == true || inputs.test-default-branch == 'true')
           && needs.changes.outputs.go != ''
