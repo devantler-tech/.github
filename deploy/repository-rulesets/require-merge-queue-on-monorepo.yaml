@@ -5,12 +5,15 @@
 # monorepo's CI and its required workflows all run on `merge_group`.
 #
 # Pilot: "Require CI on the current base" also stays in force on monorepo until a queue run has
-# shown that GitHub refuses a failing candidate.
+# shown that GitHub refuses a failing candidate. GitHub does not document whether a pull request
+# behind main can join the queue while both rules apply, so the pilot tests that first.
+#
+# The two-hour limit leaves room for runner backlogs, when valid monorepo CI has taken over an hour.
 #
 # Net-new and managed: no external-name, so Crossplane creates it on first reconcile.
 # LateInitialize writes the created id back as the external-name, so a provider restart cannot
-# create a second copy. No Delete: removing this file orphans the ruleset instead of deleting a
-# live merge gate.
+# create a second copy. No Delete: removing this file leaves the queue active. To turn it off,
+# set `enforcement: disabled`.
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryRuleset
 metadata:
@@ -32,9 +35,9 @@ spec:
             exclude: []
     rules:
       - mergeQueue:
-          - checkResponseTimeoutMinutes: 60
+          - checkResponseTimeoutMinutes: 120
             groupingStrategy: ALLGREEN
-            maxEntriesToBuild: 3
+            maxEntriesToBuild: 2
             maxEntriesToMerge: 1
             mergeMethod: SQUASH
             minEntriesToMerge: 1
