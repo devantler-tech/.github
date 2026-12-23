@@ -22,6 +22,7 @@ const producer = "devantler-tech/actions/.github/workflows/create-release.yaml@1
 const config = `{"branches":["main"],"plugins":["@semantic-release/commit-analyzer","@semantic-release/release-notes-generator","@semantic-release/github"]}`
 const repo = "/repos/devantler-tech/platform"
 const token = "fixture-writer-token"
+const repositoryPermissions = `,"permissions":{"admin":false,"push":true,"pull":true}`
 
 func args() []string {
 	return []string{"--repository", "devantler-tech/platform", "--tag", "v1.222.1", "--source-sha", source,
@@ -57,6 +58,19 @@ type github struct {
 
 func newGitHub() *github {
 	return &github{releases: []map[string]any{release(9, "v1.222.0")}, latest: 9, counts: map[string]int{}}
+}
+
+func (g *github) replaceRepositoryMetadata(original, replacement string) {
+	g.edit = func(r *http.Request, _ int, _ *int, body *string) {
+		if r.URL.Path == repo {
+			*body = strings.Replace(*body, original, replacement, 1)
+		}
+	}
+}
+
+func (g *github) markLatestOnPost(_ http.ResponseWriter, created map[string]any) bool {
+	g.latest = created["id"].(int)
+	return false // Let the default POST handler store and return the release.
 }
 
 // find mirrors GET /releases/tags/{tag}, which returns only a published release.
@@ -201,30 +215,23 @@ func (g *github) serve(_ *testing.T) *httptest.Server {
 // A read-only token can still describe a user/repository with push=true, so that field cannot
 // establish that the credential may inspect drafts or publish.
 func TestWriterCapabilityUsesServerPermissionProof(t *testing.T) {
-	t.Run("installation-metadata-omits-user-permissions", func(t *testing.T) {
-		g := newGitHub()
-		g.edit = func(r *http.Request, _ int, _ *int, body *string) {
-			if r.URL.Path == repo {
-				*body = strings.Replace(*body, `,"permissions":{"admin":false,"push":true,"pull":true}`, "", 1)
+	for _, tt := range []struct {
+		name        string
+		original    string
+		replacement string
+	}{
+		{name: "installation-metadata-omits-user-permissions", original: repositoryPermissions},
+		{name: "user-role-false-does-not-deny-granted-capability", original: `"push":true`, replacement: `"push":false`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			g := newGitHub()
+			g.replaceRepositoryMetadata(tt.original, tt.replacement)
+			result, err := g.exercise(t)
+			if err != nil || result["result"] != "published" || len(g.previews) != 1 || len(g.posts) != 1 {
+				t.Fatalf("supported installation writer refused: result=%v err=%v previews=%d writes=%d", result, err, len(g.previews), len(g.posts))
 			}
-		}
-		result, err := g.exercise(t)
-		if err != nil || result["result"] != "published" || len(g.previews) != 1 || len(g.posts) != 1 {
-			t.Fatalf("supported installation writer refused: result=%v err=%v previews=%d writes=%d", result, err, len(g.previews), len(g.posts))
-		}
-	})
-	t.Run("user-role-false-does-not-deny-granted-capability", func(t *testing.T) {
-		g := newGitHub()
-		g.edit = func(r *http.Request, _ int, _ *int, body *string) {
-			if r.URL.Path == repo {
-				*body = strings.Replace(*body, `"push":true`, `"push":false`, 1)
-			}
-		}
-		result, err := g.exercise(t)
-		if err != nil || result["result"] != "published" || len(g.previews) != 1 || len(g.posts) != 1 {
-			t.Fatalf("role metadata overrode granted capability: result=%v err=%v previews=%d writes=%d", result, err, len(g.previews), len(g.posts))
-		}
-	})
+		})
+	}
 	t.Run("user-metadata-cannot-authorize-read-only-token", func(t *testing.T) {
 		g := newGitHub()
 		g.previewStatus = http.StatusForbidden
@@ -336,6 +343,20 @@ func (g *github) exercise(t *testing.T) (map[string]any, error) {
 		t.Fatalf("result is not JSON: %q", out.String())
 	}
 	return result, nil
+}
+
+func (g *github) requirePublicationFailure(t *testing.T, reason string, wantWrites int) {
+	t.Helper()
+	result, err := g.exercise(t)
+	if err == nil {
+		t.Fatalf("expected a failure, got %v", result)
+	}
+	if !strings.Contains(err.Error(), reason) {
+		t.Fatalf("refused for the wrong reason: %v (want %q)", err, reason)
+	}
+	if len(g.posts) != wantWrites {
+		t.Fatalf("sent %d publication requests, want %d", len(g.posts), wantWrites)
+	}
 }
 
 func admission() *inspection.Admission {
@@ -460,19 +481,11 @@ func TestRefusalsBeforeWriteSendNothing(t *testing.T) {
 		},
 		"missing-push-metadata": func(g *github) {
 			g.previewStatus = http.StatusForbidden
-			g.edit = func(r *http.Request, _ int, _ *int, body *string) {
-				if r.URL.Path == repo {
-					*body = strings.Replace(*body, `,"permissions":{"admin":false,"push":true,"pull":true}`, "", 1)
-				}
-			}
+			g.replaceRepositoryMetadata(repositoryPermissions, "")
 		},
 		"push-false": func(g *github) {
 			g.previewStatus = http.StatusForbidden
-			g.edit = func(r *http.Request, _ int, _ *int, body *string) {
-				if r.URL.Path == repo {
-					*body = strings.Replace(*body, `"push":true`, `"push":false`, 1)
-				}
-			}
+			g.replaceRepositoryMetadata(`"push":true`, `"push":false`)
 		},
 		"draft-on-later-page": func(g *github) {
 			fullPage(g, 1)
@@ -541,14 +554,7 @@ func TestRefusalsBeforeWriteSendNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			g := newGitHub()
 			setup(g)
-			if result, err := g.exercise(t); err == nil {
-				t.Fatalf("expected a refusal, got %v", result)
-			} else if !strings.Contains(err.Error(), reasons[name]) {
-				t.Fatalf("refused for the wrong reason: %v (want %q)", err, reasons[name])
-			}
-			if len(g.posts) != 0 {
-				t.Fatalf("refusal sent %d publication requests", len(g.posts))
-			}
+			g.requirePublicationFailure(t, reasons[name], 0)
 		})
 	}
 }
@@ -585,13 +591,7 @@ func TestWriteOutcomesAreNeverRetried(t *testing.T) {
 			}
 		},
 		"latest-moved": func(g *github) {
-			g.onPost = func(w http.ResponseWriter, created map[string]any) bool {
-				g.releases = append([]map[string]any{created}, g.releases...)
-				g.latest = 18
-				w.WriteHeader(http.StatusCreated)
-				_, _ = io.WriteString(w, encode(created))
-				return true
-			}
+			g.onPost = g.markLatestOnPost
 		},
 		"failed-readback": func(g *github) {
 			g.edit = func(r *http.Request, _ int, status *int, _ *string) {
@@ -612,14 +612,7 @@ func TestWriteOutcomesAreNeverRetried(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			g := newGitHub()
 			setup(g)
-			if result, err := g.exercise(t); err == nil {
-				t.Fatalf("expected a failure, got %v", result)
-			} else if !strings.Contains(err.Error(), reasons[name]) {
-				t.Fatalf("refused for the wrong reason: %v (want %q)", err, reasons[name])
-			}
-			if len(g.posts) != 1 {
-				t.Fatalf("expected exactly one publication request, got %d", len(g.posts))
-			}
+			g.requirePublicationFailure(t, reasons[name], 1)
 		})
 	}
 }
@@ -730,13 +723,7 @@ func TestFirstStableReleaseMayBecomeLatest(t *testing.T) {
 	g := newGitHub()
 	g.releases[0]["prerelease"] = true
 	g.latest = 0
-	g.onPost = func(w http.ResponseWriter, created map[string]any) bool {
-		g.releases = append([]map[string]any{created}, g.releases...)
-		g.latest = 18
-		w.WriteHeader(http.StatusCreated)
-		_, _ = io.WriteString(w, encode(created))
-		return true
-	}
+	g.onPost = g.markLatestOnPost
 	result, err := g.exercise(t)
 	if err != nil || result["result"] != "published" {
 		t.Fatalf("first stable release refused: %v %v", result, err)
