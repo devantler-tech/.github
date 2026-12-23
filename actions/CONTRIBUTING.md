@@ -156,7 +156,7 @@ unwrapped. It is used by `setup-ksail-cli` (`brew tap` / `brew install`).
 The standalone [setup](https://github.com/devantler-tech/setup-agent-skills-action)
 and [update](https://github.com/devantler-tech/update-agent-skills-action) actions
 own their installer and registry retry helpers as part of the reliability pillar
-([devantler-tech/actions#247](https://github.com/devantler-tech/actions/issues/247)).
+(tracked in issue 247 of the former Actions repository).
 
 ## Commits
 

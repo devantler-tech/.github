@@ -3,9 +3,7 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "provider-anthropic"
-      ],
+      "include": ["provider-anthropic"],
       "exclude": []
     },
     "workflow_path": {

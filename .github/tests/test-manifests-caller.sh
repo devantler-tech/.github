@@ -23,7 +23,7 @@ on:
 permissions: {}
 jobs:
   publish-manifests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     concurrency:
       group: publish-verified-devantler-tech/github-config
@@ -67,6 +67,8 @@ branch trigger	.on.push.branches=["main"]
 all tags	.on.push.tags=["*"]
 workflow permission	.permissions.contents="write"
 job permission	.jobs["publish-manifests"].permissions.contents="write"
+previous runner	.jobs["publish-manifests"]["runs-on"]="ubuntu-latest"
+self-hosted runner	.jobs["publish-manifests"]["runs-on"]="self-hosted"
 extra job	.jobs.other={"runs-on":"ubuntu-latest","steps":[{"run":"true"}]}
 extra step	.jobs["publish-manifests"].steps += [{"run":"true"}]
 caller action replacement	.jobs["publish-manifests"].steps[2].uses="outside/publish@main"
