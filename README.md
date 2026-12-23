@@ -98,8 +98,10 @@ declaration. These are steps inside a caller-owned job, not required workflows.
 | [enable-auto-merge-on-pr](actions/enable-auto-merge-on-pr/README.md)         | Enable auto-merge on a pull request                                                                         | [action.yaml](actions/enable-auto-merge-on-pr/action.yaml)     |
 | [free-disk-space](actions/free-disk-space/README.md)                         | Reclaim runner disk by removing large preinstalled toolchains                                               | [action.yaml](actions/free-disk-space/action.yaml)             |
 | [login-to-ghcr](actions/login-to-ghcr/README.md)                             | Login to GitHub Container Registry                                                                          | [action.yaml](actions/login-to-ghcr/action.yaml)               |
+| [prepare-read-only-workspace](actions/prepare-read-only-workspace/README.md) | Audit the runner before checking out the repository without persistent Git credentials                      | [action.yaml](actions/prepare-read-only-workspace/action.yaml) |
 | [publish-app](actions/publish-app/README.md)                                 | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml)                 |
 | [run-dotnet-tests](actions/run-dotnet-tests/README.md)                       | Test .NET solution or project with coverage                                                                 | [action.yaml](actions/run-dotnet-tests/action.yaml)            |
+| [setup-container-builder](actions/setup-container-builder/README.md)         | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)     |
 | [setup-go-toolchain](actions/setup-go-toolchain/README.md)                   | Setup Go with private module discovery                                                                      | [action.yaml](actions/setup-go-toolchain/action.yaml)          |
 | [setup-ksail-cli](actions/setup-ksail-cli/README.md)                         | Install KSail CLI via Homebrew                                                                              | [action.yaml](actions/setup-ksail-cli/action.yaml)             |
 | [upload-coverage](actions/upload-coverage/README.md)                         | Upload a Cobertura coverage report to GitHub Code Quality                                                   | [action.yaml](actions/upload-coverage/action.yaml)             |
@@ -280,13 +282,13 @@ arbitrary commands, so it never runs in a job holding a write-scoped token. Call
 auto-fixing is enabled; everything visible from the pull request itself — event type, forks, and
 dependency-bot branches — is gated here, so a caller cannot omit it.
 
-Whether a patch is eligible for automatic commitment is passed in as `fixes-created` (boolean,
-default `true`) rather than used by the caller to skip the call. Committing raises `synchronize`,
-which can start a replacement run and cancel the committing one before it verifies its own commit; the replacement
-run's fixer then finds the work already done and reports no patch. The branch-tip signature check
-therefore runs on every call, before the App token is minted and independently of `fixes-created`,
-while every step that needs write access is skipped when it is `false`. A caller that omits the input
-keeps its previous behaviour.
+The branch-tip signature check runs on every call before the App token is minted.
+The `fixes-created` input defaults to `true` and controls whether the signer applies a patch.
+Committing raises `synchronize`, which can start a replacement run before the committing run
+verifies its own commit. For every eligible pull request, `validate-go-project` verifies the
+triggering head for all three fixers in a single read-only job, including when path filters skip
+all fixers. The Go workflow calls the signer only for successful fixers that produced an eligible
+patch.
 
 Both MegaLinter workflows keep the signer's token limited to file contents. Opt in with
 `manual-workflow-fixes: true` to recover workflow-file edits manually. The option defaults to `false`,
@@ -1041,7 +1043,7 @@ jobs:
 | `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Go test workers in both Test and race/atomic Coverage.                                                                                                                                                                                                                                                                                                                                                                                  |
 | `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8; used only when the parallelism opt-in is true.                                                                                                                                                                                                                                                                                                                                                                             |
 | `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for deadcode and vulnerability analysis; lower it for smaller runners. Decimal Go units are accepted up to 8GiB; total runner memory is not capped.                                                                                                                                                                                                                                                                                    |
-| `minimum-free-disk-gib`     | Input (number)  | `0`     | No       | Opt in to retaining toolchains when a complete root-filesystem observation meets a measured whole-number GiB budget (1–1024). Zero and unknown capacity retain cleanup.                                                                                                                                                                                                                                                                                   |
+| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free.                                                                                                                                                                                                                                                                                             |
 | `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup and Go results stay unchanged.                                                                                                                                                                                                                                                                                                                        |
 | `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Opt in to complete workflow-file patches for manual application, including after lint errors; existing upload eligibility still applies                                                                                                                                                                                                                                                                                                                   |
 | `test-default-branch`       | Input (boolean) | `true`  | No       | Run the Go test suite on every default-branch run, not just when the diff touched a Go file. On by default: a test can take a non-Go file as its subject, so a diff-only gate leaves the default branch reporting green over a suite it never ran. Set to `false` to accept a default branch that can report green without the suite having run                                                                                                           |
@@ -1104,9 +1106,9 @@ Tidy also preserves checks on other branches; its
 default-branch exclusion uses the repository's configured name rather than
 assuming `main` or `master`. Go path filtering and merge-queue exclusions still apply.
 
-The tiny CI fixtures request a 32 GiB budget; other fixture scenarios retain unconditional
-cleanup. This budget is deliberately conservative for the small module and is not a
-production default. Choose a consumer budget only after measuring its build and race
+The tiny CI fixtures request a 32 GiB budget. The default-branch test fixture uses the 64 GiB
+default, and the signed-fixes fixture sets 1024 so that the cleanup itself stays tested. The 32 GiB
+budget is deliberately conservative for the small module and is not a production default. Choose a consumer budget only after measuring its build and race
 coverage, including cache restoration. Cleanup receipts report capacity before the
 decision, its outcome and capacity afterwards. Unreadable capacity triggers
 cleanup. The [completed Go disk evaluation](docs/go-disk-evaluation.md) records
@@ -1170,8 +1172,8 @@ generator and regenerate it; CI checks the complete projection and credential bo
 | `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                             |
 | `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                                       |
 | `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                                   |
-| `minimum-free-disk-gib`     | Input (number)  | `0`     | No       | Opt in to retaining toolchains when a complete root-filesystem observation meets a measured whole-number GiB budget (1–1024). Zero and unknown capacity retain cleanup. |
-| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup stays enabled                                                       |
+| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free.           |
+| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                                        |
 | `apply-signed-fixes`        | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                               |
 | `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                                 |
 | `test-default-branch`       | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                             |
@@ -1209,7 +1211,7 @@ use `validate-go-project.yaml`.
 | `enable-test-parallelism`   | Input (boolean) | `false` | No       | Preserved production input                                                |
 | `test-parallelism`          | Input (number)  | `8`     | No       | Preserved production input                                                |
 | `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Preserved production input                                                |
-| `minimum-free-disk-gib`     | Input (number)  | `0`     | No       | Preserved production input                                                |
+| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Preserved production input                                                |
 | `measure-disk-usage`        | Input (boolean) | `false` | No       | Preserved production input                                                |
 | `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Preserved production input                                                |
 | `test-default-branch`       | Input (boolean) | `true`  | No       | Preserved production input                                                |
@@ -1246,6 +1248,8 @@ Include the caller job in the required aggregate check.
 | `flavor`                   | Input (string)  | `cupcake` | No       | Select `cupcake` or `go`.                                                                             |
 | `catalogue-fixture`        | Input (boolean) | `false`   | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default.                |
 | `validate-workflow-queues` | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
+| `use-current-actionlint`   | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
+| `use-current-zizmor`       | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
 
 </details>
 

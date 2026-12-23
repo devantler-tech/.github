@@ -53,13 +53,11 @@ if [[ "$enabled_test_uses" != "$/.github/workflows/enable-auto-merge-dry-run.yam
   status=1
 fi
 
-# A required workflow must complete successfully for ineligible events rather
-# than making its only job SKIPPED. Keep classification independent of event,
-# author and draft state; only the separate offline fixture job replaces it.
-# Gate the privileged jobs on its outputs and keep its token unprivileged.
+# Required runs must report successfully even when ineligible. Only ordinary
+# issue comments and the independent dry-run fixture skip this job.
 eligibility_job_condition="$(yq -r '.jobs.eligibility.if // ""' "$workflow")"
-if [[ "$eligibility_job_condition" != '!inputs.dry-run' ]]; then
-  echo "::error file=$workflow::eligibility must execute for every live/default invocation and skip only the independent offline fixture"
+if [[ "$eligibility_job_condition" != "!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)" ]]; then
+  echo "::error file=$workflow::eligibility must skip ordinary issue comments and dry runs while preserving all pull request and merge-group reporting"
   status=1
 fi
 

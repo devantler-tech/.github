@@ -1,0 +1,46 @@
+# monorepo's "Require merge queue" rule on the default branch (devantler-tech/.github#1331).
+#
+# Every merge used to leave the other open PRs behind main, so each had to be updated, checked and
+# reviewed again. The queue checks the exact result each PR would land as, without those updates.
+# monorepo's CI and its required workflows all run on `merge_group`.
+#
+# "Require CI on the current base" also stays in force on monorepo. A pull request behind main can
+# still join the queue (proven by devantler-tech/monorepo#5584).
+#
+# The two-hour limit leaves room for runner backlogs, when valid monorepo CI has taken over an hour.
+#
+# Net-new and managed: no external-name, so Crossplane creates it on first reconcile.
+# LateInitialize writes the created id back as the external-name, so a provider restart cannot
+# create a second copy. No Delete: removing this file leaves the queue active. To turn it off,
+# set `enforcement: disabled`.
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryRuleset
+metadata:
+  name: monorepo-require-merge-queue
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+    - LateInitialize
+  forProvider:
+    repository: monorepo
+    name: Require merge queue
+    target: branch
+    enforcement: active
+    conditions:
+      - refName:
+          - include: ["~DEFAULT_BRANCH"]
+            exclude: []
+    rules:
+      - mergeQueue:
+          - checkResponseTimeoutMinutes: 120
+            groupingStrategy: ALLGREEN
+            maxEntriesToBuild: 2
+            maxEntriesToMerge: 1
+            mergeMethod: SQUASH
+            minEntriesToMerge: 1
+            minEntriesToMergeWaitMinutes: 1
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

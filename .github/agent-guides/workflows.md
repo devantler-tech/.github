@@ -67,7 +67,7 @@ inline observer from `ci.yaml` without network access.
 
 Actions and reusable workflows are exercised as jobs inside [`ci.yaml`](../../.github/workflows/ci.yaml): `test-<action>` jobs call the action via `uses: $/actions/<action>`; `[Test] <Workflow> - <Scenario>` jobs call the workflow via `uses: $/.github/workflows/<x>.yaml` with safe parameters (dry-run, fixtures from `.github/tests/` or `.github/fixtures/` — never destructive). Every new action/workflow gets a job, wired into the `ci-required-checks` job (display `CI - Required Checks`) in **two** places: the `needs:` list **and** `${{ needs.<job-id>.result }}` in the inline summary step's `JOB_RESULTS` value. `ci-required-checks` runs `if: ${{ always() }}`, holds `permissions: {}`, executes no checked-out action, and fails if any listed result is not `success` or `skipped`, so it is the single required status check — a job added to `needs:` but omitted from `JOB_RESULTS` would have its failure silently ignored. The `lint-ci-coverage-parity` job **guards this**: it fails the PR if any composite action lacks an exact native or classic action step in a test job, if any reusable workflow (`workflow_call`) lacks a `uses: $/.github/workflows/<x>.yaml` test job, if `ci-required-checks.needs` and `JOB_RESULTS` name different sets of jobs, or if the gate regains a workspace-dependent step (so the silent-ignore and risks from executing candidate code cannot recur). When a reusable-workflow test-job id would collide with an action's (for example, `test-dependency-review`), the workflow job carries a `-workflow` suffix.
 
-`ci-required-checks` must stay action-free to preserve its workspace-independent trust boundary. `lint-ci-coverage-parity` verifies that every other step-bearing CI job starts with SHA-pinned `step-security/harden-runner`. The release egress fixture must use exactly its block and audit matrix. The other jobs that harden the runner directly use audit mode.
+`ci-required-checks` must stay action-free to preserve its workspace-independent trust boundary. `lint-ci-coverage-parity` verifies that each runner job hardens the runner first. The workspace fixture calls the native composite first with contents-read permissions. The guard checks that the composite starts with SHA-pinned `step-security/harden-runner` in audit mode and follows it with a SHA-pinned checkout with persistence disabled. All other step-bearing CI jobs use SHA-pinned Harden Runner directly. The release egress fixture must use exactly its block and audit matrix. The other jobs that harden the runner directly use audit mode.
 
 Reusable-workflow coverage reads parsed job-level `uses` values and requires an exact classic
 `./.github/workflows/` or native `$/.github/workflows/` match. New same-repository calls use native
@@ -216,9 +216,9 @@ retain component/inode/cache provenance without uploading private paths or probe
 failed collection never means complete and never replaces the Go result. Missing paths
 are described, not created. See [its bounds and acceptance](../../docs/go-storage-observation.md).
 Publication, consumer opt-in/off proof and native ordinary-run evidence remain under #838.
-The optional `minimum-free-disk-gib` budget defaults to zero (unconditional cleanup).
-A complete bounded capacity read can retain toolchains only when the opted-in budget
-is met; unknown capacity retains reclamation. Keep `test-go-disk-cleanup.sh` passing.
+The `minimum-free-disk-gib` budget defaults to 64, also for the organization-required run.
+A complete bounded capacity read keeps the toolchains only when the budget is met;
+unknown capacity retains reclamation, and 1024 always reclaims. Keep `test-go-disk-cleanup.sh` passing.
 After cleanup, build, test and coverage route only the go command's work directory
 (`GOTMPDIR`) to `RUNNER_TEMP` on the runner disk, because some images mount the system
 temporary directory as a small tmpfs (#838). The tests' `TMPDIR` is unchanged; unknown
@@ -267,16 +267,18 @@ rename destinations keep full coverage. The authenticated caller's original
 event/author admission remains outside mandatory execution selection.
 Shared helpers, other workflows, tests,
 fixtures, root configuration and unknown paths retain full coverage; missing Git
-evidence fails the selector. Root documents are the only exception and need ordinary
-regular-file modifications: the root `README.md` selects exactly the gated jobs whose
+evidence fails the selector. The reviewed documentation paths require ordinary
+regular-file modifications. The root `README.md` selects exactly the gated jobs whose
 executed scripts read it, and the always-on documentation gates still run. Root
 `AGENTS.md` has no gated reader, so it adds nothing beside a recognized non-Markdown
-change; alone, with the README or with only Markdown it keeps full coverage. There is
-no general Markdown exemption. `ci-selection-document-readers.sh` (run by
+change; alone or with only Markdown it keeps full coverage. Ordinary edits to the exact
+organization profile file, `profile/README.md`, add no catalogue self-tests. GitHub renders
+it on the organization page, and the always-on validation and shared workflows still run.
+Other changed files keep their normal routing. `ci-selection-document-readers.sh` (run by
 `test-ci-selection.sh`) derives the reader set from the workflow and every script,
 action and Go module a gated job executes, and fails when the inventory's `README.md`
-owners differ from it, when a gated job reads `AGENTS.md`, or when one copies or walks
-the whole checkout. A new README-consuming check joins routing by adding `README.md`
+owners differ from it, when a gated job reads `AGENTS.md` or the organization profile, or
+when one copies or walks the whole checkout. A new README-consuming check joins routing by adding `README.md`
 to its inventory owners and its job id to the selector's reviewed reader list; a line
 that only mentions a document (fixture data, a message or a comment) joins that
 script's reviewed non-reading list with its exact text. Classification runs from the immutable trusted base

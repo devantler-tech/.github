@@ -3,18 +3,14 @@
   "pins": [
     {
       "kind": "action",
-      "pin": "Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7",
-      "files": [
-        "actions/setup-ksail-cli/action.yaml"
-      ],
+      "pin": "Homebrew/actions/setup-homebrew@9938643fc0d849caeb9950072e7d54294e160eb2",
+      "files": ["actions/setup-ksail-cli/action.yaml"],
       "refresh": "Upstream publishes no tags or releases. Dependabot proposes moves to newer main commits; each such PR must move this pin too. Review the upstream commit range before merging."
     },
     {
       "kind": "action",
       "pin": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-      "files": [
-        "workflow-templates/example.yaml"
-      ],
+      "files": ["workflow-templates/example.yaml"],
       "refresh": "Dependabot does not read workflow-templates/. Keep it equal to the checkout pin Dependabot moves in .github/workflows; new repositories then track it themselves."
     },
     {
@@ -29,9 +25,7 @@
     {
       "kind": "image",
       "pin": "ghcr.io/github-community-projects/stale_repos:v9.1.1@sha256:b259f6c3d90e6e29c7d9a0644f4bf7b4004f51e08184cb3f834e98dc56de5745",
-      "files": [
-        ".github/workflows/stale-repository-identifier.yaml"
-      ],
+      "files": [".github/workflows/stale-repository-identifier.yaml"],
       "refresh": "Dependabot does not read docker:// steps. On a new github/stale-repos release, resolve the release tag's image digest and update the tag and digest together."
     },
     {
@@ -47,33 +41,31 @@
     {
       "kind": "module",
       "pin": "example.com/govulncheck-allowlist-fixture",
-      "files": [
-        ".github/tests/govulncheck-allowlist/go.mod"
-      ],
+      "files": [".github/tests/govulncheck-allowlist/go.mod"],
       "refresh": "Frozen on purpose: the govulncheck self-tests need its known-vulnerable requirement. dependabot.yml ignores every dependency here."
     },
     {
       "kind": "module",
       "pin": "example.com/govulncheck-generics",
-      "files": [
-        ".github/tests/govulncheck-generics/go.mod"
-      ],
+      "files": [".github/tests/govulncheck-generics/go.mod"],
       "refresh": "Frozen on purpose: the govulncheck self-tests need its known-vulnerable requirement. dependabot.yml ignores every dependency here."
     },
     {
       "kind": "tool",
+      "pin": "BUILDX_VERSION: v0.34.1",
+      "files": [".github/workflows/ci.yaml"],
+      "refresh": "The container builder smoke test uses the same pinned Buildx version as Provider Stalwart. Verify the available Linux build platforms when updating the fixture."
+    },
+    {
+      "kind": "tool",
       "pin": "SDK_VERSIONS: 10.0.402",
-      "files": [
-        "actions/run-dotnet-tests/action.yaml"
-      ],
+      "files": ["actions/run-dotnet-tests/action.yaml"],
       "refresh": "The .NET SDKs: current LTS and current STS, exact published versions. Move actions/run-dotnet-tests and the native fixture steps in ci.yaml together."
     },
     {
       "kind": "tool",
       "pin": "SDK_VERSIONS: 11.0.100",
-      "files": [
-        "actions/run-dotnet-tests/action.yaml"
-      ],
+      "files": ["actions/run-dotnet-tests/action.yaml"],
       "refresh": "The .NET SDKs: current LTS and current STS, exact published versions. Move actions/run-dotnet-tests and the native fixture steps in ci.yaml together."
     },
     {
@@ -118,9 +110,7 @@
     {
       "kind": "tool",
       "pin": "go-version: 99.99.99",
-      "files": [
-        ".github/workflows/ci.yaml"
-      ],
+      "files": [".github/workflows/ci.yaml"],
       "refresh": "Never refreshed: a deliberately unpublished version for the unpublished-version refusal fixture."
     },
     {
@@ -135,9 +125,7 @@
     {
       "kind": "tool",
       "pin": "golang.org/x/vuln/cmd/govulncheck@v1.8.0",
-      "files": [
-        ".github/actions/govulncheck/action.yaml"
-      ],
+      "files": [".github/actions/govulncheck/action.yaml"],
       "refresh": "Compare with golang.org/x/vuln's latest tag. The govulncheck self-tests in ci.yaml prove the bump."
     },
     {
@@ -152,6 +140,15 @@
     },
     {
       "kind": "tool",
+      "pin": "OSV_VERSION: v2.8.0",
+      "files": [
+        ".github/workflows/validate-go-project.yaml",
+        ".github/workflows/validate-go-project-readonly.yaml"
+      ],
+      "refresh": "Dependabot does not track the scanner version in workflow environment variables. Verify the upstream Linux x64 binary and checksum, update both together in the production workflow, and regenerate the read-only projection."
+    },
+    {
+      "kind": "tool",
       "pin": "semantic-release@25.0.9",
       "files": [
         ".github/workflows/ci.yaml",
@@ -163,9 +160,7 @@
     {
       "kind": "tool",
       "pin": "version: 2.10.1",
-      "files": [
-        "actions/publish-app/action.yaml"
-      ],
+      "files": ["actions/publish-app/action.yaml"],
       "refresh": "Dependabot does not track the Flux CLI version input. Check the upstream release archive and checksum before updating the publisher and this entry together."
     },
     {

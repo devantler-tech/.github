@@ -45,8 +45,8 @@ on:
       minimum-free-disk-gib:
         required: false
         type: number
-        default: 0
-        description: "Skip toolchain reclamation only when measured root capacity meets this whole-number GiB budget (1–1024). Zero retains unconditional cleanup. Unknown capacity always reclaims. Choose a budget from representative build and race-coverage measurements; rollout: devantler-tech/.github#527."
+        default: 64
+        description: "Skip toolchain reclamation only when measured root capacity meets this whole-number GiB budget (1–1024). Unset or zero uses 64, measured on KSail's build and race coverage (devantler-tech/.github#527). Use 1024 to always reclaim. Unknown capacity always reclaims."
       measure-disk-usage:
         required: false
         type: boolean
@@ -83,7 +83,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 0 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 permissions: {}
 jobs:
@@ -129,7 +129,7 @@ jobs:
       require-clean-megalinter: ${{ env.REQUIRE_CLEAN_MEGALINTER }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -361,7 +361,7 @@ jobs:
   tidy:
     name: "\U0001F4E6 Tidy"
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     needs: [changes]
     defaults:
       run:
@@ -385,7 +385,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -478,7 +478,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -569,7 +569,7 @@ jobs:
           fi
   deadcode:
     name: "\U0001F50D Dead Code Analysis"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -605,7 +605,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -763,7 +763,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -942,7 +942,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -1014,6 +1014,27 @@ jobs:
             echo 'JSON_REPORTER_FILE_NAME=mega-linter-report.json'
             echo 'REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report'
           } >> "$GITHUB_ENV"
+      # The Go flavor bundles an OSV-Scanner built with Go 1.26. Keep its
+      # call analysis when the module or a nested fixture requires Go 1.27.
+      - name: Prepare OSV-Scanner for the Go container
+        id: osv
+        env:
+          OSV_VERSION: v2.8.0
+          OSV_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool_dir="$(mktemp -d "$RUNNER_TEMP/osv-scanner.XXXXXXXX")"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+            --proto '=https' --proto-redir '=https' --output "$tool_dir/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          printf '%s  %s\n' "$OSV_SHA256" "$tool_dir/osv-scanner" | sha256sum -c -
+          chmod 0755 "$tool_dir" "$tool_dir/osv-scanner"
+          printf 'executable=/github/runner_temp/%s/osv-scanner\n' "${tool_dir##*/}" >> "$GITHUB_OUTPUT"
+      - name: Require zero copy-paste findings
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        id: copy-paste-policy
+        uses: $/.github/actions/require-zero-jscpd
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: "\U0001F9F9 Lint"
@@ -1022,6 +1043,7 @@ jobs:
         env:
           DEFAULT_WORKSPACE: ${{ needs.changes.outputs.module-directory }}
           GOTOOLCHAIN: go${{ steps.setup-go.outputs.go-version }}
+          REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE: ${{ steps.osv.outputs.executable }}
           GOMODCACHE: /github/runner_temp/go-mod-cache
           MEGALINTER_CONFIG: ${{ github.workspace }}/.mega-linter.yml
           VALIDATE_ALL_CODEBASE: true
@@ -1086,7 +1108,7 @@ jobs:
     permissions: {}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Require a clean report
@@ -1102,7 +1124,7 @@ jobs:
   build:
     name: "\U0001F3D7️ Build"
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -1114,7 +1136,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1154,12 +1176,12 @@ jobs:
         env:
           MEASURE_DISK_USAGE: ${{ inputs.measure-disk-usage }}
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
-          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 0 }}
+          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 64 }}
           GO_DISK_CLEANUP_PHASE: cleanup-build
         run: |
           set -euo pipefail
           cleanup_disk() {
-            # Zero preserves unconditional reclamation for every existing consumer.
+            # Zero always reclaims here; the workflow passes 64 when the input is unset or zero.
             if [[ ! "$MINIMUM_FREE_DISK_GIB" =~ ^(0|[1-9][0-9]{0,3})$ ]] || ((MINIMUM_FREE_DISK_GIB > 1024)); then
               echo '::error::minimum-free-disk-gib must be a whole number from 0 through 1024'
               exit 2
@@ -1180,7 +1202,7 @@ jobs:
             before=null; after=null; status=measured; decision=reclaim
             before="$(read_capacity)" || { before=null; status=unknown; }
             if [[ "$before" != null ]] && ((MINIMUM_FREE_DISK_GIB > 0 && before >= MINIMUM_FREE_DISK_GIB * 1048576)); then
-              # An opted-in caller supplied a budget, and a complete observation meets it.
+              # A complete observation meets the budget, so removing toolchains gains nothing.
               decision=retain
               after="$before"
             else
@@ -1231,7 +1253,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1357,7 +1379,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1397,12 +1419,12 @@ jobs:
         env:
           MEASURE_DISK_USAGE: ${{ inputs.measure-disk-usage }}
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
-          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 0 }}
+          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 64 }}
           GO_DISK_CLEANUP_PHASE: cleanup-test
         run: |
           set -euo pipefail
           cleanup_disk() {
-            # Zero preserves unconditional reclamation for every existing consumer.
+            # Zero always reclaims here; the workflow passes 64 when the input is unset or zero.
             if [[ ! "$MINIMUM_FREE_DISK_GIB" =~ ^(0|[1-9][0-9]{0,3})$ ]] || ((MINIMUM_FREE_DISK_GIB > 1024)); then
               echo '::error::minimum-free-disk-gib must be a whole number from 0 through 1024'
               exit 2
@@ -1423,7 +1445,7 @@ jobs:
             before=null; after=null; status=measured; decision=reclaim
             before="$(read_capacity)" || { before=null; status=unknown; }
             if [[ "$before" != null ]] && ((MINIMUM_FREE_DISK_GIB > 0 && before >= MINIMUM_FREE_DISK_GIB * 1048576)); then
-              # An opted-in caller supplied a budget, and a complete observation meets it.
+              # A complete observation meets the budget, so removing toolchains gains nothing.
               decision=retain
               after="$before"
             else
@@ -1474,7 +1496,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1506,7 +1528,7 @@ jobs:
       - name: Observe Go storage after setup
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: bash "$RUNNER_TEMP/measure-go-disk.sh" snapshot after-setup
@@ -1582,7 +1604,7 @@ jobs:
       - name: Observe Go storage after restore
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           GO_DISK_MODULE_PRIMARY_KEY: ${{ steps.go-mod-cache.outputs.cache-primary-key }}
@@ -1631,10 +1653,12 @@ jobs:
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
-          set --
+          # Go stops a package after 10 minutes by default, which failed large suites at random.
+          # A hung test normally still ends here, with its stack, before the job limit.
+          set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
-            set -- -parallel "$GO_TEST_PARALLELISM"
+            set -- "$@" -parallel "$GO_TEST_PARALLELISM"
           fi
           # External fixtures are fresh each job; never reuse cached test verdicts.
           if [[ "${FIXTURE_ENABLED:-false}" == true ]]; then
@@ -1652,7 +1676,7 @@ jobs:
         id: disk-observation-report
         if: ${{ !cancelled() && needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: |
@@ -1718,7 +1742,7 @@ jobs:
       code-quality: write
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1758,12 +1782,12 @@ jobs:
         env:
           MEASURE_DISK_USAGE: ${{ inputs.measure-disk-usage }}
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
-          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 0 }}
+          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 64 }}
           GO_DISK_CLEANUP_PHASE: cleanup-coverage
         run: |
           set -euo pipefail
           cleanup_disk() {
-            # Zero preserves unconditional reclamation for every existing consumer.
+            # Zero always reclaims here; the workflow passes 64 when the input is unset or zero.
             if [[ ! "$MINIMUM_FREE_DISK_GIB" =~ ^(0|[1-9][0-9]{0,3})$ ]] || ((MINIMUM_FREE_DISK_GIB > 1024)); then
               echo '::error::minimum-free-disk-gib must be a whole number from 0 through 1024'
               exit 2
@@ -1784,7 +1808,7 @@ jobs:
             before=null; after=null; status=measured; decision=reclaim
             before="$(read_capacity)" || { before=null; status=unknown; }
             if [[ "$before" != null ]] && ((MINIMUM_FREE_DISK_GIB > 0 && before >= MINIMUM_FREE_DISK_GIB * 1048576)); then
-              # An opted-in caller supplied a budget, and a complete observation meets it.
+              # A complete observation meets the budget, so removing toolchains gains nothing.
               decision=retain
               after="$before"
             else
@@ -1835,7 +1859,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1962,10 +1986,12 @@ jobs:
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
-          set --
+          # Go stops a package after 10 minutes by default, which failed large suites at random.
+          # A hung test normally still ends here, with its stack, before the job limit.
+          set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
-            set -- -parallel "$GO_TEST_PARALLELISM"
+            set -- "$@" -parallel "$GO_TEST_PARALLELISM"
           fi
           if [[ "${FIXTURE_ENABLED:-false}" == true ]]; then
             if [[ "$MEASURE_DISK_USAGE" == true ]]; then

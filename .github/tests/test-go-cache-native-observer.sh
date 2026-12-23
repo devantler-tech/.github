@@ -13,6 +13,43 @@ fail() {
 prefix='[Test] Validate Go Project - Isolated PostgreSQL / '
 head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 key="go-mod-v1-Linux-X64-tests/go-postgresql-fixture-$(printf '%064d' 1)"
+
+# The observer reads the fixture's cache namespace, independently of its runner.
+yq -o=json '.' "$root/.github/workflows/ci.yaml" | jq -e \
+  --arg key "go-mod-v1-Linux-X64-tests/go-postgresql-fixture-\${{ hashFiles('tests/go-postgresql-fixture/go.sum') }}" '
+    .jobs["test-go-cache-native-observer"] as $observer |
+    .jobs["test-validate-go-postgresql-fixture"] as $fixture |
+    $observer["runs-on"] == "ubuntu-24.04-arm" and
+    $observer.needs == ["select-ci-tests", "test-validate-go-postgresql-fixture"] and
+    $fixture.uses == "$/.github/workflows/validate-go-project-readonly.yaml" and
+    $fixture.with["working-directory"] == "tests/go-postgresql-fixture" and
+    ([$observer.steps[] | select(.run == "bash .github/scripts/observe-go-cache.sh observe") |
+      .env.MODULE_CACHE_KEY] == [$key])
+  ' >/dev/null || fail 'the observer must use the exact x64 fixture cache key from Arm64'
+
+# fixture_cache_runners_are_x64 — Accept only the GitHub-hosted labels that are x64, floating or pinned.
+# The dependency check is the exception: it runs on Arm64 in public repositories, with its own cache.
+fixture_cache_runners_are_x64() {
+  jq -e '
+    .jobs as $jobs |
+    all("build", "golangci-lint", "deadcode", "test", "coverage", "lint", "govulncheck";
+      . as $id | $jobs[$id]["runs-on"] | IN("ubuntu-latest", "ubuntu-26.04")) and
+    $jobs.tidy["runs-on"] == "${{ github.event.repository.visibility == '\''public'\'' && '\''ubuntu-24.04-arm'\'' || '\''ubuntu-latest'\'' }}"
+  ' >/dev/null
+}
+yq -o=json '.' "$root/.github/workflows/validate-go-project-readonly.yaml" >"$scratch/fixture-workflow.json"
+fixture_cache_runners_are_x64 <"$scratch/fixture-workflow.json" ||
+  fail 'the observer must follow any architecture change in the fixture cache jobs'
+jq '.jobs.test["runs-on"] = "ubuntu-24.04-arm"' "$scratch/fixture-workflow.json" >"$scratch/wrong-architecture.json"
+if fixture_cache_runners_are_x64 <"$scratch/wrong-architecture.json"; then
+  fail 'a change to the fixture cache architecture was accepted without changing the observer'
+fi
+jq '.jobs.build["runs-on"] = "ubuntu-26.04-arm"' "$scratch/fixture-workflow.json" >"$scratch/wrong-architecture.json"
+if fixture_cache_runners_are_x64 <"$scratch/wrong-architecture.json"; then
+  fail 'a pinned Arm64 build runner was accepted as x64'
+fi
+
+tidy_key="${key/#go-mod-v1-Linux-X64-/go-mod-v1-Linux-ARM64-}"
 mkdir "$scratch/logs"
 jq -n --arg head "$head" '{id:23,run_attempt:2,head_sha:$head,event:"pull_request",repository:{full_name:"devantler-tech/.github"}}' >"$scratch/run.json"
 jq -n --arg prefix "$prefix" --arg head "$head" '
@@ -20,6 +57,7 @@ jq -n --arg prefix "$prefix" --arg head "$head" '
   ["🔍 Detect Changes","🏗️ Build","🧹 Lint - golangci-lint","🔍 Dead Code Analysis","📦 Tidy","🧪 Test","📊 Code Coverage","🧹 Lint - mega-linter","🛡️ Vulnerability Scan","Require zero MegaLinter findings"] |
   to_entries | map(.key as $index | .value as $name |
     {id:(100+$index),run_id:23,run_attempt:2,head_sha:$head,name:($prefix+$name),status:"completed",
+     labels:[if $name == "📦 Tidy" then "ubuntu-24.04-arm" else "ubuntu-latest" end],
      conclusion:(if $name == "Require zero MegaLinter findings" then "skipped" else "success" end),steps:
       (if $name | IN("🔍 Detect Changes", "Require zero MegaLinter findings") then []
        elif $name == "🛡️ Vulnerability Scan" then [step("Prepare the vulnerability scanner"),step("🛡️ Scan for known vulnerabilities")]
@@ -31,12 +69,22 @@ jq -n --arg prefix "$prefix" --arg head "$head" '
 ' >"$scratch/jobs.json"
 printf '[{"total_count":0,"actions_caches":[]}]\n' >"$scratch/caches.json"
 for id in 101 102 103 104 105 106 107 108; do
-  printf '##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n  key: %s\n##[endgroup]\nCache not found for input keys: %s\n' "$key" "$key" >"$scratch/logs/$id.log"
+  restore_key="$key"
+  if [[ "$id" == 104 ]]; then restore_key="$tidy_key"; fi
+  printf '##[group]Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n  key: %s\n##[endgroup]\nCache not found for input keys: %s\n' "$restore_key" "$restore_key" >"$scratch/logs/$id.log"
 done
 # check — Run the production checker against the owned fixture evidence in PR or main mode.
 check() { bash "$helper" check "$1" 23 2 "$head" "$key" "$scratch/run.json" "$scratch/jobs.json" "$scratch/caches.json" "$scratch/logs"; }
 check pr >"$scratch/out" 2>"$scratch/error" || fail "complete PR evidence must pass: $(cat "$scratch/error")"
 grep -q 'PASS: native Go cache policy' "$scratch/out" || fail 'observer did not publish a positive verdict'
+if bash "$helper" check pr 23 2 "$head" "${key/Linux-X64/Linux-ARM64}" \
+  "$scratch/run.json" "$scratch/jobs.json" "$scratch/caches.json" "$scratch/logs" \
+  >"$scratch/out" 2>"$scratch/error"; then
+  fail 'the observer accepted an Arm64 cache key for the x64 fixture'
+fi
+if [[ -s "$scratch/out" ]] || ! grep -q 'invalid exact fixture cache key' "$scratch/error"; then
+  fail 'the observer did not reject the key for the wrong fixture architecture'
+fi
 cp "$scratch/jobs.json" "$scratch/good-jobs.json"
 # reject_jobs — Mutate the known-good jobs and require refusal without any positive verdict.
 reject_jobs() {
@@ -144,6 +192,12 @@ for evidence in '' '   ' '{} {}'; do
   [[ ! -s "$scratch/out" ]] || fail 'invalid JSON stream published success'
   grep -qx 'native-go-cache: job-evidence-summary={"state":"unreadable"}' "$scratch/error" || fail 'invalid JSON stream lacks one safe diagnostic'
 done
+cp "$scratch/good-jobs.json" "$scratch/jobs.json"
+cp "$scratch/logs/104.log" "$scratch/good-tidy.log"
+cp "$scratch/logs/105.log" "$scratch/logs/104.log"
+if check pr >"$scratch/out" 2>"$scratch/error"; then fail 'Tidy restored from the x64 cache'; fi
+cp "$scratch/good-tidy.log" "$scratch/logs/104.log"
+reject_jobs '.[1].jobs[0].labels = ["ubuntu-latest"]'
 cp "$scratch/good-jobs.json" "$scratch/jobs.json"
 cp "$scratch/logs/108.log" "$scratch/good-scan.log"
 printf 'Cache saved with the key: setup-go-unsafe\n' >>"$scratch/logs/108.log"

@@ -45,8 +45,8 @@ on:
       minimum-free-disk-gib:
         required: false
         type: number
-        default: 0
-        description: "Skip toolchain reclamation only when measured root capacity meets this whole-number GiB budget (1–1024). Zero retains unconditional cleanup. Unknown capacity always reclaims. Choose a budget from representative build and race-coverage measurements; rollout: devantler-tech/.github#527."
+        default: 64
+        description: "Skip toolchain reclamation only when measured root capacity meets this whole-number GiB budget (1–1024). Unset or zero uses 64, measured on KSail's build and race coverage (devantler-tech/.github#527). Use 1024 to always reclaim. Unknown capacity always reclaims."
       measure-disk-usage:
         required: false
         type: boolean
@@ -88,7 +88,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 0 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 
 permissions: {}
@@ -145,10 +145,13 @@ jobs:
       # happens to share this file's path: null, false and '' all compare equal in an expression,
       # so no comparison on the input alone can tell absent from false.
       signed-fixes: ${{ inputs.apply-signed-fixes == true || (toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')) }}
+      tidy-fix-subject: "chore: tidy go modules"
+      golangci-fix-subject: "chore: apply golangci-lint fixes"
+      megalinter-fix-subject: "chore: Apply megalinter fixes"
       require-clean-megalinter: ${{ env.REQUIRE_CLEAN_MEGALINTER }}
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -394,7 +397,7 @@ jobs:
   tidy:
     name: 📦 Tidy
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     needs: [changes]
     defaults:
       run:
@@ -418,7 +421,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -521,7 +524,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -622,7 +625,7 @@ jobs:
 
   deadcode:
     name: 🔍 Dead Code Analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -658,7 +661,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -827,7 +830,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1024,7 +1027,7 @@ jobs:
       pull-requests: write
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1105,6 +1108,28 @@ jobs:
             echo 'REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report'
           } >> "$GITHUB_ENV"
 
+      # The Go flavor bundles an OSV-Scanner built with Go 1.26. Keep its
+      # call analysis when the module or a nested fixture requires Go 1.27.
+      - name: Prepare OSV-Scanner for the Go container
+        id: osv
+        env:
+          OSV_VERSION: v2.8.0
+          OSV_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool_dir="$(mktemp -d "$RUNNER_TEMP/osv-scanner.XXXXXXXX")"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+            --proto '=https' --proto-redir '=https' --output "$tool_dir/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          printf '%s  %s\n' "$OSV_SHA256" "$tool_dir/osv-scanner" | sha256sum -c -
+          chmod 0755 "$tool_dir" "$tool_dir/osv-scanner"
+          printf 'executable=/github/runner_temp/%s/osv-scanner\n' "${tool_dir##*/}" >> "$GITHUB_OUTPUT"
+      - name: Require zero copy-paste findings
+        if: needs.changes.outputs.require-clean-megalinter == 'true'
+        id: copy-paste-policy
+        uses: $/.github/actions/require-zero-jscpd
+
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: 🧹 Lint
@@ -1113,6 +1138,7 @@ jobs:
         env:
           DEFAULT_WORKSPACE: ${{ needs.changes.outputs.module-directory }}
           GOTOOLCHAIN: go${{ steps.setup-go.outputs.go-version }}
+          REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE: ${{ steps.osv.outputs.executable }}
           GOMODCACHE: /github/runner_temp/go-mod-cache
           MEGALINTER_CONFIG: ${{ github.workspace }}/.mega-linter.yml
           VALIDATE_ALL_CODEBASE: true
@@ -1178,7 +1204,7 @@ jobs:
     permissions: {}
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Require a clean report
@@ -1192,99 +1218,140 @@ jobs:
             exit 1
           fi
 
-  # ── Applying fixes ───────────────────────────────────────────────────────────────────────
-  #
-  # Signed auto-fix commits are ON by default (devantler-tech/actions#1075). The gate is one
-  # decision, `needs.changes.outputs.signed-fixes`, rather than the raw input, because the
-  # org-required direct run has NO `inputs` context: the input reads as null there, a
-  # `default:` can never reach it, and a gate written on the input alone leaves exactly the
-  # callers that produce the unsigned commits read-only forever. The direct run is recognised
-  # by its own workflow ref instead (a called workflow inherits the caller's), and a
-  # workflow_call caller opts out with `apply-signed-fixes: false`. Fixer jobs still run when
-  # off; if they change the tree, their read-only gate prints the diff and fails instead of
-  # silently discarding the finding.
-  #
-  # The commit itself lives in apply-signed-fixes.yaml so every fixer lane in this repo commits
-  # the same signed way: a `git commit` on a runner cannot be signed, and an unsigned automation
-  # commit is what keeps signature enforcement from being extendable past the default branch
-  # (devantler-tech/.github#142). Whether a lane changed anything is passed IN as
-  # `fixes-created` rather than used to skip the call, because the branch tip still has to be
-  # checked when it changed nothing — the replacement run after a cancelled committing run is
-  # exactly that case. The pull_request / non-fork / dependency-bot gates are repeated
-  # at the producer boundary so ineligible fix results take the explicit read-only failure path
-  # instead of being uploaded and then silently discarded. The called workflow repeats them as
-  # the write boundary, so a future caller cannot reach the commit by forgetting one.
-  #
-  # The signer mints its write token from the GitHub token broker (devantler-tech/monorepo
-  # ADR 0020) through .github/chainguard/apply-signed-fixes.sts.yaml, so each signer job grants
-  # `id-token: write` and passes no App key. GitHub checks a called job's permissions when the
-  # run starts, so every caller of this workflow must grant `id-token: write` as well, even with
-  # `apply-signed-fixes: false`. Pull-request CI in this repository may not grant it, so it calls
-  # the generated broker-free projection, validate-go-project-ci.yaml.
-  #
-  # The three lanes are CHAINED rather than run in parallel, and that is load-bearing. Each
-  # commit is created with `expectedHeadOid` pinned to the branch tip the job checked out, so
-  # two lanes committing at once would race: the second's expected tip is already stale and the
-  # mutation is rejected. Because the calls no longer skip, the chain now costs three short
-  # job start-ups on every opted-in run. That is the price of the tip check being reachable at
-  # all; only the signing steps INSIDE those jobs are gated on `fixes-created`, so a run whose
-  # fixers were clean still mints no write-scoped token.
-  #
-  # `!cancelled()` rather than `always()`: a skipped predecessor must not
-  # skip its successors, but a cancelled run should stop. Each successor explicitly accepts only
-  # a successful or skipped signer predecessor; a failed signer leaves the branch tip uncertain.
-  #
-  # `!cancelled()` also drops the implicit `success()` on EVERY `needs` entry, not just the
-  # chain predecessor, so each fixer job's own success is asserted explicitly. Without that a
-  # lane that set `fixes-created` and then failed — its upload step erroring, say — would
-  # still dispatch a commit for an artifact that is not there. `apply-tidy-fixes` needs no
-  # such clause: it has one predecessor and keeps the implicit `success()`.
+  # A signed fix can trigger a replacement run before its writer verifies the commit.
+  # Check every eligible head, including when path filters select no fixers.
+  verify-fix-head:
+    name: 🔏 Verify signed automation commit
+    needs: [changes]
+    if: >-
+      needs.changes.outputs.signed-fixes == 'true'
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.fork != true
+      && !contains(fromJSON('["dependabot[bot]","dependabot","renovate[bot]","renovatebot","renovate"]'), github.event.pull_request.user.login)
+      && !contains(fromJSON('["dependabot[bot]","dependabot","renovate[bot]","renovatebot","renovate"]'), inputs.pr-owner)
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: 🛡️ Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Verify the pull request head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TIDY_SUBJECT: ${{ needs.changes.outputs.tidy-fix-subject }}
+          GOLANGCI_SUBJECT: ${{ needs.changes.outputs.golangci-fix-subject }}
+          MEGALINTER_SUBJECT: ${{ needs.changes.outputs.megalinter-fix-subject }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The pull request event did not contain a valid head commit."
+            exit 1
+          fi
+          if ! commit="$(gh api "repos/${REPO}/commits/${HEAD_SHA}")"; then
+            echo "::error::Could not read head commit ${HEAD_SHA}."
+            exit 1
+          fi
+          if ! subject="$(jq -er -s --arg sha "$HEAD_SHA" '
+            if length == 1 and (.[0] | type == "object" and .sha == $sha
+              and (.commit | type == "object") and (.commit.message | type == "string"))
+            then .[0].commit.message | split("\n")[0]
+            else error("Expected the requested commit and its message")
+            end
+          ' <<<"$commit")"; then
+            echo "::error::GitHub did not return valid commit data for ${HEAD_SHA}."
+            exit 1
+          fi
+          case "$subject" in
+            "$TIDY_SUBJECT"|"$GOLANGCI_SUBJECT"|"$MEGALINTER_SUBJECT")
+              if ! jq -e '.commit.verification.verified == true' <<<"$commit" >/dev/null; then
+                echo "::error::Applied-fixes commit ${HEAD_SHA} lacks a verified signature."
+                exit 1
+              fi
+              echo "Verified signature on ${HEAD_SHA}."
+              ;;
+          esac
+
+  # Each writer commits against the expected branch tip. A successor needs its own
+  # successful producer and a successful or skipped result from every earlier writer.
+  # The pinned signer provides an independent eligibility check at the write boundary.
   apply-tidy-fixes:
     name: 📦 Tidy - apply fixes
-    needs: [changes, tidy]
-    if: ${{ needs.changes.outputs.signed-fixes == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+    needs: [changes, tidy, verify-fix-head]
+    if: >-
+      ${{ !cancelled()
+      && needs.changes.outputs.signed-fixes == 'true'
+      && needs.verify-fix-head.result == 'success'
+      && needs.tidy.result == 'success'
+      && needs.tidy.outputs.fixes-created == 'true' }}
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ab2b3e3c2b8e77595d8e6694341adee4cb61ad77 # v26.21.40
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
     with:
       artifact-name: ${{ needs.tidy.outputs.fixes-artifact }}
-      commit-message: "chore: tidy go modules"
+      commit-message: ${{ needs.changes.outputs.tidy-fix-subject }}
       pr-owner: ${{ inputs.pr-owner }}
       fixes-created: ${{ needs.tidy.outputs.fixes-created == 'true' }}
 
   apply-golangci-lint-fixes:
     name: 🧹 Lint - golangci-lint - apply fixes
-    needs: [changes, golangci-lint, apply-tidy-fixes]
-    if: ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.golangci-lint.result == 'success' && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+    needs: [changes, golangci-lint, verify-fix-head, apply-tidy-fixes]
+    if: >-
+      ${{ !cancelled()
+      && needs.changes.outputs.signed-fixes == 'true'
+      && needs.verify-fix-head.result == 'success'
+      && needs.golangci-lint.result == 'success'
+      && needs.golangci-lint.outputs.fixes-created == 'true'
+      && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ab2b3e3c2b8e77595d8e6694341adee4cb61ad77 # v26.21.40
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
     with:
       artifact-name: ${{ needs.golangci-lint.outputs.fixes-artifact }}
-      commit-message: "chore: apply golangci-lint fixes"
+      commit-message: ${{ needs.changes.outputs.golangci-fix-subject }}
       pr-owner: ${{ inputs.pr-owner }}
       fixes-created: ${{ needs.golangci-lint.outputs.fixes-created == 'true' }}
 
   apply-fixes:
     name: 🧹 Lint - apply fixes
-    needs: [changes, lint, apply-golangci-lint-fixes]
-    if: ${{ !cancelled() && needs.changes.outputs.signed-fixes == 'true' && needs.lint.result == 'success' && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ee4117a3442b9374d5ca257c5ff2fb065e98e847 # v26.13.1
+    needs:
+      [
+        changes,
+        lint,
+        verify-fix-head,
+        apply-tidy-fixes,
+        apply-golangci-lint-fixes,
+      ]
+    if: >-
+      ${{ !cancelled()
+      && needs.changes.outputs.signed-fixes == 'true'
+      && needs.verify-fix-head.result == 'success'
+      && needs.lint.result == 'success'
+      && needs.lint.outputs.fixes-created == 'true'
+      && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped')
+      && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ab2b3e3c2b8e77595d8e6694341adee4cb61ad77 # v26.21.40
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
     with:
       artifact-name: ${{ needs.lint.outputs.fixes-artifact }}
-      commit-message: "chore: Apply megalinter fixes"
+      commit-message: ${{ needs.changes.outputs.megalinter-fix-subject }}
       pr-owner: ${{ inputs.pr-owner }}
       fixes-created: ${{ needs.lint.outputs.fixes-created == 'true' }}
 
   build:
     name: 🏗️ Build
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -1296,7 +1363,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1341,12 +1408,12 @@ jobs:
         env:
           MEASURE_DISK_USAGE: ${{ inputs.measure-disk-usage }}
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
-          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 0 }}
+          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 64 }}
           GO_DISK_CLEANUP_PHASE: cleanup-build
         run: |
           set -euo pipefail
           cleanup_disk() {
-            # Zero preserves unconditional reclamation for every existing consumer.
+            # Zero always reclaims here; the workflow passes 64 when the input is unset or zero.
             if [[ ! "$MINIMUM_FREE_DISK_GIB" =~ ^(0|[1-9][0-9]{0,3})$ ]] || ((MINIMUM_FREE_DISK_GIB > 1024)); then
               echo '::error::minimum-free-disk-gib must be a whole number from 0 through 1024'
               exit 2
@@ -1367,7 +1434,7 @@ jobs:
             before=null; after=null; status=measured; decision=reclaim
             before="$(read_capacity)" || { before=null; status=unknown; }
             if [[ "$before" != null ]] && ((MINIMUM_FREE_DISK_GIB > 0 && before >= MINIMUM_FREE_DISK_GIB * 1048576)); then
-              # An opted-in caller supplied a budget, and a complete observation meets it.
+              # A complete observation meets the budget, so removing toolchains gains nothing.
               decision=retain
               after="$before"
             else
@@ -1419,7 +1486,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1556,7 +1623,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1601,12 +1668,12 @@ jobs:
         env:
           MEASURE_DISK_USAGE: ${{ inputs.measure-disk-usage }}
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
-          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 0 }}
+          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 64 }}
           GO_DISK_CLEANUP_PHASE: cleanup-test
         run: |
           set -euo pipefail
           cleanup_disk() {
-            # Zero preserves unconditional reclamation for every existing consumer.
+            # Zero always reclaims here; the workflow passes 64 when the input is unset or zero.
             if [[ ! "$MINIMUM_FREE_DISK_GIB" =~ ^(0|[1-9][0-9]{0,3})$ ]] || ((MINIMUM_FREE_DISK_GIB > 1024)); then
               echo '::error::minimum-free-disk-gib must be a whole number from 0 through 1024'
               exit 2
@@ -1627,7 +1694,7 @@ jobs:
             before=null; after=null; status=measured; decision=reclaim
             before="$(read_capacity)" || { before=null; status=unknown; }
             if [[ "$before" != null ]] && ((MINIMUM_FREE_DISK_GIB > 0 && before >= MINIMUM_FREE_DISK_GIB * 1048576)); then
-              # An opted-in caller supplied a budget, and a complete observation meets it.
+              # A complete observation meets the budget, so removing toolchains gains nothing.
               decision=retain
               after="$before"
             else
@@ -1679,7 +1746,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1713,7 +1780,7 @@ jobs:
       - name: Observe Go storage after setup
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: bash "$RUNNER_TEMP/measure-go-disk.sh" snapshot after-setup
@@ -1797,7 +1864,7 @@ jobs:
       - name: Observe Go storage after restore
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           GO_DISK_MODULE_PRIMARY_KEY: ${{ steps.go-mod-cache.outputs.cache-primary-key }}
@@ -1850,10 +1917,12 @@ jobs:
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
-          set --
+          # Go stops a package after 10 minutes by default, which failed large suites at random.
+          # A hung test normally still ends here, with its stack, before the job limit.
+          set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
-            set -- -parallel "$GO_TEST_PARALLELISM"
+            set -- "$@" -parallel "$GO_TEST_PARALLELISM"
           fi
           # External fixtures are fresh each job; never reuse cached test verdicts.
           if [[ "${FIXTURE_ENABLED:-false}" == true ]]; then
@@ -1872,7 +1941,7 @@ jobs:
         id: disk-observation-report
         if: ${{ !cancelled() && needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: |
@@ -1947,7 +2016,7 @@ jobs:
       code-quality: write
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1992,12 +2061,12 @@ jobs:
         env:
           MEASURE_DISK_USAGE: ${{ inputs.measure-disk-usage }}
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
-          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 0 }}
+          MINIMUM_FREE_DISK_GIB: ${{ inputs.minimum-free-disk-gib || 64 }}
           GO_DISK_CLEANUP_PHASE: cleanup-coverage
         run: |
           set -euo pipefail
           cleanup_disk() {
-            # Zero preserves unconditional reclamation for every existing consumer.
+            # Zero always reclaims here; the workflow passes 64 when the input is unset or zero.
             if [[ ! "$MINIMUM_FREE_DISK_GIB" =~ ^(0|[1-9][0-9]{0,3})$ ]] || ((MINIMUM_FREE_DISK_GIB > 1024)); then
               echo '::error::minimum-free-disk-gib must be a whole number from 0 through 1024'
               exit 2
@@ -2018,7 +2087,7 @@ jobs:
             before=null; after=null; status=measured; decision=reclaim
             before="$(read_capacity)" || { before=null; status=unknown; }
             if [[ "$before" != null ]] && ((MINIMUM_FREE_DISK_GIB > 0 && before >= MINIMUM_FREE_DISK_GIB * 1048576)); then
-              # An opted-in caller supplied a budget, and a complete observation meets it.
+              # A complete observation meets the budget, so removing toolchains gains nothing.
               decision=retain
               after="$before"
             else
@@ -2070,7 +2139,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -2210,10 +2279,12 @@ jobs:
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
-          set --
+          # Go stops a package after 10 minutes by default, which failed large suites at random.
+          # A hung test normally still ends here, with its stack, before the job limit.
+          set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
-            set -- -parallel "$GO_TEST_PARALLELISM"
+            set -- "$@" -parallel "$GO_TEST_PARALLELISM"
           fi
           if [[ "${FIXTURE_ENABLED:-false}" == true ]]; then
             if [[ "$MEASURE_DISK_USAGE" == true ]]; then

@@ -154,7 +154,7 @@ for job in build test coverage; do
   [[ -s "$scratch/step" ]] || fail "$job lacks the measurement switch"
   MEASURE_DISK_USAGE=false RUNNER_TEMP="$scratch/missing" bash -euo pipefail "$scratch/step"
 done
-diff -u <(printf '%s\n' 'build -v ./...' 'test ./...' 'test -race -coverprofile=coverage.txt -covermode=atomic ./...') "$scratch/go-args" || fail 'disabled path changed Go commands'
+diff -u <(printf '%s\n' 'build -v ./...' 'test -timeout 20m ./...' 'test -timeout 20m -race -coverprofile=coverage.txt -covermode=atomic ./...') "$scratch/go-args" || fail 'disabled path changed Go commands'
 # Cancellation must stop both the command process group and its sampler.
 rm -f "$scratch/count"
 bash "$script" test bash -c 'trap "" TERM; echo $$ > "$DISK_FIXTURE/command-pid"; sleep 8' >"$scratch/cancel-result" 2>"$scratch/cancel-stderr" &

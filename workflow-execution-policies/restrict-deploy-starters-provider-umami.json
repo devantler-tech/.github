@@ -3,9 +3,7 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "provider-umami"
-      ],
+      "include": ["provider-umami"],
       "exclude": []
     },
     "workflow_path": {

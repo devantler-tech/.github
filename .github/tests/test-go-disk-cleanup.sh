@@ -58,9 +58,12 @@ for enabled in false true; do
     binding="$(JOB_ID="$job" yq -r '.jobs[strenv(JOB_ID)].steps[] | select(.name == "🧹 Free disk space") | .env.MINIMUM_FREE_DISK_GIB' "$workflow")"
     direct_budget="$(BUDGET_BINDING="$binding" node -e 'const s=process.env.BUDGET_BINDING.replace(/^\s*\$\{\{\s*|\s*\}\}\s*$/g, "").replace(/inputs\.minimum-free-disk-gib/g,"null"); const n=Function("return (" + s + ");")(); process.stdout.write(n == null ? "" : String(n));')"
     : >"$scratch/deletions"
+    [[ "$direct_budget" == 64 ]] || fail "$job does not use the measured budget when none is given"
     MINIMUM_FREE_DISK_GIB="$direct_budget" DISK_CASE=high bash -euo pipefail "$scratch/step" >"$scratch/result" || fail "$job rejects absent direct-run budget"
-    [[ "$(wc -l <"$scratch/deletions" | tr -d ' ')" == 1 ]] || fail "$job absent budget does not retain unconditional cleanup"
-    for budget in 32 64 0; do
+    [[ ! -s "$scratch/deletions" ]] || fail "$job reclaims by default despite ample measured capacity"
+    MINIMUM_FREE_DISK_GIB="$direct_budget" DISK_CASE=boundary bash -euo pipefail "$scratch/step" >"$scratch/result"
+    [[ "$(wc -l <"$scratch/deletions" | tr -d ' ')" == 1 ]] || fail "$job does not reclaim by default when capacity is low"
+    for budget in 32 64 1024 0; do
       for scenario in high boundary low empty partial malformed extra inconsistent; do
         : >"$scratch/deletions"
         MINIMUM_FREE_DISK_GIB="$budget" DISK_CASE="$scenario" bash -euo pipefail "$scratch/step" >"$scratch/result"

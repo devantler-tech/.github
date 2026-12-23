@@ -18,8 +18,8 @@ spec:
     - Update
   forProvider:
     name: homebrew-tap
-    description: "Homebrew tap for devantler-tech CLIs (e.g. ksail)."
-    topics: ["marketplace"]
+    description: "Homebrew tap for KSail (command line and desktop app) and World at Ruin."
+    topics: ["homebrew", "homebrew-tap", "homebrew-cask", "kubernetes", "cli"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

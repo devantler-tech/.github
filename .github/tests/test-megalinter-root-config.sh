@@ -20,6 +20,34 @@ if ! admit "$scratch/actual.json"; then
   echo 'TEST FAIL -- MegaLinter must read repository-root configuration through its container mount' >&2
   exit 1
 fi
+admit_osv() {
+  jq -e 'length == 2 and all(.[]; .jobs.lint as $lint |
+    $lint["runs-on"] == "ubuntu-latest" and
+    ([$lint.steps[] | .id | select(. == "osv" or . == "ml")] == ["osv", "ml"]) and
+    ([$lint.steps[] | select(.id == "osv")][0] |
+      .shell == "bash" and (has("if") or has("continue-on-error") | not) and
+      (.env.OSV_VERSION | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) and
+      (.env.OSV_SHA256 | test("^[0-9a-f]{64}$"))) and
+    ([$lint.steps[] | select(.id == "ml")][0].env |
+      .REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE == "${{ steps.osv.outputs.executable }}" and
+      (has("REPOSITORY_OSV_SCANNER_ARGUMENTS") | not)))' "$1" >/dev/null
+}
+admit_osv "$scratch/actual.json" || {
+  echo 'TEST FAIL -- the Go scanner must consume the pinned OSV-Scanner from its own runner' >&2
+  exit 1
+}
+for mutation in \
+  'del(.[0].jobs.lint.steps[] | select(.id == "osv"))' \
+  '.[1].jobs.lint["runs-on"] = "ubuntu-24.04-arm"' \
+  '(.[0].jobs.lint.steps[] | select(.id == "osv") | .env.OSV_SHA256) = ""' \
+  '(.[1].jobs.lint.steps[] | select(.id == "osv") | ."continue-on-error") = true' \
+  '(.[0].jobs.lint.steps[] | select(.id == "ml") | .env.REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE) = "osv-scanner"'; do
+  jq "$mutation" "$scratch/actual.json" >"$scratch/mutant.json"
+  if admit_osv "$scratch/mutant.json"; then
+    echo "TEST FAIL -- invalid Go scanner binding was admitted: $mutation" >&2
+    exit 1
+  fi
+done
 count=0
 for role in 0 1; do
   for value in 'missing' 'host' 'relative' 'nested'; do
