@@ -15,7 +15,7 @@ spec:
     description: "Self-hosted production Kubernetes platform on Talos and Hetzner, run with Flux and KSail. A reference configuration from about €103 a month."
     hasIssues: true
     hasProjects: true
-    homepageUrl: "https://platform.devantler.tech/"
+    homepageUrl: "https://github.com/devantler-tech/platform-template"
     mergeCommitMessage: PR_TITLE
     mergeCommitTitle: MERGE_MESSAGE
     squashMergeCommitMessage: COMMIT_MESSAGES
