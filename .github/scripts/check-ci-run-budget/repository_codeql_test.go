@@ -90,6 +90,24 @@ func TestRepositoryCodeQLBindsIntegrationAndMeasuresLastAnalysis(t *testing.T) {
 	}
 }
 
+// lateFailedUpload is what a cancelled Go scan leaves behind, second seconds after the
+// fixture's run was created. That run's first scan job starts after seven.
+func lateFailedUpload(sha string, second int) string {
+	return fmt.Sprintf(`{"id":300,"ref":"refs/pull/71/merge","commit_sha":%q,"analysis_key":%q,
+		"category":"/language:go","error":"unsuccessful execution","warning":"","tool":{"name":"CodeQL"},
+		"created_at":"2026-10-19T00:00:%02dZ"}`, sha, ksailScanPath+":analyze", second)
+}
+
+func TestRepositoryCodeQLIgnoresLateUploadFromAnEarlierCommit(t *testing.T) {
+	o, fixture, runs := repositoryScanFixture(t)
+	fixture.responses[ksailScanFixtureUploads] = strings.Replace(
+		fixture.responses[ksailScanFixtureUploads], "[{", "["+lateFailedUpload(ksailCurrentMerge, 3)+",{", 1)
+	got, valid, failed := collectRepositoryCodeQL(context.Background(), fixture, o, ksailScanRepoID, runs, time.Now())
+	if !valid || failed || len(got.AnalysisIDs) != 3 || got.AnalysisIDs[1] != 201 {
+		t.Fatalf("an earlier commit's late upload hid this run's scan: %+v, valid %t, failed %t", got, valid, failed)
+	}
+}
+
 func TestRepositoryCodeQLRefusesUnboundEvidence(t *testing.T) {
 	for _, test := range []struct {
 		name, path, old, updated string
@@ -106,6 +124,8 @@ func TestRepositoryCodeQLRefusesUnboundEvidence(t *testing.T) {
 		{"analysis did not succeed", strings.TrimPrefix(ksailScanFixtureUploads, ksailScanFixturePrefix), `"error":""`, `"error":"timed out"`},
 		{"missing error state", strings.TrimPrefix(ksailScanFixtureUploads, ksailScanFixturePrefix), `"error":"",`, ""},
 		{"stale analysis from the same commit", strings.TrimPrefix(ksailScanFixtureUploads, ksailScanFixturePrefix), "2026-10-19T00:09:59Z", "2026-10-18T23:59:59Z"},
+		{"late failed upload after the scan started", strings.TrimPrefix(ksailScanFixtureUploads, ksailScanFixturePrefix), "[{", "[" + lateFailedUpload(ksailCurrentMerge, 8) + ",{"},
+		{"late failed upload for the same commit", strings.TrimPrefix(ksailScanFixtureUploads, ksailScanFixturePrefix), "[{", "[" + lateFailedUpload(ksailAnalyzedMerge, 3) + ",{"},
 		{"upload from another job", strings.TrimPrefix(ksailScanFixtureUploads, ksailScanFixturePrefix), "2026-10-19T00:03:59Z", "2026-10-19T00:04:59Z"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
