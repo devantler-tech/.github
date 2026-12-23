@@ -69,7 +69,7 @@ Require workflows (EnableAutoMerge) · Require workflows (ScanGitHubActions) · 
 The rule requires the existing GitHub Actions `CI - Required Checks` context on a
 branch that includes the current default branch. Platform and Agent Plugins validate
 merge candidates in their queues. Healthchecks uses its repository-level rule.
-The monorepo has both this rule and a queue until its queue pilot is complete.
+The monorepo, business-site, KHoist and `.github` have both this rule and a queue.
 `tests/current-base-ci-ruleset.sh` checks the organization rule's repository scope
 against the rendered catalogue, so a repository adoption or protection change updates
 the selection in the same pull request.
