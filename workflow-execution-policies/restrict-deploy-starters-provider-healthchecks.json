@@ -3,9 +3,7 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "provider-healthchecks"
-      ],
+      "include": ["provider-healthchecks"],
       "exclude": []
     },
     "workflow_path": {

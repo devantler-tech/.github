@@ -3,9 +3,7 @@
   "enforcement": "disabled",
   "conditions": {
     "repository_name": {
-      "include": [
-        "provider-cloudflare"
-      ],
+      "include": ["provider-cloudflare"],
       "exclude": []
     },
     "workflow_path": {

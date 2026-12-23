@@ -136,7 +136,7 @@ func (g *github) get(r *http.Request) (int, string) {
 	return 500, `{"message":"unreviewed fixture request"}`
 }
 
-func (g *github) serve(t *testing.T) *httptest.Server {
+func (g *github) serve(_ *testing.T) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		g.mu.Lock()
 		defer g.mu.Unlock()
@@ -594,7 +594,7 @@ func TestWriteOutcomesAreNeverRetried(t *testing.T) {
 			g.onPost = g.markLatestOnPost
 		},
 		"failed-readback": func(g *github) {
-			g.edit = func(r *http.Request, count int, status *int, _ *string) {
+			g.edit = func(r *http.Request, _ int, status *int, _ *string) {
 				if r.URL.Path == repo+"/releases/tags/v1.222.1" && len(g.posts) == 1 {
 					*status = 503
 				}

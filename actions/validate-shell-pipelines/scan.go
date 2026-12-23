@@ -1,3 +1,4 @@
+// Package main inspects parsed shell pipelines for commands that stop reading early.
 package main
 
 import (

@@ -80,6 +80,9 @@ Every action has a `test-<action-name>` job in the consolidated
 action with `uses: ./actions/<action-name>`, starts with SHA-pinned
 `step-security/harden-runner` in audit mode, checks out with
 `persist-credentials: false`, and verifies its real behavior with safe fixtures.
+The read-only workspace fixture calls its native composite before checkout. The
+first-step guard verifies its immutable audit and checkout steps and the
+fixture's contents-read permissions.
 Reusable-workflow scenarios are jobs in that same file and call
 `uses: ./.github/workflows/<workflow>.yaml` with non-destructive parameters.
 
@@ -153,7 +156,7 @@ unwrapped. It is used by `setup-ksail-cli` (`brew tap` / `brew install`).
 The standalone [setup](https://github.com/devantler-tech/setup-agent-skills-action)
 and [update](https://github.com/devantler-tech/update-agent-skills-action) actions
 own their installer and registry retry helpers as part of the reliability pillar
-([devantler-tech/actions#247](https://github.com/devantler-tech/actions/issues/247)).
+(tracked in issue 247 of the former Actions repository).
 
 ## Commits
 

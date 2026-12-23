@@ -2,10 +2,8 @@ name: Aggregate Job Checks
 description: |
   Aggregates the results of multiple jobs into a single required check.
   Fails if any job failed, was cancelled, or was abandoned. Skipped jobs are
-  treated as acceptable (non-failure). Useful for branch protection rules that
-  need a single, stable check name.
-  An explicit opt-in also inspects same-head native workflow startup failures
-  through read-only API metadata.
+  accepted by default. Callers can require successful results and a clear startup snapshot.
+  The startup check is also available on its own and reads native workflow metadata.
 author: devantler-tech
 
 inputs:
@@ -23,12 +21,16 @@ inputs:
       Display name used in success/failure messages.
     required: false
     default: "CI - Required Checks"
+  require-complete-ci:
+    description: Require success from a nonempty list of jobs and a clear workflow startup snapshot
+    required: false
+    default: "false"
   check-workflow-startup:
     description: Explicit opt-in to check this native head for observed workflow startup failures
     required: false
     default: "false"
   github-token:
-    description: Token with Actions read access when the startup check is enabled
+    description: Token with Actions read access for the startup check or complete CI mode
     required: false
 
 outputs:
@@ -47,8 +49,24 @@ runs:
       env:
         JOB_RESULTS: ${{ inputs.job-results }}
         CHECK_NAME: ${{ inputs.check-name }}
+        REQUIRE_COMPLETE_CI: ${{ inputs.require-complete-ci }}
       run: |
         set -Eeuo pipefail
+
+        require_complete_ci=${REQUIRE_COMPLETE_CI:-false}
+        case "$require_complete_ci" in
+          true)
+            if [[ "$JOB_RESULTS" == *$'\n'* || ! "$JOB_RESULTS" =~ [^[:space:]] ]]; then
+              printf '%s\n' "❌ $CHECK_NAME — require-complete-ci needs a nonempty result list on one line."
+              exit 1
+            fi
+            ;;
+          false) ;;
+          *)
+            echo '::error::require-complete-ci must be true or false' >&2
+            exit 2
+            ;;
+        esac
 
         # Disable globbing so wildcards in input are not expanded.
         set -f
@@ -60,7 +78,13 @@ runs:
 
         for result in "${results[@]}"; do
           case "$result" in
-            success|skipped)
+            success)
+              ;;
+            skipped)
+              if [[ "$require_complete_ci" == true ]]; then
+                printf '%s\n' "❌ $CHECK_NAME — at least one required job was skipped."
+                exit 1
+              fi
               ;;
             failure|cancelled)
               failed=true
@@ -91,20 +115,29 @@ runs:
           exit 1
         fi
 
-        printf '%s\n' "✅ $CHECK_NAME — all jobs succeeded or were skipped."
+        if [[ "$require_complete_ci" == true ]]; then
+          printf '%s\n' "✅ $CHECK_NAME — all required jobs succeeded."
+        else
+          printf '%s\n' "✅ $CHECK_NAME — all jobs succeeded or were skipped."
+        fi
 
     - name: Admit workflow startup check
       id: startup-admit
       shell: bash
       env:
         ENABLED: ${{ inputs.check-workflow-startup }}
+        REQUIRE_COMPLETE_CI: ${{ inputs.require-complete-ci }}
       run: |
         set -euo pipefail
         case "$ENABLED" in
-          ''|false) printf 'enabled=false\n' >> "$GITHUB_OUTPUT" ;;
-          true) printf 'enabled=true\n' >> "$GITHUB_OUTPUT" ;;
+          ''|false) ENABLED=false ;;
+          true) ;;
           *) echo '::error::check-workflow-startup must be true or false' >&2; exit 2 ;;
         esac
+        if [[ "${REQUIRE_COMPLETE_CI:-false}" == true ]]; then
+          ENABLED=true
+        fi
+        printf 'enabled=%s\n' "$ENABLED" >> "$GITHUB_OUTPUT"
 
     - name: Set up read-only inspector toolchain
       if: steps.startup-admit.outputs.enabled == 'true'
@@ -158,3 +191,10 @@ runs:
         receipt="$(jq -c . "$scratch/receipt.json")"
         [[ -n "$receipt" ]]
         printf 'receipt=%s\nclear=true\n' "$receipt" >> "$GITHUB_OUTPUT"
+
+    - name: Require workflow startup evidence
+      if: inputs.require-complete-ci == 'true' && steps.startup.outputs.clear != 'true'
+      shell: bash
+      run: |
+        echo '::error::A complete workflow startup snapshot is required.'
+        exit 1

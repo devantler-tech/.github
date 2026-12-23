@@ -138,7 +138,7 @@ jobs:
   dry-run:
     if: inputs.dry-run
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     defaults:
@@ -147,7 +147,7 @@ jobs:
         working-directory: .devantler-tech-actions
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4E5 Checkout this workflow's decision fixtures"
@@ -167,15 +167,14 @@ jobs:
         run: bash .github/tests/test-disarm-auto-merge.sh
       - name: "\U0001F9EA Verify durable lifecycle ordering"
         run: bash .github/tests/test-is-current-pull-request-lifecycle.sh
-  # Classify every live/default trigger in an unprivileged job so human, draft,
-  # external-author and merge-group runs explicitly complete successfully.
-  # Only offline mode omits this runner: its independent fixture job already
-  # reports the result, and both privileged jobs exclude offline mode.
+  # Required pull request and merge-group runs report even when ineligible.
+  # Pull request comments can add or revoke review evidence. Ordinary issue
+  # comments need no runner, and dry runs report via the independent fixture.
   eligibility:
-    if: "!inputs.dry-run"
+    if: "!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"
     permissions: {}
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     env:
       ACTOR_TRUST_ENFORCED: ${{ (inputs.enforce-actor-trust || vars.ENFORCE_ACTOR_TRUST == 'true') && 'true' || 'false' }}
     outputs:
@@ -183,7 +182,7 @@ jobs:
       disarm: ""
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Refuse to run outside the dry run
@@ -214,7 +213,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Refuse to run outside the dry run
@@ -253,7 +252,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Refuse to run outside the dry run

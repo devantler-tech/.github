@@ -2,7 +2,7 @@
 # Derive which selection-gated CI jobs read the root README.md or AGENTS.md
 # from the tracked workflow and the code those jobs execute, then require the
 # selector inventory to route README.md to exactly that set and AGENTS.md to
-# none. A new reader, an unreviewed mention or a whole-checkout read fails.
+# none. Selection-gated jobs must also leave the organization profile unread.
 #
 # Usage: ci-selection-document-readers.sh ROOT INVENTORY_JSON WORKFLOW_JSON
 #
@@ -12,7 +12,8 @@
 # names README or AGENTS.md, or copies, archives or walks the whole checkout,
 # either makes the job a reader or appears with its exact trimmed text in the
 # reviewed non-reading list below. AGENTS.md and whole-checkout reads have no
-# reviewed reader and always fail.
+# reviewed reader and always fail. Any reference to the organization profile
+# path fails separately, even in a job that already reads the root README.
 set -euo pipefail
 (($# == 3)) || {
   echo 'usage: ci-selection-document-readers.sh ROOT INVENTORY_JSON WORKFLOW_JSON' >&2
@@ -44,6 +45,7 @@ actions/run-dotnet-tests/action.yaml|config_path="$(find . -maxdepth 1 \( -type 
 .github/tests/test-suite-default-branch-coverage.sh|fail "no OR-arm both references '$flag_ref' and carries the default-branch clause, so the default-branch run is not the thing the opt-in input actually gates. See AGENTS.md, 'Shipping a new capability behind an opt-in flag'."
 .github/tests/test-suite-default-branch-coverage.sh|fail "an OR-arm of the test job's gate carries a ref/default-branch predicate without being gated by '$flag_ref', so the new default-branch behaviour reaches consumers that never opted in. Offending arm: ${arm}. See AGENTS.md, 'Shipping a new capability behind an opt-in flag'."
 .github/workflows/validate-go-project-readonly.yaml|# reachable from more than one trigger receives it either way (AGENTS.md, *Gotchas*).
+.github/workflows/validate-go-project-readonly.yaml|- '**/*.md'
 .github/tests/test-create-release-breaking-bang.sh|before="$(cd "$tmp/$name" && find . -type f -exec shasum {} \; | sort)"
 .github/tests/test-create-release-breaking-bang.sh|after="$(cd "$tmp/$name" && find . -type f -exec shasum {} \; | sort)"
 LINES
@@ -81,7 +83,10 @@ jq -r --rawfile gated "$work/gated" '
   $ids[] as $id | .jobs[$id] as $job |
   if $job == null then error("gated job \($id) is missing from the workflow") else . end |
   "@@job \($id) \(($job.uses // "-") | sub("^(\\$|\\.)/"; "") | sub("@.*$"; ""))",
-  ([(($job | .with, .env, .defaults) // empty | tostring), ($job.steps[]? | (.uses // empty), (.run // empty), ((.with // {}) | tostring), ((.env // {}) | tostring), (."working-directory" // empty))] | join("\n") | split("\n")[] | "| " + .)
+  ([
+    ((.env, .defaults, ($job | .with, .env, .defaults)) // empty | tostring),
+    ($job.steps[]? | (.uses // empty), (.run // empty), ((.with // {}) | tostring), ((.env // {}) | tostring), (."working-directory" // empty))
+  ] | join("\n") | split("\n")[] | "| " + .)
 ' "$workflow" >"$work/jobs"
 
 # Walk every job's executed code in one pass; files are read and classified once.
@@ -100,7 +105,7 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
     memo[r] = out
     return out
   }
-  function scan(line, dir, source,   s, tok) {
+  function scan(line, dir, source,   s, tok, non_reading) {
     s = line
     while (match(s, /(\.github|\.scripts|actions|scripts|tests)\/[A-Za-z0-9_.\/-]*[A-Za-z0-9_-]/)) {
       refs[source] = refs[source] "\n" substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
@@ -109,9 +114,13 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
     while (match(s, /[A-Za-z0-9_-]+\.(sh|bash|go|jq)/)) {
       refs[source] = refs[source] "\n" dir "/" substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
     }
-    if (line ~ mentions || line ~ whole) {
-      tok = trim(line)
-      if ((source "|" tok) in exempted) return
+    tok = trim(line)
+    non_reading = ((source "|" tok) in exempted)
+    if (tok ~ profile || (tok ~ document_glob && !non_reading)) {
+      verdict[source] = verdict[source] "\nfail\tunreviewed organization profile read in " source ": " tok
+      return
+    }
+    if ((tok ~ mentions || tok ~ whole) && !non_reading) {
       if (tok ~ whole || index(tok, "AGENTS.md")) verdict[source] = verdict[source] "\nfail\t" source ": " tok
       else verdict[source] = verdict[source] "\nreader"
     }
@@ -123,14 +132,17 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
     while ((getline line < (root "/" p)) > 0) scan(line, dir, p)
     close(root "/" p)
   }
-  function visit(p,   n, i, list, m, j, targets) {
-    if (p in seen) return
-    seen[p] = 1; load(p); emit(p)
+  function visit_references(p,   n, i, list, m, j, targets) {
     n = split(refs[p], list, "\n")
     for (i = 1; i <= n; i++) if (list[i] != "") {
       m = split(expand(list[i]), targets, "\n")
       for (j = 1; j <= m; j++) if (targets[j] != "") visit(targets[j])
     }
+  }
+  function visit(p) {
+    if (p in seen) return
+    seen[p] = 1; load(p); emit(p)
+    visit_references(p)
   }
   function emit(p,   n, i, list) {
     n = split(verdict[p], list, "\n")
@@ -139,14 +151,10 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
       else if (index(list[i], "fail\t") == 1) print "FAIL\t" id ": " substr(list[i], 6)
     }
   }
-  function finish(   n, i, list, m, j, targets) {
+  function finish() {
     if (id == "") return
     emit(inline)
-    n = split(refs[inline], list, "\n")
-    for (i = 1; i <= n; i++) if (list[i] != "") {
-      m = split(expand(list[i]), targets, "\n")
-      for (j = 1; j <= m; j++) if (targets[j] != "") visit(targets[j])
-    }
+    visit_references(inline)
     if (reusable != "-") {
       if (!(reusable in tracked_set)) { print "FAIL\t" id ": calls untracked " reusable; return }
       visit(reusable)
@@ -155,6 +163,10 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
   }
   BEGIN {
     mentions = "README|AGENTS\\.md"
+    profile = "(^|[^[:alnum:]_.-])profile([^[:alnum:]_.-]|$)"
+    # A wildcard directory can include profile even when the path never names it.
+    path_text = "[^[:space:]\"\047<>|;&]*"
+    document_glob = path_text "[][?*]" path_text "/" path_text "\\.md([^[:alnum:]_./-]|$)"
     whole = "(^|[^A-Za-z0-9_])(cp|rsync|tar|find|archive)[[:space:]]([^|;&]*[[:space:]])?(\"?[$][{]?(root|repo_root|source_root|GITHUB_WORKSPACE)[}]?/?[.]?\"?|[.]|[.]/)([[:space:]]|$)"
     while ((getline line < tracked) > 0) {
       paths[++ntracked] = line; tracked_set[line] = 1
@@ -173,7 +185,7 @@ awk -v root="$root" -v tracked="$work/tracked" -v exempt="$work/non-reading" '
 ' "$work/jobs" >"$work/verdicts"
 
 if grep -q '^FAIL' "$work/verdicts"; then
-  echo 'FAIL: unreviewed AGENTS.md or whole-checkout read in a selection-gated job:' >&2
+  echo 'FAIL: unreviewed AGENTS.md or whole-checkout read, or organization profile reference in a selection-gated job:' >&2
   awk -F '\t' '$1 == "FAIL" { print $2 }' "$work/verdicts" >&2
   exit 1
 fi
@@ -183,5 +195,5 @@ if ! diff -u "$work/readers" "$work/routed" >"$work/diff"; then
   cat "$work/diff" >&2
   exit 1
 fi
-printf 'PASS: README.md routes to its %s tracked gated readers among %s gated jobs; AGENTS.md has none.\n' \
+printf 'PASS: README.md routes to its %s tracked gated readers among %s gated jobs; AGENTS.md and the organization profile have none.\n' \
   "$(wc -l <"$work/readers" | tr -d ' ')" "$(wc -l <"$work/gated" | tr -d ' ')"

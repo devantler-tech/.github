@@ -1,0 +1,39 @@
+name: Release superseded catalogue CI
+
+on:
+  schedule:
+    - cron: "3/5 * * * *"
+
+permissions: {}
+
+concurrency:
+  group: release-superseded-catalogue-ci
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release obsolete PR verdicts
+    if: >-
+      github.repository == 'devantler-tech/.github' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 4
+    permissions:
+      actions: write # Read attempts and cancel a revalidated superseded run.
+      contents: read
+      pull-requests: read # Recheck the open PR head immediately before cancellation.
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Checkout the protected workflow source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Release only a superseded run with an unassigned verdict
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/release-superseded-ci.sh apply

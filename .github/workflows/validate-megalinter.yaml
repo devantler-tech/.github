@@ -15,6 +15,14 @@ on:
         description: Validate workflow concurrency queues before applying the bundled actionlint compatibility rule.
         type: boolean
         default: false
+      use-current-actionlint:
+        description: Use the pinned actionlint release with current GitHub Actions workflow syntax.
+        type: boolean
+        default: false
+      use-current-zizmor:
+        description: Use the pinned zizmor release with current GitHub Actions workflow syntax.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -25,7 +33,7 @@ jobs:
   scan-cupcake:
     name: Scan with MegaLinter Cupcake
     if: inputs.flavor == 'cupcake'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -43,18 +51,11 @@ jobs:
       GITHUB_STATUS_REPORTER: false
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Reserve space for scanner databases
-        # The scan runs in the MegaLinter image. It does not use these SDKs
-        # from the ephemeral Ubuntu runner. Trivy and Grype need room for
-        # both transferred and unpacked databases.
-        shell: bash
-        run: |
-          df -h /
-          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet
-          df -h /
+        uses: $/.github/actions/reserve-megalinter-disk
       - name: Checkout consumer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +85,7 @@ jobs:
         shell: bash
         env:
           SCAN_WORKSPACE: ${{ steps.scope.outputs.workspace }}
+          USE_CURRENT_ACTIONLINT: ${{ inputs.use-current-actionlint }}
         run: |
           validator=$(mktemp "$RUNNER_TEMP/validate-workflow-queues.XXXXXX")
           trap 'rm -f -- "$validator"' EXIT
@@ -93,7 +95,17 @@ jobs:
           printf '%s  %s\n' '15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a' "$validator" |
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
-          printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
+          if [[ "$USE_CURRENT_ACTIONLINT" != true ]]; then
+            printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
+          fi
+      - name: Set up current actionlint
+        id: current-actionlint
+        if: inputs.use-current-actionlint
+        uses: $/.github/actions/setup-current-actionlint
+      - name: Set up current zizmor
+        id: current-zizmor
+        if: inputs.use-current-zizmor
+        uses: $/.github/actions/setup-current-zizmor
       - name: Require zero copy-paste findings
         id: copy-paste-policy
         uses: $/.github/actions/require-zero-jscpd
@@ -105,6 +117,7 @@ jobs:
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
       - name: Read the MegaLinter verdict
         id: report
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         uses: $/.github/actions/read-megalinter-verdict
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
@@ -134,18 +147,11 @@ jobs:
       GITHUB_STATUS_REPORTER: false
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Reserve space for scanner databases
-        # The scan runs in the MegaLinter image. It does not use these SDKs
-        # from the ephemeral Ubuntu runner. Trivy and Grype need room for
-        # both transferred and unpacked databases.
-        shell: bash
-        run: |
-          df -h /
-          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet
-          df -h /
+        uses: $/.github/actions/reserve-megalinter-disk
       - name: Checkout consumer
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,6 +181,7 @@ jobs:
         shell: bash
         env:
           SCAN_WORKSPACE: ${{ steps.scope.outputs.workspace }}
+          USE_CURRENT_ACTIONLINT: ${{ inputs.use-current-actionlint }}
         run: |
           validator=$(mktemp "$RUNNER_TEMP/validate-workflow-queues.XXXXXX")
           trap 'rm -f -- "$validator"' EXIT
@@ -184,7 +191,17 @@ jobs:
           printf '%s  %s\n' '15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a' "$validator" |
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
-          printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
+          if [[ "$USE_CURRENT_ACTIONLINT" != true ]]; then
+            printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
+          fi
+      - name: Set up current actionlint
+        id: current-actionlint
+        if: inputs.use-current-actionlint
+        uses: $/.github/actions/setup-current-actionlint
+      - name: Set up current zizmor
+        id: current-zizmor
+        if: inputs.use-current-zizmor
+        uses: $/.github/actions/setup-current-zizmor
       - name: Require zero copy-paste findings
         id: copy-paste-policy
         uses: $/.github/actions/require-zero-jscpd
@@ -197,6 +214,7 @@ jobs:
           GOTOOLCHAIN: auto
       - name: Read the MegaLinter verdict
         id: report
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         uses: $/.github/actions/read-megalinter-verdict
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
@@ -204,6 +222,20 @@ jobs:
         run: |
           echo '::error::MegaLinter must scan files and report zero findings and fixes.'
           exit 1
+      - name: Verify the current workflow syntax fixture was scanned
+        id: current-actionlint-fixture
+        if: inputs.catalogue-fixture && inputs.use-current-actionlint
+        shell: bash
+        run: |
+          jq -e 'any(.linters[]; .name == "ACTION_ACTIONLINT" and .files_number == 1)' \
+            "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
+      - name: Verify the workflow security fixture was scanned
+        id: current-zizmor-fixture
+        if: inputs.catalogue-fixture && inputs.use-current-zizmor
+        shell: bash
+        run: |
+          jq -e 'any(.linters[]; .name == "ACTION_ZIZMOR" and .files_number == 1)' \
+            "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
   lint:
     name: MegaLinter

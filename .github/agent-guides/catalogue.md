@@ -231,10 +231,12 @@ pass; the generic budget bound is not permission to omit tests or declare that o
 | `deploy-guards.yaml`                     | This repository                                                                                                         |
 | `governance-audits.yaml`                 | This repository                                                                                                         |
 | `inspect-release-recovery.yaml`          | This repository; default-off manual diagnosis, not a reusable consumer interface                                        |
+| `megalinter-baseline.yaml`               | This repository. The manual check runs a read-only scan of the full catalogue on protected main.                        |
 | `organization-settings-audit.yaml`       | This repository                                                                                                         |
 | `pr-metadata-guards.yaml`                | This repository                                                                                                         |
 | `publish-release-recovery.yaml`          | This repository; default-off confirmed manual recovery, not a reusable consumer interface                               |
 | `reconcile-parked-merges.yaml`           | This repository; scheduled revocation of pending merges on PRs labelled `blocked`                                       |
+| `release-superseded-ci.yaml`             | This repository; scheduled release of an obsolete PR run whose only unfinished job is an unassigned verdict             |
 | `release.yaml`                           | This repository                                                                                                         |
 | `repository-admin-team-audit.yaml`       | This repository                                                                                                         |
 | `repository-coverage-check.yaml`         | This repository                                                                                                         |
@@ -242,4 +244,3 @@ pass; the generic budget bound is not permission to omit tests or declare that o
 | `repository-pr-admission.yaml`           | Shared read-only organization admission plumbing; product validators remain local                                       |
 | `stale-repository-identifier.yaml`       | This repository                                                                                                         |
 | `stale-issues.yaml`                      | This repository; scheduled/manual pilot of the shared inactive-issue policy                                             |
-| `verify-broker-deployment-read.yaml`     | This repository. The manual check verifies access to deployment records in a private repository.                        |

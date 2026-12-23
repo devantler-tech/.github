@@ -129,7 +129,7 @@ jobs:
       require-clean-megalinter: ${{ env.REQUIRE_CLEAN_MEGALINTER }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -361,7 +361,7 @@ jobs:
   tidy:
     name: "\U0001F4E6 Tidy"
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     needs: [changes]
     defaults:
       run:
@@ -385,7 +385,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -478,7 +478,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -569,7 +569,7 @@ jobs:
           fi
   deadcode:
     name: "\U0001F50D Dead Code Analysis"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -605,7 +605,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -763,7 +763,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -942,7 +942,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -1014,6 +1014,23 @@ jobs:
             echo 'JSON_REPORTER_FILE_NAME=mega-linter-report.json'
             echo 'REPORT_OUTPUT_FOLDER=/github/runner_temp/megalinter-report'
           } >> "$GITHUB_ENV"
+      # The Go flavor bundles an OSV-Scanner built with Go 1.26. Keep its
+      # call analysis when the module or a nested fixture requires Go 1.27.
+      - name: Prepare OSV-Scanner for the Go container
+        id: osv
+        env:
+          OSV_VERSION: v2.8.0
+          OSV_SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool_dir="$(mktemp -d "$RUNNER_TEMP/osv-scanner.XXXXXXXX")"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+            --proto '=https' --proto-redir '=https' --output "$tool_dir/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          printf '%s  %s\n' "$OSV_SHA256" "$tool_dir/osv-scanner" | sha256sum -c -
+          chmod 0755 "$tool_dir" "$tool_dir/osv-scanner"
+          printf 'executable=/github/runner_temp/%s/osv-scanner\n' "${tool_dir##*/}" >> "$GITHUB_OUTPUT"
       - name: Require zero copy-paste findings
         if: needs.changes.outputs.require-clean-megalinter == 'true'
         id: copy-paste-policy
@@ -1026,6 +1043,7 @@ jobs:
         env:
           DEFAULT_WORKSPACE: ${{ needs.changes.outputs.module-directory }}
           GOTOOLCHAIN: go${{ steps.setup-go.outputs.go-version }}
+          REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE: ${{ steps.osv.outputs.executable }}
           GOMODCACHE: /github/runner_temp/go-mod-cache
           MEGALINTER_CONFIG: ${{ github.workspace }}/.mega-linter.yml
           VALIDATE_ALL_CODEBASE: true
@@ -1090,7 +1108,7 @@ jobs:
     permissions: {}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Require a clean report
@@ -1106,7 +1124,7 @@ jobs:
   build:
     name: "\U0001F3D7️ Build"
     timeout-minutes: 20
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     needs: [changes]
     defaults:
       run:
@@ -1118,7 +1136,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1235,7 +1253,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1361,7 +1379,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1478,7 +1496,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
@@ -1510,7 +1528,7 @@ jobs:
       - name: Observe Go storage after setup
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: bash "$RUNNER_TEMP/measure-go-disk.sh" snapshot after-setup
@@ -1586,7 +1604,7 @@ jobs:
       - name: Observe Go storage after restore
         if: ${{ needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           GO_DISK_MODULE_PRIMARY_KEY: ${{ steps.go-mod-cache.outputs.cache-primary-key }}
@@ -1656,7 +1674,7 @@ jobs:
         id: disk-observation-report
         if: ${{ !cancelled() && needs.changes.outputs.disk-observation == 'true' }}
         env:
-          GO_DISK_OBSERVATION: 'true'
+          GO_DISK_OBSERVATION: "true"
           GO_DISK_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GO_DISK_WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
         run: |
@@ -1722,7 +1740,7 @@ jobs:
       code-quality: write
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1839,7 +1857,7 @@ jobs:
           go_temp="$RUNNER_TEMP/go-tmp"
           mkdir -p -- "$go_temp"
           [[ -d "$go_temp" && -w "$go_temp" ]] || { echo '::error::The Go temporary directory is not writable'; exit 2; }
-          timeout_command=timeout
+          timeout_command="timeout"
           # Ubuntu 26 supplies GNU timeout under this explicit name.
           if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
           status=measured
