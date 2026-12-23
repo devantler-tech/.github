@@ -9,7 +9,7 @@ Open-source tools for running Kubernetes and working with AI agents, and custom 
 | **[KSail](https://github.com/devantler-tech/ksail)** | Creates and runs Kubernetes clusters, locally or in the cloud, from one tool. | [Quickstart](https://ksail.devantler.tech/start/quickstart/) |
 | **[Agent Plugins](https://github.com/devantler-tech/agent-plugins)** | Teaches VS Code, GitHub Copilot CLI and Claude Code new skills, and connects them to tools. | [Install](https://github.com/devantler-tech/agent-plugins#start-here) |
 | **[Platform Template](https://github.com/devantler-tech/platform-template)** | Sets up your own Kubernetes platform on Hetzner Cloud, managed through Git. | [What you get](https://github.com/devantler-tech/platform-template#what-you-get) |
-| **[Platform](https://github.com/devantler-tech/platform)** | The live platform behind our own services, shared as a reference. | [Documentation](https://platform.devantler.tech/) |
+| **[Platform](https://github.com/devantler-tech/platform)** | The live platform behind our own services, shared as a reference. | [How it is built](https://github.com/devantler-tech/platform/blob/main/docs/architecture.md) |
 | **[KHoist](https://github.com/devantler-tech/khoist)** | Lists a team's data products, their owners and their dependencies as Kubernetes resources. | [Try it locally](https://github.com/devantler-tech/khoist#try-it-locally) |
 | **[World at Ruin](https://github.com/devantler-tech/world-at-ruin)** | A role-playing game built almost entirely by AI agents. Early but playable; online play is in development. | [Play it](https://github.com/devantler-tech/world-at-ruin#play-it) |
 
