@@ -101,5 +101,5 @@ for enabled in false true; do
       fi
     done
   done
-  diff -u <(printf '%s\n' 'build -v ./...' 'build -v ./...' 'test ./...' 'test ./...' 'test -race -coverprofile=coverage.txt -covermode=atomic ./...' 'test -race -coverprofile=coverage.txt -covermode=atomic ./...') "$scratch/args"
+  diff -u <(printf '%s\n' 'build -v ./...' 'build -v ./...' 'test -timeout 20m ./...' 'test -timeout 20m ./...' 'test -timeout 20m -race -coverprofile=coverage.txt -covermode=atomic ./...' 'test -timeout 20m -race -coverprofile=coverage.txt -covermode=atomic ./...') "$scratch/args"
 done
