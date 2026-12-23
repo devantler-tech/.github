@@ -1,6 +1,6 @@
 # Devantler Tech
 
-Open-source tools for running Kubernetes and working with AI agents, and custom software for businesses. Built in Denmark by [Nikolai Emil Damm](https://devantler.tech/).
+Tools with public source code for running Kubernetes and working with AI agents, and custom software for businesses. Built in Denmark by [Nikolai Emil Damm](https://devantler.tech/).
 
 ## Projects
 
@@ -26,4 +26,4 @@ Need to replace a manual step or connect two systems?
 - [Project board](https://github.com/orgs/devantler-tech/projects/5): planned and ongoing work
 - [Finding applications and workflow results](https://github.com/devantler-tech/.github/blob/main/docs/github-navigation.md)
 
-Found a problem or have an idea? Open an issue in the project it concerns.
+Found a problem or have an idea? Open an issue in the project it concerns. Each project states its own licence.
