@@ -26,7 +26,7 @@ func args() []string {
 type responseEdit func(*http.Request, int, *int, *string, http.Header)
 
 // Native HTTP is the external boundary. All parsing, diagnosis and output are real.
-func exercise(t *testing.T, edit responseEdit, arguments []string, token string) (string, error, []string) {
+func exercise(t *testing.T, edit responseEdit, arguments []string, token string) (string, []string, error) {
 	t.Helper()
 	var requests []string
 	counts := map[string]int{}
@@ -50,12 +50,12 @@ func exercise(t *testing.T, edit responseEdit, arguments []string, token string)
 	defer server.Close()
 	var out bytes.Buffer
 	err := run(arguments, token, &out, newInspector(server.Client(), server.URL))
-	return out.String(), err, requests
+	return out.String(), requests, err
 }
 
 func refuse(t *testing.T, edit responseEdit) {
 	t.Helper()
-	out, err, _ := exercise(t, edit, args(), "fixture-token")
+	out, _, err := exercise(t, edit, args(), "fixture-token")
 	if err == nil || out != "" {
 		t.Fatalf("incomplete admission produced output %q (error %v)", out, err)
 	}
@@ -98,7 +98,7 @@ const publication = `{"id":17,"tag_name":"v1.222.1","target_commitish":"` + sour
 
 // Published evidence must not claim that this invocation published or inspected channel notes.
 func TestPresentReleaseIsDiagnosisWithoutPublicationOrNotesClaim(t *testing.T) {
-	out, err, requests := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
+	out, requests, err := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
 		if strings.Contains(r.URL.Path, "/releases/tags/") {
 			*status, *body = 200, publication
 		}
@@ -118,7 +118,7 @@ func TestPresentReleaseIsDiagnosisWithoutPublicationOrNotesClaim(t *testing.T) {
 
 // Producer branch metadata is valid only alongside the independently verified immutable tag.
 func TestPublishedDefaultBranchTargetStillBindsToCapturedTagSource(t *testing.T) {
-	out, err, requests := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
+	out, requests, err := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
 		if strings.Contains(r.URL.Path, "/releases/tags/") {
 			*status = 200
 			*body = strings.Replace(publication, source, "main", 1)
@@ -133,7 +133,7 @@ func TestPublishedDefaultBranchTargetStillBindsToCapturedTagSource(t *testing.T)
 func TestRunWorkflowRevisionSuffixBindsToDefaultBranchOrCapturedSource(t *testing.T) {
 	for _, suffix := range []string{"", "@main", "@refs/heads/main", "@" + source} {
 		t.Run(suffix, func(t *testing.T) {
-			out, err, requests := exercise(t, func(r *http.Request, _ int, _ *int, body *string, _ http.Header) {
+			out, requests, err := exercise(t, func(r *http.Request, _ int, _ *int, body *string, _ http.Header) {
 				if strings.Contains(r.URL.Path, "/attempts/") {
 					*body = changeJSON(*body, func(value map[string]any) {
 						value["path"] = ".github/workflows/release.yaml" + suffix
@@ -168,7 +168,7 @@ func TestReferencedWorkflowRefBindsToResolvedImmutableProducer(t *testing.T) {
 			if revision == "v13.10.11" {
 				ref = "refs/tags/v13.10.11"
 			}
-			out, err, requests := exercise(t, func(r *http.Request, _ int, _ *int, body *string, _ http.Header) {
+			out, requests, err := exercise(t, func(r *http.Request, _ int, _ *int, body *string, _ http.Header) {
 				if strings.Contains(r.URL.Path, "/attempts/") {
 					*body = changeJSON(*body, func(value map[string]any) {
 						value["referenced_workflows"] = []any{map[string]any{"path": base + "@" + revision, "sha": resolved, "ref": ref}}
@@ -213,7 +213,7 @@ func TestInvalidCLIInputsMakeNoRequests(t *testing.T) {
 			t.Run(strconv.Itoa(index)+"-"+value, func(t *testing.T) {
 				arguments := args()
 				arguments[index] = value
-				out, err, requests := exercise(t, nil, arguments, "fixture-token")
+				out, requests, err := exercise(t, nil, arguments, "fixture-token")
 				if err == nil || out != "" || len(requests) != 0 {
 					t.Fatalf("invalid input used network or stdout: %v %q %v", err, out, requests)
 				}
@@ -221,13 +221,13 @@ func TestInvalidCLIInputsMakeNoRequests(t *testing.T) {
 		}
 	}
 	for _, arguments := range [][]string{args()[:10], append(args(), "unexpected"), append(args(), "--api-url", "http://127.0.0.1"), append(args(), "--tag", "v1.222.1")} {
-		out, err, requests := exercise(t, nil, arguments, "fixture-token")
+		out, requests, err := exercise(t, nil, arguments, "fixture-token")
 		if err == nil || out != "" || len(requests) != 0 {
 			t.Fatalf("ambiguous flags used network: %v %q %v", err, out, requests)
 		}
 	}
 	for _, token := range []string{"", "fixture-token\n", "contains secret", strings.Repeat("a", 4097)} {
-		out, err, requests := exercise(t, nil, args(), token)
+		out, requests, err := exercise(t, nil, args(), token)
 		if err == nil || out != "" || len(requests) != 0 {
 			t.Fatal("invalid credential reached API")
 		}
@@ -301,7 +301,7 @@ func TestEveryHTTPReadFailsClosedWithoutRedirectRetryOrPartialOutput(t *testing.
 	for _, path := range paths {
 		for _, kind := range []string{"unauthorized", "forbidden", "rate-limit", "server-error", "redirect", "unexpected-status", "wrong-type", "malformed", "duplicate", "oversized", "truncated", "not-found"} {
 			t.Run(path+"/"+kind, func(t *testing.T) {
-				out, err, requests := exercise(t, func(r *http.Request, _ int, status *int, body *string, header http.Header) {
+				out, requests, err := exercise(t, func(r *http.Request, _ int, status *int, body *string, header http.Header) {
 					if r.URL.Path != "/repos/devantler-tech/platform"+path {
 						return
 					}
@@ -395,7 +395,7 @@ func TestUnsupportedReleaseConfigurationRefusesDiagnosis(t *testing.T) {
 func TestAnnotatedTagMustNameOriginalTagAndDirectCommit(t *testing.T) {
 	for _, scenario := range []string{"matching", "wrong-name", "wrong-sha", "nested", "wrong-source", "missing"} {
 		t.Run(scenario, func(t *testing.T) {
-			out, err, requests := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
+			out, requests, err := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
 				if strings.Contains(r.URL.Path, "/git/ref/") {
 					*body = `{"ref":"refs/tags/v1.222.1","object":{"type":"tag","sha":"2222222222222222222222222222222222222222"}}`
 				}
@@ -462,7 +462,7 @@ func TestChangedValidObservationsRefusePrematureDiagnosis(t *testing.T) {
 
 // A bounded timeout must discard the unfinished observation rather than report prior evidence.
 func TestReadTimeoutDoesNotProducePartialDiagnosis(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		time.Sleep(40 * time.Millisecond)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprint(w, `{}`)
@@ -524,7 +524,7 @@ func TestDuplicateSecurityFieldsCannotHideBehindOtherwiseValidResponses(t *testi
 func TestPackageJSONMayNotProvideAnotherReleaseConfiguration(t *testing.T) {
 	for _, content := range []string{`{"name":"fixture"}`, `{"name":"fixture","release":null}`, `{"release":{"extends":"arbitrary-code"}}`, `[]`} {
 		t.Run(content, func(t *testing.T) {
-			out, err, requests := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
+			out, requests, err := exercise(t, func(r *http.Request, _ int, status *int, body *string, _ http.Header) {
 				if strings.Contains(r.URL.Path, "/git/trees/") {
 					*body = changeJSON(*body, func(v map[string]any) {
 						v["tree"] = append(v["tree"].([]any), map[string]any{"path": "package.json", "type": "blob", "mode": "100644", "sha": blobSHA(content)})
@@ -597,7 +597,7 @@ func TestMaintainedProducerAndHarmlessJSONFieldOrderingRemainSupported(t *testin
 	maintained := "devantler-tech/.github/.github/workflows/create-release.yaml@10ab0f1c94b951c16f6db58d094b42d49e2f775f"
 	arguments := args()
 	arguments[11] = maintained
-	out, err, requests := exercise(t, func(r *http.Request, count int, _ *int, body *string, _ http.Header) {
+	out, requests, err := exercise(t, func(r *http.Request, count int, _ *int, body *string, _ http.Header) {
 		if strings.Contains(r.URL.Path, "/actions/runs/") {
 			*body = strings.Replace(*body, producer, maintained, 1)
 		}
@@ -695,7 +695,7 @@ func TestContentBytesMustMatchGitBlobEvenWhenAllClaimedIdentitiesAgree(t *testin
 
 // The executable bit alone does not make a regular JSON configuration unsafe.
 func TestExecutableRegularGitBlobIsSupported(t *testing.T) {
-	out, err, _ := exercise(t, func(r *http.Request, _ int, _ *int, body *string, _ http.Header) {
+	out, _, err := exercise(t, func(r *http.Request, _ int, _ *int, body *string, _ http.Header) {
 		if strings.Contains(r.URL.Path, "/git/trees/") {
 			*body = strings.Replace(*body, `"mode":"100644"`, `"mode":"100755"`, 1)
 		}

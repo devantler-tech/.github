@@ -193,7 +193,7 @@ exec "$CI_REAL_GIT" "$@"
 			t.Setenv("CI_REAL_GIT", realGit)
 			t.Setenv("CI_RAW_CASE", kind)
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-			paths, err := changedPaths(dir, base, head)
+			paths, err := changedPaths(dir, base, head, nil)
 			if kind == "failed-after-output" {
 				if err == nil {
 					t.Fatal("accepted plausible stdout from a failed raw Git read")

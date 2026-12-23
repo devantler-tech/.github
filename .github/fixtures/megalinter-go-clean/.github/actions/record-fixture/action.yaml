@@ -1,0 +1,10 @@
+---
+name: Record the workflow fixture
+description: Record a marker for the same-repository reference fixture
+
+runs:
+  using: composite
+  steps:
+    - name: Record a marker
+      shell: bash
+      run: echo workflow fixture
