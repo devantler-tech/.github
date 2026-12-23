@@ -263,7 +263,8 @@ jq -e 'index("test-validate-go-postgresql-fixture") != null' <<<"${selected}" >/
 jq -e 'index("test-go-cache-native-observer") != null' <<<"${selected}" >/dev/null || fail 'native Go cache observer left the independent coverage floor'
 jq -e 'index("test-go-workflow-guards") != null' <<<"${selected}" >/dev/null || fail 'grouped Go guards left the independent coverage floor'
 jq -en --argjson selected "${selected}" --slurpfile inventory "${repo_root}/.github/scripts/ci-selection/inventory.json" '
-  ($inventory[0].catalogue_optional | length == 41) and
+  ($inventory[0].catalogue_optional | length == 42) and
+  ($inventory[0].catalogue_optional | index("test-prepare-read-only-workspace") != null) and
   ($inventory[0].catalogue_optional | index("test-setup-container-builder") != null) and
   ($inventory[0].catalogue_optional | index("test-setup-container-builder-cache") != null) and
   ($selected | index("test-megalinter-advisory") != null) and

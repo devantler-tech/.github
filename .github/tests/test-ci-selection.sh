@@ -91,7 +91,8 @@ EVENT_NAME=push RUN_CATALOGUE=true CATALOGUE_SCOPE=true GITHUB_OUTPUT="$work/out
 selected="$(sed -n 's/^selected=//p' "$work/output")"
 full_selection="$selected"
 # The skill action executions moved with their standalone repositories; all remaining executions stay selected.
-jq -e 'length == 66 and index("test-setup-container-builder") != null and
+jq -e 'length == 67 and index("test-prepare-read-only-workspace") != null and
+  index("test-setup-container-builder") != null and
   index("test-setup-container-builder-cache") != null and
   index("test-lint-workflow") == null and
   index("test-lint-workflow-manual-fixes") == null' <<<"$selected" >/dev/null
