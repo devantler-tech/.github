@@ -3,33 +3,37 @@ kind: Repository
 metadata:
   name: world-at-ruin
   annotations:
+    # Binds this resource to the EXISTING devantler-tech/world-at-ruin repository
+    # (owner comes from the ProviderConfig credentials).
     crossplane.io/external-name: world-at-ruin
 spec:
-  # Observe-only: adopts the imperatively bootstrapped repo (org custom-property
-  # requirement — see the repo-creation bootstrap pattern) and mirrors live state
-  # into status.atProvider without writing to it.
-  #
-  # Synced/Ready already reports the observed state, so the two-stage flow's
-  # review precondition is met — but promotion is blocked on the provider, not on
-  # review. The shared patch in kustomization.yaml adds webCommitSignoffRequired
-  # to every Repository, and provider-upjet-github v0.19.1 (the latest release,
-  # embedding terraform-provider-github v6.6.0) sends that field on every update
-  # PATCH. GitHub rejects such a PATCH while the organization enforces signoff,
-  # even when the requested value is true —
-  # integrations/terraform-provider-github#2077. Promoting to Update would
-  # therefore not apply this repository's merge policy; it would leave a failed
-  # asynchronous update, the state application-template already carries and
-  # that tests/repository-update-policy.sh pins against.
-  #
-  # The shared merge policy still applies here and the drift check compares it
-  # with live settings. Promote to the full set except Delete (pinning
-  # visibility/description as authoritative) once a provider-upjet-github
-  # release embeds terraform-provider-github v6.12.0 or later
-  # (devantler-tech/platform#2800).
-  managementPolicies:
-    - Observe
+  managementPolicies: ["Observe", "Create", "Update"]
   forProvider:
     name: world-at-ruin
+    visibility: public
+    archived: false
+    description: "Open-world RPG made in Godot almost entirely by AI agents. Explore an early version alone on macOS; combat and online play are in development."
+    hasIssues: true
+    # Pictures from the running game, for visitors who don't want to install it.
+    homepageUrl: "https://github.com/devantler-tech/world-at-ruin/tree/main/docs/phase-0"
+    mergeCommitMessage: PR_TITLE
+    mergeCommitTitle: MERGE_MESSAGE
+    squashMergeCommitMessage: COMMIT_MESSAGES
+    squashMergeCommitTitle: COMMIT_OR_PR_TITLE
+    topics:
+      [
+        "ai-agents",
+        "game",
+        "gamedev",
+        "gdscript",
+        "godot",
+        "godot-engine",
+        "godot4",
+        "macos",
+        "open-world",
+        "procedural-generation",
+        "rpg",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default
