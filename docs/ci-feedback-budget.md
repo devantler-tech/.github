@@ -118,8 +118,9 @@ protected ref. The command records the ref and executed source separately.
 For KSail, the observer includes repository-owned CodeQL when its branch rule
 requires CodeQL and repository default setup is disabled. The observer verifies
 the original first attempt, the workflow file against the protected base, and
-one successful native upload inside each expected language job's interval. It
-matches the analyzed content and its ordered base and head parents against
+one successful native upload inside each expected language job's interval. Uploads
+from before the first of those jobs started belong to an earlier commit's run and
+are ignored, unless they name the same analyzed commit. The observer matches the analyzed content and its ordered base and head parents against
 GitHub's current PR integration. A successful native CodeQL check is necessary
 and can precede the final upload, so the clock also includes the last analysis
 job. Unsupported attempts or incomplete evidence withhold the receipt. Managed

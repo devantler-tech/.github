@@ -122,7 +122,10 @@ type nativeCodeAnalysis struct {
 	} `json:"tool"`
 }
 
-func readRepositoryAnalyses(ctx context.Context, api reader, prefix, ref string, created, completed time.Time,
+// A cancelled run for an earlier commit can still upload its failed analysis after this
+// run was created. This run cannot upload before its first language job starts, so
+// everything older than that belongs to another run.
+func readRepositoryAnalyses(ctx context.Context, api reader, prefix, ref string, completed time.Time,
 	windows map[string]scanWindow) (string, []uint64, bool) {
 	const pageSize, limit = 100, 1000
 	path := prefix + "/code-scanning/analyses?tool_name=CodeQL&ref=" + url.QueryEscape(ref)
@@ -130,6 +133,12 @@ func readRepositoryAnalyses(ctx context.Context, api reader, prefix, ref string,
 	seen := make(map[uint64]bool)
 	olderCommits := make(map[string]bool)
 	var analyzed string
+	firstStart := completed
+	for _, window := range windows {
+		if window.from.Before(firstStart) {
+			firstStart = window.from
+		}
+	}
 	for page := 1; page <= limit/pageSize; page++ {
 		var batch []nativeCodeAnalysis
 		if readJSON(ctx, api, fmt.Sprintf("%s&per_page=%d&page=%d", path, pageSize, page), &batch) != nil ||
@@ -146,7 +155,7 @@ func readRepositoryAnalyses(ctx context.Context, api reader, prefix, ref string,
 			if uploaded.After(completed) {
 				return "", nil, false
 			}
-			if uploaded.Before(created) {
+			if uploaded.Before(firstStart) {
 				olderCommits[item.SHA] = true
 				continue
 			}
@@ -250,7 +259,7 @@ func collectRepositoryCodeQL(ctx context.Context, api reader, o statusOptions, r
 		return result, false, false
 	}
 	ref := fmt.Sprintf("refs/pull/%d/merge", o.pullRequest)
-	analyzedSHA, ids, valid := readRepositoryAnalyses(ctx, api, prefix, ref, created, completed, windows)
+	analyzedSHA, ids, valid := readRepositoryAnalyses(ctx, api, prefix, ref, completed, windows)
 	if !valid {
 		return result, false, false
 	}
