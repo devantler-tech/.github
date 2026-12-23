@@ -129,7 +129,7 @@ jobs:
       require-clean-megalinter: ${{ env.REQUIRE_CLEAN_MEGALINTER }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -385,7 +385,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -478,7 +478,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -605,7 +605,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -763,7 +763,7 @@ jobs:
       GO_MEMORY_LIMIT: ${{ toJSON(inputs) == '{}' && '8GiB' || inputs.go-memory-limit }}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -942,7 +942,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4C4 Checkout"
@@ -1108,7 +1108,7 @@ jobs:
     permissions: {}
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Require a clean report
@@ -1136,7 +1136,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1379,7 +1379,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -1740,7 +1740,7 @@ jobs:
       code-quality: write
     steps:
       - name: "\U0001F6E1️ Harden runner"
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
