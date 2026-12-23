@@ -12,9 +12,9 @@ spec:
     name: monorepo
     visibility: public
     archived: false
-    description: "A home for all devantler's projects."
+    description: "One entry point to every Devantler Tech project, with shared decisions and the setup its AI agents work from."
     homepageUrl: "https://devantler.tech"
-    topics: ["metadata"]
+    topics: ["monorepo", "ai-agents", "agentic-engineering", "platform-engineering"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

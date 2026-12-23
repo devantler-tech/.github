@@ -12,10 +12,11 @@ spec:
   managementPolicies: ["Observe", "Create", "Update"]
   forProvider:
     name: business-site
-    description: "Devantler Tech's public business website, journal and reusable-product showcase."
+    description: "Source of devantler.tech: the website, journal and customer portal of Devantler Tech. Built with SvelteKit and Go."
     visibility: public
     hasIssues: true
     homepageUrl: "https://devantler.tech"
+    topics: ["sveltekit", "svelte", "golang", "website"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
