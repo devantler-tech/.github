@@ -14,8 +14,7 @@ spec:
     archived: false
     description: "Open-world RPG made in Godot almost entirely by AI agents. Explore an early version alone on macOS; combat and online play are in development."
     hasIssues: true
-    # Pictures from the running game, for visitors who don't want to install it.
-    homepageUrl: "https://github.com/devantler-tech/world-at-ruin/tree/main/docs/phase-0"
+    homepageUrl: "https://github.com/devantler-tech/world-at-ruin#play-it"
     mergeCommitMessage: PR_TITLE
     mergeCommitTitle: MERGE_MESSAGE
     squashMergeCommitMessage: COMMIT_MESSAGES
