@@ -16,9 +16,10 @@ spec:
     - Update
   forProvider:
     name: provider-upjet-unifi
-    description: "Crossplane provider for Ubiquiti UniFi, generated with Upjet from ubiquiti-community/terraform-provider-unifi. Manage UniFi networks, WLANs, firewall, VPN/WireGuard, devices and settings as Kubernetes resources."
+    description: "Crossplane provider for Ubiquiti UniFi, generated with Upjet. Manage networks, Wi-Fi, firewall, VPN, DNS and devices as Kubernetes resources."
     visibility: public
     hasIssues: true
+    topics: ["crossplane", "crossplane-provider", "kubernetes", "unifi", "ubiquiti", "upjet", "homelab"]
     # Shared kustomization patch supplies the squash-only merge policy and the
     # org-enforced commit signoff; nothing repo-specific needed here.
   providerConfigRef:
