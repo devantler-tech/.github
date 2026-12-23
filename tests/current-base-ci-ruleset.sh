@@ -17,7 +17,7 @@ kubectl kustomize "$root/deploy" |
             any(.requiredCheck[]?; .context == $context and .integrationId == 15368))
         )
       # These repositories have a queue and the organization rule, so the rule must still cover them.
-      | .repository | select(IN("monorepo", "business-site", "khoist", ".github") | not)] as $covered |
+      | .repository | select(IN("monorepo", "business-site", "khoist") | not)] as $covered |
     ($active | length > 0 and length == (unique | length) and all(.[]; type == "string")) and
     [ .[] | select(.kind == "OrganizationRuleset" and (
         .metadata.name == "require-current-ci" or .spec.forProvider.name == "Require CI on the current base"

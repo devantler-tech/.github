@@ -11,7 +11,6 @@ resources:
   - require-current-ci-on-healthchecks.yaml
   - require-merge-queue-on-agent-plugins.yaml
   - require-merge-queue-on-business-site.yaml
-  - require-merge-queue-on-dotgithub.yaml
   - require-merge-queue-on-khoist.yaml
   - require-merge-queue-on-monorepo.yaml
   - require-merge-queue-on-platform.yaml
