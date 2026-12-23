@@ -10,6 +10,8 @@ resources:
   - require-cla-gate-on-world-at-ruin.yaml
   - require-current-ci-on-healthchecks.yaml
   - require-merge-queue-on-agent-plugins.yaml
+  - require-merge-queue-on-business-site.yaml
+  - require-merge-queue-on-khoist.yaml
   - require-merge-queue-on-monorepo.yaml
   - require-merge-queue-on-platform.yaml
   - require-scaffold-validation-on-platform-tenant-template.yaml
