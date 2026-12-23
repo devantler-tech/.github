@@ -1654,7 +1654,7 @@ jobs:
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
           # Go stops a package after 10 minutes by default, which failed large suites at random.
-          # A hung test still ends here, with its stack, before the job limit.
+          # A hung test normally still ends here, with its stack, before the job limit.
           set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
@@ -1987,7 +1987,7 @@ jobs:
           FIXTURE_ENABLED: ${{ needs.changes.outputs.fixture-enabled }}
         run: |
           # Go stops a package after 10 minutes by default, which failed large suites at random.
-          # A hung test still ends here, with its stack, before the job limit.
+          # A hung test normally still ends here, with its stack, before the job limit.
           set -- -timeout 20m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }

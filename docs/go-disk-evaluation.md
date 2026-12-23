@@ -27,7 +27,7 @@ runner image and cache configuration.
 
 A capacity experiment does not establish whole-CI feedback time. Compare complete native
 first-attempt CI graphs for equivalent changed-path workloads at explicit base/head
-revisions. An unmerged draft may first set the four tiny-fixture budgets to 1024 as a
+revisions. An unmerged draft may first set the three tiny-fixture budgets to 1024 as a
 cleanup control, then restore their existing 32 GiB values. Finish the control run
 before pushing the restored policy, because CI cancels superseded PR runs. Merge only
 the restored policy after its own complete current-head validation and review.
