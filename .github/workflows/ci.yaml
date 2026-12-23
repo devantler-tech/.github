@@ -28,7 +28,7 @@ jobs:
       selected: ${{ steps.select.outputs.selected }}
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Checkout trusted base scope reader
@@ -99,7 +99,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📑 Checkout
@@ -186,7 +186,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📑 Checkout
@@ -256,7 +256,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📑 Checkout
@@ -328,7 +328,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📑 Checkout
@@ -364,7 +364,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📑 Checkout
@@ -399,7 +399,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📑 Checkout
@@ -466,7 +466,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -491,7 +491,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -513,7 +513,7 @@ jobs:
       packages: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -539,7 +539,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -591,7 +591,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -684,7 +684,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -738,7 +738,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -794,7 +794,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -858,7 +858,7 @@ jobs:
       )
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -883,7 +883,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -905,7 +905,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -947,7 +947,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1000,7 +1000,7 @@ jobs:
       packages: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1015,7 +1015,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: ✅ Verify GHCR login
-        run: cat ~/.docker/config.json | grep -q "ghcr.io"
+        run: grep -Fq "ghcr.io" ~/.docker/config.json
 
   test-check-ci-run-budget:
     name: "[Test] CI Run Budget (${{ matrix.os }})"
@@ -1029,7 +1029,7 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Checkout
@@ -1058,6 +1058,33 @@ jobs:
           GOTOOLCHAIN: local
         run: bash .github/tests/test-ci-run-budget.sh
 
+  # ── prepare-read-only-workspace ─────────────────────────────
+  test-prepare-read-only-workspace:
+    timeout-minutes: 5
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-prepare-read-only-workspace') }}"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Prepare read-only workspace
+        uses: $/actions/prepare-read-only-workspace
+
+      - name: Verify the checkout revision and credential boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --verify HEAD)" != "$GITHUB_SHA" ]]; then
+            echo '::error::Checkout must use the workflow revision.'
+            exit 1
+          fi
+          status=0
+          git config --local --name-only --get-regexp '^(http(\..+)?\.extraheader|includeif\..*\.path)$' >/dev/null || status=$?
+          if [[ "$status" != 1 ]]; then
+            echo '::error::Checkout must leave readable Git configuration without credential headers or includes.'
+            exit 1
+          fi
+
   # ── aggregate-job-checks ────────────────────────────────────
   test-aggregate-job-checks-empty:
     timeout-minutes: 5
@@ -1068,7 +1095,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1091,7 +1118,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1114,7 +1141,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1150,7 +1177,7 @@ jobs:
       actions: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1160,11 +1187,31 @@ jobs:
           persist-credentials: false
 
       - name: Verify native workflow startup snapshot
+        id: complete-ci
+        uses: $/actions/aggregate-job-checks
+        with:
+          job-results: "success success"
+          check-name: Native startup snapshot fixture
+          require-complete-ci: "true"
+
+      - name: Reject skipped jobs in complete CI mode
+        id: skipped
+        continue-on-error: true
         uses: $/actions/aggregate-job-checks
         with:
           job-results: "success skipped"
-          check-name: Native startup snapshot fixture
-          check-workflow-startup: "true"
+          require-complete-ci: "true"
+
+      - name: Verify complete CI requires startup evidence and rejects skipped jobs
+        shell: bash
+        env:
+          STARTUP_CLEAR: ${{ steps.complete-ci.outputs.startup-clear }}
+          SKIPPED_OUTCOME: ${{ steps.skipped.outcome }}
+        run: |
+          if [[ "$STARTUP_CLEAR" != "true" || "$SKIPPED_OUTCOME" != "failure" ]]; then
+            echo "::error::Expected a clear startup snapshot and a failed aggregate for a skipped job."
+            exit 1
+          fi
 
       # Exit status alone cannot tell a failed job, a GitHub-abandoned job and a malformed input
       # apart, so this runs the action's own run block against each class and asserts the
@@ -1226,7 +1273,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1245,7 +1292,7 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          if dotnet nuget list source | grep -Fq 'github [Enabled]'; then
+          if dotnet nuget list source | grep -F 'github [Enabled]' > /dev/null; then
             echo "::error::Pull-request tests configured the authenticated GHCR feed"
             exit 1
           fi
@@ -1266,7 +1313,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1300,7 +1347,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if find .github/fixtures/run-dotnet-tests-mtp-no-coverage -name '*.cobertura.xml' -print | grep -q .; then
+          if find .github/fixtures/run-dotnet-tests-mtp-no-coverage -name '*.cobertura.xml' -print | grep . > /dev/null; then
             echo "::error::run-dotnet-tests produced coverage for a fixture without the coverage extension — the no-extension branch did not run"
             exit 1
           fi
@@ -1323,7 +1370,7 @@ jobs:
       code-quality: write
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1458,6 +1505,97 @@ jobs:
           fi
         shell: bash
 
+  test-setup-container-builder:
+    timeout-minutes: 10
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-container-builder') }}"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    strategy:
+      matrix:
+        cache-binary: ["true", "false"]
+    env:
+      BUILDX_VERSION: v0.34.1
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Set up container builder
+        uses: $/actions/setup-container-builder
+        with:
+          buildx-version: ${{ env.BUILDX_VERSION }}
+          cache-binary: ${{ matrix.cache-binary }}
+
+      - name: Verify the installed builder and available platforms
+        shell: bash
+        run: |
+          version="$(docker buildx version)"
+          if [[ " $version " != *" $BUILDX_VERSION "* ]]; then
+            echo "::error::Buildx did not install the requested version"
+            exit 1
+          fi
+          builder="$(docker buildx inspect --bootstrap)"
+          if [[ "$builder" != *"linux/amd64"* || "$builder" != *"linux/arm64"* ]]; then
+            echo "::error::Buildx did not report both Linux build platforms"
+            exit 1
+          fi
+
+  test-setup-container-builder-cache:
+    timeout-minutes: 5
+    needs: [select-ci-tests, test-setup-container-builder]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-container-builder-cache') }}"
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      actions: read
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Verify the effective Buildx cache setting
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work=$(mktemp -d "$RUNNER_TEMP/buildx-cache.XXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          # A job-only rerun can reuse successful matrix jobs from the same workflow run.
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"
+          gh api --paginate --slurp "$jobs" > "$work/jobs.json"
+          # Older runner CLIs return the log bytes without this opt-in.
+          gh api --help > "$work/gh-api-help"
+          log_args=()
+          if grep -Eq '^[[:space:]]+--allow-escape-sequences(\[=true\|false\])?([[:space:]]|$)' "$work/gh-api-help"; then
+            log_args+=(--allow-escape-sequences)
+          fi
+          for cache_binary in true false; do
+            name="test-setup-container-builder ($cache_binary)"
+            job_id=$(jq -er --arg name "$name" '
+              [.[].jobs[] | select(.name == $name)] | group_by(.run_attempt) | last // [] |
+              if length == 1 and .[0].conclusion == "success" then .[0].id
+              else error("Expected one successful matrix job named " + $name)
+              end
+            ' "$work/jobs.json")
+            gh api "${log_args[@]}" "repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" > "$work/$cache_binary.log"
+          done
+
+          # The pinned toolkit populates the local tool cache in both modes.
+          # Its Actions cache reports a restore on a hit or a save on a miss.
+          cache_key='buildx-dl-bin-[0-9]+\.[0-9]+\.[0-9]+-linux-x64'
+          backend_use="(Restored $cache_key from|Caching $cache_key to) GitHub Actions cache"
+          if ! grep -Eq "$backend_use" "$work/true.log"; then
+            echo "::error::Buildx did not use the GitHub Actions cache when enabled"
+            exit 1
+          fi
+          sed -n '/##\[group\]Download buildx from GitHub Releases/,/##\[endgroup\]/p' "$work/false.log" > "$work/download.log"
+          if ! grep -Fq 'GitHub Actions cache disabled' "$work/download.log" || grep -Eq "$backend_use" "$work/false.log"; then
+            echo "::error::Buildx did not disable the GitHub Actions cache"
+            exit 1
+          fi
+
   test-setup-go-toolchain:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -1470,7 +1608,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1509,7 +1647,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1533,7 +1671,7 @@ jobs:
           fi
           echo "GOPRIVATE: $goprivate"
 
-          if git config --global --get-regexp '^url\..*\.insteadof$' 2>/dev/null | grep -q 'x-access-token'; then
+          if git config --global --get-regexp '^url\..*\.insteadof$' 2>/dev/null | grep -F 'x-access-token' > /dev/null; then
             echo "::error::A GitHub token was persisted in global Git configuration"
             exit 1
           fi
@@ -1552,7 +1690,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1584,7 +1722,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1682,7 +1820,7 @@ jobs:
       code-quality: write
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1712,7 +1850,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1748,7 +1886,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1784,7 +1922,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1839,7 +1977,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: 📑 Checkout
@@ -1891,7 +2029,7 @@ jobs:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1940,7 +2078,7 @@ jobs:
       packages: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -1961,7 +2099,7 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          if dotnet nuget list source | grep -Fq 'github [Enabled]'; then
+          if dotnet nuget list source | grep -F 'github [Enabled]' > /dev/null; then
             echo "::error::Negative pull-request test configured the authenticated GHCR feed"
             exit 1
           fi
@@ -1993,7 +2131,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2055,7 +2193,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2118,7 +2256,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2157,7 +2295,7 @@ jobs:
     timeout-minutes: 5
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Lint] Shell Pipeline Assertions"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     env:
@@ -2169,7 +2307,7 @@ jobs:
         .github/tests
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2201,12 +2339,12 @@ jobs:
   lint-readme-parity:
     timeout-minutes: 5
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2308,12 +2446,12 @@ jobs:
   test-go-storage-contracts:
     timeout-minutes: 15
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2334,12 +2472,12 @@ jobs:
   test-publish-contracts:
     timeout-minutes: 10
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2363,12 +2501,12 @@ jobs:
   lint-ci-coverage-parity:
     timeout-minutes: 15
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -2392,6 +2530,10 @@ jobs:
       - name: 🧪 Check deployment scope and full catalogue fallback
         shell: bash
         run: bash .github/tests/test-ci-catalogue-scope.sh
+
+      - name: Verify superseded catalogue CI cancellation boundaries
+        shell: bash
+        run: bash .github/tests/test-release-superseded-ci.sh
 
       - name: 🔒 Assert native fixture OS, credential and source-state boundaries
         shell: bash
@@ -2422,6 +2564,9 @@ jobs:
 
       - name: Verify the zero-findings report gate
         run: bash .github/tests/test-megalinter-report.sh
+
+      - name: Verify the MegaLinter disk preflight and cleanup fallback
+        run: bash .github/tests/test-megalinter-disk-preflight.sh
 
       - name: Guard the compatible linter against its real Go 1.27 finding fixture
         run: bash .github/tests/test-go-linter-toolchain.sh
@@ -2613,8 +2758,6 @@ jobs:
       - name: 🧪 Check the test-wiring guard rejects disconnected scripts
         shell: bash
         run: bash .github/tests/test-test-script-wiring.sh
-
-
 
       - name: 🔐 Check TODO self-tests have no issue-write ceiling
         shell: bash
@@ -2864,7 +3007,7 @@ jobs:
       actions: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Checkout observer
@@ -2959,7 +3102,7 @@ jobs:
       code-quality: write
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Checkout
@@ -2993,7 +3136,7 @@ jobs:
       code-quality: write
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: Checkout
@@ -3067,7 +3210,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3075,6 +3218,32 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Prepare comment payloads
+        id: comment-payloads
+        env:
+          ORDINARY_COMMENT_EVENT: '{"event_name":"issue_comment","dry_run":false,"issue":{}}'
+          PULL_REQUEST_COMMENT_EVENT: >-
+            {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}}}
+        run: |
+          echo "ordinary=$ORDINARY_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+          echo "pull_request=$PULL_REQUEST_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+
+      - name: 🧪 Evaluate comment eligibility in GitHub Actions
+        id: comment-eligibility
+        shell: bash
+        env:
+          ISSUE_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.ordinary).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.ordinary).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.ordinary).issue.pull_request)) && 'run' || 'skip' }}
+          PULL_REQUEST_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.pull_request).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.pull_request).event_name != 'issue_comment' ||
+            fromJSON(steps.comment-payloads.outputs.pull_request).issue.pull_request)) && 'run' || 'skip' }}
+        run: |
+          test "$ISSUE_COMMENT_ROUTE" = skip
+          test "$PULL_REQUEST_COMMENT_ROUTE" = run
 
       - name: 🧪 Verify non-mutating workflow boundary
         run: bash .github/tests/test-auto-merge-dry-run.sh
@@ -3117,7 +3286,7 @@ jobs:
       queue: max
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3134,7 +3303,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3195,7 +3364,7 @@ jobs:
     # then needs harden-runner's denial for its own attempt. Neither leg needs credentials.
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions: {}
     strategy:
       fail-fast: false
@@ -3203,7 +3372,7 @@ jobs:
         policy: [block, audit]
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           # test-create-release-config.sh keeps this list aligned with the release job.
           egress-policy: ${{ matrix.policy }}
@@ -3283,7 +3452,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3347,7 +3516,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3358,7 +3527,6 @@ jobs:
 
       - name: 🧪 Verify the release PR lifecycle-label guard
         run: bash .github/tests/test-check-release-pr-lifecycle.sh
-
 
   test-scan-for-todo-comments:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
@@ -3461,14 +3629,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.25.14', '1.26.9', '1.27.2']
+        go: ["1.25.14", "1.26.9", "1.27.2"]
         fixture: [govulncheck-allowlist, govulncheck-generics]
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3516,14 +3684,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ['1.25.14', '1.26.9', '1.27.2']
+        go: ["1.25.14", "1.26.9", "1.27.2"]
         fixture: [govulncheck-allowlist, govulncheck-generics]
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3585,7 +3753,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3613,7 +3781,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -3943,7 +4111,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4085,7 +4253,7 @@ jobs:
       test-go-filter-nested-modules-blocks: ${{ steps.test-go-filter-nested-modules-blocks.outcome }}
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4134,7 +4302,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4181,7 +4349,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4216,7 +4384,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4271,7 +4439,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4326,7 +4494,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4393,7 +4561,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4450,7 +4618,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4475,7 +4643,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4541,6 +4709,8 @@ jobs:
     with:
       catalogue-fixture: true
       flavor: ${{ matrix.flavor }}
+      use-current-actionlint: true
+      use-current-zizmor: true
 
   test-megalinter-advisory:
     name: "[Test] MegaLinter - Reject advisory findings and applied fixes"
@@ -4552,7 +4722,7 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4683,7 +4853,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4889,11 +5059,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {scenario: ordinary, mode: ordinary, manual: 'false', upload: 'true'}
-          - {scenario: manual, mode: workflow, manual: 'true', upload: 'true'}
-          - {scenario: clean, mode: ordinary, manual: 'false', upload: 'true'}
-          - {scenario: read-only, mode: ordinary, manual: 'false', upload: 'false'}
-          - {scenario: export-failure, mode: workflow, manual: 'true', upload: 'true'}
+          - {
+              scenario: ordinary,
+              mode: ordinary,
+              manual: "false",
+              upload: "true",
+            }
+          - { scenario: manual, mode: workflow, manual: "true", upload: "true" }
+          - { scenario: clean, mode: ordinary, manual: "false", upload: "true" }
+          - {
+              scenario: read-only,
+              mode: ordinary,
+              manual: "false",
+              upload: "false",
+            }
+          - {
+              scenario: export-failure,
+              mode: workflow,
+              manual: "true",
+              upload: "true",
+            }
     defaults:
       run:
         # The composite must override a consumer's nested-module default.
@@ -4905,7 +5090,7 @@ jobs:
       ARTIFACT: prepare-fixes-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.scenario }}
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -4979,7 +5164,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -5151,12 +5336,12 @@ jobs:
     timeout-minutes: 5
     name: 🧹 Validate manifests
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -5360,12 +5545,12 @@ jobs:
     timeout-minutes: 5
     name: 🔑 Test Actions secrets
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
     steps:
       - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -5409,6 +5594,7 @@ jobs:
       - test-free-disk-space-keep
       - test-login-to-ghcr
       - test-check-ci-run-budget
+      - test-prepare-read-only-workspace
       - test-aggregate-job-checks-empty
       - test-aggregate-job-checks-success
       - test-aggregate-job-checks-failure
@@ -5416,6 +5602,8 @@ jobs:
       - test-run-dotnet-tests
       - test-run-dotnet-tests-mtp
       - test-run-dotnet-tests-preserves-source-mapping
+      - test-setup-container-builder
+      - test-setup-container-builder-cache
       - test-setup-go-toolchain
       - test-setup-go-toolchain-private-modules
       - test-setup-ksail-cli
@@ -5530,6 +5718,7 @@ jobs:
             ${{ needs.test-free-disk-space-keep.result }}
             ${{ needs.test-login-to-ghcr.result }}
             ${{ needs.test-check-ci-run-budget.result }}
+            ${{ needs.test-prepare-read-only-workspace.result }}
             ${{ needs.test-aggregate-job-checks-empty.result }}
             ${{ needs.test-aggregate-job-checks-success.result }}
             ${{ needs.test-aggregate-job-checks-failure.result }}
@@ -5537,6 +5726,8 @@ jobs:
             ${{ needs.test-run-dotnet-tests.result }}
             ${{ needs.test-run-dotnet-tests-mtp.result }}
             ${{ needs.test-run-dotnet-tests-preserves-source-mapping.result }}
+            ${{ needs.test-setup-container-builder.result }}
+            ${{ needs.test-setup-container-builder-cache.result }}
             ${{ needs.test-setup-go-toolchain.result }}
             ${{ needs.test-setup-go-toolchain-private-modules.result }}
             ${{ needs.test-setup-ksail-cli.result }}

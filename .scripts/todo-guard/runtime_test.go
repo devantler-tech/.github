@@ -84,7 +84,7 @@ func TestRawPathsAndCredentialsAreBound(t *testing.T) {
 	for _, path := range []string{"/github/linguist/master/other.yml", "/alstr/todo-to-issue-action/master/syntax.json?other=1"} {
 		t.Run(path, func(t *testing.T) {
 			calls := 0
-			g := newGuard(Config{}, &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) { calls++; return nil, errors.New("unexpected") })})
+			g := newGuard(Config{}, &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) { calls++; return nil, errors.New("unexpected") })})
 			r := httptest.NewRequest("GET", "https://raw.githubusercontent.com"+path, nil)
 			w := httptest.NewRecorder()
 			g.ServeHTTP(w, r)
@@ -157,7 +157,7 @@ func TestProductionTLSProxyLanguageReadsAndRejections(t *testing.T) {
 	for _, path := range []string{"/github/linguist/master/lib/linguist/languages.yml", "/unexpected"} {
 		t.Run(path, func(t *testing.T) {
 			calls := 0
-			g := newGuard(Config{}, &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+			g := newGuard(Config{}, &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) {
 				calls++
 				return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("Shell: fixture"))}, nil
 			})})

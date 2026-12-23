@@ -1,0 +1,4 @@
+self-hosted-runner:
+  labels:
+    # GitHub-hosted label added after the bundled actionlint runner list.
+    - ubuntu-26.04

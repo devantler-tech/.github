@@ -16,6 +16,10 @@ import (
 
 const head = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
+func fixtureOptions() options {
+	return options{repository: "example/repo", head: head, workflow: ".github/workflows/ci.yaml", event: "pull_request", runID: 42, attempt: 1}
+}
+
 type fixtureAPI struct {
 	run      []byte
 	page     []byte
@@ -78,7 +82,7 @@ func TestBudgetUsesJobCompletionAndStrictBoundary(t *testing.T) {
 		{"above", 901, "over_budget", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			o := options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 1}
+			o := fixtureOptions()
 			api := fixture(tc.seconds)
 			got, code := inspect(context.Background(), o, &api, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 			if code != tc.code || got.State != tc.state || got.ElapsedSeconds == nil || *got.ElapsedSeconds != float64(tc.seconds) {
@@ -101,6 +105,68 @@ func change(t *testing.T, raw []byte, mutate func(map[string]any)) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// TestExpectedWorkflowURL distinguishes a ruleset run from a repository run at the same path.
+func TestExpectedWorkflowURL(t *testing.T) {
+	const repositoryURL = "https://api.github.com/repos/example/repo/actions/workflows/123"
+	const rulesetURL = "https://api.github.com/repos/example/repo/actions/required_workflows/123"
+	now := time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name       string
+		expected   string
+		actual     string
+		numericID  int
+		changedURL string
+		reason     string
+	}{
+		{name: "repository", expected: repositoryURL, actual: repositoryURL, numericID: 123},
+		{name: "ruleset", expected: rulesetURL, actual: rulesetURL, numericID: 123},
+		{name: "same path and ID with the wrong origin", expected: rulesetURL, actual: repositoryURL, numericID: 123, reason: "workflow_identity_mismatch"},
+		{name: "URL and numeric ID disagree", expected: rulesetURL, actual: rulesetURL, numericID: 124, reason: "workflow_identity_mismatch"},
+		{name: "missing native URL", expected: rulesetURL, numericID: 123, reason: "workflow_identity_mismatch"},
+		{name: "URL changes during read", expected: rulesetURL, actual: rulesetURL, numericID: 123, changedURL: repositoryURL, reason: "run_changed_during_read"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := fixtureOptions()
+			o.workflowURL = tc.expected
+			f := fixture(899)
+			f.run = change(t, f.run, func(v map[string]any) {
+				v["workflow_url"] = tc.actual
+				v["workflow_id"] = tc.numericID
+			})
+			if tc.changedURL != "" {
+				f.final = change(t, f.run, func(v map[string]any) { v["workflow_url"] = tc.changedURL })
+			}
+			got, code := inspect(context.Background(), o, &f, now)
+			if tc.reason == "" {
+				if code != 0 || got.WorkflowURL != tc.expected {
+					t.Fatalf("bound workflow rejected: %+v code=%d", got, code)
+				}
+			} else if code != 2 || got.Reason != tc.reason || got.WorkflowURL != "" || got.ElapsedSeconds != nil {
+				t.Fatalf("inconsistent workflow evidence: %+v code=%d", got, code)
+			}
+		})
+	}
+}
+
+func TestInvalidWorkflowURLRefusedBeforeRead(t *testing.T) {
+	for _, url := range []string{
+		"https://api.github.com/repos/example/other/actions/workflows/123",
+		"http://api.github.com/repos/example/repo/actions/workflows/123",
+		"https://api.github.com/repos/example/repo/actions/runs/123",
+		"https://api.github.com/repos/example/repo/actions/workflows/123?extra=true",
+		"https://api.github.com/repos/example/repo/actions/workflows/0123",
+		"https://api.github.com/repos/example/repo/actions/workflows/18446744073709551616",
+	} {
+		o := fixtureOptions()
+		o.workflowURL = url
+		f := fixture(899)
+		got, code := inspect(context.Background(), o, &f, time.Now())
+		if code != 2 || f.reads != 0 || got.Reason != "invalid_arguments" {
+			t.Fatalf("%q was read: %+v code=%d", url, got, code)
+		}
+	}
 }
 
 // TestRefusesIncompleteOrMismatchedEvidence rejects unsafe run and page observations.
@@ -146,7 +212,7 @@ func TestRefusesIncompleteOrMismatchedEvidence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := fixture(899)
 			tc.mutate(&f)
-			got, code := inspect(context.Background(), options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 1}, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
+			got, code := inspect(context.Background(), fixtureOptions(), &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 			if code != tc.code || got.State == "within_budget" || got.ElapsedSeconds != nil {
 				t.Fatalf("invalid observation was accepted: %+v code=%d", got, code)
 			}
@@ -168,7 +234,7 @@ func TestRejectsUnboundOrUnfinishedJobs(t *testing.T) {
 		t.Run(fmt.Sprintf("%s=%v", tc.key, tc.value), func(t *testing.T) {
 			f := fixture(899)
 			f.page = change(t, f.page, func(v map[string]any) { v["jobs"].([]any)[0].(map[string]any)[tc.key] = tc.value })
-			got, code := inspect(context.Background(), options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 1}, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
+			got, code := inspect(context.Background(), fixtureOptions(), &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 			if code != 2 || got.ElapsedSeconds != nil {
 				t.Fatalf("job mismatch accepted: %+v code=%d", got, code)
 			}
@@ -186,12 +252,12 @@ func TestCompletePaginationAndStableAttempt(t *testing.T) {
 	job := one["jobs"].([]any)[0].(map[string]any)
 	var first []any
 	for i := 0; i < 100; i++ {
-		copy := map[string]any{}
+		jobCopy := map[string]any{}
 		for k, v := range job {
-			copy[k] = v
+			jobCopy[k] = v
 		}
-		copy["id"] = i + 1
-		first = append(first, copy)
+		jobCopy["id"] = i + 1
+		first = append(first, jobCopy)
 	}
 	page1, err := json.Marshal(map[string]any{"total_count": 101, "jobs": first})
 	if err != nil {
@@ -199,7 +265,7 @@ func TestCompletePaginationAndStableAttempt(t *testing.T) {
 	}
 	page2 := change(t, f.page, func(v map[string]any) { v["total_count"] = 101 })
 	f.pages = map[int][]byte{1: page1, 2: page2}
-	o := options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 1}
+	o := fixtureOptions()
 	got, code := inspect(context.Background(), o, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 	if code != 0 || got.ElapsedSeconds == nil || *got.ElapsedSeconds != 899 {
 		t.Fatalf("complete pages failed: %+v code=%d", got, code)
@@ -226,7 +292,9 @@ func TestRerunRetainsOriginalCreationClock(t *testing.T) {
 	f := fixture(901)
 	f.run = change(t, f.run, func(v map[string]any) { v["run_attempt"] = 2; v["run_started_at"] = "2026-10-19T00:14:59Z" })
 	// Successful jobs reused by a partial rerun still belong to attempt1.
-	got, code := inspect(context.Background(), options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 2}, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
+	o := fixtureOptions()
+	o.attempt = 2
+	got, code := inspect(context.Background(), o, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 	if code != 1 || got.ElapsedSeconds == nil || *got.ElapsedSeconds != 901 {
 		t.Fatalf("rerun reset budget: %+v code=%d", got, code)
 	}
@@ -242,13 +310,13 @@ func TestSkippedJobsCannotHideLateCompletionOrEmptyExecution(t *testing.T) {
 			"started_at": "2026-10-19T00:15:01Z", "completed_at": "2026-10-19T00:15:01Z",
 		})
 	})
-	got, code := inspect(context.Background(), options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 1}, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
+	got, code := inspect(context.Background(), fixtureOptions(), &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 	if code != 1 || got.ElapsedSeconds == nil || *got.ElapsedSeconds != 901 {
 		t.Fatalf("late skip hid duration: %+v code=%d", got, code)
 	}
 	f = fixture(899)
 	f.page = change(t, f.page, func(v map[string]any) { v["jobs"].([]any)[0].(map[string]any)["conclusion"] = "skipped" })
-	got, code = inspect(context.Background(), options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 1}, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
+	got, code = inspect(context.Background(), fixtureOptions(), &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 	if code != 2 || got.ElapsedSeconds != nil {
 		t.Fatalf("empty execution passed: %+v code=%d", got, code)
 	}
@@ -265,7 +333,7 @@ func TestNativeSkippedJobHasNoExecutionStartClock(t *testing.T) {
 			"started_at": "2026-10-19T00:00:03Z", "completed_at": "2026-10-19T00:00:02Z",
 		})
 	})
-	got, code := inspect(context.Background(), options{"example/repo", head, ".github/workflows/ci.yaml", "pull_request", 42, 1}, &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
+	got, code := inspect(context.Background(), fixtureOptions(), &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 	if code != 0 || got.ElapsedSeconds == nil || *got.ElapsedSeconds != 899 {
 		t.Fatalf("native skip placeholder rejected: %+v code=%d", got, code)
 	}

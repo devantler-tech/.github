@@ -20,7 +20,25 @@ spec:
     mergeCommitTitle: MERGE_MESSAGE
     squashMergeCommitMessage: COMMIT_MESSAGES
     squashMergeCommitTitle: COMMIT_OR_PR_TITLE
-    topics: ["cilium", "cloudnative-pg", "flux", "gateway-api", "gitops", "hetzner", "homelab", "infrastructure-as-code", "ksail", "kubernetes", "longhorn", "openbao", "platform-engineering", "self-hosted", "sops", "talos"]
+    topics:
+      [
+        "cilium",
+        "cloudnative-pg",
+        "flux",
+        "gateway-api",
+        "gitops",
+        "hetzner",
+        "homelab",
+        "infrastructure-as-code",
+        "ksail",
+        "kubernetes",
+        "longhorn",
+        "openbao",
+        "platform-engineering",
+        "self-hosted",
+        "sops",
+        "talos",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

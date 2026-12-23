@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Exercise aggregate-job-checks' actual run block against every class of job result it can be
-# handed, asserting the exit status AND which message was printed (#1098). Three failure paths
+# handed, asserting the exit status AND which message was printed (#1098). Three default failure paths
 # exist and must stay distinguishable, because each points the reader at a different remedy:
 #
 #   * failure / cancelled  -> a job genuinely failed; fix or re-run it;
@@ -27,6 +27,9 @@ yq -r '.runs.steps[] | select(.name == "📊 Summarize workflow result") | .run'
 
 check_name="Fixture Check"
 passed_msg="✅ ${check_name} — all jobs succeeded or were skipped."
+strict_passed_msg="✅ ${check_name} — all required jobs succeeded."
+strict_skipped_msg="❌ ${check_name} — at least one required job was skipped."
+strict_empty_msg="❌ ${check_name} — require-complete-ci needs a nonempty result list on one line."
 failed_msg="❌ ${check_name} — at least one job failed or was cancelled."
 abandoned_msg="❌ ${check_name} — at least one job was abandoned by GitHub"
 unknown_prefix="❌ ${check_name} — unknown job result:"
@@ -37,7 +40,8 @@ failures=0
 check() {
   local label="$1" results="$2" want_rc="$3" out rc=0 needle
   shift 3
-  out="$(JOB_RESULTS="$results" CHECK_NAME="$check_name" bash "$work/aggregate.sh" 2>&1)" || rc=$?
+  out="$(JOB_RESULTS="$results" CHECK_NAME="$check_name" REQUIRE_COMPLETE_CI="${REQUIRE_COMPLETE_CI:-}" \
+    bash "$work/aggregate.sh" 2>&1)" || rc=$?
   if [[ "$rc" != "$want_rc" ]]; then
     echo "FAIL: ${label} — exit ${rc}, want ${want_rc}; output: ${out}" >&2
     failures=$((failures + 1))
@@ -84,6 +88,20 @@ check "an unrecognised value fails as malformed input" "success unknown-status" 
 check "an unrecognised value outranks an abandoned job" "abandoned bogus" 1 \
   "${unknown_prefix} 'bogus'." -- "$abandoned_msg"
 check "a glob is reported literally, never expanded" "*" 1 "${unknown_prefix} '*'." -- "$abandoned_msg"
+
+REQUIRE_COMPLETE_CI=true check "strict mode accepts every successful job" "success success" 0 \
+  "$strict_passed_msg" -- "$passed_msg" "❌"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects a skipped job" "success skipped" 1 \
+  "$strict_skipped_msg" -- "$strict_passed_msg" "$passed_msg"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects an empty result list" "" 1 "$strict_empty_msg"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects a whitespace-only list" $' \t ' 1 "$strict_empty_msg"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects a multiline list" $'success\nfailure' 1 "$strict_empty_msg"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects a failed job" "success failure" 1 "$failed_msg"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects a cancelled job" "success cancelled" 1 "$failed_msg"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects an abandoned job" "abandoned" 1 "$abandoned_msg"
+REQUIRE_COMPLETE_CI=true check "strict mode rejects an unknown result" "success bogus" 1 "$unknown_prefix"
+REQUIRE_COMPLETE_CI=yes check "strict input must be true or false" "success" 2 \
+  "require-complete-ci must be true or false" -- "$passed_msg"
 
 [[ "$failures" -eq 0 ]] || {
   echo "FAIL: ${failures} aggregate-job-checks case(s) failed" >&2

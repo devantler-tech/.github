@@ -1,3 +1,4 @@
+// Package main measures the time between a CI trigger and runner startup.
 package main
 
 import (

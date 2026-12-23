@@ -54,6 +54,13 @@ func TestRootDocumentRouting(t *testing.T) {
 		want  []string
 	}{
 		{"README only", []string{"README.md"}, readers},
+		{"profile only", []string{"profile/README.md"}, []string{}},
+		{"profile and root README", []string{"profile/README.md", "README.md"}, readers},
+		{"profile with an action", []string{"profile/README.md", "actions/one/action.yaml"}, one},
+		{"profile with AGENTS", []string{"profile/README.md", "AGENTS.md"}, all},
+		{"profile and an unknown file", []string{"profile/README.md", "profile/other.md"}, all},
+		{"profile with shared CI", []string{"profile/README.md", ".github/workflows/ci.yaml"}, all},
+		{"profile with unknown Git status", []string{"profile/README.md", ".ci-selection-unproven-workflow-change"}, all},
 		{"AGENTS only", []string{"AGENTS.md"}, all},
 		{"README and AGENTS", []string{"README.md", "AGENTS.md"}, all},
 		{"AGENTS with action README only", []string{"AGENTS.md", "actions/one/README.md"}, all},
@@ -80,6 +87,9 @@ func TestRootDocumentRouting(t *testing.T) {
 	for _, event := range []string{"push", "merge_group"} {
 		if got := selectJobs(i, event, []string{"README.md"}); !reflect.DeepEqual(got, all) {
 			t.Fatalf("%s narrowed a README change: %v", event, got)
+		}
+		if got := selectJobs(i, event, []string{"profile/README.md"}); !reflect.DeepEqual(got, all) {
+			t.Fatalf("%s narrowed a profile change: %v", event, got)
 		}
 	}
 }
@@ -149,14 +159,17 @@ func TestReadmeReaderOwnershipFailsClosed(t *testing.T) {
 	}
 }
 
-// Additions, deletions, renames, symlinks and mode changes of a root document
+// Additions, deletions, renames, symlinks and mode changes of a selected document
 // are not ordinary modifications and must keep full coverage.
-func TestRootDocumentGitStatusRetainsFullFallback(t *testing.T) {
-	for _, doc := range []string{rootReadme, rootAgents} {
+func TestDocumentGitStatusRetainsFullFallback(t *testing.T) {
+	for _, doc := range []string{rootReadme, rootAgents, "profile/README.md"} {
 		for _, kind := range []string{"modified", "added", "deleted", "symlink", "renamed", "executable"} {
 			t.Run(doc+" "+kind, func(t *testing.T) {
 				dir, _, git := gitFixture(t)
 				p := filepath.Join(dir, doc)
+				if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+					t.Fatal(err)
+				}
 				if kind != "added" {
 					if err := os.WriteFile(p, []byte("base\n"), 0600); err != nil {
 						t.Fatal(err)
@@ -165,31 +178,11 @@ func TestRootDocumentGitStatusRetainsFullFallback(t *testing.T) {
 					git("commit", "-qm", "document baseline")
 				}
 				base := git("rev-parse", "HEAD")
-				switch kind {
-				case "modified", "added":
-					if err := os.WriteFile(p, []byte("changed\n"), 0600); err != nil {
-						t.Fatal(err)
-					}
-				case "deleted":
-					if err := os.Remove(p); err != nil {
-						t.Fatal(err)
-					}
-				case "symlink":
-					if err := os.Remove(p); err != nil {
-						t.Fatal(err)
-					}
-					if err := os.Symlink("actions/one/action.yaml", p); err != nil {
-						t.Fatal(err)
-					}
-				case "renamed":
-					if err := os.Rename(p, filepath.Join(dir, "actions/one/"+doc)); err != nil {
-						t.Fatal(err)
-					}
-				case "executable":
-					if err := os.Chmod(p, 0700); err != nil {
-						t.Fatal(err)
-					}
-				}
+				fixturePathChange{
+					path:       p,
+					linkTarget: "actions/one/action.yaml",
+					renameTo:   filepath.Join(dir, "actions", "one", filepath.Base(doc)),
+				}.apply(t, kind)
 				// AGENTS.md can only narrow beside a recognized source change.
 				if doc == rootAgents {
 					if err := os.WriteFile(filepath.Join(dir, "actions/one/action.yaml"), []byte("source\n"), 0600); err != nil {
@@ -198,21 +191,19 @@ func TestRootDocumentGitStatusRetainsFullFallback(t *testing.T) {
 				}
 				git("add", "-A", "--", ".")
 				git("commit", "-qm", "document change")
-				paths, err := changedPaths(dir, base, git("rev-parse", "HEAD"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				i, _ := dotnetSelectionFixture(t)
-				got := selectJobs(i, "pull_request", paths)
+				got, fullCount := selectFixturePRJobs(t, dir, base, git("rev-parse", "HEAD"))
 				want := sortedReaders()
 				if doc == rootAgents {
 					want = []string{"test-one", "test-one-wrapper"}
+				}
+				if doc == "profile/README.md" {
+					want = []string{}
 				}
 				if kind == "modified" {
 					if !reflect.DeepEqual(got, want) {
 						t.Fatalf("ordinary modification selected %v; want %v", got, want)
 					}
-				} else if len(got) != len(i.Jobs) {
+				} else if len(got) != fullCount {
 					t.Fatalf("%s incorrectly narrowed coverage: %v", kind, got)
 				}
 			})

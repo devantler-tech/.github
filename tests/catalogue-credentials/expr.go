@@ -1,3 +1,4 @@
+// Package main evaluates workflow expressions for the catalogue credential checks.
 package main
 
 import (
@@ -232,11 +233,8 @@ func (p *parser) and() any {
 func (p *parser) equal() any {
 	a := p.unary()
 	for {
-		neg := false
-		if p.take("==") {
-		} else if p.take("!=") {
-			neg = true
-		} else {
+		neg := p.take("!=")
+		if !neg && !p.take("==") {
 			break
 		}
 		b := p.unary()

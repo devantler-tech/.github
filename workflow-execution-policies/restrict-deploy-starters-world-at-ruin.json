@@ -3,15 +3,11 @@
   "enforcement": "active",
   "conditions": {
     "repository_name": {
-      "include": [
-        "world-at-ruin"
-      ],
+      "include": ["world-at-ruin"],
       "exclude": []
     },
     "workflow_path": {
-      "include": [
-        ".github/workflows/cd.yaml"
-      ],
+      "include": [".github/workflows/cd.yaml"],
       "exclude": []
     }
   },
