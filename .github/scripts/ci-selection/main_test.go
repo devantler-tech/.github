@@ -272,15 +272,48 @@ func TestGoWorkflowGuardGroupSelectionBoundaries(t *testing.T) {
 	}
 }
 
-func TestEntrypointBindsGitEvidenceAndSelectedOutput(t *testing.T) {
-	dir, base, git := gitFixture(t)
-	if err := os.WriteFile(filepath.Join(dir, "actions/one/action.yaml"), []byte("changed\n"), 0600); err != nil {
+type fixturePathChange struct {
+	path       string
+	linkTarget string
+	renameTo   string
+}
+
+func (change fixturePathChange) apply(t *testing.T, status string) {
+	t.Helper()
+	var err error
+	switch status {
+	case "modified", "added":
+		err = os.WriteFile(change.path, []byte("changed\n"), 0600)
+	case "deleted":
+		err = os.Remove(change.path)
+	case "symlink":
+		if err = os.Remove(change.path); err == nil {
+			err = os.Symlink(change.linkTarget, change.path)
+		}
+	case "renamed":
+		err = os.Rename(change.path, change.renameTo)
+	case "executable":
+		err = os.Chmod(change.path, 0700)
+	default:
+		t.Fatalf("unknown fixture status %q", status)
+	}
+	if err != nil {
+		t.Fatalf("apply %s to %s: %v", status, change.path, err)
+	}
+}
+
+func selectFixturePRJobs(t *testing.T, dir, base, head string) ([]string, int) {
+	t.Helper()
+	paths, err := changedPaths(dir, base, head, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	git("add", "actions/one/action.yaml")
-	git("commit", "-qm", "isolated action")
-	head := git("rev-parse", "HEAD")
-	i, w := dotnetSelectionFixture(t)
+	i, _ := dotnetSelectionFixture(t)
+	return selectJobs(i, "pull_request", paths), len(i.Jobs)
+}
+
+func prepareSelectionEntrypoint(t *testing.T, dir string, inventoryData any, workflowData workflow) string {
+	t.Helper()
 	writeJSON := func(name string, value any) string {
 		t.Helper()
 		data, err := json.Marshal(value)
@@ -294,9 +327,36 @@ func TestEntrypointBindsGitEvidenceAndSelectedOutput(t *testing.T) {
 		return path
 	}
 	args := os.Args
-	os.Args = []string{"ci-selection", dir, writeJSON("inventory.json", i), writeJSON("workflow.json", w)}
+	os.Args = []string{"ci-selection", dir, writeJSON("inventory.json", inventoryData), writeJSON("workflow.json", workflowData)}
 	t.Cleanup(func() { os.Args = args })
-	output := filepath.Join(dir, "output")
+	return filepath.Join(dir, "output")
+}
+
+func requireSelectionOutput(t *testing.T, output, want string, fails bool) {
+	t.Helper()
+	t.Setenv("GITHUB_OUTPUT", output)
+	if err := os.WriteFile(output, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(); (err != nil) != fails {
+		t.Fatalf("entrypoint error %v; expected failure %v", err, fails)
+	}
+	data, err := os.ReadFile(output)
+	if err != nil || string(data) != want {
+		t.Fatalf("output %q, error %v; want %q", data, err, want)
+	}
+}
+
+func TestEntrypointBindsGitEvidenceAndSelectedOutput(t *testing.T) {
+	dir, base, git := gitFixture(t)
+	if err := os.WriteFile(filepath.Join(dir, "actions/one/action.yaml"), []byte("changed\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	git("add", "actions/one/action.yaml")
+	git("commit", "-qm", "isolated action")
+	head := git("rev-parse", "HEAD")
+	i, w := dotnetSelectionFixture(t)
+	output := prepareSelectionEntrypoint(t, dir, i, w)
 	for _, tc := range []struct {
 		name, event, eligible, head, want string
 		fails                             bool
@@ -313,17 +373,7 @@ func TestEntrypointBindsGitEvidenceAndSelectedOutput(t *testing.T) {
 			t.Setenv("CATALOGUE_SCOPE", "true")
 			t.Setenv("BASE_SHA", base)
 			t.Setenv("HEAD_SHA", tc.head)
-			t.Setenv("GITHUB_OUTPUT", output)
-			if err := os.WriteFile(output, nil, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if err := run(); (err != nil) != tc.fails {
-				t.Fatalf("entrypoint error %v; expected failure %v", err, tc.fails)
-			}
-			data, err := os.ReadFile(output)
-			if err != nil || string(data) != tc.want {
-				t.Fatalf("output %q, error %v; want %q", data, err, tc.want)
-			}
+			requireSelectionOutput(t, output, tc.want, tc.fails)
 		})
 	}
 }
@@ -349,23 +399,8 @@ func TestDeploymentCatalogueScopeComposesWithSelection(t *testing.T) {
 	git("commit", "-qm", "deployment change")
 	head := git("rev-parse", "HEAD")
 	i, w := dotnetSelectionFixture(t)
-	writeJSON := func(name string, value any) string {
-		t.Helper()
-		data, err := json.Marshal(value)
-		if err != nil {
-			t.Fatal(err)
-		}
-		file := filepath.Join(dir, name)
-		if err := os.WriteFile(file, data, 0600); err != nil {
-			t.Fatal(err)
-		}
-		return file
-	}
 	inventoryJSON := map[string]any{"always": i.Always, "jobs": i.Jobs, "preserved": i.Preserved, "catalogue_optional": []string{"test-one", "test-two"}}
-	args := os.Args
-	os.Args = []string{"ci-selection", dir, writeJSON("inventory.json", inventoryJSON), writeJSON("workflow.json", w)}
-	t.Cleanup(func() { os.Args = args })
-	output := filepath.Join(dir, "output")
+	output := prepareSelectionEntrypoint(t, dir, inventoryJSON, w)
 	for _, tc := range []struct {
 		name, event, eligible, scope, want string
 		fails                              bool
@@ -383,17 +418,7 @@ func TestDeploymentCatalogueScopeComposesWithSelection(t *testing.T) {
 			t.Setenv("CATALOGUE_SCOPE", tc.scope)
 			t.Setenv("BASE_SHA", base)
 			t.Setenv("HEAD_SHA", head)
-			t.Setenv("GITHUB_OUTPUT", output)
-			if err := os.WriteFile(output, nil, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if err := run(); (err != nil) != tc.fails {
-				t.Fatalf("entrypoint error %v; expected failure %v", err, tc.fails)
-			}
-			data, err := os.ReadFile(output)
-			if err != nil || string(data) != tc.want {
-				t.Fatalf("output %q, error %v; want %q", data, err, tc.want)
-			}
+			requireSelectionOutput(t, output, tc.want, tc.fails)
 		})
 	}
 }
