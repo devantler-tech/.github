@@ -1,7 +1,7 @@
 # Go runner disk evaluation
 
-The shared Go workflows default to unconditional cleanup. Small CI fixtures use a
-32 GiB budget measured for their workload.
+The shared Go workflows clean up only when less than 64 GiB is free, the budget the
+trial below measured. Small CI fixtures use a 32 GiB budget measured for their workload.
 
 Capacity reads retain a five-second timeout and one-second forced-stop allowance.
 On Ubuntu 26, they select the supplied `gnutimeout` command so a hung observer's
@@ -27,8 +27,8 @@ runner image and cache configuration.
 
 A capacity experiment does not establish whole-CI feedback time. Compare complete native
 first-attempt CI graphs for equivalent changed-path workloads at explicit base/head
-revisions. An unmerged draft may first set the four tiny-fixture budgets to zero as a
-conservative control, then restore their existing 32 GiB values. Finish the control run
+revisions. An unmerged draft may first set the three tiny-fixture budgets to 1024 as a
+cleanup control, then restore their existing 32 GiB values. Finish the control run
 before pushing the restored policy, because CI cancels superseded PR runs. Merge only
 the restored policy after its own complete current-head validation and review.
 

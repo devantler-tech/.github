@@ -144,11 +144,11 @@ export PATH="$scratch/bin:$PATH" RUNNER_TEMP="$scratch/runner" FIXTURE_COMMAND_L
 for job in test coverage; do
   if [[ "$job" == test ]]; then
     name='🧪 Test'
-    base='test ./...'
+    base='test -timeout 20m ./...'
     measured='test'
   else
     name='📄 Generate coverage'
-    base='test -race -coverprofile=coverage.txt -covermode=atomic ./...'
+    base='test -timeout 20m -race -coverprofile=coverage.txt -covermode=atomic ./...'
     measured=coverage
   fi
   step "$job" "$name" >"$scratch/command.sh"

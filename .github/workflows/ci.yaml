@@ -3048,6 +3048,8 @@ jobs:
     with:
       working-directory: .github/tests/go-valid-fixture
       apply-signed-fixes: true
+      # Always run the real cleanup in one fixture, whatever the runner has free.
+      minimum-free-disk-gib: 1024
     permissions:
       contents: read
       pull-requests: read
