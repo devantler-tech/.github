@@ -1,0 +1,52 @@
+# ksail's "Require merge queue" rule on the default branch (devantler-tech/.github#1331).
+#
+# Every merge used to leave the other open PRs behind main. In the 40 PRs merged up to
+# 23 December 2026, main was merged back into a branch 89 times, and each time the whole check
+# ran again. The queue checks the exact result each PR would land as, without those updates.
+# ksail's CI, its CodeQL scan and its required workflows all run on `merge_group`, and its
+# TestMergeQueue tests keep CI jobs from leaving the queue unnoticed.
+#
+# ALLGREEN matters here: CI picks its jobs from one entry's own changes, so a green entry says
+# nothing about a failing one ahead of it.
+#
+# "Require CI on the current base" also stays in force on ksail. A pull request behind main can
+# still join the queue (proven by devantler-tech/monorepo#5584).
+#
+# One check takes about 40 minutes, so three entries are checked at once. The two-hour limit
+# leaves room for runner backlogs.
+#
+# Net-new and managed: no external-name, so Crossplane creates it on first reconcile.
+# LateInitialize writes the created id back as the external-name, so a provider restart cannot
+# create a second copy. No Delete: removing this file leaves the queue active. To turn it off,
+# set `enforcement: disabled`.
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryRuleset
+metadata:
+  name: ksail-require-merge-queue
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+    - LateInitialize
+  forProvider:
+    repository: ksail
+    name: Require merge queue
+    target: branch
+    enforcement: active
+    conditions:
+      - refName:
+          - include: ["~DEFAULT_BRANCH"]
+            exclude: []
+    rules:
+      - mergeQueue:
+          - checkResponseTimeoutMinutes: 120
+            groupingStrategy: ALLGREEN
+            maxEntriesToBuild: 3
+            maxEntriesToMerge: 1
+            mergeMethod: SQUASH
+            minEntriesToMerge: 1
+            minEntriesToMergeWaitMinutes: 1
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
