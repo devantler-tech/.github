@@ -4,9 +4,8 @@
 # reviewed again. The queue checks the exact result each PR would land as, without those updates.
 # monorepo's CI and its required workflows all run on `merge_group`.
 #
-# Pilot: "Require CI on the current base" also stays in force on monorepo until a queue run has
-# shown that GitHub refuses a failing candidate. GitHub does not document whether a pull request
-# behind main can join the queue while both rules apply, so the pilot tests that first.
+# "Require CI on the current base" also stays in force on monorepo. A pull request behind main can
+# still join the queue (proven by devantler-tech/monorepo#5584).
 #
 # The two-hour limit leaves room for runner backlogs, when valid monorepo CI has taken over an hour.
 #
