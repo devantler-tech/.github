@@ -15,8 +15,8 @@ spec:
     name: .github
     visibility: public
     archived: false
-    description: "A public organization profile"
-    topics: ["metadata"]
+    description: "Shared GitHub Actions workflows, repository settings as code and community files for Devantler Tech."
+    topics: ["github-actions", "reusable-workflows", "crossplane", "infrastructure-as-code"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
