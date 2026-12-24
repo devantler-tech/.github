@@ -9,7 +9,7 @@ runs:
       # Pinned to a branch commit, not a tag: Homebrew/actions publishes no tags
       # or releases (main-tracked only), so the comment names the branch + why
       # rather than a `# v<version>` — see CONTRIBUTING.md "External action pinning".
-      uses: Homebrew/actions/setup-homebrew@9938643fc0d849caeb9950072e7d54294e160eb2 # main (no upstream releases)
+      uses: Homebrew/actions/setup-homebrew@0b16b605ebbe8881267b416ec353d8c56db035f2 # main (no upstream releases)
       with:
         # Install with released Homebrew, rather than checking out its moving
         # development branch on every consumer run.
