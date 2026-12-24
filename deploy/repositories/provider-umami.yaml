@@ -17,6 +17,7 @@ spec:
     visibility: public
     archived: false
     description: "Crossplane provider for Umami analytics, written in Go. Manage Umami teams, websites, users and team members as Kubernetes resources."
+    homepageUrl: "https://marketplace.upbound.io/providers/devantler-tech/provider-umami"
     hasIssues: true
     topics: ["crossplane", "crossplane-provider", "kubernetes", "umami"]
   providerConfigRef:
