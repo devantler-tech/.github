@@ -1403,7 +1403,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
     steps:
       - name: 🔒 Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -1415,7 +1415,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 🧪 Verify KSail installation and trust boundaries
+      - name: 🧪 Verify version choice, checksum refusal and retries
         shell: bash
         run: bash .github/tests/test-setup-ksail-cli.sh
 
@@ -1425,7 +1425,6 @@ jobs:
       - name: ✅ Verify ksail is installed
         shell: bash
         run: |
-          brew list --cask --versions ksail
           ksail --version
 
   # ── .scripts/retry.sh (shared reliability helper) ──────────
