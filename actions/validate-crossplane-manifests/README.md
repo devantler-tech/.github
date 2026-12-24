@@ -67,7 +67,7 @@ steps:
 - A kind that no schema source covers. It is never skipped.
 - A source that cannot be read, declares no schema, or uses plain `http://`.
 - A package without an exact version, such as `latest`.
-- Manifests that hold no resources.
+- Manifests that hold no resources, or that wrap them in a `List`. Give each resource its own document.
 
 Exit code `1` means a resource is wrong. Exit code `2` means nothing was checked, because an
 input, a source or a download was unusable.

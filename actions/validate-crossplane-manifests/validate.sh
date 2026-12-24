@@ -36,6 +36,9 @@ has_kind() {
 
 yq e '.' "${manifests}" >/dev/null || unusable "manifests do not parse: ${manifests}"
 has_kind "${manifests}" || unusable "manifests hold no resources: ${manifests}"
+# The crossplane CLI accepts a List without looking at its items, so they would pass unchecked.
+lists="$(yq e -N 'select(.kind == "*List" and has("items")) | .kind' "${manifests}")" || unusable "manifests do not parse: ${manifests}"
+[ -z "${lists}" ] || unusable "manifests wrap resources in a List; give each resource its own document: ${manifests}"
 
 # Collect the packages and definitions from every source. Other documents in a source, such as an
 # ImageConfig beside a Provider, carry no schema and are left out.

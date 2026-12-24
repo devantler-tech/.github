@@ -47,6 +47,8 @@ expect "a kind without a schema fails" 1 "could not find CRD/XRD for: example.ne
 expect "a missing manifests file is unusable" 2 "manifests file not found" "${work}/absent.yaml" "${crd}"
 : >"${work}/empty.yaml"
 expect "empty manifests are unusable, not a pass" 2 "manifests hold no resources" "${work}/empty.yaml" "${crd}"
+{ printf 'apiVersion: v1\nkind: List\nitems:\n  - '; sed '1!s/^/    /' "${fixtures}/unknown-field.yaml"; } >"${work}/list.yaml"
+expect "resources wrapped in a List are refused, not skipped" 2 "wrap resources in a List" "${work}/list.yaml" "${crd}"
 expect "no source is unusable" 2 "schemas names no source" "${good}" $'\n  \n'
 expect "a missing source is unusable" 2 "could not read the schema source" "${good}" "${work}/absent.yaml"
 expect "one missing source beside a good one is unusable" 2 "could not read the schema source" "${good}" "${crd}"$'\n'"${work}/absent.yaml"
