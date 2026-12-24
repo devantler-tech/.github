@@ -10,8 +10,8 @@ Keep this guide for catalogue-specific conventions rather than duplicating that 
 
 Use the `<active-verb>-<purpose>` pattern:
 
-- ✅ `enable-auto-merge-on-pr`, `setup-go-toolchain`, `login-to-ghcr`
-- ❌ `auto-merge-action`, `go-setup`, `ghcr`
+- ✅ `triage-stale-issues`, `setup-ksail-cli`, `validate-naming`
+- ❌ `stale-action`, `ksail-setup`, `naming`
 
 ### Inputs and Outputs
 

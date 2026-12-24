@@ -58,19 +58,11 @@ The portfolio's whole-PR fifteen-minute objective remains [#654](https://github.
 | `test-validate-shell-pipelines-scope`              |                  3 |                                                       24 |             5 |
 | `test-validate-naming`                             |                  6 |                                                       77 |             5 |
 | `test-validate-naming-rejects`                     |                  3 |                                                       36 |             5 |
-| `test-approve-pr`                                  |                  3 |                                                       16 |             5 |
-| `test-approve-pr-credential-boundary`              |                  3 |                                                       16 |             5 |
-| `test-cleanup-ghcr-packages`                       |                  3 |                                                       20 |             5 |
 | `test-todo-scanner`                                |                  3 |                                                      175 |            10 |
 | `test-create-issues-from-todos`                    |                  3 |                                                       84 |             5 |
 | `test-dependency-review`                           |                  2 |                                                       18 |             5 |
 | `test-dependency-review-comments`                  |                 27 |                                                       40 | 10 (retained) |
 | `test-diagnose-flux`                               |                  3 |                                                       19 |             5 |
-| `test-enable-auto-merge-on-pr`                     |                  2 |                                                       23 |             5 |
-| `test-enable-auto-merge-on-pr-credential-boundary` |                  3 |                                                       17 |             5 |
-| `test-free-disk-space`                             |                  3 |                                                      137 |            10 |
-| `test-free-disk-space-keep`                        |                  3 |                                                       18 |             5 |
-| `test-login-to-ghcr`                               |                  3 |                                                       19 |             5 |
 | `test-check-ci-run-budget`                         |                  6 |                                                       98 |  5 (retained) |
 | `test-aggregate-job-checks-empty`                  |                  3 |                                                       20 |             5 |
 | `test-aggregate-job-checks-success`                |                  3 |                                                       21 |             5 |
@@ -84,8 +76,6 @@ The portfolio's whole-PR fifteen-minute objective remains [#654](https://github.
 | `test-setup-agent-skills-missing-input`            |                  3 |                                                       20 |             5 |
 | `test-setup-agent-skills-malformed-line`           |                  3 |                                                       16 |             5 |
 | `test-setup-agent-skills-multi-agent`              |                  3 |                                                       26 |             5 |
-| `test-setup-go-toolchain`                          |                  9 |                                                       70 |             5 |
-| `test-setup-go-toolchain-private-modules`          |                  3 |                                                       30 |             5 |
 | `test-setup-ksail-cli`                             |                  6 |                                                       81 |             5 |
 | `test-retry-script`                                |                  3 |                                                       17 |             5 |
 | `test-guard-installed-skill-edits`                 |                  3 |                                                       21 |             5 |
@@ -97,8 +87,6 @@ The portfolio's whole-PR fifteen-minute objective remains [#654](https://github.
 | `test-update-agent-skills-missing-dir`             |                  3 |                                                       17 |             5 |
 | `test-update-agent-skills-mark-internal`           |                  6 |                                                       48 |             5 |
 | `test-upload-coverage`                             |                  3 |                                                       25 |             5 |
-| `test-login-to-ghcr-empty-token`                   |                  3 |                                                       21 |             5 |
-| `test-setup-go-toolchain-invalid-version`          |                  3 |                                                       19 |             5 |
 | `test-upsert-issue`                                |                  3 |                                                       23 |             5 |
 | `test-run-dotnet-tests-missing-working-directory`  |                  3 |                                                       38 |             5 |
 | `test-run-dotnet-tests-blocks`                     |                  3 |                                                       44 |             5 |

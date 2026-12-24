@@ -503,79 +503,6 @@ jobs:
   # The suite also skips a push whose head commit is a `chore(main): release …` release commit,
   # which only bumps versions and the changelog. A pull request is never skipped by its branch
   # name: a head branch is contributor-controlled, and the inline gate reads skipped as success.
-  # ── approve-pr ──────────────────────────────────────────────
-  test-approve-pr:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-approve-pr') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run approve-pr
-        uses: $/actions/approve-pr
-        with:
-          pr-number: ${{ github.event.pull_request.number || 0 }}
-          dry-run: "true"
-
-  test-approve-pr-credential-boundary:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-approve-pr-credential-boundary') }}"
-    name: "[Test] Approve PR - Credential-Free CI"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🔒 Assert approve-pr CI stays credential-free
-        run: bash .github/tests/test-approve-pr-credential-boundary.sh
-
-  # ── cleanup-ghcr-packages ───────────────────────────────────
-  test-cleanup-ghcr-packages:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-cleanup-ghcr-packages') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      packages: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Use a maintained public package to exercise the action's read-only dry run.
-      - name: 🧪 Run cleanup-ghcr-packages (dry run)
-        uses: $/actions/cleanup-ghcr-packages
-        with:
-          package: provider-upjet-unifi
-          dry-run: "true"
-
   # ── create-issues-from-todos ────────────────────────────────
   test-todo-scanner:
     timeout-minutes: 10
@@ -723,8 +650,7 @@ jobs:
     runs-on: ubuntu-latest
     # The underlying action only produces a diff on pull_request events; on push /
     # merge_group there is no PR to review, so the test is PR-gated (skipped
-    # otherwise, which the inline required-check collector tolerates — like
-    # test-approve-pr).
+    # otherwise, which the inline required-check collector tolerates).
     needs: select-ci-tests
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && startsWith(github.event_name, 'pull_request') && needs.select-ci-tests.outputs.catalogue == 'true' }}"
     permissions:
@@ -887,183 +813,6 @@ jobs:
         env:
           ORIGINAL_OUTCOME: ${{ steps.original-failure.outcome }}
         run: test "$ORIGINAL_OUTCOME" = failure
-  # ── enable-auto-merge-on-pr ─────────────────────────────────
-  test-enable-auto-merge-on-pr:
-    timeout-minutes: 5
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    if: >-
-      github.event_name != 'merge_group' &&
-      !startsWith(github.event.head_commit.message, 'chore(main): release ') &&
-      startsWith(github.event_name, 'pull_request') &&
-      (
-        github.event.pull_request.user.login == 'dependabot[bot]' ||
-        github.event.pull_request.user.login == 'renovate[bot]' ||
-        github.event.pull_request.user.login == 'botantler[bot]' ||
-        github.event.pull_request.user.login == 'devantler'
-      )
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run enable-auto-merge-on-pr
-        uses: $/actions/enable-auto-merge-on-pr
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
-          dry-run: "true"
-
-  test-enable-auto-merge-on-pr-credential-boundary:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-enable-auto-merge-on-pr-credential-boundary') }}"
-    name: "[Test] Enable Auto-Merge on PR - Credential-Free CI"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🔒 Assert enable-auto-merge-on-pr CI stays credential-free
-        run: bash .github/tests/test-enable-auto-merge-on-pr-credential-boundary.sh
-
-  # ── free-disk-space ─────────────────────────────────────────
-  test-free-disk-space:
-    timeout-minutes: 10
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-free-disk-space') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run free-disk-space
-        id: disk
-        uses: $/actions/free-disk-space
-
-      - name: ✅ Verify space was reclaimed
-        shell: bash
-        env:
-          FREED: ${{ steps.disk.outputs.freed }}
-          AVAILABLE: ${{ steps.disk.outputs.available }}
-        run: |
-          if [[ -z "$FREED" || -z "$AVAILABLE" ]]; then
-            echo "::error::freed/available outputs are empty"
-            exit 1
-          fi
-          # The default set removes ~11+ GB of toolchains; require a real gain so
-          # a silently no-op'd reclaim (e.g. paths moved on a new runner image)
-          # is caught rather than passing vacuously.
-          if (( FREED < 1 )); then
-            echo "::error::expected to reclaim >=1G, got ${FREED}G"
-            exit 1
-          fi
-          echo "Reclaimed ${FREED}G; ${AVAILABLE}G free."
-
-  # ── free-disk-space (all categories disabled → clean no-op) ──
-  test-free-disk-space-keep:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-free-disk-space-keep') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Disabling every category must be a clean no-op (0 G reclaimed), not an
-      # error — exercises the "empty path list" branch and the false toggles.
-      - name: 🧪 Run free-disk-space with all categories disabled
-        id: disk
-        uses: $/actions/free-disk-space
-        with:
-          android: "false"
-          dotnet: "false"
-          haskell: "false"
-          boost: "false"
-          swift: "false"
-          codeql: "false"
-          pypy: "false"
-          powershell: "false"
-          miniconda: "false"
-
-      - name: ✅ Verify no-op succeeded with outputs
-        shell: bash
-        env:
-          FREED: ${{ steps.disk.outputs.freed }}
-          AVAILABLE: ${{ steps.disk.outputs.available }}
-        run: |
-          if [[ -z "$FREED" || -z "$AVAILABLE" ]]; then
-            echo "::error::freed/available outputs are empty"
-            exit 1
-          fi
-          # Disabling every category removes nothing, so the reclaim MUST be 0 —
-          # any non-zero value means the action deleted something it shouldn't.
-          if (( FREED != 0 )); then
-            echo "::error::expected freed=0 on the all-disabled no-op, got ${FREED}G"
-            exit 1
-          fi
-          echo "No-op reclaim: freed=${FREED}G, available=${AVAILABLE}G"
-
-  # ── login-to-ghcr ──────────────────────────────────────────
-  test-login-to-ghcr:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-login-to-ghcr') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      packages: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run login-to-ghcr
-        uses: $/actions/login-to-ghcr
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: ✅ Verify GHCR login
-        run: grep -Fq "ghcr.io" ~/.docker/config.json
-
   test-check-ci-run-budget:
     name: "[Test] CI Run Budget (${{ matrix.os }})"
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
@@ -1643,86 +1392,6 @@ jobs:
             exit 1
           fi
 
-  test-setup-go-toolchain:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-go-toolchain') }}"
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run setup-go-toolchain
-        id: setup-go
-        uses: $/actions/setup-go-toolchain
-        with:
-          go-version: stable
-
-      - name: ✅ Verify Go is installed
-        shell: bash
-        run: go version
-
-      - name: ✅ Verify output
-        shell: bash
-        env:
-          GO_VERSION: ${{ steps.setup-go.outputs.go-version }}
-        run: |
-          if [[ -z "$GO_VERSION" ]]; then
-            echo "::error::go-version output is empty"
-            exit 1
-          fi
-          echo "Go version: $GO_VERSION"
-
-  test-setup-go-toolchain-private-modules:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-go-toolchain-private-modules') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run setup-go-toolchain with private module discovery
-        uses: $/actions/setup-go-toolchain
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: ✅ Verify private module configuration is safe
-        shell: bash
-        run: |
-          goprivate=$(go env GOPRIVATE)
-          if [[ "$goprivate" != *"github.com/devantler-tech"* ]]; then
-            echo "::error::GOPRIVATE not set correctly: $goprivate"
-            exit 1
-          fi
-          echo "GOPRIVATE: $goprivate"
-
-          if git config --global --get-regexp '^url\..*\.insteadof$' 2>/dev/null | grep -F 'x-access-token' > /dev/null; then
-            echo "::error::A GitHub token was persisted in global Git configuration"
-            exit 1
-          fi
-
   # ── setup-ksail-cli ────────────────────────────────────────
   test-setup-ksail-cli:
     timeout-minutes: 5
@@ -1886,78 +1555,6 @@ jobs:
           language: Go
           label: code-coverage/test
           fail-on-error: "false"
-
-  # ── login-to-ghcr (negative path) ──────────────────────────
-  test-login-to-ghcr-empty-token:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-login-to-ghcr-empty-token') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run login-to-ghcr with an empty token (expected to fail)
-        id: login
-        continue-on-error: true
-        uses: $/actions/login-to-ghcr
-        with:
-          github-token: ""
-
-      - name: ✅ Verify step failed as expected
-        shell: bash
-        env:
-          OUTCOME: ${{ steps.login.outcome }}
-        run: |
-          if [[ "$OUTCOME" != "failure" ]]; then
-            echo "::error::Expected the action to fail with an empty github-token, got: $OUTCOME"
-            exit 1
-          fi
-
-  # ── setup-go-toolchain (negative path) ─────────────────────
-  test-setup-go-toolchain-invalid-version:
-    timeout-minutes: 5
-    needs: [select-ci-tests]
-    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-setup-go-toolchain-invalid-version') }}"
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: 🔒 Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: 📑 Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: 🧪 Run setup-go-toolchain with a non-existent version (expected to fail)
-        id: setup-go
-        continue-on-error: true
-        uses: $/actions/setup-go-toolchain
-        with:
-          go-version: "99.99.99"
-
-      - name: ✅ Verify step failed as expected
-        shell: bash
-        env:
-          OUTCOME: ${{ steps.setup-go.outcome }}
-        run: |
-          if [[ "$OUTCOME" != "failure" ]]; then
-            echo "::error::Expected the action to fail on a non-existent Go version, got: $OUTCOME"
-            exit 1
-          fi
 
   # ── publish-app (native refusal: a non-tag ref never reaches the registry) ──
   test-publish-app:
@@ -5627,19 +5224,11 @@ jobs:
       - test-validate-shell-pipelines
       - test-validate-shell-pipelines-scope
       - test-validate-naming-rejects
-      - test-approve-pr
-      - test-approve-pr-credential-boundary
-      - test-cleanup-ghcr-packages
       - test-create-issues-from-todos
       - test-todo-scanner
       - test-dependency-review
       - test-dependency-review-comments
       - test-diagnose-flux
-      - test-enable-auto-merge-on-pr
-      - test-enable-auto-merge-on-pr-credential-boundary
-      - test-free-disk-space
-      - test-free-disk-space-keep
-      - test-login-to-ghcr
       - test-check-ci-run-budget
       - test-prepare-read-only-workspace
       - test-aggregate-job-checks-empty
@@ -5651,13 +5240,9 @@ jobs:
       - test-run-dotnet-tests-preserves-source-mapping
       - test-setup-container-builder
       - test-setup-container-builder-cache
-      - test-setup-go-toolchain
-      - test-setup-go-toolchain-private-modules
       - test-setup-ksail-cli
       - test-retry-script
       - test-upload-coverage
-      - test-login-to-ghcr-empty-token
-      - test-setup-go-toolchain-invalid-version
       - test-upsert-issue
       - test-triage-stale-issues
       - test-triage-stale-issues-workflow
@@ -5752,19 +5337,11 @@ jobs:
             ${{ needs.test-validate-shell-pipelines.result }}
             ${{ needs.test-validate-shell-pipelines-scope.result }}
             ${{ needs.test-validate-naming-rejects.result }}
-            ${{ needs.test-approve-pr.result }}
-            ${{ needs.test-approve-pr-credential-boundary.result }}
-            ${{ needs.test-cleanup-ghcr-packages.result }}
             ${{ needs.test-create-issues-from-todos.result }}
             ${{ needs.test-todo-scanner.result }}
             ${{ needs.test-dependency-review.result }}
             ${{ needs.test-dependency-review-comments.result }}
             ${{ needs.test-diagnose-flux.result }}
-            ${{ needs.test-enable-auto-merge-on-pr.result }}
-            ${{ needs.test-enable-auto-merge-on-pr-credential-boundary.result }}
-            ${{ needs.test-free-disk-space.result }}
-            ${{ needs.test-free-disk-space-keep.result }}
-            ${{ needs.test-login-to-ghcr.result }}
             ${{ needs.test-check-ci-run-budget.result }}
             ${{ needs.test-prepare-read-only-workspace.result }}
             ${{ needs.test-aggregate-job-checks-empty.result }}
@@ -5776,13 +5353,9 @@ jobs:
             ${{ needs.test-run-dotnet-tests-preserves-source-mapping.result }}
             ${{ needs.test-setup-container-builder.result }}
             ${{ needs.test-setup-container-builder-cache.result }}
-            ${{ needs.test-setup-go-toolchain.result }}
-            ${{ needs.test-setup-go-toolchain-private-modules.result }}
             ${{ needs.test-setup-ksail-cli.result }}
             ${{ needs.test-retry-script.result }}
             ${{ needs.test-upload-coverage.result }}
-            ${{ needs.test-login-to-ghcr-empty-token.result }}
-            ${{ needs.test-setup-go-toolchain-invalid-version.result }}
             ${{ needs.test-upsert-issue.result }}
             ${{ needs.test-triage-stale-issues.result }}
             ${{ needs.test-triage-stale-issues-workflow.result }}

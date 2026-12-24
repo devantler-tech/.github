@@ -232,10 +232,8 @@ EVENT_NAME=pull_request RUN_CATALOGUE=true CATALOGUE_SCOPE="${scope}" BASE_SHA="
 selected="$(sed -n 's/^selected=//p' "${selection_output}")"
 expected_selected='[
   "test-aggregate-job-checks-unknown",
-  "test-approve-pr-credential-boundary",
   "test-create-release-config",
   "test-enable-auto-merge-author-gate",
-  "test-enable-auto-merge-on-pr-credential-boundary",
   "test-enable-auto-merge-pentad-gate",
   "test-go-cache-native-observer",
   "test-go-workflow-guards",
@@ -263,14 +261,14 @@ jq -e 'index("test-validate-go-postgresql-fixture") != null' <<<"${selected}" >/
 jq -e 'index("test-go-cache-native-observer") != null' <<<"${selected}" >/dev/null || fail 'native Go cache observer left the independent coverage floor'
 jq -e 'index("test-go-workflow-guards") != null' <<<"${selected}" >/dev/null || fail 'grouped Go guards left the independent coverage floor'
 jq -en --argjson selected "${selected}" --slurpfile inventory "${repo_root}/.github/scripts/ci-selection/inventory.json" '
-  ($inventory[0].catalogue_optional | length == 43) and
+  ($inventory[0].catalogue_optional | length == 34) and
   ($inventory[0].catalogue_optional | index("test-validate-crossplane-manifests") != null) and
   ($inventory[0].catalogue_optional | index("test-prepare-read-only-workspace") != null) and
   ($inventory[0].catalogue_optional | index("test-setup-container-builder") != null) and
   ($inventory[0].catalogue_optional | index("test-setup-container-builder-cache") != null) and
   ($selected | index("test-megalinter-advisory") != null) and
   all($selected[]; . as $id | ($inventory[0].catalogue_optional | index($id)) == null) and
-  ($selected | index("test-approve-pr-credential-boundary") != null) and
+  ($selected | index("test-enable-auto-merge-author-gate") != null) and
   ($selected | index("test-validate-go-project-apply-signed-fixes") != null)
 ' >/dev/null || fail 'selection omitted an independent credential or signed-fix contract'
 reducer="$(yq -r '.jobs."ci-required-checks".steps[] | select(.name == "📊 Summarize workflow result") | .run' "${ci}")"
@@ -287,7 +285,7 @@ for member in test-govulncheck-main-coverage test-govulncheck-main-coverage-bloc
     fail "deployment-only selection lost logical coverage: $member"
   fi
 done
-bad_needs="$(jq '."test-approve-pr-credential-boundary".result="skipped"' <<<"${needs}")"
+bad_needs="$(jq '."test-enable-auto-merge-author-gate".result="skipped"' <<<"${needs}")"
 if JOB_RESULTS='success skipped' CATALOGUE_REQUIRED=true SELECTOR_RESULT=success SELECTED_JOBS="${selected}" NEEDS_JSON="${bad_needs}" bash -c "${reducer}"; then
   fail 'selected-but-skipped credential replay was accepted'
 fi
