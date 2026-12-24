@@ -243,6 +243,53 @@ jobs:
           test -z "$INVALID_SOURCE"
           test -z "$INVALID_VALIDATED"
 
+  test-validate-crossplane-manifests:
+    timeout-minutes: 5
+    needs: [select-ci-tests]
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-validate-crossplane-manifests') }}"
+    name: "[Test] Validate Crossplane Manifests (${{ matrix.os }})"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    permissions:
+      contents: read
+    steps:
+      - name: 🔒 Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: 📑 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Accept valid manifests
+        id: good
+        uses: $/actions/validate-crossplane-manifests
+        with:
+          manifests: actions/validate-crossplane-manifests/testdata/good.yaml
+          schemas: actions/validate-crossplane-manifests/testdata/definition.yaml
+      - name: Reject an unknown field
+        id: unknown
+        continue-on-error: true
+        uses: $/actions/validate-crossplane-manifests
+        with:
+          manifests: actions/validate-crossplane-manifests/testdata/unknown-field.yaml
+          schemas: actions/validate-crossplane-manifests/testdata/definition.yaml
+      - name: Assert action outcomes and outputs
+        shell: bash
+        env:
+          GOOD: ${{ steps.good.outputs.validated }}
+          UNKNOWN: ${{ steps.unknown.outcome }}
+          UNKNOWN_VALIDATED: ${{ steps.unknown.outputs.validated }}
+        run: |
+          test "$GOOD" = true
+          test "$UNKNOWN" = failure
+          test -z "$UNKNOWN_VALIDATED"
+      - name: Test every refusal
+        shell: bash
+        run: bash actions/validate-crossplane-manifests/test.sh
+
   test-validate-shell-pipelines:
     timeout-minutes: 5
     needs: [select-ci-tests]
@@ -5576,6 +5623,7 @@ jobs:
       - test-validate-retired-repo-links
       - test-retired-link-consumer-workflow
       - test-validate-retired-repo-links-disabled
+      - test-validate-crossplane-manifests
       - test-validate-shell-pipelines
       - test-validate-shell-pipelines-scope
       - test-validate-naming-rejects
@@ -5700,6 +5748,7 @@ jobs:
             ${{ needs.test-validate-retired-repo-links.result }}
             ${{ needs.test-retired-link-consumer-workflow.result }}
             ${{ needs.test-validate-retired-repo-links-disabled.result }}
+            ${{ needs.test-validate-crossplane-manifests.result }}
             ${{ needs.test-validate-shell-pipelines.result }}
             ${{ needs.test-validate-shell-pipelines-scope.result }}
             ${{ needs.test-validate-naming-rejects.result }}

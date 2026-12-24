@@ -1,0 +1,34 @@
+name: Validate Crossplane manifests
+description: Check rendered manifests against the schemas of the Crossplane packages your cluster runs.
+author: devantler-tech
+inputs:
+  manifests:
+    description: Rendered manifests file, relative to GITHUB_WORKSPACE or absolute.
+    required: true
+  schemas:
+    description: Newline-separated schema sources. Each is a local file or an https:// address with Crossplane packages, CustomResourceDefinitions or CompositeResourceDefinitions.
+    required: true
+  crossplane-image:
+    description: Crossplane image that supplies the built-in schemas. Use the version your cluster runs.
+    required: false
+    default: xpkg.crossplane.io/crossplane/crossplane:v2.4.3
+outputs:
+  validated:
+    description: The string true after every resource passed; empty when unsuccessful.
+    value: ${{ steps.validate.outputs.validated }}
+runs:
+  using: composite
+  steps:
+    - name: Validate Crossplane manifests
+      id: validate
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        MANIFESTS: ${{ inputs.manifests }}
+        SCHEMAS: ${{ inputs.schemas }}
+        CROSSPLANE_IMAGE: ${{ inputs.crossplane-image }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+        bash "$ACTION_PATH/validate.sh"
+        echo "validated=true" >> "$GITHUB_OUTPUT"

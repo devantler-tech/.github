@@ -57,6 +57,7 @@
     "test-validate-naming-rejects",
     "test-validate-retired-repo-links",
     "test-validate-retired-repo-links-disabled",
+    "test-validate-crossplane-manifests",
     "test-validate-shell-pipelines",
     "test-validate-shell-pipelines-scope",
     "test-zizmor-action-lockstep",
@@ -170,6 +171,7 @@
     "test-retired-link-consumer-workflow": [
       "actions/validate-retired-repo-links/"
     ],
+    "test-validate-crossplane-manifests": ["actions/validate-crossplane-manifests/"],
     "test-validate-shell-pipelines": ["actions/validate-shell-pipelines/"],
     "test-validate-shell-pipelines-scope": [
       "actions/validate-shell-pipelines/"
