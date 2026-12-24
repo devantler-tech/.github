@@ -12,7 +12,7 @@ spec:
     name: world-at-ruin
     visibility: public
     archived: false
-    description: "Open-world RPG made in Godot almost entirely by AI agents. Explore an early version alone on macOS; combat and online play are in development."
+    description: "Open-world RPG made in Godot almost entirely by AI agents. Explore an early version alone on macOS, Windows or Linux; combat and online play are in development."
     hasIssues: true
     homepageUrl: "https://github.com/devantler-tech/world-at-ruin#play-it"
     mergeCommitMessage: PR_TITLE
@@ -28,10 +28,12 @@ spec:
         "godot",
         "godot-engine",
         "godot4",
+        "linux",
         "macos",
         "open-world",
         "procedural-generation",
         "rpg",
+        "windows",
       ]
   providerConfigRef:
     kind: ProviderConfig
