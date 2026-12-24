@@ -37,6 +37,13 @@ check_inputs() {
     ;;
   *) fail 'prebuilt-webapp-release-version must be true or false' ;;
   esac
+  if [[ -n "${PLATFORMS:-}" ]]; then
+    [[ "$MODE" == deployment ]] || fail 'platforms applies only to deployment mode'
+    case "$PLATFORMS" in
+    linux/amd64 | linux/arm64 | linux/amd64,linux/arm64 | linux/arm64,linux/amd64) ;;
+    *) fail 'platforms must list linux/amd64, linux/arm64 or both, separated by a comma' ;;
+    esac
+  fi
   [[ -n "${GITHUB_OUTPUT:-}" ]] || fail 'missing step output file'
   [[ "${GITHUB_RUN_ID:-}" =~ ^[1-9][0-9]{0,19}$ && "${GITHUB_RUN_ATTEMPT:-}" =~ ^[1-9][0-9]{0,5}$ ]] ||
     fail 'require a numeric workflow run ID and attempt'

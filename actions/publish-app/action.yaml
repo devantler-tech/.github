@@ -47,6 +47,10 @@ inputs:
     description: "Append the admitted stable release version as --release-version after verifying the prebuilt WebApp image."
     required: false
     default: "false"
+  platforms:
+    description: "Deployment mode only: comma-separated image platforms, `linux/amd64` and/or `linux/arm64`. Empty builds for the runner's own platform."
+    required: false
+    default: ""
   github-token:
     description: "Token for the default-branch fetch, registry reads and GHCR writes. Needs contents read and packages write."
     required: false
@@ -82,6 +86,7 @@ runs:
         PREBUILT_CI_RUN_ATTEMPT: ${{ inputs.prebuilt-ci-run-attempt }}
         PREBUILT_CI_AUTH_MODE: ${{ inputs.prebuilt-ci-auth-mode }}
         PREBUILT_WEBAPP_RELEASE_VERSION: ${{ inputs.prebuilt-webapp-release-version }}
+        PLATFORMS: ${{ inputs.platforms }}
         GH_TOKEN: ${{ inputs.github-token }}
       run: bash "$GITHUB_ACTION_PATH/admit.sh"
 
@@ -138,6 +143,11 @@ runs:
           type=semver,pattern={{version}}
           type=sha
 
+    # The default builder cannot build for several platforms.
+    - name: 🧰 Setup Buildx for the requested platforms
+      if: ${{ inputs.mode == 'deployment' && inputs.platforms != '' }}
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
     # The image goes to an unselectable, run-specific staging tag; only verified digests are exposed.
     - name: 🐳 Build & push image
       id: build
@@ -146,6 +156,7 @@ runs:
       with:
         context: .
         push: true
+        platforms: ${{ inputs.platforms }}
         tags: ${{ steps.admit.outputs.staging-image }}
         labels: ${{ steps.meta.outputs.labels }}
 
