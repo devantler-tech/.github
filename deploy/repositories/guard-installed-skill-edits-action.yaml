@@ -13,9 +13,10 @@ spec:
     name: guard-installed-skill-edits-action
     visibility: public
     archived: false
-    description: "Protect installed agent skills from edits that bypass their upstream source"
+    description: "GitHub Action that stops edits to an installed agent skill that the next update would remove, and names the repository to fix instead."
+    homepageUrl: "https://github.com/marketplace/actions/guard-installed-skill-edits"
     hasIssues: true
-    topics: ["github-actions", "agent-skills", "ai-agents"]
+    topics: ["github-actions", "agent-skills", "ai-agents", "claude-code", "github-copilot"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

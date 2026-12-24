@@ -13,9 +13,10 @@ spec:
     name: setup-agent-skills-action
     visibility: public
     archived: false
-    description: "Install agent skills for one or more coding agents with reviewed version pins"
+    description: "GitHub Action that installs agent skills for Claude Code, GitHub Copilot and other coding agents, with optional version pins."
+    homepageUrl: "https://github.com/marketplace/actions/setup-agent-skills"
     hasIssues: true
-    topics: ["github-actions", "agent-skills", "ai-agents"]
+    topics: ["github-actions", "agent-skills", "ai-agents", "claude-code", "github-copilot"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
