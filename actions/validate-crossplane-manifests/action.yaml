@@ -1,12 +1,12 @@
 name: Validate Crossplane manifests
-description: Check rendered manifests against the schemas of the Crossplane packages your cluster runs.
+description: Check rendered manifests against the schemas of the Crossplane providers your cluster runs.
 author: devantler-tech
 inputs:
   manifests:
     description: Rendered manifests file, relative to GITHUB_WORKSPACE or absolute.
     required: true
   schemas:
-    description: Newline-separated schema sources. Each is a local file or an https:// address with Crossplane packages, CustomResourceDefinitions or CompositeResourceDefinitions.
+    description: Newline-separated schema sources. Each is a local file or an https:// address with Crossplane Providers, CustomResourceDefinitions or CompositeResourceDefinitions.
     required: true
   crossplane-image:
     description: Crossplane image that supplies the built-in schemas. Use the version your cluster runs.

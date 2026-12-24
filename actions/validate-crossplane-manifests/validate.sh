@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Checks rendered manifests with `crossplane resource validate`, against the packages and CRDs that
+# Checks rendered manifests with `crossplane resource validate`, against the providers and CRDs that
 # the schema sources declare. An unknown field, a wrong type and a kind no source covers all fail.
 #
 # Environment:
@@ -40,10 +40,10 @@ has_kind "${manifests}" || unusable "manifests hold no resources: ${manifests}"
 lists="$(yq e -N 'select(.kind == "*List" and has("items")) | .kind' "${manifests}")" || unusable "manifests do not parse: ${manifests}"
 [ -z "${lists}" ] || unusable "manifests wrap resources in a List; give each resource its own document: ${manifests}"
 
-# Collect the packages and definitions from every source. Other documents in a source, such as an
-# ImageConfig beside a Provider, carry no schema and are left out.
+# Collect the providers and definitions from every source and leave other documents out. That includes
+# a Configuration: the CLI would add the newest version its dependencies allow, not the pinned one.
 declares='select(
-  (.apiVersion == "pkg.crossplane.io/*" and (.kind == "Provider" or .kind == "Configuration" or .kind == "Function"))
+  (.apiVersion == "pkg.crossplane.io/*" and .kind == "Provider")
   or (.apiVersion == "apiextensions.k8s.io/*" and .kind == "CustomResourceDefinition")
   or (.apiVersion == "apiextensions.crossplane.io/*" and .kind == "CompositeResourceDefinition"))'
 sources=0
@@ -63,7 +63,7 @@ while IFS= read -r source; do
     *) cp -- "${source}" "${file}" 2>/dev/null || unusable "could not read the schema source ${source}" ;;
   esac
   yq e "${declares}" "${file}" >"${file}.schemas" || unusable "the schema source does not parse: ${source}"
-  has_kind "${file}.schemas" || unusable "the schema source declares no package or definition: ${source}"
+  has_kind "${file}.schemas" || unusable "the schema source declares no provider or definition: ${source}"
   # A moving tag or a missing version could pass today and fail in the cluster tomorrow.
   packages="$(yq e -N 'select(.apiVersion == "pkg.crossplane.io/*") | "package=" + (.spec.package // "")' "${file}.schemas")"
   while IFS= read -r package; do

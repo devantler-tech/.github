@@ -52,8 +52,11 @@ expect "resources wrapped in a List are refused, not skipped" 2 "wrap resources 
 expect "no source is unusable" 2 "schemas names no source" "${good}" $'\n  \n'
 expect "a missing source is unusable" 2 "could not read the schema source" "${good}" "${work}/absent.yaml"
 expect "one missing source beside a good one is unusable" 2 "could not read the schema source" "${good}" "${crd}"$'\n'"${work}/absent.yaml"
-expect "a source without a schema is unusable" 2 "declares no package or definition" "${good}" "${good}"
+expect "a source without a schema is unusable" 2 "declares no provider or definition" "${good}" "${good}"
 expect "plain http is refused" 2 "must be a local file or an https:// address" "${good}" "http://example.org/crd.yaml"
+
+printf 'apiVersion: pkg.crossplane.io/v1\nkind: Configuration\nmetadata:\n  name: seeded\nspec:\n  package: example.org/configuration:v1.0.0\n' >"${work}/configuration.yaml"
+expect "a Configuration alone is unusable" 2 "declares no provider or definition" "${good}" "${work}/configuration.yaml"
 
 # Packages: an exact version is required. v1.0.0 is a published, immutable release.
 package="ghcr.io/devantler-tech/provider-healthchecks"

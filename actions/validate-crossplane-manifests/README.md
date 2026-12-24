@@ -1,6 +1,6 @@
 # Validate Crossplane manifests
 
-Check rendered manifests against the schemas of the Crossplane packages your cluster runs.
+Check rendered manifests against the schemas of the Crossplane providers your cluster runs.
 
 A misspelled field renders without an error, merges, and is first rejected by the cluster.
 This action reports it on the pull request. It runs the official
@@ -16,10 +16,14 @@ This action reports it on the pull request. It runs the official
 
 A schema source is YAML with at least one of these:
 
-- a `Provider`, `Configuration` or `Function` package that names an exact version, optionally with a digest;
+- a `Provider` that names an exact version, optionally with a digest;
 - a `CustomResourceDefinition` or a `CompositeResourceDefinition`.
 
-Other documents in the same file are ignored.
+Other documents in the same file are ignored. A `Configuration` is one of them: list the providers and
+definitions it installs instead, so that each has an exact version.
+
+If a provider depends on other packages, the Crossplane tool reads the newest version that the
+provider allows for them, which can differ from the version in your cluster.
 
 ## Outputs
 
