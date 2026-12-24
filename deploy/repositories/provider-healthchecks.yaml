@@ -17,6 +17,7 @@ spec:
     visibility: public
     archived: false
     description: "Crossplane provider for Healthchecks.io, written in Go. Manage Healthchecks.io checks as Kubernetes resources."
+    homepageUrl: "https://marketplace.upbound.io/providers/devantler-tech/provider-healthchecks"
     hasIssues: true
     topics: ["crossplane", "crossplane-provider", "kubernetes", "healthchecks"]
   providerConfigRef:

@@ -17,6 +17,7 @@ spec:
     visibility: public
     archived: false
     description: "Crossplane provider for the Stalwart mail server, written in Go. Manage Stalwart settings and objects as Kubernetes resources."
+    homepageUrl: "https://marketplace.upbound.io/providers/devantler-tech/provider-stalwart"
     hasIssues: true
     topics: ["crossplane", "crossplane-provider", "kubernetes", "stalwart"]
   providerConfigRef:
