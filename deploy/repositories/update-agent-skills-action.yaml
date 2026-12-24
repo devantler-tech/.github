@@ -13,9 +13,10 @@ spec:
     name: update-agent-skills-action
     visibility: public
     archived: false
-    description: "Update installed agent skills and prepare reviewable changes for skills and plugin repositories"
+    description: "GitHub Action that keeps your agent skills up to date, like Dependabot for skills. You review each update in a pull request."
+    homepageUrl: "https://github.com/marketplace/actions/update-agent-skills"
     hasIssues: true
-    topics: ["github-actions", "agent-skills", "ai-agents"]
+    topics: ["github-actions", "agent-skills", "ai-agents", "claude-code", "github-copilot"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
