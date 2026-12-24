@@ -10,8 +10,8 @@ To find an application's README, CI results or manual-run form, follow the
 [GitHub navigation guide](docs/github-navigation.md).
 
 New repositories deliberately enrolled in Renovate inherit the organization's
-[onboarding preset](renovate-config.json): recommended updates with the Dependency Dashboard
-disabled. Renovate [discovers this preset during onboarding](https://docs.renovatebot.com/config-presets/#grouporganization-level-presets).
+[onboarding preset](renovate-config.json): recommended updates after a seven-day wait, with the
+Dependency Dashboard disabled. Renovate [discovers this preset during onboarding](https://docs.renovatebot.com/config-presets/#grouporganization-level-presets).
 Templates using Dependabot need no inactive Renovate config. Existing Renovate configurations
 keep their own settings; this preset does not enroll repositories or replace them.
 
