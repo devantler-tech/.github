@@ -109,12 +109,6 @@
     },
     {
       "kind": "tool",
-      "pin": "go-version: 99.99.99",
-      "files": [".github/workflows/ci.yaml"],
-      "refresh": "Never refreshed: a deliberately unpublished version for the unpublished-version refusal fixture."
-    },
-    {
-      "kind": "tool",
       "pin": "golang.org/x/tools/cmd/deadcode@v0.50.0",
       "files": [
         ".github/workflows/validate-go-project.yaml",

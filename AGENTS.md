@@ -292,7 +292,7 @@ The [catalogue layout](.github/agent-guides/catalogue.md#layout) lists component
 
 Full detail in [actions/CONTRIBUTING.md](actions/CONTRIBUTING.md). Key rules:
 
-- **Action directory naming:** `actions/<active-verb>-<purpose>` (e.g., `setup-go-toolchain`, not `go-setup`)
+- **Action directory naming:** `actions/<active-verb>-<purpose>` (e.g., `setup-ksail-cli`, not `ksail-setup`)
 - **Inputs/outputs:** kebab-case only (e.g., `app-id`, `github-token`)
 - **Action type:** Prefer **composite** over JavaScript/Docker
 - **External action pinning:** Pin third-party actions (non-`actions/*`, non-`github/*`, non-`devantler-tech/*`) to commit SHAs with a `# v<version>` comment — enforced by `zizmor.yml`. For a main-tracked dep with no releases, use `# <branch> (no upstream releases)`.

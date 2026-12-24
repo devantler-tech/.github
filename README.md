@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # an action — a step in your own job
-      - uses: devantler-tech/.github/actions/setup-go-toolchain@<full-commit-sha> # vX.Y.Z
+      - uses: devantler-tech/.github/actions/validate-shell-pipelines@<full-commit-sha> # vX.Y.Z
 
   release:
     # a reusable workflow — the whole job comes from here
@@ -89,20 +89,14 @@ declaration. These are steps inside a caller-owned job, not required workflows.
 | Reference                                                                        | Purpose                                                                                                     | Source                                                           |
 |----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|
 | [aggregate-job-checks](actions/aggregate-job-checks/README.md)                   | Aggregate multiple job results into a single required check                                                 | [action.yaml](actions/aggregate-job-checks/action.yaml)          |
-| [approve-pr](actions/approve-pr/README.md)                                       | Approve a PR using a GitHub App identity                                                                    | [action.yaml](actions/approve-pr/action.yaml)                    |
 | [check-ci-run-budget](actions/check-ci-run-budget/README.md)                     | Opt-in, metadata-only 15-minute budget check for one exact completed workflow run                           | [action.yaml](actions/check-ci-run-budget/action.yaml)           |
-| [cleanup-ghcr-packages](actions/cleanup-ghcr-packages/README.md)                 | Clean up old GHCR packages                                                                                  | [action.yaml](actions/cleanup-ghcr-packages/action.yaml)         |
 | [create-issues-from-todos](actions/create-issues-from-todos/README.md)           | Create GitHub issues from TODO comments, with optional project integration                                  | [action.yaml](actions/create-issues-from-todos/action.yaml)      |
 | [dependency-review](actions/dependency-review/README.md)                         | Scan a PR's dependency changes for vulnerabilities and disallowed licenses                                  | [action.yaml](actions/dependency-review/action.yaml)             |
 | [diagnose-flux](actions/diagnose-flux/README.md)                                 | Dump Flux reconcile state, controller logs, and failing pod logs on a stuck deploy                          | [action.yaml](actions/diagnose-flux/action.yaml)                 |
-| [enable-auto-merge-on-pr](actions/enable-auto-merge-on-pr/README.md)             | Enable auto-merge on a pull request                                                                         | [action.yaml](actions/enable-auto-merge-on-pr/action.yaml)       |
-| [free-disk-space](actions/free-disk-space/README.md)                             | Reclaim runner disk by removing large preinstalled toolchains                                               | [action.yaml](actions/free-disk-space/action.yaml)               |
-| [login-to-ghcr](actions/login-to-ghcr/README.md)                                 | Login to GitHub Container Registry                                                                          | [action.yaml](actions/login-to-ghcr/action.yaml)                 |
 | [prepare-read-only-workspace](actions/prepare-read-only-workspace/README.md)     | Audit the runner before checking out the repository without persistent Git credentials                      | [action.yaml](actions/prepare-read-only-workspace/action.yaml)   |
 | [publish-app](actions/publish-app/README.md)                                     | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml)                   |
 | [run-dotnet-tests](actions/run-dotnet-tests/README.md)                           | Test .NET solution or project with coverage                                                                 | [action.yaml](actions/run-dotnet-tests/action.yaml)              |
 | [setup-container-builder](actions/setup-container-builder/README.md)             | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)       |
-| [setup-go-toolchain](actions/setup-go-toolchain/README.md)                       | Setup Go with private module discovery                                                                      | [action.yaml](actions/setup-go-toolchain/action.yaml)            |
 | [setup-ksail-cli](actions/setup-ksail-cli/README.md)                             | Install KSail CLI via Homebrew                                                                              | [action.yaml](actions/setup-ksail-cli/action.yaml)               |
 | [upload-coverage](actions/upload-coverage/README.md)                             | Upload a Cobertura coverage report to GitHub Code Quality                                                   | [action.yaml](actions/upload-coverage/action.yaml)               |
 | [upsert-issue](actions/upsert-issue/README.md)                                   | Create, update, reopen, or close a GitHub issue by title                                                    | [action.yaml](actions/upsert-issue/action.yaml)                  |
