@@ -202,7 +202,9 @@ case "$url" in
       {iss:"https://token.actions.githubusercontent.com",workflow_ref:$w,job_workflow_ref:$r} |
       if $f == "oidc-no-job-ref" then del(.job_workflow_ref) else . end' |
       base64 | tr -d '\n=' | tr '+/' '-_')"
-    jwt="eyJhbGciOiJSUzI1NiJ9.$payload.c2lnbmF0dXJl"
+    header="$(printf '{"alg":"RS256"}' | base64 | tr -d '\n=')"
+    signature="$(printf 'signature' | base64 | tr -d '\n=')" # a stub: nothing signs or checks it
+    jwt="$header.$payload.$signature"
     [[ "$FAULT" != oidc-garbage ]] || jwt='not-a-jwt'
     jq -nc --arg v "$jwt" '{count:1,value:$v}' >"$output"
     ;;
@@ -472,6 +474,8 @@ run_steps() {
     if [[ -n "$cond" ]]; then
       if [[ "$cond" =~ ^\$\{\{\ inputs\.mode\ ==\ \'([a-z-]+)\'\ \}\}$ ]]; then
         [[ "$(input_value mode)" == "${BASH_REMATCH[1]}" ]] || continue
+      elif [[ "$cond" == "\${{ inputs.mode == 'deployment' && inputs.platforms != '' }}" ]]; then
+        [[ "$(input_value mode)" == deployment && -n "$(input_value platforms)" ]] || continue
       else
         echo "unmodelled condition in $name: $cond" >>"$log"
         return 1
@@ -538,6 +542,7 @@ run_steps() {
       }
       printf 'login %s\n' "$(jq -r '.with.registry' <<<"$step")" >>"$calls"
       ;;
+    docker/setup-buildx-action) printf 'buildx setup\n' >>"$calls" ;;
     docker/metadata-action)
       mkdir -p "$outputs/$id"
       printf 'org.opencontainers.image.source=%s' "$(substitute "$(jq -r '.with.images' <<<"$step")")" >"$outputs/$id/labels"
@@ -548,8 +553,9 @@ run_steps() {
           echo 'unmodelled build' >>"$log"
           return 1
         }
-      printf 'image push %s labels=%s\n' "$(substitute "$(jq -r '.with.tags' <<<"$step")")" \
-        "$(substitute "$(jq -r '.with.labels' <<<"$step")")" >>"$calls"
+      platforms="$(substitute "$(jq -r '.with.platforms // ""' <<<"$step")")"
+      printf 'image push %s labels=%s%s\n' "$(substitute "$(jq -r '.with.tags' <<<"$step")")" \
+        "$(substitute "$(jq -r '.with.labels' <<<"$step")")" "${platforms:+ platforms=$platforms}" >>"$calls"
       : >"$state/built"
       mkdir -p "$outputs/$id"
       printf '%s' "$image_digest" >"$outputs/$id/digest"
@@ -834,6 +840,13 @@ case_inputs "$action_dir" 'prebuilt-webapp-release-version applies only to prebu
   fail 'accepted version stamping for a new build'
 case_inputs "$action_dir" 'prebuilt-* inputs apply only to prebuilt-webapp mode' prebuilt-ci-run-id=321 ||
   fail 'accepted prebuilt evidence in deployment mode'
+case_inputs "$action_dir" 'platforms applies only to deployment mode' mode=manifests app-name platforms=linux/arm64 ||
+  fail 'accepted platforms in manifests mode'
+case_inputs "$action_dir" 'platforms applies only to deployment mode' "${prebuilt_ok[@]}" platforms=linux/arm64 ||
+  fail 'accepted platforms in prebuilt-webapp mode'
+for setting in linux/s390x 'linux/amd64,' 'linux/amd64 linux/arm64' '$(id)' linux/arm64,linux/arm64; do
+  case_inputs "$action_dir" 'platforms must list' "platforms=$setting" || fail "accepted platforms $setting"
+done
 case_inputs "$action_dir" 'manifests mode takes no app-name' mode=manifests || fail 'accepted app-name in manifests mode'
 case_inputs "$action_dir" 'manifests mode takes no app-name' mode=manifests app-name app-manifest=deployment.yaml ||
   fail 'accepted app-manifest in manifests mode'
@@ -997,15 +1010,17 @@ echo 'ok   an occupied version is refused before the first registry write, and a
 
 # ---- 5. healthy publication in every mode ------------------------------------------------------
 
-case_deployment() { # <action-dir> — the complete, ordered deployment-mode publication
+case_deployment() { # <action-dir> [platforms] — the complete, ordered deployment-mode publication
   local image=ghcr.io/devantler-tech/app artifact=ghcr.io/devantler-tech/app/manifests
   setup_case "$released"
+  [[ -z "${2:-}" ]] || set_input platforms "$2"
   published "$1" 1.2.3 latest || return 1
   verified_before_exposed 2 || return 1
   # Exact calls, except that a trailing " *" leaves the claims (checked below) to a prefix match.
   local -a expected=(
     "login ghcr.io"
-    "image push $image:staging-123-2 labels=org.opencontainers.image.source=$image"
+    ${2:+"buildx setup"}
+    "image push $image:staging-123-2 labels=org.opencontainers.image.source=$image${2:+ platforms=$2}"
     "flux push artifact oci://$artifact:staging-123-2 --path=./deploy --source=file://$server/$repo --revision=v1.2.3@sha1:$released --output json"
     "cosign sign --yes *"
     "cosign sign --yes *"
@@ -1051,6 +1066,8 @@ case_deployment() { # <action-dir> — the complete, ordered deployment-mode pub
 }
 case_deployment "$action_dir" || fail "deployment publication changed: $(cat "$calls") $(cat "$log")"
 echo 'ok   deployment mode builds to staging, pins, stages, signs, verifies as the caller and only then exposes'
+case_deployment "$action_dir" linux/amd64,linux/arm64 || fail "multi-platform publication changed: $(cat "$calls") $(cat "$log")"
+echo 'ok   requested platforms get a Buildx builder and reach the build; without them neither changes'
 
 # Each committed layout: deploy-path | app-manifest | the file that must be pinned.
 for entry in "flat-beside-base||deployment.yaml" "split|base/deployment.yaml|base/deployment.yaml" \
@@ -1302,6 +1319,9 @@ must_catch 'verification moved after exposure' publish.sh 's/^verify$/:/; s/^exp
 must_catch 'a foreign verification identity' publish.sh \
   's|^identity=.*|identity="https://github.com/devantler-tech/.github/.github/workflows/publish-app.yaml@refs/heads/main"|' case_deployment
 must_catch 'the image copy check removed' publish.sh 's/^check_copy$/:/' case_fault copy-mismatch 'changed the verified digest'
+must_catch 'the requested platforms dropped from the build' action.yaml '/^        platforms: /d' case_deployment linux/amd64,linux/arm64
+must_catch 'the Buildx builder removed' action.yaml '/Setup Buildx for the requested platforms$/,/setup-buildx-action/d' \
+  case_deployment linux/amd64,linux/arm64
 must_catch 'the digest pin removed' publish.sh 's/|| pin_image$/|| :/' case_deployment
 must_catch 'prereleases moving latest' publish.sh 's/ || "\$VERSION" != \*-\* \]\]/ || true ]]/' case_prerelease
 must_catch 'manifests mode exposing an unverified artifact' publish.sh 's/^verify$/:/' \
