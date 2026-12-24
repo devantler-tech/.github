@@ -21,7 +21,8 @@ spec:
         "helm-chart",
         "go",
         "accounting-automation",
-        "invoice-automation", "stripe",
+        "invoice-automation",
+        "stripe",
       ]
   providerConfigRef:
     kind: ProviderConfig
