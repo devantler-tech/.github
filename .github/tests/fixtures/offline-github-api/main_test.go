@@ -55,14 +55,29 @@ func TestScenarioAdmission(t *testing.T) {
 	}
 }
 
-func requestReviewedRoute(t *testing.T, candidate route) *http.Response {
+// recordingServer returns the stand-in with one reviewed route and a fresh record.
+func recordingServer(t *testing.T, reviewed route) *server {
 	t.Helper()
 	record, err := os.CreateTemp(t.TempDir(), "record")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = record.Close() })
-	fixture := httptest.NewServer(&server{routes: []route{candidate}, token: "fixture", record: record})
+	return &server{routes: []route{reviewed}, token: "fixture", record: record}
+}
+
+// serveAuthorized sends one GET with the fixture credential straight to the handler.
+func serveAuthorized(s *server, target string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest("GET", target, nil)
+	r.Header.Set("Authorization", "token fixture")
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	return w
+}
+
+func requestReviewedRoute(t *testing.T, candidate route) *http.Response {
+	t.Helper()
+	fixture := httptest.NewServer(recordingServer(t, candidate))
 	t.Cleanup(fixture.Close)
 	request, err := http.NewRequest(candidate.Method, fixture.URL+candidate.Path, nil)
 	if err != nil {
@@ -158,37 +173,30 @@ func TestRunProcessHelper(_ *testing.T) {
 	os.Exit(0)
 }
 
-func TestReceiptBindsAdmittedScenario(t *testing.T) {
-	completionConversation(t, false)
-}
+// processFiles names the files that one stand-in process reads and writes.
+type processFiles struct{ scenario, record, address, completion string }
 
-func TestReceiptRejectsRecordChangedDuringServing(t *testing.T) {
-	completionConversation(t, true)
-}
-
-func completionConversation(t *testing.T, tamperRecord bool) {
+func newProcessFiles(t *testing.T) processFiles {
 	t.Helper()
 	work := t.TempDir()
-	scenario, record, address, completion := filepath.Join(work, "scenario"), filepath.Join(work, "record"), filepath.Join(work, "address"), filepath.Join(work, "completion")
-	original := []byte(`{"routes":[{"method":"GET","path":"/ok","status":200,"body":[]}]}`)
-	replacement := []byte(`{"routes":[{"method":"GET","path":"/ok","status":200,"body":{"unserved":true}}]}`)
-	if err := os.WriteFile(scenario, original, 0600); err != nil {
-		t.Fatal(err)
-	}
+	return processFiles{filepath.Join(work, "scenario"), filepath.Join(work, "record"), filepath.Join(work, "address"), filepath.Join(work, "completion")}
+}
+
+// command runs this test binary as the stand-in, through TestRunProcessHelper.
+func (f processFiles) command(ctx context.Context, t *testing.T) *exec.Cmd {
+	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, executable, "-test.run=^TestRunProcessHelper$", "--", "-scenario", scenario, "-record", record, "-address-file", address, "-token", "fixture", "-completion-file", completion, "-nonce", "current")
+	cmd := exec.CommandContext(ctx, executable, "-test.run=^TestRunProcessHelper$", "--", "-scenario", f.scenario, "-record", f.record, "-address-file", f.address, "-token", "fixture", "-completion-file", f.completion, "-nonce", "current")
 	cmd.Env = append(os.Environ(), "OFFLINE_RUN_PROCESS_TEST=1")
-	var diagnostic bytes.Buffer
-	cmd.Stderr = &diagnostic
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = cmd.Process.Kill() }()
+	return cmd
+}
+
+// requestWhenServing waits for the published address, then sends one authorized GET to /ok.
+func requestWhenServing(t *testing.T, address string) *http.Response {
+	t.Helper()
 	var raw []byte
 	for until := time.Now().Add(5 * time.Second); time.Now().Before(until); {
 		raw, _ = os.ReadFile(address)
@@ -200,7 +208,7 @@ func completionConversation(t *testing.T, tamperRecord bool) {
 	if len(raw) == 0 {
 		t.Fatal("server did not publish its address")
 	}
-	req, err := http.NewRequest("GET", strings.TrimSpace(string(raw))+"/ok", nil)
+	req, err := http.NewRequest("GET", string(raw[:len(raw)-1])+"/ok", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,16 +217,45 @@ func completionConversation(t *testing.T, tamperRecord bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return response
+}
+
+func TestReceiptBindsAdmittedScenario(t *testing.T) {
+	completionConversation(t, false)
+}
+
+func TestReceiptRejectsRecordChangedDuringServing(t *testing.T) {
+	completionConversation(t, true)
+}
+
+func completionConversation(t *testing.T, tamperRecord bool) {
+	t.Helper()
+	files := newProcessFiles(t)
+	original := []byte(`{"routes":[{"method":"GET","path":"/ok","status":200,"body":[]}]}`)
+	replacement := []byte(`{"routes":[{"method":"GET","path":"/ok","status":200,"body":{"unserved":true}}]}`)
+	if err := os.WriteFile(files.scenario, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := files.command(ctx, t)
+	var diagnostic bytes.Buffer
+	cmd.Stderr = &diagnostic
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill() }()
+	response := requestWhenServing(t, files.address)
 	body, err := io.ReadAll(response.Body)
 	response.Body.Close()
 	if err != nil || string(body) != "[]" {
 		t.Fatalf("original response: %q, %v", body, err)
 	}
-	if err := os.WriteFile(scenario, replacement, 0600); err != nil {
+	if err := os.WriteFile(files.scenario, replacement, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if tamperRecord {
-		if err := os.WriteFile(record, []byte("{}\n"), 0600); err != nil {
+		if err := os.WriteFile(files.record, []byte("{}\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -230,7 +267,7 @@ func completionConversation(t *testing.T, tamperRecord bool) {
 		if shutdownError == nil {
 			t.Fatal("server certified record bytes it did not write")
 		}
-		if _, err := os.Stat(completion); !os.IsNotExist(err) {
+		if _, err := os.Stat(files.completion); !os.IsNotExist(err) {
 			t.Fatal("tampered record received a completion receipt")
 		}
 		return
@@ -238,7 +275,7 @@ func completionConversation(t *testing.T, tamperRecord bool) {
 	if err := shutdownError; err != nil {
 		t.Fatalf("shutdown: %v: %s", err, diagnostic.String())
 	}
-	raw, err = os.ReadFile(completion)
+	raw, err := os.ReadFile(files.completion)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,62 +289,40 @@ func completionConversation(t *testing.T, tamperRecord bool) {
 }
 
 func TestCompletionRequiresFreshRecord(t *testing.T) {
-	work := t.TempDir()
-	scenario, record, address, completion := filepath.Join(work, "scenario"), filepath.Join(work, "record"), filepath.Join(work, "address"), filepath.Join(work, "completion")
-	if err := os.WriteFile(scenario, []byte(`{"routes":[{"method":"GET","path":"/ok","status":200}]}`), 0600); err != nil {
+	files := newProcessFiles(t)
+	if err := os.WriteFile(files.scenario, []byte(`{"routes":[{"method":"GET","path":"/ok","status":200}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(record, []byte(`{"method":"GET","path":"/ok","query":{},"authorized":true,"body":null,"route":0,"status":200}`+"\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	executable, err := os.Executable()
-	if err != nil {
+	if err := os.WriteFile(files.record, []byte(`{"method":"GET","path":"/ok","query":{},"authorized":true,"body":null,"route":0,"status":200}`+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, executable, "-test.run=^TestRunProcessHelper$", "--", "-scenario", scenario, "-record", record, "-address-file", address, "-token", "fixture", "-completion-file", completion, "-nonce", "current")
-	cmd.Env = append(os.Environ(), "OFFLINE_RUN_PROCESS_TEST=1")
+	cmd := files.command(ctx, t)
 	output, err := cmd.CombinedOutput()
 	if err == nil || !bytes.Contains(output, []byte("completion requires an empty record")) {
 		t.Fatal("preexisting request evidence was not refused before serving")
 	}
-	if _, err := os.Stat(address); !os.IsNotExist(err) {
+	if _, err := os.Stat(files.address); !os.IsNotExist(err) {
 		t.Fatal("server accepted stale evidence")
 	}
-	if _, err := os.Stat(completion); !os.IsNotExist(err) {
+	if _, err := os.Stat(files.completion); !os.IsNotExist(err) {
 		t.Fatal("stale evidence received a receipt")
 	}
 }
 
 func TestMalformedQuery(t *testing.T) {
-	record, err := os.CreateTemp(t.TempDir(), "record")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer record.Close()
-	s := &server{routes: []route{{Method: "GET", Path: "/ok", Status: 200}}, token: "fixture", record: record}
-	r := httptest.NewRequest("GET", "http://127.0.0.1/ok?ignored=%zz", nil)
-	r.Header.Set("Authorization", "token fixture")
-	w := httptest.NewRecorder()
-	s.ServeHTTP(w, r)
+	s := recordingServer(t, route{Method: "GET", Path: "/ok", Status: 200})
+	w := serveAuthorized(s, "http://127.0.0.1/ok?ignored=%zz")
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("malformed query was served: %d", w.Code)
 	}
 }
 
 func TestHeaderCaseOverridesDefault(t *testing.T) {
-	record, err := os.CreateTemp(t.TempDir(), "record")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer record.Close()
-	s := &server{routes: []route{{Method: "GET", Path: "/ok", Status: 200, Headers: map[string]string{"content-type": "application/problem+json"}}}, token: "fixture", record: record}
+	s := recordingServer(t, route{Method: "GET", Path: "/ok", Status: 200, Headers: map[string]string{"content-type": "application/problem+json"}})
 	for i := 0; i < 30; i++ {
-		r := httptest.NewRequest("GET", "http://127.0.0.1/ok", nil)
-		r.Header.Set("Authorization", "token fixture")
-		w := httptest.NewRecorder()
-		s.ServeHTTP(w, r)
+		w := serveAuthorized(s, "http://127.0.0.1/ok")
 		if w.Header().Get("Content-Type") != "application/problem+json" {
 			t.Fatal("reviewed header override was replaced by a default")
 		}
@@ -335,27 +350,7 @@ func TestRecordFailureStopsServer(t *testing.T) {
 	go func() {
 		done <- serve([]route{{Method: "GET", Path: "/ok", Status: 200}}, "fixture", address, record, nil)
 	}()
-	var raw []byte
-	for until := time.Now().Add(5 * time.Second); time.Now().Before(until); {
-		raw, _ = os.ReadFile(address)
-		if len(raw) > 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if len(raw) == 0 {
-		t.Fatal("server did not publish its address")
-	}
-	req, err := http.NewRequest("GET", string(raw[:len(raw)-1])+"/ok", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Authorization", "token fixture")
-	client := &http.Client{Timeout: 5 * time.Second}
-	response, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	response := requestWhenServing(t, address)
 	response.Body.Close()
 	if response.StatusCode != 500 {
 		t.Fatalf("record failure status: %d", response.StatusCode)
