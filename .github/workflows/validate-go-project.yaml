@@ -1084,6 +1084,8 @@ jobs:
         uses: $/.github/actions/download-go-modules
         with:
           module-directory: ${{ needs.changes.outputs.module-directory }}
+          # The container has an older Go, so its linters need the module's version too.
+          toolchain: ${{ steps.setup-go.outputs.go-version }}
 
       # MegaLinter's container mounts the workspace and the runner temp directory, not the
       # restored path, so Syft's go list would download every module again (devantler-tech/ksail#8078).

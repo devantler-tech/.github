@@ -4,6 +4,12 @@ inputs:
   module-directory:
     description: The Go module directory, relative to the workspace, whose modules are downloaded.
     required: true
+  toolchain:
+    description: >-
+      An exact Go version, such as 1.27.5, to download into the module cache as well. For a
+      later step that runs another Go in a container and would otherwise download it itself.
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -18,6 +24,7 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         MODULE_DIR: ${{ inputs.module-directory }}
+        TOOLCHAIN: ${{ inputs.toolchain }}
         RETRY_MAX_ATTEMPTS: "3"
         RETRY_BASE_DELAY: "5"
-      run: bash "$ACTION_PATH/download.sh" "$MODULE_DIR" "$ACTION_PATH/../../../.scripts/retry.sh"
+      run: bash "$ACTION_PATH/download.sh" "$MODULE_DIR" "$ACTION_PATH/../../../.scripts/retry.sh" "$TOOLCHAIN"
