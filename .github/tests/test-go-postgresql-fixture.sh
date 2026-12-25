@@ -73,6 +73,14 @@ run_reader declared >"$scratch/out" 2>"$scratch/error" || rc=$?
 [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'linked declaration was admitted'
 rm "$fixture"
 write_tracked "$good"
+# The index still holds a regular file here; only the link check in the working tree can refuse it.
+rm "$fixture"
+ln -s "$scratch/outside.json" "$fixture"
+rc=0
+run_reader declared >"$scratch/out" 2>"$scratch/error" || rc=$?
+[[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'declaration linked after tracking was admitted'
+rm "$fixture"
+write_tracked "$good"
 for module in /tmp ../server server/.. server/.git; do
   rc=0
   (cd "$scratch" && bash "$helper" resolve "$module" declared) >"$scratch/out" 2>"$scratch/error" || rc=$?
