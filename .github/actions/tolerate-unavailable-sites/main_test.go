@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -117,12 +118,18 @@ func TestLinksThatAreWrongBlock(t *testing.T) {
 		http.Redirect(w, r, r.URL.Path, http.StatusFound)
 	}))
 	t.Cleanup(loop.Close)
+	// Lychee looks for headings only in a page that is served as HTML.
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, "<h1 id=\"present\">Page</h1>")
+	}))
+	t.Cleanup(page.Close)
 	for name, document := range map[string]string{
 		"invalid certificate":   "<" + secure.URL + "/page>",
 		"endless redirects":     "<" + loop.URL + "/page>",
 		"missing file":          "[file](missing.md)",
 		"missing heading":       "[heading](#missing)",
-		"missing heading there": "<" + answering(t, http.StatusOK) + "#missing>",
+		"missing heading there": "<" + page.URL + "/#present> <" + page.URL + "/#missing>",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
