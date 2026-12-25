@@ -42,65 +42,8 @@ fail() {
 gate="$(yq -r '.jobs.govulncheck.if // ""' "$workflow")"
 flat="$(tr '\n' ' ' <<<"$gate" | tr -s ' ')"
 
-# Rewrite function-call parentheses — `format('refs/heads/{0}', x)` — into angle brackets,
-# preserving their contents. Without this the call's parens are indistinguishable from
-# grouping parens, which both hides the real group and makes `default_branch` (an argument
-# to such a call) impossible to attribute to the group it actually guards.
-# Separate function-call parentheses from boolean grouping without changing arguments.
-defun() {
-  local s="$1" prev=""
-  while [[ "$s" != "$prev" ]]; do
-    prev="$s"
-    s="$(sed -E 's/([A-Za-z_][A-Za-z0-9_.]*)\(([^()]*)\)/\1<\2>/g' <<<"$s")"
-  done
-  printf '%s' "$s"
-}
-
-# Repeatedly delete innermost parenthesised groups, leaving only the top-level conjuncts.
-# A term that survives this is AND-ed at the top level and can therefore veto the job on
-# its own, whatever else the gate says.
-# Remove nested boolean groups to expose conditions that gate every arm.
-strip_groups() {
-  local s="$1" prev=""
-  while [[ "$s" != "$prev" ]]; do
-    prev="$s"
-    s="$(sed -E 's/\([^()]*\)/ /g' <<<"$s")"
-  done
-  printf '%s' "$s"
-}
-
-# Split a parenthesised group into its top-level `||` arms, one per line. Balance-scanned
-# rather than split on `||`, because an arm may itself contain a parenthesised `||` (both
-# arms of this gate do).
-# Emit only top-level OR arms while preserving nested expressions.
-split_arms() {
-  awk '
-    {
-      s = $0
-      # Strip one enclosing layer of parens, but only when the leading "(" is the partner
-      # of the trailing ")" — in "(a) || (b)" it is not, and stripping would corrupt.
-      if (substr(s, 1, 1) == "(") {
-        d = 0
-        for (i = 1; i <= length(s); i++) {
-          c = substr(s, i, 1)
-          if (c == "(") d++
-          else if (c == ")") { d--; if (d == 0) break }
-        }
-        if (i == length(s)) s = substr(s, 2, length(s) - 2)
-      }
-      depth = 0; arm = ""
-      for (i = 1; i <= length(s); i++) {
-        c = substr(s, i, 1)
-        if (c == "(") depth++
-        else if (c == ")") depth--
-        if (depth == 0 && c == "|" && substr(s, i + 1, 1) == "|") {
-          print arm; arm = ""; i++; continue
-        }
-        arm = arm c
-      }
-      print arm
-    }' <<<"$1"
-}
+# shellcheck source=.github/tests/gate-expression.sh
+source "$(dirname "$0")/gate-expression.sh"
 
 if [[ -z "$gate" || "$gate" == "null" ]]; then
   fail "govulncheck job has no 'if:' gate to verify"
@@ -136,24 +79,7 @@ else
     # the one its own header claims to catch.
     fail "govulncheck AND-s a top-level ref predicate, which can exclude the default branch no matter what the OR-ed default-branch clause says. A ref condition belongs inside that OR-group, not alongside it — see ksail#6373."
   else
-    # Extract the OUTERMOST parenthesised group containing the path-filter term, by
-    # balance-scanning rather than by regex. A regex bounded with `[^()]*` can only match a
-    # group with no nesting, so it silently returns the INNERMOST group — and both arms of
-    # this gate legitimately nest, whose inner groups hold no top-level `||`.
-    group="$(awk '
-      { s = $0; depth = 0; start = 0
-        for (i = 1; i <= length(s); i++) {
-          c = substr(s, i, 1)
-          if (c == "(") { if (depth == 0) start = i; depth++ }
-          else if (c == ")") {
-            depth--
-            if (depth == 0 && start > 0) {
-              g = substr(s, start, i - start + 1)
-              if (index(g, "needs.changes.outputs.go") > 0) { print g; exit }
-            }
-          }
-        }
-      }' <<<"$normalized" || true)"
+    group="$(outer_group_with "$normalized" "needs.changes.outputs.go" || true)"
     if [[ -z "$group" ]]; then
       fail "could not find the parenthesised group holding the path-filter term; the gate's structure is not what this guard can verify — see ksail#6373."
     elif ! grep -qF 'default_branch' <<<"$group"; then

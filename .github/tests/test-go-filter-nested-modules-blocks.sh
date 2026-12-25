@@ -81,51 +81,13 @@ write_fixture missing-nested-golangci-yaml.yaml "              - '**/*.go'
               - '**/go.sum'
               - '**/.golangci.yml'"
 
-check() {
-  local fixture="$1" expected="$2" out rc
-  local path="$fixtures/$fixture"
-
-  if [[ ! -f "$path" ]]; then
-    echo "::error::fixture $path is missing — the negative test cannot prove the gate bites"
-    status=1
-    return
-  fi
-
-  out="$(bash "$guard" "$path" 2>&1)" && rc=0 || rc=$?
-
-  if [[ "$rc" -eq 0 ]]; then
-    echo "::error file=$path::the guard PASSED a deliberately-bad fixture — it has stopped biting. Expected it to report: $expected"
-    status=1
-  elif ! grep -qF "$expected" <<<"$out"; then
-    echo "::error file=$path::the guard failed, but not for the expected reason. Expected a message containing: $expected"
-    while IFS= read -r line; do echo "    got: $line"; done <<<"$out"
-    status=1
-  else
-    echo "blocks $fixture ✅"
-  fi
-}
+# shellcheck source=.github/tests/guard-fixture-checks.sh
+source "$(dirname "$0")/guard-fixture-checks.sh"
 
 check missing-nested-gomod.yaml "go filter missing '**/go.mod'"
 check missing-nested-gosum.yaml "go filter missing '**/go.sum'"
 check missing-nested-golangci-yml.yaml "go filter missing '**/.golangci.yml'"
 check missing-nested-golangci-yaml.yaml "go filter missing '**/.golangci.yaml'"
-
-passes() {
-  local label="$1" path="$2" out rc
-  if [[ ! -f "$path" ]]; then
-    echo "::error::$path is missing — the accept-side control cannot run"
-    status=1
-    return
-  fi
-  out="$(bash "$guard" "$path" 2>&1)" && rc=0 || rc=$?
-  if [[ "$rc" -eq 0 ]]; then
-    echo "passes $label ✅"
-  else
-    echo "::error file=$path::the guard REJECTS $label; the negative fixtures above prove nothing about a gate that fails everything"
-    while IFS= read -r line; do echo "    got: $line"; done <<<"$out"
-    status=1
-  fi
-}
 
 passes "the good fixture" "$fixtures/good.yaml"
 passes "the real workflow" ".github/workflows/validate-go-project.yaml"
