@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"io"
 	"reflect"
@@ -12,25 +11,18 @@ import (
 )
 
 func initialMergeGroupReceipt() feedbackReceipt {
-	return feedbackReceipt{
-		Schema: 1, State: "unknown", Scope: "merge_group_ci_feedback",
-		Reason: "invalid_arguments", BudgetSeconds: 900,
-	}
+	return feedbackReceipt{pullRequestReceipt: refusedPullRequestReceipt("merge_group_ci_feedback"), BudgetSeconds: 900}
 }
 
 func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOptions, now time.Time) (feedbackReceipt, int) {
 	result := initialMergeGroupReceipt()
 	unknown := func(reason string) (feedbackReceipt, int) { result.Reason = reason; return result, 2 }
-	if !o.policyOptions.valid() || !shaPattern.MatchString(o.head) || !shaPattern.MatchString(o.prHead) ||
-		o.pullRequest == 0 || o.head == o.baseSHA || o.head == o.prHead {
+	if !shaPattern.MatchString(o.prHead) || o.head == o.baseSHA || o.head == o.prHead {
 		return result, 2
 	}
-	result.Repository, result.PullRequest, result.Head = o.repository, o.pullRequest, o.head
-	result.BaseBranch, result.BaseSHA = o.branch, o.baseSHA
-
-	policy, code := inspectPolicy(ctx, o.policyOptions, api)
-	if code != 0 {
-		return unknown("branch_policy_unverified")
+	policy, observed := result.observePolicy(ctx, api, o.statusOptions)
+	if !observed {
+		return result, 2
 	}
 	if !slices.ContainsFunc(policy.Policy.Rules, func(rule branchRule) bool { return rule.Type == "merge_queue" }) {
 		return unknown("merge_queue_policy_absent")
@@ -166,25 +158,12 @@ func verifyGroupStatusSources(ctx context.Context, api reader, o statusOptions, 
 
 func executeMergeGroupFeedback(args []string, out io.Writer, api reader, now time.Time) int {
 	flags := flag.NewFlagSet("check-ci-run-budget merge-group", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	var o mergeGroupOptions
-	flags.StringVar(&o.repository, "repository", "", "")
-	flags.StringVar(&o.head, "head-sha", "", "")
+	o.bindFlags(flags)
 	flags.StringVar(&o.prHead, "pr-head-sha", "", "")
-	flags.StringVar(&o.branch, "base-branch", "", "")
-	flags.StringVar(&o.baseSHA, "base-sha", "", "")
-	flags.Uint64Var(&o.pullRequest, "pull-request", 0, "")
-	result := initialMergeGroupReceipt()
-	code := 2
-	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		result, code = inspectMergeGroupFeedback(ctx, api, o, now)
-	}
-	if err := json.NewEncoder(out).Encode(result); err != nil {
-		return 2
-	}
-	return code
+	return runCommand(flags, args, out, initialMergeGroupReceipt(), func(ctx context.Context) (feedbackReceipt, int) {
+		return inspectMergeGroupFeedback(ctx, api, o, now)
+	})
 }
 
 // reviewedMergeGroupSkip admits only the checked contents of catalogue

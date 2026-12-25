@@ -13,7 +13,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"time"
 )
 
 const branchPolicyQuery = `query($owner: String!, $name: String!, $ref: String!) {
@@ -226,20 +225,12 @@ func inspectPolicy(ctx context.Context, o policyOptions, api reader) (policyRece
 
 func executePolicy(args []string, out io.Writer, api reader) int {
 	flags := flag.NewFlagSet("check-ci-run-budget policy", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	var o policyOptions
 	flags.StringVar(&o.repository, "repository", "", "")
 	flags.StringVar(&o.branch, "base-branch", "", "")
 	flags.StringVar(&o.baseSHA, "base-sha", "", "")
-	result := policyReceipt{Schema: 1, State: "unknown", Scope: "branch_policy_snapshot", Reason: "invalid_arguments"}
-	code := 2
-	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		result, code = inspectPolicy(ctx, o, api)
-	}
-	if err := json.NewEncoder(out).Encode(result); err != nil {
-		return 2
-	}
-	return code
+	refused := policyReceipt{Schema: 1, State: "unknown", Scope: "branch_policy_snapshot", Reason: "invalid_arguments"}
+	return runCommand(flags, args, out, refused, func(ctx context.Context) (policyReceipt, int) {
+		return inspectPolicy(ctx, o, api)
+	})
 }
