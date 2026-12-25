@@ -121,6 +121,31 @@ func groupFixtureTime() time.Time {
 	return time.Date(2026, 10, 19, 2, 0, 0, 0, time.UTC)
 }
 
+// replaceFinalQueueEntry makes the closing queue read return another entry for the group.
+func replaceFinalQueueEntry(f *groupFixtureAPI) {
+	final := f.queue
+	final.Nodes = append([]mergeQueueEntry(nil), final.Nodes...)
+	final.Nodes[1].ID = "MQE_replaced"
+	f.finalQueue = &final
+}
+
+// evictFinalQueueEntry makes the closing queue read return no entry for the group.
+func evictFinalQueueEntry(f *groupFixtureAPI) {
+	final := f.queue
+	total := uint64(1)
+	final.Total, final.Nodes = &total, final.Nodes[:1]
+	f.finalQueue = &final
+}
+
+// failRequiredWorkflow makes the group's required workflow run conclude as failed.
+func failRequiredWorkflow(f *groupFixtureAPI) {
+	const runPath = "repos/example/repo/actions/runs/44"
+	before := f.responses[runPath]
+	failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
+	f.responses[runPath] = failed
+	f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+}
+
 func TestMergeGroupTimesTheRequiredVerdictOnTheLiveIntegration(t *testing.T) {
 	o := groupOptions()
 	for _, seconds := range []int{899, 900, 901} {
@@ -184,18 +209,8 @@ func TestMergeGroupRefusesStaleOrIncompleteEvidence(t *testing.T) {
 		{"source ref moves", "workflow_source_ref_changed", func(f *groupFixtureAPI) {
 			f.changes[feedbackSourcePath] = strings.ReplaceAll(f.responses[feedbackSourcePath], feedbackNewSource, feedbackOldSource)
 		}},
-		{"queue entry replaced during measurement", "subject_or_policy_changed", func(f *groupFixtureAPI) {
-			final := f.queue
-			final.Nodes = append([]mergeQueueEntry(nil), final.Nodes...)
-			final.Nodes[1].ID = "MQE_replaced"
-			f.finalQueue = &final
-		}},
-		{"entry evicted during measurement", "subject_or_policy_changed", func(f *groupFixtureAPI) {
-			final := f.queue
-			total := uint64(1)
-			final.Total, final.Nodes = &total, final.Nodes[:1]
-			f.finalQueue = &final
-		}},
+		{"queue entry replaced during measurement", "subject_or_policy_changed", replaceFinalQueueEntry},
+		{"entry evicted during measurement", "subject_or_policy_changed", evictFinalQueueEntry},
 		{"unknown Code Quality applicability", "merge_group_managed_outcomes_unverified", func(f *groupFixtureAPI) {
 			for i := 0; i < len(f.pages); i += 2 {
 				f.pages[i] = strings.TrimSuffix(f.pages[i], "]") +
@@ -235,27 +250,13 @@ func TestMergeGroupRevalidatesFailedWorkflows(t *testing.T) {
 				f.pages[i] = strings.ReplaceAll(f.pages[i], `"ruleset_id":9`, `"ruleset_id":10`)
 			}
 		}},
-		{"group replaced", "unknown", "subject_or_policy_changed", 2, func(f *groupFixtureAPI) {
-			final := f.queue
-			final.Nodes = append([]mergeQueueEntry(nil), final.Nodes...)
-			final.Nodes[1].ID = "MQE_replaced"
-			f.finalQueue = &final
-		}},
-		{"group evicted", "unknown", "subject_or_policy_changed", 2, func(f *groupFixtureAPI) {
-			final := f.queue
-			total := uint64(1)
-			final.Total, final.Nodes = &total, final.Nodes[:1]
-			f.finalQueue = &final
-		}},
+		{"group replaced", "unknown", "subject_or_policy_changed", 2, replaceFinalQueueEntry},
+		{"group evicted", "unknown", "subject_or_policy_changed", 2, evictFinalQueueEntry},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			o := groupOptions()
 			f := groupFixture(t, o)
-			const runPath = "repos/example/repo/actions/runs/44"
-			before := f.responses[runPath]
-			failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
-			f.responses[runPath] = failed
-			f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+			failRequiredWorkflow(&f)
 			if tc.change != nil {
 				tc.change(&f)
 			}
@@ -275,11 +276,7 @@ func TestMergeGroupRevalidatesFailedWorkflows(t *testing.T) {
 func TestMergeGroupFailureCannotHideUnreadableRequiredWorkflowSource(t *testing.T) {
 	o := groupOptions()
 	f := groupFixture(t, o)
-	const runPath = "repos/example/repo/actions/runs/44"
-	before := f.responses[runPath]
-	failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
-	f.responses[runPath] = failed
-	f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+	failRequiredWorkflow(&f)
 	for i := 0; i < len(f.pages); i += 2 {
 		f.pages[i] = strings.Replace(f.pages[i], fmt.Sprintf(`"path":%q}]`, feedbackWorkflow),
 			fmt.Sprintf(`"path":%q},{"repository_id":116,"ref":"refs/heads/main","path":".github/workflows/other.yaml"}]`, feedbackWorkflow), 1)

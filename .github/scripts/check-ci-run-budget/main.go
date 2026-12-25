@@ -356,7 +356,6 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 	}
 
 	flags := flag.NewFlagSet("check-ci-run-budget", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	var o options
 	if len(args) > 0 && args[0] == "managed" {
 		args = args[1:]
@@ -375,21 +374,14 @@ func execute(args []string, out io.Writer, api reader, now time.Time) int {
 	flags.StringVar(&o.workflowURL, "workflow-url", "", "")
 	flags.Uint64Var(&o.runID, "run-id", 0, "")
 	flags.Uint64Var(&o.attempt, "attempt", 0, "")
-	result := receipt{Schema: 1, State: "unknown", Scope: "single_workflow_run", Reason: "invalid_arguments", BudgetSeconds: 900}
-	code := 2
-	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {
+	refused := receipt{Schema: 1, State: "unknown", Scope: "single_workflow_run", Reason: "invalid_arguments", BudgetSeconds: 900}
+	return runCommand(flags, args, out, refused, func(ctx context.Context) (receipt, int) {
 		if o.managed != nil {
 			o.event = "dynamic"
 			o.workflow = o.managed.workflowPath()
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		result, code = inspect(ctx, o, api, now)
-	}
-	if err := json.NewEncoder(out).Encode(result); err != nil {
-		return 2
-	}
-	return code
+		return inspect(ctx, o, api, now)
+	})
 }
 
 // main connects the native CLI reader to the process exit status.

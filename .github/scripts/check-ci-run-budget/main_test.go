@@ -300,16 +300,22 @@ func TestRerunRetainsOriginalCreationClock(t *testing.T) {
 	}
 }
 
-// TestSkippedJobsCannotHideLateCompletionOrEmptyExecution counts every terminal time.
-func TestSkippedJobsCannotHideLateCompletionOrEmptyExecution(t *testing.T) {
-	f := fixture(899)
+// addSkippedJob appends one skipped job with the given clock to the run's jobs.
+func addSkippedJob(t *testing.T, f *fixtureAPI, started, completed string) {
+	t.Helper()
 	f.page = change(t, f.page, func(v map[string]any) {
 		v["total_count"] = 2
 		v["jobs"] = append(v["jobs"].([]any), map[string]any{
 			"id": 102, "run_id": 42, "run_attempt": 1, "head_sha": head, "status": "completed", "conclusion": "skipped",
-			"started_at": "2026-10-19T00:15:01Z", "completed_at": "2026-10-19T00:15:01Z",
+			"started_at": started, "completed_at": completed,
 		})
 	})
+}
+
+// TestSkippedJobsCannotHideLateCompletionOrEmptyExecution counts every terminal time.
+func TestSkippedJobsCannotHideLateCompletionOrEmptyExecution(t *testing.T) {
+	f := fixture(899)
+	addSkippedJob(t, &f, "2026-10-19T00:15:01Z", "2026-10-19T00:15:01Z")
 	got, code := inspect(context.Background(), fixtureOptions(), &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 	if code != 1 || got.ElapsedSeconds == nil || *got.ElapsedSeconds != 901 {
 		t.Fatalf("late skip hid duration: %+v code=%d", got, code)
@@ -326,13 +332,7 @@ func TestSkippedJobsCannotHideLateCompletionOrEmptyExecution(t *testing.T) {
 func TestNativeSkippedJobHasNoExecutionStartClock(t *testing.T) {
 	// GitHub reports these placeholder skip timestamps in catalogue run39263825120.
 	f := fixture(899)
-	f.page = change(t, f.page, func(v map[string]any) {
-		v["total_count"] = 2
-		v["jobs"] = append(v["jobs"].([]any), map[string]any{
-			"id": 102, "run_id": 42, "run_attempt": 1, "head_sha": head, "status": "completed", "conclusion": "skipped",
-			"started_at": "2026-10-19T00:00:03Z", "completed_at": "2026-10-19T00:00:02Z",
-		})
-	})
+	addSkippedJob(t, &f, "2026-10-19T00:00:03Z", "2026-10-19T00:00:02Z")
 	got, code := inspect(context.Background(), fixtureOptions(), &f, time.Date(2026, 10, 19, 6, 0, 0, 0, time.UTC))
 	if code != 0 || got.ElapsedSeconds == nil || *got.ElapsedSeconds != 899 {
 		t.Fatalf("native skip placeholder rejected: %+v code=%d", got, code)
