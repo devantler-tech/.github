@@ -127,7 +127,6 @@ const requireClean = production.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER;
 const enrolled = [
   'devantler-tech/bookkeeper',
   'devantler-tech/business-site',
-  'devantler-tech/khoist',
   'devantler-tech/ksail',
   'devantler-tech/provider-anthropic',
   'devantler-tech/provider-cloudflare',
