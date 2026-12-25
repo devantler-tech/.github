@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   scan:
-    name: ${{ matrix.alt }}-${{ matrix.order }}
+    name: ${{ matrix.machine }}-${{ matrix.order }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -14,7 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        alt: [zswap-8GiB-100, zswap-12GiB-100, zswap-off-50]
+        alt: [zswap-8GiB-100]
+        machine: [a, b, c]
         order: [old-first, new-first]
     steps:
       - name: Harden runner
@@ -47,7 +48,7 @@ jobs:
           Z=/sys/module/zswap/parameters
           one() { # label swapfile zswap limit gogc
             sudo sysctl -q vm.drop_caches=3
-            if [ "$3" = Y ]; then echo zstd | sudo tee $Z/compressor >/dev/null; echo 40 | sudo tee $Z/max_pool_percent >/dev/null; fi
+            if [ "$3" = Y ]; then echo "compressor $(cat $Z/compressor)"; echo 40 | sudo tee $Z/max_pool_percent >/dev/null; fi
             sudo swapon "$2"; echo "$3" | sudo tee $Z/enabled >/dev/null
             vmstat --wide --one-header 30 >"vm-$1" &
             v=$!
