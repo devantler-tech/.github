@@ -88,7 +88,7 @@ actions/<action-name>/            # One directory per composite action
 ```
 
 `ci.yaml` holds one `test-<action>` job per action, one `[Test]` job per reusable workflow, and this
-repository's own `validate-manifests` job, all behind the single `CI - Required Checks` gate. The
+repository's own `validate-manifests` and `lint-catalogue-files` (full MegaLinter scan) jobs, all behind the single `CI - Required Checks` gate. The
 catalogue's documentation is the root [README](../../README.md); each
 action also has its own README.
 

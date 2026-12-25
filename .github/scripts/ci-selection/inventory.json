@@ -3,6 +3,7 @@
     "lint-shell-pipelines",
     "lint-readme-parity",
     "lint-ci-coverage-parity",
+    "lint-catalogue-files",
     "test-go-storage-contracts",
     "test-publish-contracts",
     "validate-manifests",
