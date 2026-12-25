@@ -7,8 +7,11 @@
 refuse_mutations() {
   local document="$1" label mutation diagnostic rows=0
   local mutated="$1.mutated" result="$1.result"
-  while IFS=$'\t' read -r label mutation diagnostic; do
-    : "${diagnostic:?a case needs its expected diagnostic}"
+  while IFS=$'\t' read -r label mutation diagnostic || [[ -n "$label" ]]; do
+    [[ -n "$diagnostic" ]] || {
+      echo "FAIL: a case needs its expected diagnostic" >&2
+      exit 1
+    }
     jq "$mutation" "$document" >"$mutated"
     if guard "$mutated" >"$result" 2>&1; then
       echo "FAIL: $label was accepted" >&2
@@ -45,8 +48,11 @@ CASES
 # the three documents and prints why it refuses them; its fail() stops the test.
 refuse_projection_mutations() {
   local dir="$1" scope mutation diagnostic name result rows=0
-  while IFS=$'\t' read -r scope mutation diagnostic; do
-    : "${diagnostic:?a case needs its expected diagnostic}"
+  while IFS=$'\t' read -r scope mutation diagnostic || [[ -n "$scope" ]]; do
+    [[ -n "$diagnostic" ]] || {
+      echo "FAIL: a case needs its expected diagnostic" >&2
+      exit 1
+    }
     for name in production projection ci; do cp "$dir/$name.json" "$dir/m-$name.json"; done
     jq "$mutation" "$dir/$scope.json" >"$dir/m-$scope.json"
     jq -e --slurp '.[0] != .[1]' "$dir/$scope.json" "$dir/m-$scope.json" >/dev/null || fail "mutation changed nothing: $mutation"

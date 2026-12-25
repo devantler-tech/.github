@@ -7,8 +7,8 @@
 verify_workflow() {
   local name mutation rows=0
   verify "${work:?}/workflow.json" || fail 'the workflow lost its reviewed boundary'
-  while IFS=$'\t' read -r name mutation; do
-    : "${mutation:?a case needs its mutation}"
+  while IFS=$'\t' read -r name mutation || [[ -n "$name" ]]; do
+    [[ -n "$mutation" ]] || fail 'a case needs its mutation'
     jq "$mutation" "$work/workflow.json" >"$work/mutated.json"
     if verify "$work/mutated.json"; then fail "accepted $name"; fi
     cases=$((${cases:?} + 1))
