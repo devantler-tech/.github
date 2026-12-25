@@ -1,8 +1,12 @@
 name: Read MegaLinter verdict
 description: Report whether MegaLinter scanned files and found zero findings or fixes
+inputs:
+  linters-with-open-findings:
+    description: Linters, separated by spaces, that may still report findings. Empty means none.
+    default: ""
 outputs:
   clean:
-    description: Whether the native report proves a complete zero-findings scan
+    description: Whether the native report proves a complete scan without findings outside the named linters
     value: ${{ steps.report.outputs.clean }}
 runs:
   using: composite
@@ -10,15 +14,27 @@ runs:
     - name: Read the native report
       id: report
       shell: bash
+      env:
+        OPEN_FINDINGS: ${{ inputs.linters-with-open-findings }}
       run: |
         report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
-        if jq -es '
+        # With named linters the overall status says nothing about the others, so
+        # each of those must have succeeded itself. A name the scan did not run is
+        # refused: it is a typing error, or a linter that someone switched off.
+        if jq -es --arg open "${OPEN_FINDINGS:-}" '
+          ($open | [splits("[[:space:]]+") | select(. != "")]) as $open |
           length == 1 and (.[0] |
-            type == "object" and
-            .status == "success" and .return_code == 0 and .has_updated_sources == 0 and
+            type == "object" and .has_updated_sources == 0 and
+            ($open != [] or (.status == "success" and .return_code == 0)) and
             (.linters | type == "array" and length > 0 and
               any(.[]; (.files_number | type == "number") and (.files_number > 0)) and
-              all(.[]; .total_number_errors == 0 and .total_number_warnings == 0 and .number_fixed == 0)
+              ($open - map(.name) == []) and
+              all(.[]; .number_fixed == 0 and
+                ((.name | IN($open[])) or (
+                  .total_number_errors == 0 and .total_number_warnings == 0 and
+                  ($open == [] or (.status == "success" and .return_code == 0))
+                ))
+              )
             )
           )
         ' "$report" >/dev/null; then
@@ -52,3 +68,16 @@ runs:
             printf '::warning title=MegaLinter findings::%s\n' "$finding"
           done <<<"$annotations"
         fi
+    - name: Name linters that no longer have findings
+      if: inputs.linters-with-open-findings != '' && steps.report.outputs.clean == 'true'
+      shell: bash
+      env:
+        OPEN_FINDINGS: ${{ inputs.linters-with-open-findings }}
+      run: |
+        report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+        jq -r --arg open "$OPEN_FINDINGS" '
+          ($open | [splits("[[:space:]]+") | select(. != "")]) as $open |
+          .linters[] | select((.name | IN($open[])) and .status == "success" and
+            .total_number_errors == 0 and .total_number_warnings == 0) |
+          "::notice title=MegaLinter::\(.name) has no findings left. Remove it from linters-with-open-findings."
+        ' "$report"
