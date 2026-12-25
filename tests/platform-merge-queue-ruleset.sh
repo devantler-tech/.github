@@ -10,6 +10,8 @@ fail() {
   echo "platform-merge-queue-ruleset test: $*" >&2
   exit 1
 }
+# shellcheck source=tests/ruleset.shlib
+source "${repo_root}/tests/ruleset.shlib"
 
 for tool in kubectl yq; do
   command -v "${tool}" >/dev/null || fail "required tool '${tool}' not found"
@@ -21,26 +23,6 @@ kubectl kustomize "${repo_root}/deploy" >"${render}" ||
 selector='select(.kind == "RepositoryRuleset" and .metadata.name == "platform-require-merge-queue")'
 count="$(yq -N "${selector} | .metadata.name" "${render}" | grep -c . || true)"
 [[ "${count}" == "1" ]] || fail "expected exactly one rendered platform merge-queue ruleset, got ${count}"
-
-assert_value() {
-  local label="$1"
-  local expected="$2"
-  local expression="$3"
-  local actual
-  actual="$(yq -r "${selector} | ${expression}" "${render}")"
-  [[ "${actual}" == "${expected}" ]] ||
-    fail "${label}: expected '${expected}', got '${actual}'"
-}
-
-assert_json() {
-  local label="$1"
-  local expected="$2"
-  local expression="$3"
-  local actual
-  actual="$(yq -o=json -I=0 "${selector} | ${expression}" "${render}")"
-  [[ "${actual}" == "${expected}" ]] ||
-    fail "${label}: expected '${expected}', got '${actual}'"
-}
 
 # The imported production gate: its id is the live ruleset, never a new one.
 assert_value "external-name" "5275020" '.metadata.annotations."crossplane.io/external-name"'
