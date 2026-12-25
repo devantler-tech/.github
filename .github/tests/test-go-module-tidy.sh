@@ -6,6 +6,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 action="${1:-$root/.github/actions/tidy-go-module/action.yaml}"
 workflow="${2:-$root/.github/workflows/validate-go-project.yaml}"
+readonly_workflow="$root/.github/workflows/validate-go-project-readonly.yaml"
 fail() {
   echo "FAIL: $*" >&2
   exit 1
@@ -44,8 +45,10 @@ JQ
 )"
 yq -o=json . "$action" | jq -e "$action_wiring" >/dev/null ||
   fail 'the action must run one unconditional tidy with at most 3 attempts'
-yq -o=json . "$workflow" | jq -e "$workflow_wiring" >/dev/null ||
-  fail 'the Tidy job must tidy once, through the action, before it reads the changes'
+for file in "$workflow" "$readonly_workflow"; do
+  yq -o=json . "$file" | jq -e "$workflow_wiring" >/dev/null ||
+    fail "$file: the Tidy job must tidy once, through the action, before it reads the changes"
+done
 echo 'PASS: the Tidy job runs the bounded tidy and cannot skip it'
 
 if (($# > 0)); then exit 0; fi

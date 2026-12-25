@@ -2635,7 +2635,6 @@ jobs:
     uses: $/.github/workflows/validate-go-project-readonly.yaml
     with:
       working-directory: tests/go-postgresql-fixture
-      enable-postgresql-fixture: true
       apply-signed-fixes: false
       minimum-free-disk-gib: 32
     permissions:

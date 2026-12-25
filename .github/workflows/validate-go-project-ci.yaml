@@ -22,11 +22,6 @@ on:
         type: string
         default: ""
         description: "Tracked Go module directory to validate. Calls with an empty input select the repository root. An input-free required run selects a tracked root module, or the sole tracked nested module; ambiguous or unsafe layouts fail."
-      enable-postgresql-fixture:
-        required: false
-        type: boolean
-        default: false
-        description: "Opt in to the tracked closed-schema PostgreSQL 17 test fixture. Called false/omitted inputs are inert. Input-free required runs opt in only through a tracked module-local declaration. No production endpoint or credentials are accepted; rollout and retirement: devantler-tech/.github#573."
       enable-test-parallelism:
         required: false
         type: boolean
@@ -83,7 +78,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 permissions: {}
 jobs:
