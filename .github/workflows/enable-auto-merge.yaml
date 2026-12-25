@@ -74,6 +74,10 @@ on:
   # their caller (see the input).
   pull_request_review:
     types: [submitted, edited, dismissed]
+  # Accepted zizmor finding, listed by line number in zizmor.yml: this starts jobs
+  # with write access, but only for a comment written by a named reviewer bot on a
+  # named bot author's pull request. Someone else may edit or delete that comment.
+  # On a comment, they check out this workflow's own commit, never the pull request's code.
   issue_comment:
     types: [created, edited, deleted]
 
