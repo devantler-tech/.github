@@ -3,6 +3,7 @@ package guard
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -37,6 +38,7 @@ type guard struct {
 	issueIDs        map[string]bool
 	projectIDs      map[string]bool
 	diffPending     bool
+	wait            func(context.Context, time.Duration) error
 }
 
 // Guard checks whether scanner API requests comply with the repository policy.
@@ -52,7 +54,7 @@ func newGuard(c Config, client *http.Client) *guard {
 	}
 	copyClient := *client
 	copyClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &guard{cfg: c, client: &copyClient, closed: map[int]bool{}, issues: map[int]bool{}, titles: map[int]string{}, searches: map[string]bool{}, issueIDs: map[string]bool{}, projectIDs: map[string]bool{}}
+	return &guard{cfg: c, client: &copyClient, closed: map[int]bool{}, issues: map[int]bool{}, titles: map[int]string{}, searches: map[string]bool{}, issueIDs: map[string]bool{}, projectIDs: map[string]bool{}, wait: waitFor}
 }
 func (g *guard) verdict() error { return g.Verdict() }
 func (g *guard) Verdict() error {

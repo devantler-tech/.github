@@ -10,9 +10,25 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"time"
 )
+
+// Waits between language-rule reads. A brief GitHub outage or rate limit outlives waits of a
+// fraction of a second, and one lost read fails the whole scan.
+var languageRetryDelays = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second, 20 * time.Second}
+
+func waitFor(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
 
 func (g *guard) raw(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" || r.URL.Scheme != "https" || r.URL.Host != "raw.githubusercontent.com" || r.Host != "raw.githubusercontent.com" || r.URL.RawQuery != "" || r.URL.RawPath != "" || r.Header.Get("Authorization") != "" || r.Header.Get("Proxy-Authorization") != "" {
@@ -23,18 +39,18 @@ func (g *guard) raw(w http.ResponseWriter, r *http.Request) {
 		g.fail(w, "unexpected language rule path")
 		return
 	}
-	attempts := 1
+	var delays []time.Duration
 	if !g.mutationStarted {
-		attempts = 3
+		delays = languageRetryDelays
 	}
-	for attempt := 0; attempt < attempts; attempt++ {
+	for attempt := 0; ; attempt++ {
 		req, e := http.NewRequestWithContext(r.Context(), "GET", r.URL.String(), nil)
 		if e != nil {
 			g.fail(w, "language request invalid")
 			return
 		}
 		p, e := g.client.Do(req)
-		retryable := e != nil
+		retryable, reason := e != nil, "no response"
 		if e == nil {
 			body, readErr := io.ReadAll(io.LimitReader(p.Body, (8<<20)+1))
 			_ = p.Body.Close()
@@ -43,18 +59,18 @@ func (g *guard) raw(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			retryable = readErr != nil || p.StatusCode == 429 || p.StatusCode >= 500
+			reason = "HTTP " + strconv.Itoa(p.StatusCode)
+			if readErr != nil {
+				reason += ", body cut off"
+			}
 		}
-		if !retryable || attempt+1 == attempts {
-			g.fail(w, "language read incomplete")
+		if !retryable || attempt == len(delays) {
+			g.fail(w, "language read incomplete after "+strconv.Itoa(attempt+1)+" attempt(s): "+reason)
 			return
 		}
-		timer := time.NewTimer(time.Duration(attempt+1) * 100 * time.Millisecond)
-		select {
-		case <-r.Context().Done():
-			timer.Stop()
+		if g.wait(r.Context(), delays[attempt]) != nil {
 			g.fail(w, "language read cancelled")
 			return
-		case <-timer.C:
 		}
 	}
 }
