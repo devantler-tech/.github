@@ -14,7 +14,8 @@ spec:
     archived: false
     description: "One entry point to every Devantler Tech project, with shared decisions and the setup its AI agents work from."
     homepageUrl: "https://devantler.tech"
-    topics: ["monorepo", "ai-agents", "agentic-engineering", "platform-engineering"]
+    topics:
+      ["monorepo", "ai-agents", "agentic-engineering", "platform-engineering"]
   providerConfigRef:
     kind: ProviderConfig
     name: default

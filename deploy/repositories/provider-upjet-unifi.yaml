@@ -19,7 +19,16 @@ spec:
     description: "Crossplane provider for Ubiquiti UniFi, generated with Upjet. Manage networks, Wi-Fi, firewall, VPN, DNS and devices as Kubernetes resources."
     visibility: public
     hasIssues: true
-    topics: ["crossplane", "crossplane-provider", "kubernetes", "unifi", "ubiquiti", "upjet", "homelab"]
+    topics:
+      [
+        "crossplane",
+        "crossplane-provider",
+        "kubernetes",
+        "unifi",
+        "ubiquiti",
+        "upjet",
+        "homelab",
+      ]
     # Shared kustomization patch supplies the squash-only merge policy and the
     # org-enforced commit signoff; nothing repo-specific needed here.
   providerConfigRef:

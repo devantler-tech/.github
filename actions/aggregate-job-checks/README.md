@@ -37,13 +37,13 @@ jobs:
 
 ## Inputs
 
-| Input                    | Description                                                                                          | Required | Default                |
-|--------------------------|------------------------------------------------------------------------------------------------------|----------|------------------------|
-| `job-results`            | Space-separated list of job results to check                                                         | Yes      | —                      |
-| `check-name`             | Display name used in success/failure messages                                                        | No       | `CI - Required Checks` |
-| `require-complete-ci`    | Require every supplied job to succeed and verify workflow startup                                    | No       | `false`                |
-| `check-workflow-startup` | Inspect current-head workflow startup evidence                                                       | No       | `false`                |
-| `github-token`           | Token with Actions read access to the calling repository for startup verification                     | No       | `github.token`         |
+| Input                    | Description                                                                       | Required | Default                |
+|--------------------------|-----------------------------------------------------------------------------------|----------|------------------------|
+| `job-results`            | Space-separated list of job results to check                                      | Yes      | —                      |
+| `check-name`             | Display name used in success/failure messages                                     | No       | `CI - Required Checks` |
+| `require-complete-ci`    | Require every supplied job to succeed and verify workflow startup                 | No       | `false`                |
+| `check-workflow-startup` | Inspect current-head workflow startup evidence                                    | No       | `false`                |
+| `github-token`           | Token with Actions read access to the calling repository for startup verification | No       | `github.token`         |
 
 ## Require complete CI
 
