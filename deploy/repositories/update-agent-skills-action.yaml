@@ -16,7 +16,14 @@ spec:
     description: "GitHub Action that keeps your agent skills up to date, like Dependabot for skills. Review each update before your agents use it."
     homepageUrl: "https://github.com/marketplace/actions/update-agent-skills"
     hasIssues: true
-    topics: ["github-actions", "agent-skills", "ai-agents", "claude-code", "github-copilot"]
+    topics:
+      [
+        "github-actions",
+        "agent-skills",
+        "ai-agents",
+        "claude-code",
+        "github-copilot",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

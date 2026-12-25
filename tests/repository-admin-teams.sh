@@ -5,29 +5,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 guard="${1:-$root/scripts/check-repository-admin-teams.sh}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+# shellcheck source=tests/installation-audit.shlib
+source "$root/tests/installation-audit.shlib"
 mkdir -p "$work/bin" "$work/fixtures/teams"
 export GH_TOKEN=fixture_installation_token
 export GITHUB_ACTIONS=true GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REPOSITORY=devantler-tech/.github GITHUB_REF=refs/heads/main
 export GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/repository-admin-team-audit.yaml@refs/heads/main
-# The App-JWT installation lookup is retired: any curl call fails the case.
-printf '#!/usr/bin/env bash\nexit 85\n' >"$work/bin/curl"
-chmod +x "$work/bin/curl"
-cat >"$work/bin/gh" <<'STUB'
-#!/usr/bin/env bash
-set -euo pipefail
-[[ $# == 6 && "$1" == api && "$2" == --method && "$3" == GET && "$4" == --paginate && "$5" == --slurp ]] || exit 81
-endpoint="$6"
-printf '%s\n' "$endpoint" >>"$AUDIT_REQUESTS"
-if [[ "$endpoint" == 'orgs/devantler-tech/installations?per_page=100' ]]; then
-  printf 'installation-proof\n' >>"$AUDIT_REQUESTS"
-  file="$AUDIT_FIXTURES/installations.json"
-  if [[ "${AUDIT_SELECTION_CHANGED:-false}" == true && "$(grep -cFx installation-proof "$AUDIT_REQUESTS")" == 2 ]]; then
-    file="$AUDIT_FIXTURES/installations-after.json"
-  fi
-  cat "$file"
-  [[ "${AUDIT_PROOF_FAILURE:-false}" != true ]] || exit 22
-  exit 0
-fi
+write_audit_api "$work/bin" <<'STUB'
 if [[ "$endpoint" == 'orgs/devantler-tech' ]]; then
   file="$AUDIT_FIXTURES/org.json"
 elif [[ "$endpoint" == 'user/memberships/orgs/devantler-tech' ]]; then
@@ -57,7 +41,6 @@ if [[ "${AUDIT_FAILURE:-}" == "$endpoint" ]]; then
   echo fixture_private_sentinel >&2; exit 84
 fi
 STUB
-chmod +x "$work/bin/gh"
 reset_case() {
   unset AUDIT_FAILURE AUDIT_CHANGED AUDIT_TEAM_CHANGED AUDIT_SELECTION_CHANGED AUDIT_PROOF_FAILURE
   audit_arg=""

@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"reflect"
 	"sort"
 	"strings"
-	"time"
 )
 
 // startupOptions bind a snapshot to the native invocation, never a branch name.
@@ -299,22 +297,14 @@ func inspectStartup(ctx context.Context, o startupOptions, api reader) (startupR
 // executeStartup exposes a bounded, read-only subcommand without changing budget mode.
 func executeStartup(args []string, out io.Writer, api reader) int {
 	flags := flag.NewFlagSet("startup", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	var o startupOptions
 	flags.StringVar(&o.repository, "repository", "", "")
 	flags.StringVar(&o.head, "head-sha", "", "")
 	flags.StringVar(&o.event, "event", "", "")
 	flags.Uint64Var(&o.runID, "run-id", 0, "")
 	flags.Uint64Var(&o.attempt, "attempt", 0, "")
-	result := startupReceipt{Schema: 1, State: "unknown", Scope: "head_workflow_startup_snapshot", Reason: "invalid_arguments"}
-	code := 2
-	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		result, code = inspectStartup(ctx, o, api)
-	}
-	if err := json.NewEncoder(out).Encode(result); err != nil {
-		return 2
-	}
-	return code
+	refused := startupReceipt{Schema: 1, State: "unknown", Scope: "head_workflow_startup_snapshot", Reason: "invalid_arguments"}
+	return runCommand(flags, args, out, refused, func(ctx context.Context) (startupReceipt, int) {
+		return inspectStartup(ctx, o, api)
+	})
 }

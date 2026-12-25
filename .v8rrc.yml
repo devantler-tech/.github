@@ -1,0 +1,14 @@
+---
+# v8r picks a public schema by file name. These files need another one.
+customCatalog:
+  schemas:
+    # Named after the ksail repository, not configuration for the KSail tool.
+    - name: GitHub provider resource
+      fileMatch: ["deploy/*/ksail.yaml"]
+      location: .github/schemas/github-provider-resource.schema.json
+    # Their queue is an expression, which GitHub accepts and the public schema refuses.
+    - name: GitHub workflow with a queue expression
+      fileMatch:
+        - .github/workflows/enable-auto-merge.yaml
+        - .github/workflows/enable-auto-merge-dry-run.yaml
+      location: .github/schemas/workflow-with-queue-expression.schema.json

@@ -16,7 +16,14 @@ spec:
     description: "GitHub Action that stops edits to an installed agent skill that the next update would remove, and names the repository to fix instead."
     homepageUrl: "https://github.com/marketplace/actions/guard-installed-skill-edits"
     hasIssues: true
-    topics: ["github-actions", "agent-skills", "ai-agents", "claude-code", "github-copilot"]
+    topics:
+      [
+        "github-actions",
+        "agent-skills",
+        "ai-agents",
+        "claude-code",
+        "github-copilot",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

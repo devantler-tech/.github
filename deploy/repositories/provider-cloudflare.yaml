@@ -19,7 +19,15 @@ spec:
     description: "Crossplane provider for Cloudflare, written in Go. Manage zones, DNS records, R2 buckets and account API tokens as Kubernetes resources."
     homepageUrl: "https://marketplace.upbound.io/providers/devantler-tech/provider-cloudflare"
     hasIssues: true
-    topics: ["crossplane", "crossplane-provider", "kubernetes", "cloudflare", "cloudflare-r2", "dns"]
+    topics:
+      [
+        "crossplane",
+        "crossplane-provider",
+        "kubernetes",
+        "cloudflare",
+        "cloudflare-r2",
+        "dns",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

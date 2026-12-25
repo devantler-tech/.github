@@ -14,8 +14,10 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-GODEBUG="$download_godebug" GOBIN="$work" GOTOOLCHAIN="$compiler" \
-  go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.3.8
+# Older releases crash on Go 1.27 code. "+auto" lets the scanner build with a
+# newer compiler when its own release needs one.
+GODEBUG="$download_godebug" GOBIN="$work" GOTOOLCHAIN="$compiler+auto" \
+  go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
 status=0
 GOTOOLCHAIN="$compiler" "$work/osv-scanner" "$@" || status=$?
 exit "$status"

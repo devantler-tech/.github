@@ -1160,19 +1160,19 @@ generator and regenerate it; CI checks the complete projection and credential bo
 
 #### Inputs
 
-| Key                         | Type            | Default | Required | Description                                                                                                                                                             |
-|-----------------------------|-----------------|---------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login                                                                                                                                               |
-| `working-directory`         | Input (string)  | `""`    | No       | Go module directory; empty selects the repository root                                                                                                                  |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the tracked module-local PostgreSQL 17 test fixture                                                                                                           |
-| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                             |
-| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                                       |
-| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                                   |
-| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free.           |
-| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                                        |
-| `apply-signed-fixes`        | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                               |
-| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                                 |
-| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                             |
+| Key                         | Type            | Default | Required | Description                                                                                                                                                   |
+|-----------------------------|-----------------|---------|----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login                                                                                                                                     |
+| `working-directory`         | Input (string)  | `""`    | No       | Go module directory; empty selects the repository root                                                                                                        |
+| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the tracked module-local PostgreSQL 17 test fixture                                                                                                 |
+| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                   |
+| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                             |
+| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                         |
+| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free. |
+| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                              |
+| `apply-signed-fixes`        | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                     |
+| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                       |
+| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                   |
 
 </details>
 

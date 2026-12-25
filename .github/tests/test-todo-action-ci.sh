@@ -58,19 +58,9 @@ guard() {
 }
 guard "$work/ci.json" >/dev/null
 [[ "${2:-}" != --guard-only ]] || exit 0
-while IFS=$'\t' read -r label mutation diagnostic; do
-  jq "$mutation" "$work/ci.json" >"$work/mutated.json"
-  if guard "$work/mutated.json" >"$work/result" 2>&1; then
-    echo "FAIL: $label was accepted" >&2
-    exit 1
-  fi
-  grep -qF "$diagnostic" "$work/result" || {
-    echo "FAIL: $label failed for the wrong reason" >&2
-    cat "$work/result" >&2
-    exit 1
-  }
-  echo "PASS: rejects $label"
-done <<'CASES'
+# shellcheck source=.github/tests/mutation-cases.sh
+source "$root/.github/tests/mutation-cases.sh"
+refuse_mutations "$work/ci.json" <<'CASES'
 write permission	.jobs["test-create-issues-from-todos"].permissions.issues="write"	only contents-read
 job secret	.jobs["test-create-issues-from-todos"].env.EXTRA="${{ secrets.KEY }}"	not forward credentials
 workflow secret	.env.EXTRA="${{ secrets[\"KEY\"] }}"	not forward credentials

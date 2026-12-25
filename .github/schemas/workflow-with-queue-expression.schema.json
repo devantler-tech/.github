@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "The public GitHub workflow schema, except that concurrency.queue may be an expression. GitHub accepts one; the public schema only knows the two fixed words (#1319).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["on", "jobs"],
+  "properties": {
+    "name": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/name"
+    },
+    "run-name": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/run-name"
+    },
+    "on": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/on"
+    },
+    "env": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/env"
+    },
+    "defaults": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/defaults"
+    },
+    "permissions": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/permissions"
+    },
+    "cache-mode": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/cache-mode"
+    },
+    "jobs": {
+      "$ref": "https://json.schemastore.org/github-workflow.json#/properties/jobs"
+    },
+    "concurrency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group"],
+      "properties": {
+        "group": {
+          "$ref": "https://json.schemastore.org/github-workflow.json#/definitions/concurrency/properties/group"
+        },
+        "cancel-in-progress": {
+          "$ref": "https://json.schemastore.org/github-workflow.json#/definitions/concurrency/properties/cancel-in-progress"
+        },
+        "queue": {
+          "oneOf": [
+            {
+              "$ref": "https://json.schemastore.org/github-workflow.json#/definitions/concurrency/properties/queue"
+            },
+            {
+              "$ref": "https://json.schemastore.org/github-workflow.json#/definitions/expressionSyntax"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

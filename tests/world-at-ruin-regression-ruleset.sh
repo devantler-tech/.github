@@ -11,6 +11,8 @@ fail() {
   echo "world-at-ruin-regression-ruleset test: $*" >&2
   exit 1
 }
+# shellcheck source=tests/ruleset.shlib
+source "${repo_root}/tests/ruleset.shlib"
 
 for tool in kubectl yq; do
   command -v "${tool}" >/dev/null || fail "required tool '${tool}' not found"
@@ -22,26 +24,6 @@ kubectl kustomize "${repo_root}/deploy" >"${render}" ||
 selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-world-at-ruin-trusted-regressions")'
 count="$(yq -N "${selector} | .metadata.name" "${render}" | grep -c . || true)"
 [[ "${count}" == "1" ]] || fail "expected exactly one rendered trusted-regression ruleset, got ${count}"
-
-assert_value() {
-  local label="$1"
-  local expected="$2"
-  local expression="$3"
-  local actual
-  actual="$(yq -r "${selector} | ${expression}" "${render}")"
-  [[ "${actual}" == "${expected}" ]] ||
-    fail "${label}: expected '${expected}', got '${actual}'"
-}
-
-assert_json() {
-  local label="$1"
-  local expected="$2"
-  local expression="$3"
-  local actual
-  actual="$(yq -o=json -I=0 "${selector} | ${expression}" "${render}")"
-  [[ "${actual}" == "${expected}" ]] ||
-    fail "${label}: expected '${expected}', got '${actual}'"
-}
 
 assert_value "ruleset name" "Require workflow - World at Ruin trusted regressions" '.spec.forProvider.name'
 assert_value "ruleset target" "branch" '.spec.forProvider.target'

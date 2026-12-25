@@ -41,13 +41,19 @@ sed 's/size: 3/size: "3"/' "${good}" >"${work}/type.yaml"
 expect "a wrong type fails" 1 "spec.size in body must be of type integer" "${work}/type.yaml" "${crd}"
 sed '/size: 3/d; s/^spec:$/spec: {}/' "${good}" >"${work}/required.yaml"
 expect "a missing required field fails" 1 "spec.size: Required value" "${work}/required.yaml" "${crd}"
-{ cat "${good}"; printf -- '---\napiVersion: example.net/v1\nkind: Seeded\nmetadata:\n  name: seeded\n'; } >"${work}/kind.yaml"
+{
+  cat "${good}"
+  printf -- '---\napiVersion: example.net/v1\nkind: Seeded\nmetadata:\n  name: seeded\n'
+} >"${work}/kind.yaml"
 expect "a kind without a schema fails" 1 "could not find CRD/XRD for: example.net/v1, Kind=Seeded" "${work}/kind.yaml" "${crd}"
 
 expect "a missing manifests file is unusable" 2 "manifests file not found" "${work}/absent.yaml" "${crd}"
 : >"${work}/empty.yaml"
 expect "empty manifests are unusable, not a pass" 2 "manifests hold no resources" "${work}/empty.yaml" "${crd}"
-{ printf 'apiVersion: v1\nkind: List\nitems:\n  - '; sed '1!s/^/    /' "${fixtures}/unknown-field.yaml"; } >"${work}/list.yaml"
+{
+  printf 'apiVersion: v1\nkind: List\nitems:\n  - '
+  sed '1!s/^/    /' "${fixtures}/unknown-field.yaml"
+} >"${work}/list.yaml"
 expect "resources wrapped in a List are refused, not skipped" 2 "wrap resources in a List" "${work}/list.yaml" "${crd}"
 expect "no source is unusable" 2 "schemas names no source" "${good}" $'\n  \n'
 expect "a missing source is unusable" 2 "could not read the schema source" "${good}" "${work}/absent.yaml"
@@ -71,5 +77,8 @@ done
 printf 'apiVersion: pkg.crossplane.io/v1\nkind: Provider\nmetadata:\n  name: seeded\nspec: {}\n' >"${work}/none.yaml"
 expect "a provider without a package is unusable" 2 "must name an exact version" "${good}" "${work}/none.yaml"
 
-[ "${failures}" -eq 0 ] || { echo "${failures} case(s) failed" >&2; exit 1; }
+[ "${failures}" -eq 0 ] || {
+  echo "${failures} case(s) failed" >&2
+  exit 1
+}
 echo "validate-crossplane-manifests: all cases passed"
