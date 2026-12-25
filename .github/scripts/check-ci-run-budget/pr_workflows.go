@@ -192,6 +192,18 @@ func readWorkflowOrigin(ctx context.Context, api reader, key workflowSourceKey) 
 	return workflowOrigin{Repository: repo.Name, Head: ref.Commit.SHA}, true
 }
 
+// workflowOriginsUnchanged reads every workflow source again, so a source that
+// moved while the evidence was collected is noticed.
+func workflowOriginsUnchanged(ctx context.Context, api reader, origins map[workflowSourceKey]workflowOrigin) bool {
+	for key, initial := range origins {
+		final, valid := readWorkflowOrigin(ctx, api, key)
+		if !valid || initial != final {
+			return false
+		}
+	}
+	return true
+}
+
 func isWorkflowAncestor(ctx context.Context, api reader, repo, source, tip string) bool {
 	if source == tip {
 		return true
