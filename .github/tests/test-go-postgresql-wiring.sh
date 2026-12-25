@@ -17,11 +17,10 @@ export FIXTURE_DATABASE_BINDING="\${{ needs.changes.outputs.fixture-database }}"
 export FIXTURE_SERVICE_BINDING="\${{ job.services.postgres.id }}"
 export FIXTURE_REPOSITORY="\${{ job.workflow_repository }}" FIXTURE_REF="\${{ job.workflow_sha }}"
 export FIXTURE_READER_GUARD="\${{ steps.fixture-mode.outputs.mode != 'disabled' }}"
-export FIXTURE_DIRECT_BINDING="\${{ toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}"
-export FIXTURE_INPUT_BINDING="\${{ inputs.enable-postgresql-fixture }}"
-[[ "$(yq '.on.workflow_call.inputs.enable-postgresql-fixture.default' "$workflow")" == false ]] || fail 'called fixture default is not off'
+export FIXTURE_MODULE_BINDING="\${{ steps.module-directory.outputs.module-directory }}"
+[[ "$(yq '.on.workflow_call.inputs | has("enable-postgresql-fixture")' "$workflow")" == false ]] || fail 'retired fixture input returned'
 yq -e '[.jobs.changes.steps[] | select(.name == "Checkout immutable PostgreSQL fixture reader") | select(.if == strenv(FIXTURE_READER_GUARD) and .with.repository == strenv(FIXTURE_REPOSITORY) and .with.ref == strenv(FIXTURE_REF) and .with["persist-credentials"] == false and .with.path == ".devantler-tech-go-fixture" and .with["sparse-checkout"] == ".github/scripts/go-postgresql-fixture.sh")] | length == 1' "$workflow" >/dev/null || fail 'declaration reader origin is not immutable'
-yq -e '[.jobs.changes.steps[] | select(.name == "Select PostgreSQL fixture mode") | select(.env.DIRECT_REQUIRED_RUN == strenv(FIXTURE_DIRECT_BINDING) and .env.FIXTURE_OPT_IN == strenv(FIXTURE_INPUT_BINDING) and .if == null and .["continue-on-error"] != true)] | length == 1' "$workflow" >/dev/null || fail 'direct/called admission binding changed'
+yq -e '[.jobs.changes.steps[] | select(.name == "Select PostgreSQL fixture mode") | select((.env | keys | join(",")) == "FIXTURE_MODULE" and .env.FIXTURE_MODULE == strenv(FIXTURE_MODULE_BINDING) and .if == null and .["continue-on-error"] != true)] | length == 1' "$workflow" >/dev/null || fail 'declaration-only admission binding changed'
 for job in test coverage; do
   JOB="$job" yq -e '.jobs[strenv(JOB)].services.postgres.image == strenv(FIXTURE_IMAGE_BINDING)' "$workflow" >/dev/null || fail "$job has no normalized conditional fixture image"
   JOB="$job" yq -e '.jobs[strenv(JOB)].services.postgres.env.POSTGRES_USER == strenv(FIXTURE_OWNER_BINDING) and .jobs[strenv(JOB)].services.postgres.env.POSTGRES_PASSWORD == "fixture-only" and .jobs[strenv(JOB)].services.postgres.env.POSTGRES_DB == "postgres"' "$workflow" >/dev/null || fail "$job fixture identity is not bound"
@@ -46,40 +45,37 @@ for state in absent valid malformed untracked linked removed; do
   esac
   if [[ "$state" == valid || "$state" == malformed || "$state" == removed ]]; then git -C "$scratch" add -- server/.go-test-fixture.json; fi
   [[ "$state" != removed ]] || rm "$declaration"
-  for direct in false true; do
-    for opt in '' false true; do
-      export FIXTURE_MODULE=server FIXTURE_OPT_IN="$opt" DIRECT_REQUIRED_RUN="$direct" GITHUB_OUTPUT="$scratch/output"
-      : >"$GITHUB_OUTPUT"
-      (cd "$scratch" && bash "$scratch/mode.sh")
-      expected=disabled
-      if [[ "$opt" == true ]]; then
-        expected=enabled
-      elif [[ "$direct" == true && "$state" != absent ]]; then expected=optional; fi
-      [[ "$(<"$GITHUB_OUTPUT")" == "mode=$expected" ]] || fail "actual fixture admission changed: $state/$direct/$opt"
-      rc=0
-      (cd "$scratch" && bash "$root/.github/scripts/go-postgresql-fixture.sh" resolve server "$expected") >"$scratch/result" 2>"$scratch/error" || rc=$?
-      if [[ "$expected" == disabled ]]; then
-        [[ "$rc" == 0 && "$(<"$scratch/result")" == '{"enabled":false}' ]] || fail 'called disable inspected consumer data'
-      elif [[ "$state" == valid ]]; then
-        [[ "$rc" == 0 ]] || fail 'valid tracked opt-in failed'
-      else [[ "$rc" != 0 && ! -s "$scratch/result" ]] || fail 'invalid admitted data published fixture outputs'; fi
-    done
-  done
+  export FIXTURE_MODULE=server GITHUB_OUTPUT="$scratch/output"
+  : >"$GITHUB_OUTPUT"
+  (cd "$scratch" && bash "$scratch/mode.sh")
+  expected=declared
+  [[ "$state" != absent ]] || expected=disabled
+  [[ "$(<"$GITHUB_OUTPUT")" == "mode=$expected" ]] || fail "actual fixture admission changed: $state"
+  rc=0
+  (cd "$scratch" && bash "$root/.github/scripts/go-postgresql-fixture.sh" resolve server "$expected") >"$scratch/result" 2>"$scratch/error" || rc=$?
+  if [[ "$state" == absent ]]; then
+    [[ "$rc" == 0 && "$(<"$scratch/result")" == '{"enabled":false}' ]] || fail 'module without a declaration is not disabled'
+  elif [[ "$state" == valid ]]; then
+    [[ "$rc" == 0 ]] || fail 'valid tracked declaration failed'
+  else [[ "$rc" != 0 && ! -s "$scratch/result" ]] || fail 'invalid admitted data published fixture outputs'; fi
 done
-export FIXTURE_MODULE='' FIXTURE_OPT_IN=true DIRECT_REQUIRED_RUN=true GITHUB_OUTPUT="$scratch/output"
+# With no selected module, even a tracked root declaration is ignored.
+printf '%s\n' '{"kind":"postgresql17","namespace":"fixture","database":"fixture_workflow_test"}' >"$scratch/.go-test-fixture.json"
+git -C "$scratch" add -- .go-test-fixture.json
+export FIXTURE_MODULE='' GITHUB_OUTPUT="$scratch/output"
 : >"$GITHUB_OUTPUT"
 (cd "$scratch" && bash "$scratch/mode.sh")
 [[ "$(<"$GITHUB_OUTPUT")" == mode=disabled ]] || fail 'no selected module was admitted'
 
 # Execute the declaration-to-output wrapper, including a partial failed helper.
 step changes 'Resolve PostgreSQL fixture declaration' >"$scratch/resolve.sh"
-export GITHUB_WORKSPACE="$scratch/reader-workspace" FIXTURE_MODULE=server FIXTURE_MODE=enabled
+export GITHUB_WORKSPACE="$scratch/reader-workspace" FIXTURE_MODULE=server FIXTURE_MODE=declared
 for failure in 0 23; do
   mkdir -p "$GITHUB_WORKSPACE/.devantler-tech-go-fixture/.github/scripts"
   cat >"$GITHUB_WORKSPACE/.devantler-tech-go-fixture/.github/scripts/go-postgresql-fixture.sh" <<'READER'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$*" == 'resolve server enabled' ]] || exit 98
+[[ "$*" == 'resolve server declared' ]] || exit 98
 printf '%s\n' '{"enabled":true,"owner":"fixture_fixture_owner","namespace":"fixture","database":"fixture_workflow_test"}'
 exit "$FIXTURE_FAIL"
 READER
@@ -168,7 +164,7 @@ for job in test coverage; do
   done
 done
 for mutation in \
-  '.on.workflow_call.inputs.enable-postgresql-fixture.default = true' \
+  '.on.workflow_call.inputs.enable-postgresql-fixture = {"required": false, "type": "boolean", "default": false}' \
   '.jobs.test.services.postgres.image = "postgres:latest"' \
   '.jobs.coverage.services.postgres.volumes = ["/:/host"]' \
   '.jobs.test.services.postgres.options |= sub("--restart unless-stopped "; "")' \

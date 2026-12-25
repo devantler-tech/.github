@@ -20,7 +20,7 @@ identities() {
   runtime="${namespace}_runtime"
   prefix="$(printf '%s' "$namespace" | tr '[:lower:]' '[:upper:]')"
 }
-# Normalize one tracked declaration; an explicit disabled mode reads no file.
+# Normalize one tracked declaration; the disabled mode reads no file.
 resolve() {
   [[ "$#" == 2 ]] || fail 'resolve needs a module and mode'
   module="$1"
@@ -30,7 +30,7 @@ resolve() {
     printf '{"enabled":false}\n'
     return
     ;;
-  optional | enabled) ;;
+  declared) ;;
   *) fail 'invalid fixture mode' ;;
   esac
   top="$(git rev-parse --show-toplevel)" || fail 'cannot read repository identity'
@@ -63,9 +63,7 @@ resolve() {
   [[ -z "$record" ]] || fail 'declaration inventory has an unterminated record'
   if [[ "$records" == 0 ]]; then
     [[ ! -e "$file" && ! -L "$file" ]] || fail 'declaration is not tracked'
-    [[ "$mode" == optional ]] || fail 'enabled fixture declaration is absent'
-    printf '{"enabled":false}\n'
-    return
+    fail 'declared fixture is absent'
   fi
   [[ -f "$file" && -r "$file" && ! -L "$file" ]] || fail 'tracked declaration is absent or linked'
   bytes="$(wc -c <"$file" | tr -d '[:space:]')"

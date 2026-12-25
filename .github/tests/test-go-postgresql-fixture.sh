@@ -21,15 +21,20 @@ write_tracked() {
   printf '%s\n' "$1" >"$fixture"
   git -C "$scratch" add -- server/.go-test-fixture.json
 }
-[[ "$(run_reader optional)" == '{"enabled":false}' ]] || fail 'absent declaration is not disabled'
-[[ "$(run_reader disabled)" == '{"enabled":false}' ]] || fail 'explicit disable is not inert'
-rc=0
-run_reader enabled >"$scratch/out" 2>"$scratch/error" || rc=$?
-[[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'enabled without a declaration did not fail closed'
+[[ "$(run_reader disabled)" == '{"enabled":false}' ]] || fail 'disabled mode is not inert'
+for mode in declared optional enabled ''; do
+  rc=0
+  run_reader "$mode" >"$scratch/out" 2>"$scratch/error" || rc=$?
+  [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail "mode '$mode' without a declaration did not fail closed"
+done
 write_tracked "$good"
-result="$(run_reader enabled)"
+result="$(run_reader declared)"
 jq -e '.enabled == true and .namespace == "fixture" and .database == "fixture_workflow_test" and .owner == "fixture_fixture_owner" and .runtime_env == "FIXTURE_TEST_DATABASE_URL" and .migration_env == "FIXTURE_TEST_MIGRATION_DATABASE_URL"' <<<"$result" >/dev/null || fail 'healthy declaration was not normalized'
-[[ "$(run_reader optional)" == "$result" ]] || fail 'direct declaration differs from explicit enable'
+for mode in optional enabled ''; do
+  rc=0
+  run_reader "$mode" >"$scratch/out" 2>"$scratch/error" || rc=$?
+  [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail "unknown mode '$mode' read a declaration"
+done
 for bad in \
   '{}' \
   '[]' \
@@ -45,32 +50,32 @@ for bad in \
   '{"kind":"postgresql17","namespace":"fixture","database":"fixture_workflow_test"} {}' \
   'not-json'; do
   write_tracked "$bad"
-  [[ "$(run_reader disabled)" == '{"enabled":false}' ]] || fail 'explicit disable read a malformed declaration'
+  [[ "$(run_reader disabled)" == '{"enabled":false}' ]] || fail 'disabled mode read a malformed declaration'
   rc=0
-  run_reader enabled >"$scratch/out" 2>"$scratch/error" || rc=$?
+  run_reader declared >"$scratch/out" 2>"$scratch/error" || rc=$?
   [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'invalid declaration published fixture outputs'
 done
 write_tracked "$good"
 git -C "$scratch" rm --cached -q -- server/.go-test-fixture.json
 rc=0
-run_reader optional >"$scratch/out" 2>"$scratch/error" || rc=$?
+run_reader declared >"$scratch/out" 2>"$scratch/error" || rc=$?
 [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'untracked declaration was admitted'
 git -C "$scratch" add -- server/.go-test-fixture.json
 rm "$fixture"
 rc=0
-run_reader optional >"$scratch/out" 2>"$scratch/error" || rc=$?
+run_reader declared >"$scratch/out" 2>"$scratch/error" || rc=$?
 [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'missing tracked declaration was treated as absent'
 printf '%s\n' "$good" >"$scratch/outside.json"
 ln -s "$scratch/outside.json" "$fixture"
 git -C "$scratch" add -- server/.go-test-fixture.json
 rc=0
-run_reader optional >"$scratch/out" 2>"$scratch/error" || rc=$?
+run_reader declared >"$scratch/out" 2>"$scratch/error" || rc=$?
 [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'linked declaration was admitted'
 rm "$fixture"
 write_tracked "$good"
 for module in /tmp ../server server/.. server/.git; do
   rc=0
-  (cd "$scratch" && bash "$helper" resolve "$module" enabled) >"$scratch/out" 2>"$scratch/error" || rc=$?
+  (cd "$scratch" && bash "$helper" resolve "$module" declared) >"$scratch/out" 2>"$scratch/error" || rc=$?
   [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'unsafe module path was admitted'
 done
 mkdir "$scratch/git-bin"
@@ -96,7 +101,7 @@ chmod +x "$scratch/git-bin/git"
 for GIT_FIXTURE_KIND in failed partial unterminated; do
   export GIT_FIXTURE_KIND
   rc=0
-  PATH="$scratch/git-bin:$PATH" run_reader optional >"$scratch/out" 2>"$scratch/error" || rc=$?
+  PATH="$scratch/git-bin:$PATH" run_reader declared >"$scratch/out" 2>"$scratch/error" || rc=$?
   [[ "$rc" == 2 && ! -s "$scratch/out" ]] || fail 'incomplete Git observation published fixture outputs'
 done
 mkdir "$scratch/bin"
