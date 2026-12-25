@@ -484,9 +484,10 @@ for app in 'app/botantler-1' 'app/botantler-2' 'botantler-1[bot]' 'botantler-2[b
   # Programmed updaters keep working.
   expect_branch 0 devantler-tech/homebrew-tap "$app" bump-ksail-7.302.2 false
   expect_branch 0 devantler-tech/agent-plugins "$app" release-please--branches--main false
-  expect_branch 0 devantler-tech/agent-plugins "$app" deps/agent-skills-update-agentic-engineering-unslop false
-  expect_branch 0 devantler-tech/platform "$app" deps/agent-skills-update false
   expect_branch 0 devantler-tech/wedding-app "$app" chore/template-sync_598dcd0 false
+  # A skill update is somebody else's instructions to our agents, so it needs a review first.
+  expect_branch 1 devantler-tech/agent-plugins "$app" deps/agent-skills-update-agentic-engineering-unslop false
+  expect_branch 1 devantler-tech/platform "$app" deps/agent-skills-update false
   # Agent namespaces never qualify, whatever follows the prefix.
   for namespace in kagent claude codex; do
     expect_branch 1 devantler-tech/platform "$app" "$namespace/6606-broker" false
@@ -498,8 +499,6 @@ for app in 'app/botantler-1' 'app/botantler-2' 'botantler-1[bot]' 'botantler-2[b
   expect_branch 1 devantler-tech/platform "$app" bump-ksail-7.302.2 false
   expect_branch 1 devantler-tech/ksail "$app" release-please--branches--main false
   expect_branch 1 devantler-tech/homebrew-tap "$app" bump- false
-  expect_branch 1 devantler-tech/platform "$app" deps/agent-skills-update- false
-  expect_branch 1 devantler-tech/platform "$app" deps/agent-skills-updated false
   expect_branch 1 devantler-tech/wedding-app "$app" chore/template-sync_ false
   expect_branch 1 other/homebrew-tap "$app" bump-ksail-7.302.2 false
   expect_branch 1 devantler-tech/homebrew-tap "$app" bump-ksail-7.302.2 true
