@@ -9,28 +9,12 @@ import (
 
 // TestReviewCompositeWorkflowIdentity checks the immutable workflow SHA inside an older composite.
 func TestReviewCompositeWorkflowIdentity(t *testing.T) {
-	root := t.TempDir()
-	files := map[string]string{
+	root := fixture(t, map[string]string{
 		".github/workflows/ci.yaml": "permissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: devantler-tech/.github/actions/wrapper@1111111111111111111111111111111111111111\n",
 		"actions/inner/action.yaml": "runs: {using: composite, steps: [{run: echo fixture, shell: bash, env: {EXTRA: '${{ secrets.TOKEN }}'}}]}\n",
-	}
-	for name, body := range files {
-		p := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	oldWrapper, err := decode([]byte("runs: {using: composite, steps: [{uses: 'actions/checkout@2222222222222222222222222222222222222222', with: {repository: '${{ job.workflow_repository }}', ref: '${{ job.workflow_sha }}', path: helper}}, {uses: './helper/actions/inner'}]}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldInner, err := decode([]byte("runs: {using: composite, steps: [{run: echo fixture, shell: bash}]}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	})
+	oldWrapper := decodeFixture(t, "runs: {using: composite, steps: [{uses: 'actions/checkout@2222222222222222222222222222222222222222', with: {repository: '${{ job.workflow_repository }}', ref: '${{ job.workflow_sha }}', path: helper}}, {uses: './helper/actions/inner'}]}\n")
+	oldInner := decodeFixture(t, "runs: {using: composite, steps: [{run: echo fixture, shell: bash}]}\n")
 	a := auditor{root: root, active: map[string]bool{}, sources: map[string]object{"1111111111111111111111111111111111111111:actions/wrapper/action.yaml": oldWrapper, "1111111111111111111111111111111111111111:actions/inner/action.yaml": oldInner}}
 	a.trees = map[string]map[string]sourceEntry{"1111111111111111111111111111111111111111": {"actions/wrapper/action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}, "actions/inner/action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}, "actions/fixture/action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}, "action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}}}
 	c := context{"github.repository": "devantler-tech/.github", "github.event_name": "pull_request", "github.token": builtinToken{}, "secrets.github_token": builtinToken{}}
@@ -52,10 +36,7 @@ func TestReviewOwnedActionClassification(t *testing.T) {
 			if err := os.WriteFile(p, []byte(body), 0600); err != nil {
 				t.Fatal(err)
 			}
-			metadata, err := decode([]byte("runs: {using: composite, steps: [{run: echo fixture, shell: bash, env: {EXTRA: '${{ secrets.TOKEN }}'}}]}\n"))
-			if err != nil {
-				t.Fatal(err)
-			}
+			metadata := decodeFixture(t, "runs: {using: composite, steps: [{run: echo fixture, shell: bash, env: {EXTRA: '${{ secrets.TOKEN }}'}}]}\n")
 			a := auditor{root: root, active: map[string]bool{}, sources: map[string]object{"1111111111111111111111111111111111111111:actions/fixture/action.yaml": metadata, "1111111111111111111111111111111111111111:action.yaml": metadata}}
 			a.trees = map[string]map[string]sourceEntry{"1111111111111111111111111111111111111111": {"actions/wrapper/action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}, "actions/inner/action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}, "actions/fixture/action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}, "action.yaml": {Mode: "100644", Type: "blob", SHA: "1111111111111111111111111111111111111111"}}}
 			c := context{"github.repository": "devantler-tech/.github", "github.event_name": "pull_request", "github.token": builtinToken{}, "secrets.github_token": builtinToken{}}

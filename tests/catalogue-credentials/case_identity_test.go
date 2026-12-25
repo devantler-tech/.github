@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -33,30 +32,11 @@ func TestImmutableNativeCaseAlias(t *testing.T) {
 	if string(actual) != string(unsafe) {
 		t.Fatal("native metadata lookup selected wrong control")
 	}
-	runGit := func(args ...string) string {
-		t.Helper()
-		b, e := exec.Command("git", append([]string{"-C", root}, args...)...).Output()
-		if e != nil {
-			t.Fatalf("git %v: %v", args, e)
-		}
-		return strings.TrimSpace(string(b))
-	}
-	runGit("init", "--quiet")
-	runGit("add", "--", "actions/fixture")
-	runGit("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "fixture")
-	revision := runGit("rev-parse", "HEAD")
-	t.Log("exact lowercase entry:", runGit("ls-tree", revision, "--", "actions/fixture/action.yml"))
-	t.Log("actual entries:", runGit("ls-tree", revision, "actions/fixture/"))
-	ci := "permissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n        with: {repository: devantler-tech/.github, ref: " + revision + ", path: helper}\n      - uses: ./helper/actions/fixture\n"
-	if e := os.MkdirAll(filepath.Join(root, ".github/workflows"), 0700); e != nil {
-		t.Fatal(e)
-	}
-	if e := os.WriteFile(filepath.Join(root, ".github/workflows/ci.yaml"), []byte(ci), 0600); e != nil {
-		t.Fatal(e)
-	}
-	a := auditor{root: root, sources: map[string]object{}, active: map[string]bool{}}
-	c := context{"github.repository": "devantler-tech/.github", "github.event_name": "pull_request", "github.token": builtinToken{}, "secrets.github_token": builtinToken{}}
-	if e := a.workflow(".github/workflows/ci.yaml", "", c, nil, nil, nil); e == nil {
+	runGit(t, root, "init", "--quiet")
+	revision := commitFixture(t, root, "actions/fixture")
+	t.Log("exact lowercase entry:", runGit(t, root, "ls-tree", revision, "--", "actions/fixture/action.yml"))
+	t.Log("actual entries:", runGit(t, root, "ls-tree", revision, "actions/fixture/"))
+	if e := auditHelperCheckout(t, root, revision); e == nil {
 		t.Fatal("false-clean: exact Git metadata lookup ignored native case-folded action.yml implementation")
 	}
 }
@@ -88,23 +68,31 @@ func TestLocalCaseAliases(t *testing.T) {
 	}
 }
 
-func TestNativeCheckoutPathCaseAlias(t *testing.T) {
+// replaceNatively writes the same marker through two spellings of one directory. It skips the
+// test where the filesystem keeps them apart, and otherwise proves the second write replaced the first.
+func replaceNatively(t *testing.T, original, replacement, distinct string) {
+	t.Helper()
 	root := t.TempDir()
-	if e := os.MkdirAll(filepath.Join(root, "helper"), 0700); e != nil {
+	marker := filepath.Join(root, original, "native-marker")
+	if e := os.MkdirAll(filepath.Dir(marker), 0700); e != nil {
 		t.Fatal(e)
 	}
-	if e := os.WriteFile(filepath.Join(root, "helper", "native-marker"), []byte("original"), 0600); e != nil {
+	if e := os.WriteFile(marker, []byte("original"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if e := os.WriteFile(filepath.Join(root, "HELPER", "native-marker"), []byte("replacement"), 0600); os.IsNotExist(e) {
-		t.Skip("native filesystem is case-sensitive")
+	if e := os.WriteFile(filepath.Join(root, replacement, "native-marker"), []byte("replacement"), 0600); os.IsNotExist(e) {
+		t.Skip(distinct)
 	} else if e != nil {
 		t.Fatal(e)
 	}
-	b, e := os.ReadFile(filepath.Join(root, "helper", "native-marker"))
+	b, e := os.ReadFile(marker)
 	if e != nil || string(b) != "replacement" {
 		t.Fatalf("native replacement control: %q %v", b, e)
 	}
+}
+
+func TestNativeCheckoutPathCaseAlias(t *testing.T) {
+	replaceNatively(t, "helper", "HELPER", "native filesystem is case-sensitive")
 	c := context{"__catalogue_guard_scope": 1}
 	bindings := map[string]binding{}
 	bindCheckout(object{"with": object{"repository": "devantler-tech/.github", "ref": "1111111111111111111111111111111111111111", "path": "helper"}}, "", c, bindings)
@@ -118,24 +106,9 @@ func TestNativeCheckoutPathCaseAlias(t *testing.T) {
 
 // TestNativeCheckoutPathNormalizationAlias detects equivalent native Unicode directory names.
 func TestNativeCheckoutPathNormalizationAlias(t *testing.T) {
-	root := t.TempDir()
 	original := "helper-caf\u00e9"
 	replacement := "helper-cafe\u0301"
-	if e := os.MkdirAll(filepath.Join(root, original), 0700); e != nil {
-		t.Fatal(e)
-	}
-	if e := os.WriteFile(filepath.Join(root, original, "native-marker"), []byte("original"), 0600); e != nil {
-		t.Fatal(e)
-	}
-	if e := os.WriteFile(filepath.Join(root, replacement, "native-marker"), []byte("replacement"), 0600); os.IsNotExist(e) {
-		t.Skip("native filesystem keeps normalization variants distinct")
-	} else if e != nil {
-		t.Fatal(e)
-	}
-	b, e := os.ReadFile(filepath.Join(root, original, "native-marker"))
-	if e != nil || string(b) != "replacement" {
-		t.Fatalf("native replacement control: %q %v", b, e)
-	}
+	replaceNatively(t, original, replacement, "native filesystem keeps normalization variants distinct")
 	c := context{"__catalogue_guard_scope": 1}
 	bindings := map[string]binding{}
 	bindCheckout(object{"with": object{"repository": "devantler-tech/.github", "ref": "1111111111111111111111111111111111111111", "path": original}}, "", c, bindings)
@@ -265,18 +238,24 @@ func TestLexicalDotDotDoesNotHideNativeSymlinkTraversal(t *testing.T) {
 	}
 }
 
-func TestReviewConditionalCompositeCheckoutCannotEscape(t *testing.T) {
-	root := fixture(t, map[string]string{
-		".github/workflows/ci.yaml":    "on: {pull_request: {}}\npermissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n        with: {repository: devantler-tech/ksail, ref: 2222222222222222222222222222222222222222, path: helper}\n      - uses: ./actions/installer\n        if: ${{ vars.INSTALL == 'true' }}\n      - uses: ./helper/actions/fixture\n",
-		"actions/installer/action.yml": "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@1111111111111111111111111111111111111111\n      with: {repository: devantler-tech/.github, ref: '${{ github.sha }}', path: helper}\n",
-		"actions/fixture/action.yml":   "runs: {using: composite, steps: [{run: echo safe, shell: bash}]}\n",
-	})
+// requireInstallerConditions proves the installer step is skipped while a later unconditional step runs.
+func requireInstallerConditions(t *testing.T) {
+	t.Helper()
 	if condition("${{ vars.INSTALL == 'true' }}", context{"vars.install": ""}) != false {
 		t.Fatal("native skipped installer condition control")
 	}
 	if condition(nil, context{}) != true {
 		t.Fatal("later unconditional action control")
 	}
+}
+
+func TestReviewConditionalCompositeCheckoutCannotEscape(t *testing.T) {
+	root := fixture(t, map[string]string{
+		".github/workflows/ci.yaml":    "on: {pull_request: {}}\npermissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n        with: {repository: devantler-tech/ksail, ref: 2222222222222222222222222222222222222222, path: helper}\n      - uses: ./actions/installer\n        if: ${{ vars.INSTALL == 'true' }}\n      - uses: ./helper/actions/fixture\n",
+		"actions/installer/action.yml": "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@1111111111111111111111111111111111111111\n      with: {repository: devantler-tech/.github, ref: '${{ github.sha }}', path: helper}\n",
+		"actions/fixture/action.yml":   "runs: {using: composite, steps: [{run: echo safe, shell: bash}]}\n",
+	})
+	requireInstallerConditions(t)
 	if e := Audit(root); e == nil {
 		t.Fatal("false-clean: checkout inside possibly skipped composite escaped as unconditional source provenance")
 	}
@@ -289,12 +268,7 @@ func TestReviewIgnoredCompositeCheckoutCannotEscape(t *testing.T) {
 		"actions/installer/action.yml": "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@1111111111111111111111111111111111111111\n      with: {repository: devantler-tech/.github, ref: '${{ github.sha }}', path: helper}\n",
 		"actions/fixture/action.yml":   "runs: {using: composite, steps: [{run: echo safe, shell: bash}]}\n",
 	})
-	if condition("${{ vars.INSTALL == 'true' }}", context{"vars.install": ""}) != false {
-		t.Fatal("native skipped installer condition control")
-	}
-	if condition(nil, context{}) != true {
-		t.Fatal("later unconditional action control")
-	}
+	requireInstallerConditions(t)
 	if e := Audit(root); e == nil {
 		t.Fatal("false-clean: checkout inside failed ignored composite escaped as unconditional source provenance")
 	}
@@ -328,12 +302,7 @@ func TestReviewConditionalCompositeParentCheckoutRemovalCannotEscape(t *testing.
 		"actions/installer/action.yml":      "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@1111111111111111111111111111111111111111\n      with: {repository: devantler-tech/.github, ref: '${{ github.sha }}'}\n",
 		"helper/actions/fixture/action.yml": "runs: {using: composite, steps: [{run: echo safe, shell: bash}]}\n",
 	})
-	if condition("${{ vars.INSTALL == 'true' }}", context{"vars.install": ""}) != false {
-		t.Fatal("native skipped installer condition control")
-	}
-	if condition(nil, context{}) != true {
-		t.Fatal("later unconditional action control")
-	}
+	requireInstallerConditions(t)
 	if e := Audit(root); e == nil {
 		t.Fatal("false-clean: conditionally removed foreign child binding escaped as unconditional source provenance")
 	}
