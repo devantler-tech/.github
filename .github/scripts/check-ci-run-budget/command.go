@@ -1,3 +1,4 @@
+// Package main shares the steps that every budget check command takes.
 package main
 
 import (
