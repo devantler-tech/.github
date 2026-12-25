@@ -14,9 +14,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [disk, zswap]
-        round: [1, 2, 3, 4]
+        kind: [plain, hardened, nofile]
+        round: [1, 2, 3]
     steps:
+      - name: Harden runner
+        if: matrix.kind != 'plain'
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+          disable-file-monitoring: ${{ matrix.kind == 'nofile' }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: devantler-tech/ksail
@@ -41,7 +47,7 @@ jobs:
             dev=$(sudo zramctl --find --algorithm zstd --size "$SIZE")
             sudo mkswap "$dev" && sudo swapon --priority 100 "$dev"
           else
-            f=/swap-trial; sudo fallocate -l "$SIZE" "$f"; sudo chmod 600 "$f"; sudo mkswap "$f"; sudo swapon --priority 50 "$f"
+            f=$(mktemp "$RUNNER_TEMP/swap.XXXXXX"); chmod 600 "$f"; sudo fallocate -l 4294967296 "$f"; sudo mkswap "$f"; sudo swapon "$f"
           fi
           if [ "$KIND" = zswap ]; then
             sudo modprobe zstd || true
@@ -58,14 +64,15 @@ jobs:
         run: |
           set -uo pipefail
           vmstat --wide --one-header 30 >vm.txt & v=$!
+          (while sleep 120; do echo "TOP $(date +%T)"; for p in /proc/[0-9]*; do awk -v p="${p#/proc/}" '/^Name/{n=$2}/^VmRSS/{r=$2}/^VmSwap/{s=$2}END{if(r+s>60000)printf "TOPP %s %s rss=%d swap=%d MB\n",p,n,r/1024,s/1024}' "$p/status" 2>/dev/null; done; awk '/^(Slab|SUnreclaim|Shmem|AnonPages|MemAvailable|KernelStack|Percpu|VmallocUsed):/{printf "TOPM %s%d ",$1,$2/1024}END{print ""}' /proc/meminfo; done) >top.txt 2>&1 & t=$!
           GODEBUG=gctrace=1 /usr/bin/time -f 'TIME elapsed=%e rss=%M user=%U sys=%S' "$RUNNER_TEMP/bin/govulncheck" -format=json -scan=symbol ./... >scan.json 2>err.txt; rc=$?
-          kill $v
+          kill $v $t
           echo "RESULT rc=$rc $(grep TIME err.txt)"
           echo "RESULT gcs=$(grep -c '^gc ' err.txt)"
           grep '^gc ' err.txt | sort -t'>' -k3 | awk '{print $0}' | tail -n 2
           grep '^gc ' err.txt | sed -E 's/.* ([0-9]+)->([0-9]+)->([0-9]+) MB.*/\3/' | sort -n | tail -1 | sed 's/^/RESULT max_live_mb=/'
           jq -s '[.[]|select(.finding.trace[0].function?)|.finding.osv]|unique|join(",")' scan.json | sed 's/^/RESULT findings=/'
           jq -s -c '[.[]|select(has("finding"))]|length' scan.json | sed 's/^/RESULT finding_count=/'
-          cat vm.txt; grep -v '^gc ' err.txt | tail -5
+          cat top.txt vm.txt; grep -v '^gc ' err.txt | tail -5
           sudo grep -H . /sys/kernel/debug/zswap/* 2>/dev/null || true; zramctl || true
           exit $rc
