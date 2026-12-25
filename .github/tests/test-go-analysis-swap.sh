@@ -18,6 +18,13 @@ yq -r '.jobs.govulncheck.steps[] | select(.id == "scan-swap-cleanup") | .run' "$
 [[ "$(yq -r '.jobs.govulncheck.steps[] | select(.id == "scan-swap-cleanup") | .if' "$workflow")" == *'always()'* ]] || fail 'cleanup must run after failed scans too'
 ids="$(yq -r '.jobs.govulncheck.steps[].id // ""' "$workflow")"
 [[ "$ids" == *'scan-swap'*'scan-clock'*'scan-timeout'*'scan-swap-cleanup'* ]] || fail 'swap must span both bounded scan attempts'
+readonly_workflow="$root/.github/workflows/validate-go-project-readonly.yaml"
+for step in scan-swap scan-swap-cleanup; do
+  export step
+  [[ "$(yq -o=json '.jobs.govulncheck.steps[] | select(.id == strenv(step))' "$workflow")" == \
+    "$(yq -o=json '.jobs.govulncheck.steps[] | select(.id == strenv(step))' "$readonly_workflow")" ]] ||
+    fail "the read-only workflow must keep the same $step step"
+done
 
 export RUNNER_TEMP="$work/runner" GITHUB_OUTPUT="$work/output"
 mkdir -p "$RUNNER_TEMP"
@@ -33,6 +40,8 @@ if [[ "${1:-}" == --live ]]; then
   [[ "$(stat -c %a "$SWAP_FILE")" == 600 ]] || fail 'swap must be private'
   bytes="$(swapon --show=NAME,SIZE --bytes --noheadings --raw | awk -v p="$SWAP_FILE" '$1 == p { print $2 }')"
   [[ "$bytes" =~ ^[0-9]+$ && "$bytes" -ge 4294963200 ]] || fail 'native kernel did not activate four GiB of swap'
+  [[ "$(cat /sys/module/zswap/parameters/enabled)" == Y ]] || fail 'the native kernel does not compress swapped memory'
+  [[ "$(cat /sys/module/zswap/parameters/max_pool_percent)" == 40 ]] || fail 'the compressed pool has the wrong limit'
   bash "$work/cleanup.sh"
   [[ ! -e "$SWAP_FILE" ]] || fail 'native cleanup left its file behind'
   trap 'rm -rf "$work"' EXIT
@@ -46,6 +55,12 @@ mkdir -p "$work/bin"
 export SWAP_TEST_STATE="$work/state" SWAP_TEST_LOG="$work/calls"
 cat >"$work/bin/sudo" <<'SH'
 #!/usr/bin/env bash
+if [[ "$1" == sh ]]; then
+  [[ "$*" == 'sh -c cd /sys/module/zswap/parameters && echo 40 >max_pool_percent && echo Y >enabled' ]] || exit 91
+  echo compress >>"$SWAP_TEST_LOG"
+  [[ "${SWAP_TEST_FAIL:-}" != compress ]]
+  exit
+fi
 exec "$@"
 SH
 cat >"$work/bin/df" <<'SH'
@@ -55,7 +70,7 @@ SH
 cat >"$work/bin/fallocate" <<'SH'
 #!/usr/bin/env bash
 printf 'allocate %s\n' "$*" >>"$SWAP_TEST_LOG"
-[[ "$1" == -l && "$2" == 4294967296 && "$3" == -- && -f "$4" ]] || exit 90
+[[ "$1" == -l && "$2" == "${SWAP_TEST_BYTES:-8589934592}" && "$3" == -- && -f "$4" ]] || exit 90
 [[ "${SWAP_TEST_FAIL:-}" != allocate ]]
 SH
 cat >"$work/bin/mkswap" <<'SH'
@@ -82,11 +97,24 @@ bash "$work/setup.sh"
 SWAP_FILE="$(sed -n 's/^path=//p' "$GITHUB_OUTPUT")"
 export SWAP_FILE
 [[ -f "$SWAP_FILE" && "$(cat "$SWAP_TEST_STATE")" == "$SWAP_FILE" ]] || fail 'setup did not activate its owned file'
+grep -qx compress "$SWAP_TEST_LOG" || fail 'setup did not compress swapped memory'
 if [[ "$(uname -s)" == Darwin ]]; then mode="$(stat -f %Lp "$SWAP_FILE")"; else mode="$(stat -c %a "$SWAP_FILE")"; fi
 [[ "$mode" == 600 ]] || fail 'swap file permissions are not private'
 bash "$work/cleanup.sh"
 [[ ! -e "$SWAP_FILE" && ! -e "$SWAP_TEST_STATE" ]] || fail 'cleanup failed to retire owned swap'
 echo 'PASS: prepare, confirm and retire owned swap'
+
+: >"$GITHUB_OUTPUT"
+SWAP_TEST_FAIL="compress" bash "$work/setup.sh" >"$work/notice.log" || fail 'a kernel without compression must not fail the scan'
+grep -q '^::notice::' "$work/notice.log" || fail 'missing compression must be reported'
+SWAP_FILE="$(sed -n 's/^path=//p' "$GITHUB_OUTPUT")"
+[[ -n "$SWAP_FILE" ]] || fail 'swap without compression was not published'
+bash "$work/cleanup.sh"
+: >"$GITHUB_OUTPUT"
+SWAP_TEST_FREE_KIB=12582911 SWAP_TEST_BYTES=4294967296 bash "$work/setup.sh" >/dev/null || fail 'a smaller disk must get the smaller swap file'
+SWAP_FILE="$(sed -n 's/^path=//p' "$GITHUB_OUTPUT")"
+bash "$work/cleanup.sh"
+echo 'PASS: no compression and a smaller disk still get swap'
 
 for failure in allocate format activate readback; do
   export SWAP_TEST_FAIL="$failure"
