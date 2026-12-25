@@ -36,6 +36,7 @@ jq -e '
     (if has("Before") then .Before|type == "string" else true end) and
     (if has("Project") then .Project|type == "string" else true end) and
     (if has("StopAfterInitialFailure") then .StopAfterInitialFailure|type == "boolean" else true end) and
+    (if has("LostLanguageReads") then .LostLanguageReads|type == "number" and floor == . and . >= 1 and . <= 4 else true end) and
     (if has("DiffReads") then .DiffReads|type == "array" and length > 0 and all(valid_exchange and .Method == "GET") else true end) and
     (has("ExcludeVendored") | not) and
     (if has("WantFailure") then .WantFailure|type == "boolean" else true end) and

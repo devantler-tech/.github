@@ -67,6 +67,7 @@ func TestLanguageReadsRetryOnlyBeforeAnyMutation(t *testing.T) {
 				return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader("Shell:\n"))}, nil
 			})})
 			g.mutationStarted = started
+			g.wait = func(context.Context, time.Duration) error { return nil }
 			r := httptest.NewRequest("GET", "https://raw.githubusercontent.com/github/linguist/master/lib/linguist/languages.yml", nil)
 			w := httptest.NewRecorder()
 			g.ServeHTTP(w, r)
@@ -80,6 +81,76 @@ func TestLanguageReadsRetryOnlyBeforeAnyMutation(t *testing.T) {
 		})
 	}
 }
+func TestLanguageReadsOutlastABriefOutage(t *testing.T) {
+	const denied = 404
+	for name, want := range map[string]struct {
+		status, lost, attempts int
+		verdict                string
+	}{
+		"rate_limited":  {status: 429, lost: 4, attempts: 5},
+		"server_error":  {status: 503, lost: 4, attempts: 5},
+		"lost":          {lost: 4, attempts: 5},
+		"still_limited": {status: 429, lost: 5, attempts: 5, verdict: "language read incomplete after 5 attempt(s): HTTP 429"},
+		"still_lost":    {lost: 5, attempts: 5, verdict: "language read incomplete after 5 attempt(s): no response"},
+		"permanent":     {status: denied, lost: 5, attempts: 1, verdict: "language read incomplete after 1 attempt(s): HTTP 404"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			attempts := 0
+			var waited time.Duration
+			g := newGuard(Config{}, &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) {
+				attempts++
+				status := 200
+				if attempts <= want.lost {
+					if want.status == 0 {
+						return nil, errors.New("private transport detail")
+					}
+					status = want.status
+				}
+				return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("Shell:\n"))}, nil
+			})})
+			g.wait = func(_ context.Context, delay time.Duration) error { waited += delay; return nil }
+			w := httptest.NewRecorder()
+			g.ServeHTTP(w, httptest.NewRequest("GET", "https://raw.githubusercontent.com/github/linguist/master/lib/linguist/languages.yml", nil))
+			verdict := ""
+			if err := g.verdict(); err != nil {
+				verdict = err.Error()
+			}
+			if attempts != want.attempts || verdict != want.verdict || (w.Code == 200) != (want.verdict == "") {
+				t.Fatalf("attempts=%d status=%d verdict=%q", attempts, w.Code, verdict)
+			}
+			if want.attempts == 5 && waited < 30*time.Second {
+				t.Fatalf("gave up after waiting only %s", waited)
+			}
+		})
+	}
+}
+
+func TestLanguageReadNamesAnUnusableBody(t *testing.T) {
+	calls := 0
+	g := newGuard(Config{}, &http.Client{Transport: transportFunc(func(_ *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+	})})
+	w := httptest.NewRecorder()
+	g.ServeHTTP(w, httptest.NewRequest("GET", "https://raw.githubusercontent.com/github/linguist/master/lib/linguist/languages.yml", nil))
+	if err := g.verdict(); calls != 1 || err == nil || err.Error() != "language read incomplete after 1 attempt(s): HTTP 200, body empty or too large" {
+		t.Fatalf("calls=%d verdict=%v", calls, err)
+	}
+}
+
+func TestWaitForElapsesOrStopsWhenCancelled(t *testing.T) {
+	started := time.Now()
+	if err := waitFor(context.Background(), 30*time.Millisecond); err != nil || time.Since(started) < 30*time.Millisecond {
+		t.Fatalf("wait ended early: err=%v after %s", err, time.Since(started))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	started = time.Now()
+	if err := waitFor(ctx, time.Minute); err == nil || time.Since(started) > 10*time.Second {
+		t.Fatalf("cancelled wait continued: err=%v after %s", err, time.Since(started))
+	}
+}
+
 func TestRawPathsAndCredentialsAreBound(t *testing.T) {
 	for _, path := range []string{"/github/linguist/master/other.yml", "/alstr/todo-to-issue-action/master/syntax.json?other=1"} {
 		t.Run(path, func(t *testing.T) {
