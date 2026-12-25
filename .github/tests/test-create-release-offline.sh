@@ -82,12 +82,9 @@ guard "$work/bundle.json" >/dev/null
 count=0
 # shellcheck source=.github/tests/mutation-cases.sh
 source "$root/.github/tests/mutation-cases.sh"
+refuse_declared_secrets "$work/bundle.json"
 refuse_mutations "$work/bundle.json" <<'CASES'
-required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	declare no secrets
-optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
 optional release App key restored	.workflow.on.workflow_call.secrets.RELEASE_APP_PRIVATE_KEY={required:false}	declare no secrets
-another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
-empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
 changed default	.workflow.on.workflow_call.inputs["offline-test"].default=true	default-off
 consumer preview changed	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
 production execution	.workflow.jobs.release.if=null	exclude the production

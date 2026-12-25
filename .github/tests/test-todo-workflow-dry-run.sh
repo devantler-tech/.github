@@ -95,12 +95,9 @@ guard "$work/bundle.json" >/dev/null
 count=0
 # shellcheck source=.github/tests/mutation-cases.sh
 source "$root/.github/tests/mutation-cases.sh"
+refuse_declared_secrets "$work/bundle.json"
 refuse_mutations "$work/bundle.json" <<'CASES'
 retired vendor flag restored	.workflow.on.workflow_call.inputs["exclude-vendored"]={type:"boolean",default:true}	retired vendor input
-required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	declare no secrets
-optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
-another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
-empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
 retired authentication input	.workflow.on.workflow_call.inputs["optional-project-auth"]={type:"boolean",default:true}	existing defaults
 project default changed	.workflow.on.workflow_call.inputs.project.default=""	existing defaults
 production ignore forwarding missing	.workflow.jobs.todos.steps |= map(if .with.project then del(.with.ignore) else . end)	production gate
