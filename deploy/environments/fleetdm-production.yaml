@@ -3,6 +3,10 @@ apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: Environment
 metadata:
   name: fleetdm-production
+  annotations:
+    # Without LateInitialize the provider cannot store this ID itself, and asks
+    # GitHub to create the resource again after every restart (#1367).
+    crossplane.io/external-name: fleetdm:fleet-production
 spec:
   managementPolicies:
     - Observe
@@ -23,6 +27,8 @@ apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: EnvironmentDeploymentPolicy
 metadata:
   name: fleetdm-production-main
+  annotations:
+    crossplane.io/external-name: fleetdm:fleet-production:71739461
 spec:
   managementPolicies:
     - Observe
