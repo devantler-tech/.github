@@ -23,7 +23,8 @@ spec:
     description: "The devantler-tech AWS resources as code, managed with Crossplane and delivered as signed OCI artifacts through GitOps."
     visibility: public
     hasIssues: true
-    topics: ["aws", "crossplane", "gitops", "kubernetes", "infrastructure-as-code"]
+    topics:
+      ["aws", "crossplane", "gitops", "kubernetes", "infrastructure-as-code"]
     # Shared kustomization patch supplies the squash-only merge policy and the
     # org-enforced commit signoff; nothing repo-specific needed here.
   providerConfigRef:

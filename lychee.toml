@@ -1,14 +1,17 @@
+# Token issuers have no page at their root address. Check the metadata each one
+# publishes instead, so a wrong issuer still fails.
+remap = [
+  '^https://(token\.actions\.githubusercontent\.com|oidc\.platform\.devantler\.tech)/?$ https://$1/.well-known/openid-configuration',
+]
+
 # Addresses the link check must not open, each with its reason. Every other
 # address in the repository is still checked, and a failed one fails the scan.
 exclude = [
-  # Token issuers. These are identifiers that trust policies compare; neither
-  # issuer serves a page at its root address.
-  '^https://token\.actions\.githubusercontent\.com/?$',
-  '^https://oidc\.platform\.devantler\.tech/?$',
   # Shell templates. The variables are only filled in when the script runs.
   '^https://codeload\.github\.com/\$CATALOGUE_REPOSITORY/tar\.gz/\$CATALOGUE_SHA$',
   '^https://files\.pythonhosted\.org/packages/\$(%7B|\{)package_path(%7D|\})/zizmor-',
   '^https://github\.com/\$(%7B|\{)REPO(%7D|\})/issues/\$(%7B|\{)ISSUE_NUMBER(%7D|\})$',
+  '^https://github\.com/google/osv-scanner/releases/download/\$(%7B|\{)OSV_VERSION(%7D|\})/osv-scanner_linux_amd64$',
   '^https://nuget\.pkg\.github\.com/\$$',
   # Made-up packages, repositories and advisories in offline test data.
   '^https://github\.com/offline/fixture-(dependency|package)$',

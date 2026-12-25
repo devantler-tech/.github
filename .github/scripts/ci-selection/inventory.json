@@ -159,7 +159,9 @@
     "test-retired-link-consumer-workflow": [
       "actions/validate-retired-repo-links/"
     ],
-    "test-validate-crossplane-manifests": ["actions/validate-crossplane-manifests/"],
+    "test-validate-crossplane-manifests": [
+      "actions/validate-crossplane-manifests/"
+    ],
     "test-validate-shell-pipelines": ["actions/validate-shell-pipelines/"],
     "test-validate-shell-pipelines-scope": [
       "actions/validate-shell-pipelines/"
@@ -172,7 +174,9 @@
     "test-dependency-review-comments": ["actions/dependency-review/"],
     "test-diagnose-flux": ["actions/diagnose-flux/"],
     "test-publish-app": ["actions/publish-app/"],
-    "test-prepare-read-only-workspace": ["actions/prepare-read-only-workspace/"],
+    "test-prepare-read-only-workspace": [
+      "actions/prepare-read-only-workspace/"
+    ],
     "test-aggregate-job-checks-empty": ["actions/aggregate-job-checks/"],
     "test-aggregate-job-checks-success": ["actions/aggregate-job-checks/"],
     "test-aggregate-job-checks-failure": ["actions/aggregate-job-checks/"],
