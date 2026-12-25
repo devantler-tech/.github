@@ -62,6 +62,8 @@ func (g *guard) raw(w http.ResponseWriter, r *http.Request) {
 			reason = "HTTP " + strconv.Itoa(p.StatusCode)
 			if readErr != nil {
 				reason += ", body cut off"
+			} else if p.StatusCode == 200 {
+				reason += ", body empty or too large"
 			}
 		}
 		if !retryable || attempt == len(delays) {

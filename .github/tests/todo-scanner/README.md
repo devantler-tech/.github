@@ -12,6 +12,7 @@ partial close/comment operations, missing project data and rejected GraphQL muta
 They require action failure and prohibit additional upstream operations after failure.
 The scanner cannot hide failure by exiting zero.
 
+`LostLanguageReads` rate-limits that many reads of the first language file before it succeeds.
 `InitialReads` replaces issue/milestone responses; `StopAfterInitialFailure` ends the
 upstream plan after a failed initial read. `Headers` supplies literal pagination
 metadata, and `Project` enables synthetic project authentication. The replay plan
