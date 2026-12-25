@@ -58,14 +58,8 @@ func TestImmutableCompositeSelfSource(t *testing.T) {
 		".github/workflows/ci.yaml": "permissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: devantler-tech/.github/actions/wrapper@" + revision + "\n",
 		"actions/inner/action.yaml": "runs: {using: composite, steps: [{run: echo safe, shell: bash}]}\n",
 	})
-	wrapper, err := decode([]byte("runs: {using: composite, steps: [{uses: '$/actions/inner'}]}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	inner, err := decode([]byte("runs: {using: composite, steps: [{run: echo fixture, shell: bash, env: {EXTRA: '${{ secrets.TOKEN }}'}}]}\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	wrapper := decodeFixture(t, "runs: {using: composite, steps: [{uses: '$/actions/inner'}]}\n")
+	inner := decodeFixture(t, "runs: {using: composite, steps: [{run: echo fixture, shell: bash, env: {EXTRA: '${{ secrets.TOKEN }}'}}]}\n")
 	a := auditor{root: root, active: map[string]bool{}, sources: map[string]object{
 		revision + ":actions/wrapper/action.yaml": wrapper,
 		revision + ":actions/inner/action.yaml":   inner,
