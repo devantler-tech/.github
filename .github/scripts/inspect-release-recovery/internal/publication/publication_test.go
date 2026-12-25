@@ -73,6 +73,23 @@ func (g *github) markLatestOnPost(_ http.ResponseWriter, created map[string]any)
 	return false // Let the default POST handler store and return the release.
 }
 
+// storeAndConfirm lists the stored releases first and answers the write with the created one.
+func (g *github) storeAndConfirm(w http.ResponseWriter, created map[string]any, stored ...map[string]any) bool {
+	g.releases = append(stored, g.releases...)
+	w.WriteHeader(http.StatusCreated)
+	_, _ = io.WriteString(w, encode(created))
+	return true
+}
+
+// failReadbackAfterWrite refuses to return the release once its publication was requested.
+func (g *github) failReadbackAfterWrite() {
+	g.edit = func(r *http.Request, _ int, status *int, _ *string) {
+		if r.URL.Path == repo+"/releases/tags/v1.222.1" && len(g.posts) == 1 {
+			*status = 503
+		}
+	}
+}
+
 // find mirrors GET /releases/tags/{tag}, which returns only a published release.
 func (g *github) find(tag string) map[string]any {
 	for _, r := range g.releases {
@@ -175,9 +192,7 @@ func (g *github) serve(_ *testing.T) *httptest.Server {
 			if g.onPost != nil && g.onPost(w, created) {
 				return
 			}
-			g.releases = append([]map[string]any{created}, g.releases...)
-			w.WriteHeader(http.StatusCreated)
-			_, _ = io.WriteString(w, encode(created))
+			g.storeAndConfirm(w, created, created)
 		case r.Method == http.MethodPost && r.URL.Path == repo+"/releases/generate-notes":
 			raw, _ := io.ReadAll(r.Body)
 			var payload map[string]any
@@ -584,21 +599,14 @@ func TestWriteOutcomesAreNeverRetried(t *testing.T) {
 					stored[k] = v
 				}
 				stored["body"] = "generated notes"
-				g.releases = append([]map[string]any{stored}, g.releases...)
-				w.WriteHeader(http.StatusCreated)
-				_, _ = io.WriteString(w, encode(created))
-				return true
+				return g.storeAndConfirm(w, created, stored)
 			}
 		},
 		"latest-moved": func(g *github) {
 			g.onPost = g.markLatestOnPost
 		},
 		"failed-readback": func(g *github) {
-			g.edit = func(r *http.Request, _ int, status *int, _ *string) {
-				if r.URL.Path == repo+"/releases/tags/v1.222.1" && len(g.posts) == 1 {
-					*status = 503
-				}
-			}
+			g.failReadbackAfterWrite()
 		},
 	}
 	reasons := map[string]string{
@@ -680,11 +688,7 @@ func TestServerErrorAfterWriteIsUnknownOutcome(t *testing.T) {
 // A failure after the write names the release it created, so nobody publishes it again.
 func TestVerificationFailureNamesTheCreatedRelease(t *testing.T) {
 	g := newGitHub()
-	g.edit = func(r *http.Request, _ int, status *int, _ *string) {
-		if r.URL.Path == repo+"/releases/tags/v1.222.1" && len(g.posts) == 1 {
-			*status = 503
-		}
-	}
+	g.failReadbackAfterWrite()
 	_, err := g.exercise(t)
 	if err == nil || !strings.Contains(err.Error(), "release 18 was created") || !strings.Contains(err.Error(), "do not publish by hand") {
 		t.Fatalf("verification failure hid the created release: %v", err)
@@ -708,10 +712,7 @@ func TestDraftAppearingDuringWriteFailsVerification(t *testing.T) {
 	g.onPost = func(w http.ResponseWriter, created map[string]any) bool {
 		draft := release(19, "v1.222.1")
 		draft["draft"] = true
-		g.releases = append([]map[string]any{created, draft}, g.releases...)
-		w.WriteHeader(http.StatusCreated)
-		_, _ = io.WriteString(w, encode(created))
-		return true
+		return g.storeAndConfirm(w, created, created, draft)
 	}
 	if _, err := g.exercise(t); err == nil || !strings.Contains(err.Error(), "post-publication inventory") {
 		t.Fatalf("a draft created during the write went unnoticed: %v", err)
