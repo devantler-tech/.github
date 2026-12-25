@@ -6,22 +6,16 @@ on:
 permissions: {}
 jobs:
   scan:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    name: ${{ matrix.kind }}-${{ matrix.round }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: base, limit: 8GiB, gogc: "100", swap: disk, size: 4G }
-          - { name: zswap-8, limit: 8GiB, gogc: "100", swap: zswap, size: 12G }
-          - { name: disk-14, limit: 14GiB, gogc: "100", swap: disk, size: 4G }
-          - { name: zswap-14, limit: 14GiB, gogc: "100", swap: zswap, size: 12G }
-          - { name: zram-12, limit: 12GiB, gogc: "100", swap: zram, size: 12G }
-          - { name: zram-18, limit: 18GiB, gogc: "100", swap: zram, size: 16G }
-          - { name: arm-zswap-14, limit: 14GiB, gogc: "100", swap: zswap, size: 12G, os: ubuntu-24.04-arm }
+        kind: [disk, zswap]
+        round: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +32,7 @@ jobs:
           for i in 1 2 3; do go list -deps ./... >/dev/null && break; sleep 5; done
           GOBIN=$RUNNER_TEMP/bin GOTOOLCHAIN=go1.27.2 GOWORK=off go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
       - name: Swap
-        env: { KIND: "${{ matrix.swap }}", SIZE: "${{ matrix.size }}" }
+        env: { KIND: "${{ matrix.kind }}", SIZE: "${{ matrix.kind == 'zswap' && '12G' || '4G' }}" }
         run: |
           set -euo pipefail
           uname -r; free -m; swapon --show; df -h / /mnt || true
@@ -58,8 +52,8 @@ jobs:
           grep -H . /sys/module/zswap/parameters/* || true; swapon --show
       - name: Scan
         env:
-          GOMEMLIMIT: ${{ matrix.limit }}
-          GOGC: ${{ matrix.gogc }}
+          GOMEMLIMIT: 8GiB
+          GOGC: "100"
           GOTOOLCHAIN: local
         run: |
           set -uo pipefail
