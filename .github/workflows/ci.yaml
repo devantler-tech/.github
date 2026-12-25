@@ -4497,6 +4497,12 @@ jobs:
       - name: Verify that the schema check never passes unchecked
         run: bash .github/tests/test-schema-downloads.sh
 
+      - name: Install the production link check wrapper
+        uses: $/.github/actions/tolerate-unavailable-sites
+
+      - name: Verify that the link check blocks on dead links only
+        run: bash .github/tests/test-unavailable-sites.sh
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]

@@ -1,0 +1,331 @@
+// Command tolerate-unavailable-sites runs Lychee and fails only for links that are wrong.
+//
+// A site that refuses automated visitors, limits them, or does not answer says nothing about
+// the link, so it gives a warning. A page that is gone, a host name that does not exist, an
+// invalid certificate and a missing file are errors in the link and still fail the check.
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	// Together these keep the second look well inside MegaLinter's limit for one linter.
+	askTimeout  = 10 * time.Second
+	askBudget   = 45 * time.Second
+	askParallel = 16
+	maxHops     = 10
+)
+
+var errRedirects = errors.New("too many redirects")
+
+// Lychee starts the text of a result with one of these when a site gave no complete answer.
+var noAnswer = []string{"Network error", "Failed to read response body", "Timeout"}
+
+type link struct {
+	URL    string `json:"url"`
+	Status struct {
+		Code int    `json:"code"`
+		Text string `json:"text"`
+	} `json:"status"`
+}
+
+type report struct {
+	Total      *int              `json:"total"`
+	Errors     *int              `json:"errors"`
+	Timeouts   *int              `json:"timeouts"`
+	ErrorMap   map[string][]link `json:"error_map"`
+	TimeoutMap map[string][]link `json:"timeout_map"`
+}
+
+type verdict int
+
+const (
+	broken verdict = iota
+	unavailable
+	working
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, http.DefaultTransport))
+}
+
+func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper) int {
+	if passThrough(args) {
+		return execute(args, out, diagnostics)
+	}
+
+	var data bytes.Buffer
+	status := execute(lycheeArguments(args), &data, diagnostics)
+	// 0 means that every link worked and 2 that some did not. Anything else is no result.
+	if status != 0 && status != 2 {
+		fmt.Fprintf(diagnostics, "Lychee stopped before it reported its results (exit %d).\n", status)
+		return max(status, 1)
+	}
+
+	scan, err := parse(data.Bytes(), status == 0)
+	if err != nil {
+		fmt.Fprintln(diagnostics, err)
+		return 1
+	}
+
+	failures := judge(scan, out, transport)
+	fmt.Fprintf(out, "Checked %d links.\n", *scan.Total)
+	// MegaLinter reads the number of errors from this line.
+	fmt.Fprintf(out, "Errors............%d\n", failures)
+	if failures > 0 {
+		return 2
+	}
+	return 0
+}
+
+func passThrough(args []string) bool {
+	return slices.ContainsFunc(args, func(arg string) bool {
+		return slices.Contains([]string{"--help", "-h", "--version", "-V", "--dump"}, arg)
+	})
+}
+
+// lycheeArguments asks for a report this command can read, and for short waits: a site that
+// does not answer no longer fails the check, so trying it for minutes gains nothing. Lychee
+// refuses a repeated option, so the arguments a repository passes itself are left alone. The
+// same settings in a lychee.toml are replaced.
+func lycheeArguments(args []string) []string {
+	kept := []string{"--format", "json"}
+	for _, limit := range [][]string{{"--timeout", "15", "-t"}, {"--max-retries", "1"}} {
+		if !slices.ContainsFunc(args, func(arg string) bool {
+			return arg == limit[0] || strings.HasPrefix(arg, limit[0]+"=") || slices.Contains(limit[2:], arg)
+		}) {
+			kept = append(kept, limit[:2]...)
+		}
+	}
+	for index := 0; index < len(args); index++ {
+		switch {
+		case args[index] == "--format" || args[index] == "-f":
+			index++
+		case strings.HasPrefix(args[index], "--format="):
+		default:
+			kept = append(kept, args[index])
+		}
+	}
+	return kept
+}
+
+// lychee finds the real program. This one has the same name, so that a repository's own link
+// check command can put it first on its PATH, and must not start itself.
+func lychee() (string, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	own, err := os.Stat(self)
+	if err != nil {
+		return "", err
+	}
+	for _, directory := range filepath.SplitList(os.Getenv("PATH")) {
+		found, err := exec.LookPath(filepath.Join(directory, "lychee"))
+		if err != nil {
+			continue
+		}
+		if other, err := os.Stat(found); err == nil && !os.SameFile(own, other) {
+			return found, nil
+		}
+	}
+	return "", errors.New("lychee is not installed")
+}
+
+func execute(args []string, out, diagnostics io.Writer) int {
+	program, err := lychee()
+	if err != nil {
+		fmt.Fprintln(diagnostics, err)
+		return 1
+	}
+	command := exec.Command(program, args...)
+	command.Stdin, command.Stdout, command.Stderr = os.Stdin, out, diagnostics
+	err = command.Run()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &exit) && exit.ExitCode() > 0:
+		return exit.ExitCode()
+	default:
+		fmt.Fprintln(diagnostics, err)
+		return 1
+	}
+}
+
+func parse(data []byte, passed bool) (report, error) {
+	var scan report
+	if err := json.Unmarshal(data, &scan); err != nil {
+		return report{}, fmt.Errorf("invalid Lychee report: %w", err)
+	}
+	if scan.Total == nil || !complete(scan.Errors, scan.ErrorMap) || !complete(scan.Timeouts, scan.TimeoutMap) ||
+		passed != (*scan.Errors == 0 && *scan.Timeouts == 0) {
+		return report{}, errors.New("incomplete or contradictory Lychee report")
+	}
+	return scan, nil
+}
+
+func complete(count *int, rows map[string][]link) bool {
+	if count == nil || rows == nil {
+		return false
+	}
+	results := 0
+	for _, links := range rows {
+		results += len(links)
+		if len(links) == 0 || slices.ContainsFunc(links, func(entry link) bool {
+			return entry.URL == "" || entry.Status.Text == ""
+		}) {
+			return false
+		}
+	}
+	// Lychee can list identical results once.
+	return results <= *count && (results == 0) == (*count == 0)
+}
+
+// judge prints every link that did not work and returns how many of them are wrong.
+func judge(scan report, out io.Writer, transport http.RoundTripper) int {
+	var unanswered []string
+	for _, rows := range []map[string][]link{scan.ErrorMap, scan.TimeoutMap} {
+		for _, links := range rows {
+			for _, entry := range links {
+				if entry.unanswered() && !slices.Contains(unanswered, entry.URL) {
+					unanswered = append(unanswered, entry.URL)
+				}
+			}
+		}
+	}
+	second := askAll(unanswered, transport)
+
+	failures := 0
+	var lines []string
+	for _, rows := range []map[string][]link{scan.ErrorMap, scan.TimeoutMap} {
+		for source, links := range rows {
+			for _, entry := range links {
+				result, reason := judgeCode(entry.Status.Code), entry.Status.Text
+				if answer, asked := second[entry.URL]; asked && entry.unanswered() {
+					result, reason = answer.verdict, reason+" / second try: "+answer.reason
+				}
+				label := "Site unavailable, link not checked"
+				switch result {
+				case working:
+					label = "Worked on the second try"
+				case broken:
+					label = "Broken link"
+					failures++
+				}
+				// Quoted, so that a link or a server cannot add lines to the log.
+				lines = append(lines, fmt.Sprintf("%s: %q in %q: %q\n", label, entry.URL, source, reason))
+			}
+		}
+	}
+	slices.Sort(lines)
+	fmt.Fprint(out, strings.Join(lines, ""))
+	return failures
+}
+
+// unanswered reports whether Lychee got no answer at all from a web address. Everything else
+// without a code is a mistake in the link itself, such as a missing file or heading.
+func (entry link) unanswered() bool {
+	address, err := url.Parse(entry.URL)
+	if err != nil || address.Hostname() == "" || (address.Scheme != "https" && address.Scheme != "http") {
+		return false
+	}
+	return entry.Status.Code == 0 && slices.ContainsFunc(noAnswer, func(start string) bool {
+		return strings.HasPrefix(entry.Status.Text, start)
+	})
+}
+
+func judgeCode(code int) verdict {
+	switch {
+	case code >= 200 && code < 300:
+		return working
+	case code == http.StatusForbidden, code == http.StatusRequestTimeout, code == http.StatusTooManyRequests,
+		code >= http.StatusInternalServerError:
+		return unavailable
+	default:
+		return broken
+	}
+}
+
+type answer struct {
+	verdict verdict
+	reason  string
+}
+
+func askAll(targets []string, transport http.RoundTripper) map[string]answer {
+	ctx, cancel := context.WithTimeout(context.Background(), askBudget)
+	defer cancel()
+	client := &http.Client{
+		Transport: transport,
+		Timeout:   askTimeout,
+		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
+			if len(via) >= maxHops {
+				return errRedirects
+			}
+			return nil
+		},
+	}
+
+	answers := make(map[string]answer, len(targets))
+	var lock sync.Mutex
+	var group sync.WaitGroup
+	slots := make(chan struct{}, askParallel)
+	for _, target := range targets {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			result := ask(ctx, client, target)
+			lock.Lock()
+			defer lock.Unlock()
+			answers[target] = result
+		}()
+	}
+	group.Wait()
+	return answers
+}
+
+func ask(ctx context.Context, client *http.Client, target string) answer {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return answer{broken, err.Error()}
+	}
+	request.Header.Set("User-Agent", "devantler-tech-link-check")
+	response, err := client.Do(request)
+	if err != nil {
+		return answer{judgeError(err), err.Error()}
+	}
+	defer response.Body.Close()
+	return answer{judgeCode(response.StatusCode), response.Status}
+}
+
+func judgeError(err error) verdict {
+	var certificate *tls.CertificateVerificationError
+	var name *net.DNSError
+	switch {
+	case errors.As(err, &certificate), errors.Is(err, errRedirects):
+		return broken
+	case errors.As(err, &name) && name.IsNotFound:
+		return broken
+	default:
+		return unavailable
+	}
+}
