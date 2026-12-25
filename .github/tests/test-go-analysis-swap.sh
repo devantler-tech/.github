@@ -42,6 +42,7 @@ if [[ "${1:-}" == --live ]]; then
   [[ "$bytes" =~ ^[0-9]+$ && "$bytes" -ge 8589930496 ]] || fail 'native kernel did not activate eight GiB of swap'
   [[ "$(cat /sys/module/zswap/parameters/enabled)" == Y ]] || fail 'the native kernel does not compress swapped memory'
   [[ "$(cat /sys/module/zswap/parameters/max_pool_percent)" == 40 ]] || fail 'the compressed pool has the wrong limit'
+  [[ "$(cat /sys/module/zswap/parameters/compressor)" == lzo ]] || fail 'swapped memory uses an unmeasured compressor'
   bash "$work/cleanup.sh"
   [[ ! -e "$SWAP_FILE" ]] || fail 'native cleanup left its file behind'
   trap 'rm -rf "$work"' EXIT
@@ -56,7 +57,7 @@ export SWAP_TEST_STATE="$work/state" SWAP_TEST_LOG="$work/calls"
 cat >"$work/bin/sudo" <<'SH'
 #!/usr/bin/env bash
 if [[ "$1" == sh ]]; then
-  [[ "$*" == 'sh -c cd /sys/module/zswap/parameters && echo 40 >max_pool_percent && echo Y >enabled' ]] || exit 91
+  [[ "$*" == 'sh -c cd /sys/module/zswap/parameters && echo lzo >compressor && echo 40 >max_pool_percent && echo Y >enabled' ]] || exit 91
   echo compress >>"$SWAP_TEST_LOG"
   [[ "${SWAP_TEST_FAIL:-}" != compress ]]
   exit
@@ -122,6 +123,7 @@ for failure in allocate format activate readback; do
   if bash "$work/setup.sh" >"$work/failure.log" 2>&1; then fail "$failure must fail the preflight"; fi
   [[ ! -s "$GITHUB_OUTPUT" ]] || fail "$failure published unverified swap"
   [[ ! -e "$SWAP_TEST_STATE" ]] || fail "$failure left active swap behind"
+  [[ -z "$(find "$RUNNER_TEMP" -name 'govulncheck-swap.*')" ]] || fail "$failure left its swap file behind"
   echo "PASS: $failure cannot publish successful preparation"
 done
 unset SWAP_TEST_FAIL

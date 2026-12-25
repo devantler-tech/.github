@@ -808,7 +808,8 @@ jobs:
       # compressed swap: 935 s against 782 s on average, 1,198 s against 883 s at worst (#671).
       # Compressed pages still reserve swap space, hence the larger file where the disk also has
       # room for the module cache. Compression is only about speed, so a kernel that lacks it
-      # does not fail the scan.
+      # does not fail the scan. The compressor is set because the measurements used lzo; four
+      # scans with zstd were not faster than disk swap.
       - name: Prepare bounded swap headroom for the scanner
         id: scan-swap
         timeout-minutes: 1
@@ -836,7 +837,7 @@ jobs:
           sudo mkswap -- "$swap_file"
           sudo swapon -- "$swap_file"
           swapon --show=NAME --noheadings --raw | grep -Fx -- "$swap_file"
-          if ! sudo sh -c 'cd /sys/module/zswap/parameters && echo 40 >max_pool_percent && echo Y >enabled'; then
+          if ! sudo sh -c 'cd /sys/module/zswap/parameters && echo lzo >compressor && echo 40 >max_pool_percent && echo Y >enabled'; then
             echo '::notice::Could not compress swapped memory; the scan may wait longer for the disk.'
           fi
           printf 'path=%s\n' "$swap_file" >> "$GITHUB_OUTPUT"
