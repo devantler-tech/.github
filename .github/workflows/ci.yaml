@@ -1980,7 +1980,7 @@ jobs:
 
   # ── lint-catalogue-files ────────────────────────────────────
   # Every other MegaLinter job scans a small fixture. This one scans the repository
-  # itself, on every pull request and on main, and fails on any finding.
+  # itself, on every pull request and on main except for release commits, and fails on any finding.
   lint-catalogue-files:
     name: "🧹 Lint this repository's own files"
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
