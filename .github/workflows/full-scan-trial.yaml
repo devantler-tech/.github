@@ -1,0 +1,16 @@
+name: Full scan trial (throwaway)
+"on":
+  push:
+    branches: [claude/full-scan-trial-1145]
+permissions: {}
+jobs:
+  scan:
+    name: Run full MegaLinter scan
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validate-megalinter.yaml
+    with:
+      catalogue-fixture: false
+      flavor: go
+      use-current-actionlint: true
+      use-current-zizmor: true
