@@ -181,6 +181,57 @@ func TestHostNames(t *testing.T) {
 	}
 }
 
+// KSail lets time-outs pass in its lychee.toml. Lychee then passes and still counts them.
+func TestAcceptedTimeouts(t *testing.T) {
+	t.Parallel()
+	expect(t, "<"+hanging(t)+">", 0, "Site unavailable, link not checked", "--accept-timeouts=true", "--timeout", "1")
+}
+
+func TestAnswerTheRepositoryDoesNotAccept(t *testing.T) {
+	t.Parallel()
+	expect(t, "<"+answering(t, http.StatusOK)+">", 1, "Broken link", "--accept", "204")
+}
+
+// A host name that does not exist is found even when hanging sites use up the whole budget.
+func TestMissingHostIsAskedBeforeHangingSites(t *testing.T) {
+	t.Parallel()
+	links := []link{}
+	for page := range 200 {
+		links = append(links, entry(fmt.Sprintf("https://hangs.example/%d", page), "Timeout"))
+	}
+	links = append(links, entry("https://missing.example/", "Network error: x"))
+	transport := &http.Transport{DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
+		if strings.HasPrefix(address, "missing.") {
+			return nil, &net.DNSError{Err: "no such host", IsNotFound: true}
+		}
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}}
+	var out bytes.Buffer
+	failures := judge(report{TimeoutMap: map[string][]link{"a.md": links}}, &out, transport, 100*time.Millisecond)
+	if failures != 1 || !strings.Contains(out.String(), "no time left for a second try") {
+		t.Fatalf("%d failures:\n%s", failures, out.String())
+	}
+}
+
+// Without a second try, nothing tells a silent site from a host name that does not exist.
+func TestLinkThatWasNeverAsked(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]int{"Network error: x": 1, "Timeout": 0} {
+		rows := map[string][]link{"a.md": {entry("https://site.example/", text)}}
+		var out bytes.Buffer
+		if failures := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, 0); failures != want {
+			t.Errorf("%s: %d failures:\n%s", text, failures, out.String())
+		}
+	}
+}
+
+func entry(address, text string) link {
+	result := link{URL: address}
+	result.Status.Text = text
+	return result
+}
+
 // Many links to a site that never answers must not use up MegaLinter's limit of five minutes.
 func TestHangingSiteDoesNotHoldUpTheScan(t *testing.T) {
 	t.Parallel()
@@ -229,6 +280,8 @@ func TestReportsThatCannotBeTrusted(t *testing.T) {
 		"cut off":        good[:len(good)-2],
 		"no total":       strings.Replace(good, `"total":1,`, "", 1),
 		"no timeouts":    strings.Replace(good, `"timeouts":0,`, "", 1),
+		"fewer listed":   strings.Replace(good, `"errors":1`, `"errors":2`, 1),
+		"nothing wrong":  `{"total":1,"errors":0,"timeouts":0,"timeout_map":{},"error_map":{}}`,
 		"lost results":   strings.Replace(good, `"errors":1`, `"errors":0`, 1),
 		"missing map":    strings.Replace(good, `"timeout_map":{},`, "", 1),
 		"no address":     strings.Replace(good, "http://a/", "", 1),

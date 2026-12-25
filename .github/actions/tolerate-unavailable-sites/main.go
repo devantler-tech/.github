@@ -85,7 +85,7 @@ func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper)
 		return 1
 	}
 
-	failures := judge(scan, out, transport)
+	failures := judge(scan, out, transport, askBudget)
 	fmt.Fprintf(out, "Checked %d links.\n", *scan.Total)
 	// MegaLinter reads the number of errors from this line.
 	fmt.Fprintf(out, "Errors............%d\n", failures)
@@ -176,7 +176,8 @@ func parse(data []byte, passed bool) (report, error) {
 		return report{}, fmt.Errorf("invalid Lychee report: %w", err)
 	}
 	if scan.Total == nil || !complete(scan.Errors, scan.ErrorMap) || !complete(scan.Timeouts, scan.TimeoutMap) ||
-		passed != (*scan.Errors == 0 && *scan.Timeouts == 0) {
+		// A repository can let time-outs pass, so only errors contradict a scan that passed.
+		(passed && *scan.Errors > 0) || (!passed && *scan.Errors == 0 && *scan.Timeouts == 0) {
 		return report{}, errors.New("incomplete or contradictory Lychee report")
 	}
 	return scan, nil
@@ -195,23 +196,27 @@ func complete(count *int, rows map[string][]link) bool {
 			return false
 		}
 	}
-	// Lychee can list identical results once.
-	return results <= *count && (results == 0) == (*count == 0)
+	return results == *count
 }
 
 // judge prints every link that did not work and returns how many of them are wrong.
-func judge(scan report, out io.Writer, transport http.RoundTripper) int {
-	var unanswered []string
+func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.Duration) int {
+	// Links without a connection go first: only they can hide a host name that does not exist.
+	var unanswered, timedOut []string
 	for _, rows := range []map[string][]link{scan.ErrorMap, scan.TimeoutMap} {
 		for _, links := range rows {
 			for _, entry := range links {
-				if entry.unanswered() && !slices.Contains(unanswered, entry.URL) {
+				switch {
+				case !entry.unanswered():
+				case entry.timedOut():
+					timedOut = append(timedOut, entry.URL)
+				default:
 					unanswered = append(unanswered, entry.URL)
 				}
 			}
 		}
 	}
-	second := askAll(unanswered, transport)
+	second := askAll(append(unanswered, timedOut...), transport, budget)
 
 	failures := 0
 	var lines []string
@@ -219,8 +224,19 @@ func judge(scan report, out io.Writer, transport http.RoundTripper) int {
 		for source, links := range rows {
 			for _, entry := range links {
 				result, reason := judgeCode(entry.Status.Code), entry.Status.Text
-				if answer, asked := second[entry.URL]; asked && entry.unanswered() {
-					result, reason = answer.verdict, reason+" / second try: "+answer.reason
+				if result == working {
+					// The repository's own settings do not accept this answer.
+					result = broken
+				}
+				if entry.unanswered() {
+					if answer, asked := second[entry.URL]; asked {
+						result, reason = answer.verdict, reason+" / second try: "+answer.reason
+					} else {
+						reason += " / no time left for a second try"
+						if entry.timedOut() {
+							result = unavailable
+						}
+					}
 				}
 				label := "Site unavailable, link not checked"
 				switch result {
@@ -238,6 +254,10 @@ func judge(scan report, out io.Writer, transport http.RoundTripper) int {
 	slices.Sort(lines)
 	fmt.Fprint(out, strings.Join(lines, ""))
 	return failures
+}
+
+func (entry link) timedOut() bool {
+	return strings.HasPrefix(entry.Status.Text, "Timeout")
 }
 
 // unanswered reports whether Lychee got no answer at all from a web address. Everything else
@@ -269,8 +289,9 @@ type answer struct {
 	reason  string
 }
 
-func askAll(targets []string, transport http.RoundTripper) map[string]answer {
-	ctx, cancel := context.WithTimeout(context.Background(), askBudget)
+// askAll asks every target once, in order. A target it had no time for has no answer.
+func askAll(targets []string, transport http.RoundTripper, budget time.Duration) map[string]answer {
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	defer cancel()
 	client := &http.Client{
 		Transport: transport,
@@ -287,11 +308,19 @@ func askAll(targets []string, transport http.RoundTripper) map[string]answer {
 	var lock sync.Mutex
 	var group sync.WaitGroup
 	slots := make(chan struct{}, askParallel)
+	seen := make(map[string]bool, len(targets))
 	for _, target := range targets {
+		if seen[target] {
+			continue
+		}
+		seen[target] = true
+		slots <- struct{}{}
+		if ctx.Err() != nil {
+			break
+		}
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			slots <- struct{}{}
 			defer func() { <-slots }()
 			result := ask(ctx, client, target)
 			lock.Lock()

@@ -17,7 +17,7 @@ runs:
         chmod 0755 "$directory/lychee"
         # A setting made here replaces the repository's own. A repository that already has
         # a link check command keeps it, and can start this wrapper from that command.
-        if grep -qs '^SPELL_LYCHEE_CLI_EXECUTABLE:' "$GITHUB_WORKSPACE/.mega-linter.yml"; then
+        if grep -Eqs "^[\"']?SPELL_LYCHEE_CLI_EXECUTABLE[\"']?[[:space:]]*:" "$GITHUB_WORKSPACE"/.mega-linter.y*ml; then
           echo '::notice::This repository has its own link check command, so it decides how to use the shared one.'
           exit 0
         fi

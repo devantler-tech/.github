@@ -1235,6 +1235,10 @@ The same applies to `validate-go-project`. A repository that sets its own
 `SPELL_LYCHEE_CLI_EXECUTABLE` keeps it. To use the shared rule there, that command puts
 `/github/runner_temp/tolerate-unavailable-sites` first on its `PATH`.
 
+Lychee gets no answer from some sites. The check then asks them once more itself, without
+the repository’s own Lychee settings such as headers or a proxy. A command set in a file
+named by `EXTENDS` is not seen, so set it in the repository’s own `.mega-linter.yml`.
+
 ```yaml
 jobs:
   megalinter:
