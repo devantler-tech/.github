@@ -5,11 +5,14 @@
 # Accept the reviewed workflow, then refuse every broken copy listed on standard input, one per line:
 # its name, a tab and the jq program that breaks it. Adds each refusal to the caller's cases.
 verify_workflow() {
-  local name mutation
+  local name mutation rows=0
   verify "${work:?}/workflow.json" || fail 'the workflow lost its reviewed boundary'
   while IFS=$'\t' read -r name mutation; do
+    : "${mutation:?a case needs its mutation}"
     jq "$mutation" "$work/workflow.json" >"$work/mutated.json"
     if verify "$work/mutated.json"; then fail "accepted $name"; fi
     cases=$((${cases:?} + 1))
+    rows=$((rows + 1))
   done
+  ((rows > 0)) || fail 'no broken workflow was listed'
 }

@@ -5,9 +5,10 @@
 # refuse_mutations <document.json>: rows are label, jq mutation and expected diagnostic. The caller's
 # guard() must reject each mutated document and print the diagnostic.
 refuse_mutations() {
-  local document="$1" label mutation diagnostic
+  local document="$1" label mutation diagnostic rows=0
   local mutated="$1.mutated" result="$1.result"
   while IFS=$'\t' read -r label mutation diagnostic; do
+    : "${diagnostic:?a case needs its expected diagnostic}"
     jq "$mutation" "$document" >"$mutated"
     if guard "$mutated" >"$result" 2>&1; then
       echo "FAIL: $label was accepted" >&2
@@ -20,7 +21,12 @@ refuse_mutations() {
     }
     echo "PASS: rejects $label"
     count=$((${count:-0} + 1))
+    rows=$((rows + 1))
   done
+  ((rows > 0)) || {
+    echo "FAIL: no mutation was listed" >&2
+    exit 1
+  }
 }
 
 # refuse_declared_secrets <bundle.json>: a reusable workflow that declares no secrets must refuse any
@@ -38,13 +44,19 @@ CASES
 # ci, each <directory>/<name>.json), jq mutation and expected diagnostic. The caller's check() takes
 # the three documents and prints why it refuses them; its fail() stops the test.
 refuse_projection_mutations() {
-  local dir="$1" scope mutation diagnostic name result
+  local dir="$1" scope mutation diagnostic name result rows=0
   while IFS=$'\t' read -r scope mutation diagnostic; do
+    : "${diagnostic:?a case needs its expected diagnostic}"
     for name in production projection ci; do cp "$dir/$name.json" "$dir/m-$name.json"; done
     jq "$mutation" "$dir/$scope.json" >"$dir/m-$scope.json"
     jq -e --slurp '.[0] != .[1]' "$dir/$scope.json" "$dir/m-$scope.json" >/dev/null || fail "mutation changed nothing: $mutation"
     if result="$(check "$dir/m-production.json" "$dir/m-projection.json" "$dir/m-ci.json")"; then fail "accepted: $mutation"; fi
     grep -qF "$diagnostic" <<<"$result" || fail "wrong reason for $mutation: $result"
     count=$((${count:-0} + 1))
+    rows=$((rows + 1))
   done
+  ((rows > 0)) || {
+    echo "FAIL: no mutation was listed" >&2
+    exit 1
+  }
 }
