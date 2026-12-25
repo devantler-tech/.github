@@ -1,0 +1,4 @@
+# This module pins the vulnerable release on purpose: the vulnerability check's own test needs it.
+[[IgnoredVulns]]
+id = "GO-2021-0113"
+reason = "Deliberate test data; nothing ships this module."
