@@ -6,6 +6,9 @@
 # claude/*, codex/*) never does: its work merges through the green-review gate. Every other trusted
 # author keeps its existing rule.
 #
+# Skill updates are left out on purpose: they change what every agent is told to do, so each one is
+# read before it merges (devantler-tech/monorepo#2614).
+#
 # This separates the two kinds of work. It is not a boundary against a writer who picks a
 # programmed branch name on purpose: such a writer can already merge with the same token.
 #
@@ -26,7 +29,6 @@ devantler-tech/homebrew-tap:bump-?*) exit 0 ;;                         # Cask bu
 devantler-tech/agent-plugins:release-please--branches--main) exit 0 ;; # release pull request
 esac
 case "$branch" in
-deps/agent-skills-update | deps/agent-skills-update-?*) exit 0 ;; # skill updates
-chore/template-sync_?*) exit 0 ;;                                 # template sync
+chore/template-sync_?*) exit 0 ;; # template sync
 esac
 exit 1
