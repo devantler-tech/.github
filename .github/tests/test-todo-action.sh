@@ -31,12 +31,16 @@ jq -e --arg condition "$condition" '
       (capture("^ghcr.io/alstr/todo-to-issue-action:v(?<major>[0-9]+)[.](?<minor>[0-9]+)[.](?<patch>[0-9]+)@sha256:[0-9a-f]{64}$") // error("invalid scanner image pin")) |
       [.major,.minor,.patch] | map(tonumber) >= [5,1,15])))' \
   "$work/action.json" >/dev/null || fail 'the project token must come from the broker step alone, conditionally'
+# The helper todo-ignore-resolution.sh repeats this rule on purpose: it supplies this test's
+# expected value, so sharing the rule would let one mistake hide itself.
+# jscpd:ignore-start
 jq -e '
   (.inputs | has("exclude-vendored") | not) and
   ([.runs.steps[] | select(.id == "vendored-ignore")] | length == 1 and
     all(.if == "${{ inputs.ignore == '\'''\'' }}" and
       .shell == "bash"))
 ' "$work/action.json" >/dev/null || fail 'vendor filtering must be permanent and guarded by an empty ignore'
+# jscpd:ignore-end
 
 for step in '🧰 Preserve retry helper' '📝 Create issues from TODOs'; do
   jq -er --arg step "$step" '.runs.steps[] | select(.name == $step) | .run | select(length > 0)' \

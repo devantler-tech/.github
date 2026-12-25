@@ -14,6 +14,8 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=.github/tests/template-sync-fixtures.sh
+source "$repo_root/.github/tests/template-sync-fixtures.sh"
 helper="$repo_root/.github/scripts/replace-template-sync-commit.sh"
 
 # Real legacy release commits, also used as synthetic OIDs in the new catalogue fixtures.
@@ -39,20 +41,8 @@ write_fake_gh() {
   cat >"$1/gh" <<'FAKE_GH'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "${1:-}" == "api" ]] || exit 91
-shift
-method=GET
-endpoint=""
-while (($#)); do
-  case "$1" in
-    -X|--method) method="$2"; shift 2 ;;
-    --input) [[ "$2" == "-" ]] || exit 92; shift 2 ;;
-    -H|--header) shift 2 ;;
-    --*) exit 90 ;;
-    *) [[ -z "$endpoint" ]] || exit 93; endpoint="$1"; shift ;;
-  esac
-done
-printf '%s %s\n' "$method" "$endpoint" >>"$FAKE_GH_LOG"
+source "$TEMPLATE_SYNC_FIXTURES"
+parse_gh_api_call "$@"
 
 case "$method $endpoint" in
   "GET repos/${COMPARE_REPO}/compare/"*)
@@ -68,22 +58,7 @@ case "$method $endpoint" in
       jq -n --arg sha "$REMOTE_SHA" '{object:{sha:$sha}}'
     fi
     ;;
-  "POST repos/example/consumer/git/trees")
-    # Build the tree the way GitHub does: the base tree with each posted blob written over it.
-    payload="$(cat)"
-    index="$(mktemp)"
-    GIT_INDEX_FILE="$index" git read-tree "$(jq -er '.base_tree' <<<"$payload")"
-    count="$(jq '.tree | length' <<<"$payload")"
-    for ((i = 0; i < count; i++)); do
-      entry="$(jq -c ".tree[$i]" <<<"$payload")"
-      [[ "$(jq -r '.type' <<<"$entry")" == "blob" ]] || exit 98
-      blob="$(jq -j '.content' <<<"$entry" | git hash-object -w --stdin)"
-      GIT_INDEX_FILE="$index" git update-index --add \
-        --cacheinfo "$(jq -r '.mode' <<<"$entry"),$blob,$(jq -r '.path' <<<"$entry")"
-    done
-    jq -n --arg sha "$(GIT_INDEX_FILE="$index" git write-tree)" '{sha:$sha}'
-    rm -f "$index"
-    ;;
+  "POST repos/example/consumer/git/trees") create_posted_tree ;;
   "POST repos/example/consumer/git/commits")
     payload="$(cat)"
     jq -e --arg tree "$EXPECTED_TREE" --arg parent "$EXPECTED_PARENT" \
@@ -125,10 +100,7 @@ new_case() {
   local dir="$test_root/${COMPARE_REPO##*/}-$1"
   mkdir -p "$dir/bin" "$dir/repo"
   write_fake_gh "$dir/bin"
-  git -C "$dir/repo" init -q -b main
-  git -C "$dir/repo" config user.name "Test User"
-  git -C "$dir/repo" config user.email "test@example.com"
-  git -C "$dir/repo" config commit.gpgsign false
+  init_repo "$dir/repo"
   : >"$dir/compare"
   printf '%s\n' "$dir"
 }

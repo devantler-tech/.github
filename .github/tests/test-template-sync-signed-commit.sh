@@ -3,6 +3,8 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=.github/tests/template-sync-fixtures.sh
+source "$repo_root/.github/tests/template-sync-fixtures.sh"
 helper="$repo_root/.github/scripts/replace-template-sync-commit.sh"
 
 fail() {
@@ -20,10 +22,7 @@ make_fixture() {
   local fixture="$test_root/$name"
   mkdir -p "$fixture/bin" "$fixture/repo"
 
-  git -C "$fixture/repo" init -q -b main
-  git -C "$fixture/repo" config user.name "Test User"
-  git -C "$fixture/repo" config user.email "test@example.com"
-  git -C "$fixture/repo" config commit.gpgsign false
+  init_repo "$fixture/repo"
   printf 'base\n' >"$fixture/repo/file.txt"
   git -C "$fixture/repo" add file.txt
   git -C "$fixture/repo" commit -q -m "base"
@@ -31,37 +30,8 @@ make_fixture() {
   cat >"$fixture/bin/gh" <<'FAKE_GH'
 #!/usr/bin/env bash
 set -euo pipefail
-
-[[ "${1:-}" == "api" ]] || exit 91
-shift
-
-method=GET
-endpoint=""
-while (($#)); do
-  case "$1" in
-    -X|--method)
-      method="$2"
-      shift 2
-      ;;
-    --input)
-      [[ "$2" == "-" ]] || exit 92
-      shift 2
-      ;;
-    -H|--header)
-      shift 2
-      ;;
-    --*)
-      shift
-      ;;
-    *)
-      [[ -z "$endpoint" ]] || exit 93
-      endpoint="$1"
-      shift
-      ;;
-  esac
-done
-
-printf '%s %s\n' "$method" "$endpoint" >>"$FAKE_GH_LOG"
+source "$TEMPLATE_SYNC_FIXTURES"
+parse_gh_api_call "$@"
 
 case "$method $endpoint" in
   "GET repos/example/consumer/git/ref/heads/chore/template-sync_0123456")
@@ -125,74 +95,15 @@ FAKE_GH
 
 export SIGNED_SHA="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-fixture="$(make_fixture success)"
-base_sha="$(git -C "$fixture/repo" rev-parse HEAD)"
-git -C "$fixture/repo" switch -q -c chore/template-sync_0123456
-printf 'synced\n' >"$fixture/repo/file.txt"
-git -C "$fixture/repo" add file.txt
-git -C "$fixture/repo" commit -q -m $'chore: sync template\n\nSigned-off-by: bot <bot@example.com>'
-
-EXPECTED_TREE="$(git -C "$fixture/repo" rev-parse 'HEAD^{tree}')"
-export EXPECTED_TREE
-export EXPECTED_PARENT="$base_sha"
-EXPECTED_MESSAGE="$(git -C "$fixture/repo" log -1 --format=%B | sed '${/^$/d;}')"
-export EXPECTED_MESSAGE
-REMOTE_SHA="$(git -C "$fixture/repo" rev-parse HEAD)"
-export REMOTE_SHA
-export FAKE_GH_LOG="$fixture/gh.log"
-export FAKE_GH_UPDATED="$fixture/updated"
-export FAKE_GH_MODE=success
-
-(
-  cd "$fixture/repo"
-  PATH="$fixture/bin:$PATH" \
-    GITHUB_REPOSITORY=example/consumer \
-    "$helper" --base-sha "$base_sha" --branch-prefix chore/template-sync
-) >"$fixture/output"
-
-grep -qx "$SIGNED_SHA" "$fixture/output" || fail "helper did not return the verified replacement sha"
-[[ -f "$FAKE_GH_UPDATED" ]] || fail "helper did not update the generated branch"
-grep -qx "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456" "$FAKE_GH_LOG" ||
-  fail "helper did not update the exact generated branch"
-grep -qx "GET repos/example/consumer/commits/$SIGNED_SHA" "$FAKE_GH_LOG" ||
-  fail "helper did not verify the replacement commit after updating the ref"
-
-fixture="$(make_fixture unsigned)"
-base_sha="$(git -C "$fixture/repo" rev-parse HEAD)"
-git -C "$fixture/repo" switch -q -c chore/template-sync_0123456
-printf 'synced\n' >"$fixture/repo/file.txt"
-git -C "$fixture/repo" add file.txt
-git -C "$fixture/repo" commit -q -m "chore: sync template"
-
-EXPECTED_TREE="$(git -C "$fixture/repo" rev-parse 'HEAD^{tree}')"
-export EXPECTED_TREE
-export EXPECTED_PARENT="$base_sha"
-EXPECTED_MESSAGE="$(git -C "$fixture/repo" log -1 --format=%B | sed '${/^$/d;}')"
-export EXPECTED_MESSAGE
-REMOTE_SHA="$(git -C "$fixture/repo" rev-parse HEAD)"
-export REMOTE_SHA
-export FAKE_GH_LOG="$fixture/gh.log"
-export FAKE_GH_UPDATED="$fixture/updated"
-export FAKE_GH_MODE=unsigned
-
-if (
-  cd "$fixture/repo"
-  PATH="$fixture/bin:$PATH" GITHUB_REPOSITORY=example/consumer \
-    "$helper" --base-sha "$base_sha" --branch-prefix chore/template-sync
-) >"$fixture/output" 2>"$fixture/error"; then
-  fail "helper accepted an unsigned API commit"
-fi
-[[ ! -f "$FAKE_GH_UPDATED" ]] || fail "helper moved the ref before signature verification passed"
-grep -q "GitHub did not verify" "$fixture/error" || fail "unsigned failure did not name the verification gate"
-
-# A branch read that is stale once after the update, then current, still succeeds (#897).
-run_readback_case() { # <name> <stale reads> -> runs the helper; output and error land in the fixture
+# sync_case <name> <gh mode> [message]: a consumer repository with one sync commit, and what the fake
+# `gh` must see for it. Sets fixture and base_sha.
+sync_case() {
   fixture="$(make_fixture "$1")"
   base_sha="$(git -C "$fixture/repo" rev-parse HEAD)"
   git -C "$fixture/repo" switch -q -c chore/template-sync_0123456
   printf 'synced\n' >"$fixture/repo/file.txt"
   git -C "$fixture/repo" add file.txt
-  git -C "$fixture/repo" commit -q -m "chore: sync template"
+  git -C "$fixture/repo" commit -q -m "${3:-chore: sync template}"
   EXPECTED_TREE="$(git -C "$fixture/repo" rev-parse 'HEAD^{tree}')"
   export EXPECTED_TREE
   export EXPECTED_PARENT="$base_sha"
@@ -202,25 +113,50 @@ run_readback_case() { # <name> <stale reads> -> runs the helper; output and erro
   export REMOTE_SHA
   export FAKE_GH_LOG="$fixture/gh.log"
   export FAKE_GH_UPDATED="$fixture/updated"
-  export FAKE_GH_MODE=success
-  export FAKE_GH_STALE_READS="$2"
-  (
-    cd "$fixture/repo"
-    PATH="$fixture/bin:$PATH" GITHUB_REPOSITORY=example/consumer \
-      "$helper" --base-sha "$base_sha" --branch-prefix chore/template-sync
-  ) >"$fixture/output" 2>"$fixture/error"
+  export FAKE_GH_MODE="$2"
 }
+
+# Run the signing helper on the current case; its output and error land in the fixture.
+run_helper() (
+  cd "$fixture/repo" || exit 1
+  PATH="$fixture/bin:$PATH" GITHUB_REPOSITORY=example/consumer \
+    "$helper" --base-sha "$base_sha" --branch-prefix chore/template-sync \
+    >"$fixture/output" 2>"$fixture/error"
+)
+
+sync_case success success $'chore: sync template\n\nSigned-off-by: bot <bot@example.com>'
+run_helper || fail "helper failed on a valid sync: $(cat "$fixture/error")"
+
+grep -qx "$SIGNED_SHA" "$fixture/output" || fail "helper did not return the verified replacement sha"
+[[ -f "$FAKE_GH_UPDATED" ]] || fail "helper did not update the generated branch"
+grep -qx "PATCH repos/example/consumer/git/refs/heads/chore/template-sync_0123456" "$FAKE_GH_LOG" ||
+  fail "helper did not update the exact generated branch"
+grep -qx "GET repos/example/consumer/commits/$SIGNED_SHA" "$FAKE_GH_LOG" ||
+  fail "helper did not verify the replacement commit after updating the ref"
+
+sync_case unsigned unsigned
+if run_helper; then
+  fail "helper accepted an unsigned API commit"
+fi
+[[ ! -f "$FAKE_GH_UPDATED" ]] || fail "helper moved the ref before signature verification passed"
+grep -q "GitHub did not verify" "$fixture/error" || fail "unsigned failure did not name the verification gate"
+
 # Count the branch reads the helper made after it moved the branch.
 reads_after_update() {
   awk '/^PATCH / { seen = 1; next } seen && /^GET repos\/example\/consumer\/git\/ref\/heads\// { n++ } END { print n + 0 }' "$FAKE_GH_LOG"
 }
 
-run_readback_case stale-once 1 || fail "helper failed although the branch read was stale only once"
+# A branch read that is stale once after the update, then current, still succeeds (#897).
+sync_case stale-once success
+export FAKE_GH_STALE_READS=1
+run_helper || fail "helper failed although the branch read was stale only once"
 grep -qx "$SIGNED_SHA" "$fixture/output" || fail "stale-once readback did not return the verified replacement sha"
 [[ "$(reads_after_update)" == 2 ]] || fail "stale-once readback did not read the branch exactly twice"
 
 # A branch that keeps pointing at another commit still fails, after the bounded retries.
-if run_readback_case never-current 99; then
+sync_case never-current success
+export FAKE_GH_STALE_READS=99
+if run_helper; then
   fail "helper accepted a branch that never pointed at the verified replacement"
 fi
 grep -q "generated branch does not point to the verified replacement" "$fixture/error" ||
@@ -234,11 +170,7 @@ export FAKE_GH_LOG="$fixture/gh.log"
 export FAKE_GH_UPDATED="$fixture/updated"
 export FAKE_GH_MODE=success
 
-(
-  cd "$fixture/repo"
-  PATH="$fixture/bin:$PATH" GITHUB_REPOSITORY=example/consumer \
-    "$helper" --base-sha "$base_sha" --branch-prefix chore/template-sync
-) >"$fixture/output"
+run_helper || fail "helper failed without a sync commit: $(cat "$fixture/error")"
 [[ ! -e "$FAKE_GH_LOG" ]] || fail "no-change path called the GitHub API"
 grep -q "No template-sync commit" "$fixture/output" || fail "no-change path did not report its safe skip"
 

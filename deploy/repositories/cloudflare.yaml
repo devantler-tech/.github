@@ -14,7 +14,14 @@ spec:
     description: "The devantler-tech Cloudflare account as code: zone, DNS records and R2 buckets, managed with Crossplane and GitOps."
     # Issues are used here; an undeclared bool takes the provider default (false) on update (#311).
     hasIssues: true
-    topics: ["cloudflare", "crossplane", "gitops", "kubernetes", "infrastructure-as-code"]
+    topics:
+      [
+        "cloudflare",
+        "crossplane",
+        "gitops",
+        "kubernetes",
+        "infrastructure-as-code",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

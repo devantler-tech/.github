@@ -7,13 +7,13 @@ repository=devantler-tech/ksail
 retry() { bash "$(dirname "${BASH_SOURCE[0]}")/../../.scripts/retry.sh" "$@"; }
 
 case "${RUNNER_OS:-}/${RUNNER_ARCH:-}" in
-  Linux/X64) platform=linux_amd64 ;;
-  Linux/ARM64) platform=linux_arm64 ;;
-  macOS/ARM64) platform=darwin_arm64 ;;
-  *)
-    echo "::error::KSail has no release for ${RUNNER_OS:-unknown} (${RUNNER_ARCH:-unknown}). Supported runners: Linux (X64, ARM64) and macOS (ARM64)." >&2
-    exit 1
-    ;;
+Linux/X64) platform=linux_amd64 ;;
+Linux/ARM64) platform=linux_arm64 ;;
+macOS/ARM64) platform=darwin_arm64 ;;
+*)
+  echo "::error::KSail has no release for ${RUNNER_OS:-unknown} (${RUNNER_ARCH:-unknown}). Supported runners: Linux (X64, ARM64) and macOS (ARM64)." >&2
+  exit 1
+  ;;
 esac
 
 version="${KSAIL_VERSION:-latest}"

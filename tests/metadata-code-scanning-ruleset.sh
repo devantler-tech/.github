@@ -7,13 +7,12 @@ fail() {
   printf 'metadata-code-scanning-ruleset: %s\n' "$*" >&2
   return 1
 }
+# shellcheck source=tests/ruleset.shlib
+source "$root/tests/ruleset.shlib"
 expected='{"managementPolicies":["Observe","Create","Update","LateInitialize"],"forProvider":{"name":"Require code scanning results - Metadata","target":"branch","enforcement":"active","bypassActors":[],"conditions":[{"refName":[{"include":["~DEFAULT_BRANCH"],"exclude":[]}],"repositoryId":[933213756,786274843]}],"rules":[{"requiredCodeScanning":[{"requiredCodeScanningTool":[{"tool":"CodeQL","alertsThreshold":"all","securityAlertsThreshold":"all"}]}]}]},"providerConfigRef":{"kind":"ProviderConfig","name":"default"}}'
 check_rule() {
   local observed
-  observed="$(yq -o=json -I=0 '.' "$1" | jq -s '[.[] | select(.kind == "OrganizationRuleset" and .metadata.name == "require-metadata-code-scanning-results")]')" || {
-    fail 'unreadable render'
-    return 1
-  }
+  observed="$(select_rendered "$1" '.kind == "OrganizationRuleset" and .metadata.name == "require-metadata-code-scanning-results"')" || return 1
   jq -e --argjson expected "$expected" '
     length == 1 and .[0].apiVersion == "enterprise.github.m.upbound.io/v1alpha1"
     and .[0].spec == $expected
@@ -23,25 +22,12 @@ check_rule() {
     return 1
   }
 }
-check_ci() {
-  local steps
-  steps="$(yq -o=json -I=0 '.jobs["validate-manifests"].steps' "$1")" || {
-    fail 'unreadable CI'
-    return 1
-  }
-  jq -e '[.[] | select(.run == "bash tests/metadata-code-scanning-ruleset.sh")]
-    | length == 1 and (.[0] | has("if") | not)
-      and (.[0] | has("continue-on-error") | not)' <<<"$steps" >/dev/null || {
-    fail 'missing unconditional CI guard'
-    return 1
-  }
-}
 kubectl kustomize "$root/deploy" >"$work/render.yaml" || {
   fail 'render failed'
   exit 1
 }
 check_rule "$work/render.yaml"
-check_ci "$root/.github/workflows/ci.yaml"
+check_ci "$root/.github/workflows/ci.yaml" 'bash tests/metadata-code-scanning-ruleset.sh'
 # Exercise the rendered policy, not a second synthetic resource.
 mutations=(
   'del(.spec.managementPolicies)'
@@ -69,35 +55,9 @@ mutations=(
 selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-metadata-code-scanning-results")'
 for mutation in "${mutations[@]}"; do
   yq "($selector) |= ($mutation)" "$work/render.yaml" >"$work/bad.yaml"
-  if check_rule "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
-    fail "accepted mutation $mutation"
-    exit 1
-  fi
-  grep -qF 'unexpected CodeQL policy' "$work/diagnostic"
+  refuse "mutation $mutation" 'unexpected CodeQL policy' check_rule "$work/bad.yaml"
 done
 # Plausible output followed by reader failure must not satisfy a conditional call.
-mkdir "$work/bin"
-real_yq="$(command -v yq)"
-cat >"$work/bin/yq" <<'WRAPPER'
-#!/usr/bin/env bash
-"$REAL_YQ" "$@"
-exit 42
-WRAPPER
-chmod +x "$work/bin/yq"
-if REAL_YQ="$real_yq" PATH="$work/bin:$PATH" check_rule "$work/render.yaml" >"$work/diagnostic" 2>&1; then
-  fail 'accepted failed reader'
-  exit 1
-fi
-grep -qF 'unreadable render' "$work/diagnostic"
-for mutation in \
-  'del(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/metadata-code-scanning-ruleset.sh"))' \
-  '(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/metadata-code-scanning-ruleset.sh")).if = "false"' \
-  '(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/metadata-code-scanning-ruleset.sh")).continue-on-error = true'; do
-  yq "$mutation" "$root/.github/workflows/ci.yaml" >"$work/ci.yaml"
-  if check_ci "$work/ci.yaml" >"$work/diagnostic" 2>&1; then
-    fail 'accepted weakened CI guard'
-    exit 1
-  fi
-  grep -qF 'missing unconditional CI guard' "$work/diagnostic"
-done
+refuse_failed_reader check_rule
+refuse_weakened_ci 'bash tests/metadata-code-scanning-ruleset.sh'
 printf 'metadata-code-scanning-ruleset: PASS; exact rename-stable organization scope, all findings, no bypass and 25 rejection controls\n'

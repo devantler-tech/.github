@@ -27,7 +27,8 @@ spec:
     # manifest whose initProvider.template names it (application-template#211).
     isTemplate: true
     description: "Start a new application in Go, .NET, SvelteKit or your own stack, ready to run on Kubernetes and kept up to date from the template."
-    topics: ["template", "go", "dotnet", "sveltekit", "gitops", "kubernetes", "flux"]
+    topics:
+      ["template", "go", "dotnet", "sveltekit", "gitops", "kubernetes", "flux"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
