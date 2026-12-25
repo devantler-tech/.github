@@ -877,10 +877,11 @@ jobs:
       # competing as sharply with the runner agent. This does not establish the
       # cause of historical runner losses or change the scanner's verdict rules.
       # Some runners have a disk too slow for this much swapping, so swapped memory is kept
-      # compressed in RAM first. Eight KSail scans each way: 782 s instead of 935 s on average,
-      # and 883 s instead of 1,198 s at worst, with the same findings (#671). Compressed pages
-      # still reserve swap space, so the file is 8 GiB where the disk has room. Compression is
-      # only about speed, so a kernel that lacks it does not fail the scan.
+      # compressed in RAM first. Eight KSail scans each way, 4 GiB of disk swap against 8 GiB of
+      # compressed swap: 935 s against 782 s on average, 1,198 s against 883 s at worst (#671).
+      # Compressed pages still reserve swap space, hence the larger file where the disk also has
+      # room for the module cache. Compression is only about speed, so a kernel that lacks it
+      # does not fail the scan.
       - name: Prepare bounded swap headroom for the scanner
         id: scan-swap
         timeout-minutes: 1
@@ -893,7 +894,7 @@ jobs:
             exit 1
           fi
           swap_bytes=4294967296
-          if (( available_kib >= 12582912 )); then swap_bytes=8589934592; fi
+          if (( available_kib >= 20971520 )); then swap_bytes=8589934592; fi
           swap_file=$(mktemp "$RUNNER_TEMP/govulncheck-swap.XXXXXX")
           rollback() {
             status=$?

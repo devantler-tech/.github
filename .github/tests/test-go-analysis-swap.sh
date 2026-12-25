@@ -21,9 +21,9 @@ ids="$(yq -r '.jobs.govulncheck.steps[].id // ""' "$workflow")"
 readonly_workflow="$root/.github/workflows/validate-go-project-readonly.yaml"
 for step in scan-swap scan-swap-cleanup; do
   export step
-  [[ "$(yq -o=json '.jobs.govulncheck.steps[] | select(.id == strenv(step))' "$workflow")" == \
-    "$(yq -o=json '.jobs.govulncheck.steps[] | select(.id == strenv(step))' "$readonly_workflow")" ]] ||
-    fail "the read-only workflow must keep the same $step step"
+  expected="$(yq -o=json '.jobs.govulncheck.steps[] | select(.id == strenv(step))' "$workflow")"
+  actual="$(yq -o=json '.jobs.govulncheck.steps[] | select(.id == strenv(step))' "$readonly_workflow")"
+  [[ "$actual" == "$expected" ]] || fail "the read-only workflow must keep the same $step step"
 done
 
 export RUNNER_TEMP="$work/runner" GITHUB_OUTPUT="$work/output"
@@ -39,7 +39,7 @@ if [[ "${1:-}" == --live ]]; then
   trap 'bash "$work/cleanup.sh"; rm -rf "$work"' EXIT
   [[ "$(stat -c %a "$SWAP_FILE")" == 600 ]] || fail 'swap must be private'
   bytes="$(swapon --show=NAME,SIZE --bytes --noheadings --raw | awk -v p="$SWAP_FILE" '$1 == p { print $2 }')"
-  [[ "$bytes" =~ ^[0-9]+$ && "$bytes" -ge 4294963200 ]] || fail 'native kernel did not activate four GiB of swap'
+  [[ "$bytes" =~ ^[0-9]+$ && "$bytes" -ge 8589930496 ]] || fail 'native kernel did not activate eight GiB of swap'
   [[ "$(cat /sys/module/zswap/parameters/enabled)" == Y ]] || fail 'the native kernel does not compress swapped memory'
   [[ "$(cat /sys/module/zswap/parameters/max_pool_percent)" == 40 ]] || fail 'the compressed pool has the wrong limit'
   bash "$work/cleanup.sh"
@@ -65,7 +65,7 @@ exec "$@"
 SH
 cat >"$work/bin/df" <<'SH'
 #!/usr/bin/env bash
-printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfixture 20000000 0 %s 0%% /\n' "${SWAP_TEST_FREE_KIB:-16000000}"
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfixture 40000000 0 %s 0%% /\n' "${SWAP_TEST_FREE_KIB:-20971520}"
 SH
 cat >"$work/bin/fallocate" <<'SH'
 #!/usr/bin/env bash
@@ -111,7 +111,7 @@ SWAP_FILE="$(sed -n 's/^path=//p' "$GITHUB_OUTPUT")"
 [[ -n "$SWAP_FILE" ]] || fail 'swap without compression was not published'
 bash "$work/cleanup.sh"
 : >"$GITHUB_OUTPUT"
-SWAP_TEST_FREE_KIB=12582911 SWAP_TEST_BYTES=4294967296 bash "$work/setup.sh" >/dev/null || fail 'a smaller disk must get the smaller swap file'
+SWAP_TEST_FREE_KIB=20971519 SWAP_TEST_BYTES=4294967296 bash "$work/setup.sh" >/dev/null || fail 'a smaller disk must get the smaller swap file'
 SWAP_FILE="$(sed -n 's/^path=//p' "$GITHUB_OUTPUT")"
 bash "$work/cleanup.sh"
 echo 'PASS: no compression and a smaller disk still get swap'
