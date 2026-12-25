@@ -13,8 +13,10 @@ condition="\${{ github.event_name != 'merge_group' && !startsWith(github.event.h
 # Validate a JSON bundle containing the reusable workflow and its catalogue CI.
 # Preserve production authentication while requiring independent, secret-free
 # smoke execution, exact input forwarding and a failure path to required CI.
+# required-ci-call.jq holds the rule for a call that gates required CI.
 guard() {
-  jq -e --arg condition "$condition" '
+  jq -L "$root/.github/tests" -e --arg condition "$condition" '
+    include "required-ci-call";
     def command: .run // "" | gsub("^\\s+|\\s+$";"");
     def runnable:
       .if == null and ( .["continue-on-error"] // false ) == false and
@@ -80,13 +82,7 @@ guard() {
     elif (["test-scan-for-todo-comments","test-scan-for-todo-comments-ignore"] | all(. as $name |
       $ci.jobs[$name].uses == "$/.github/workflows/scan-for-todo-comments-readonly.yaml" and
       $ci.jobs[$name].permissions == {contents:"read"} and
-      $ci.jobs[$name].with["dry-run"] == true and $ci.jobs[$name].secrets == null and
-      $ci.jobs[$name].if == $condition and
-      $ci.jobs[$name].needs == null and ($ci.jobs[$name]["continue-on-error"] // false) == false and
-      ($ci.jobs["ci-required-checks"].needs | index($name)) != null and
-      any($ci.jobs["ci-required-checks"].steps[];
-        (.env.JOB_RESULTS // "" | contains("needs."+$name+".result")) and
-        (.run // "" | contains("$JOB_RESULTS"))))) | not
+      $ci.jobs[$name].with["dry-run"] == true and secret_free_required_call($ci; $name; $condition))) | not
     then error("both secret-free workflow calls must gate required CI")
     elif (["test-todo-workflow-dry-run.sh","test-todo-workflow-fixture.sh"] | all(. as $script |
       [$ci.jobs["test-create-issues-from-todos"].steps[] |

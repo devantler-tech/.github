@@ -17,8 +17,10 @@ yq -o=json '.' "$ci" >"$work/ci.json"
 jq -n --slurpfile w "$work/workflow.json" --slurpfile c "$work/ci.json" \
   '{workflow:$w[0],ci:$c[0]}' >"$work/bundle.json"
 condition="\${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+# required-ci-call.jq holds the rule for a call that gates required CI.
 guard() {
-  jq -e --arg condition "$condition" '
+  jq -L "$root/.github/tests" -e --arg condition "$condition" '
+    include "required-ci-call";
     def runnable: .if == null and (.["continue-on-error"] // false) == false and
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
     .workflow as $w | .ci as $c | $w.jobs["offline-test"] as $j |
@@ -67,12 +69,7 @@ guard() {
     elif (["test-create-release","test-create-release-no-issue-side-effects"] | all(. as $name |
       $c.jobs[$name].uses == "$/.github/workflows/create-release-offline.yaml" and
       $c.jobs[$name].with["offline-test"] == true and $c.jobs[$name].with["dry-run"] == true and
-      $c.jobs[$name].secrets == null and $c.jobs[$name].permissions == {} and
-      $c.jobs[$name].if == $condition and $c.jobs[$name].needs == null and
-      ($c.jobs[$name]["continue-on-error"] // false) == false and
-      ($c.jobs["ci-required-checks"].needs | index($name)) != null and
-      any($c.jobs["ci-required-checks"].steps[]; (.env.JOB_RESULTS // "" |
-        contains("needs."+$name+".result")) and (.run // "" | contains("$JOB_RESULTS"))))) | not
+      $c.jobs[$name].permissions == {} and secret_free_required_call($c; $name; $condition))) | not
     then error("secret-free release calls must gate required CI")
     elif (["test-create-release-offline.sh","test-create-release-fixture-controls.sh","test-create-release-stable-channels.sh"] | all(. as $script |
       [$c.jobs["test-create-release-config"].steps[] | select(.run == "bash .github/tests/"+$script)] |

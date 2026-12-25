@@ -22,9 +22,11 @@ fixture_route() {
 
 ordinary_comment_route="$(fixture_route ordinary)"
 pull_request_comment_route="$(fixture_route pull_request)"
+# required-ci-call.jq holds the rule for a call that gates required CI.
 guard() {
-  jq -e --arg condition "$condition" --arg eligibility "$eligibility" \
+  jq -L "$root/.github/tests" -e --arg condition "$condition" --arg eligibility "$eligibility" \
     --arg ordinary_route "$ordinary_comment_route" --arg pr_route "$pull_request_comment_route" '
+    include "required-ci-call";
     def runnable: .if == null and (.["continue-on-error"] // false) == false and
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
     .workflow as $w | .ci as $ci | $w.jobs["dry-run"] as $job |
@@ -66,12 +68,7 @@ guard() {
     then error("actual offline decision suites must execute")
     elif (["test-enable-auto-merge","test-enable-auto-merge-actor-trust","test-enable-auto-merge-queued"] |
       all(. as $name | $ci.jobs[$name].uses == "$/.github/workflows/enable-auto-merge-dry-run.yaml" and
-        $ci.jobs[$name].with["dry-run"] == true and $ci.jobs[$name].secrets == null and
-        $ci.jobs[$name].if == $condition and $ci.jobs[$name].needs == null and
-        ($ci.jobs[$name]["continue-on-error"] // false) == false and
-        ($ci.jobs["ci-required-checks"].needs | index($name)) != null and
-        any($ci.jobs["ci-required-checks"].steps[]; (.env.JOB_RESULTS // "" |
-          contains("needs."+$name+".result")) and (.run // "" | contains("$JOB_RESULTS"))))) | not
+        $ci.jobs[$name].with["dry-run"] == true and secret_free_required_call($ci; $name; $condition))) | not
     then error("secret-free reusable calls must gate required CI")
     elif (["test-auto-merge-dry-run.sh","test-auto-merge-fixture.sh","test-auto-merge-fixture-controls.sh"] | all(. as $script |
       [$ci.jobs["test-enable-auto-merge-author-gate"].steps[] |
