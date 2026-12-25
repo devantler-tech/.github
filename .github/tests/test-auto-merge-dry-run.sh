@@ -93,18 +93,9 @@ guard() {
 guard "$work/bundle.json" >/dev/null
 [[ "${3:-}" != --guard-only ]] || exit 0
 count=0
-while IFS=$'\t' read -r label mutation diagnostic; do
-  jq "$mutation" "$work/bundle.json" >"$work/mutated.json"
-  if guard "$work/mutated.json" >"$work/result" 2>&1; then
-    echo "FAIL: $label was accepted" >&2
-    exit 1
-  fi
-  grep -qF "$diagnostic" "$work/result" || {
-    cat "$work/result" >&2
-    exit 1
-  }
-  count=$((count + 1))
-done <<'CASES'
+# shellcheck source=.github/tests/mutation-cases.sh
+source "$root/.github/tests/mutation-cases.sh"
+refuse_mutations "$work/bundle.json" <<'CASES'
 required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	declare no secrets
 optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
 another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets

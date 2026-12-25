@@ -77,14 +77,9 @@ result="$(check "$work/production.json" "$work/projection.json" "$work/ci.json")
 bash "$root/.github/scripts/generate-validate-go-project-ci.sh" "$production" "$work/generated.yaml"
 cmp -s <(yq -o=json '.' "$work/generated.yaml" | jq -S '.') <(jq -S '.' "$work/projection.json") || fail 'the Go validation projection is stale; regenerate it'
 count=0
-while IFS=$'\t' read -r scope mutation diagnostic; do
-  for f in production projection ci; do cp "$work/$f.json" "$work/m-$f.json"; done
-  jq "$mutation" "$work/$scope.json" >"$work/m-$scope.json"
-  jq -e --slurp '.[0] != .[1]' "$work/$scope.json" "$work/m-$scope.json" >/dev/null || fail "mutation changed nothing: $mutation"
-  if result="$(check "$work/m-production.json" "$work/m-projection.json" "$work/m-ci.json")"; then fail "accepted: $mutation"; fi
-  grep -qF "$diagnostic" <<<"$result" || fail "wrong reason for $mutation: $result"
-  count=$((count + 1))
-done <<'CASES'
+# shellcheck source=.github/tests/mutation-cases.sh
+source "$root/.github/tests/mutation-cases.sh"
+refuse_projection_mutations "$work" <<'CASES'
 projection	.jobs["apply-fixes"].permissions["id-token"]="write"	hold no id-token grant
 projection	.jobs.test.permissions["id-token"]="write"	changed production behaviour
 projection	.on.pull_request=null	org-required trigger
