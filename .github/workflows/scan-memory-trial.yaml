@@ -6,23 +6,21 @@ on:
 permissions: {}
 jobs:
   scan:
-    name: ${{ matrix.kind }}-${{ matrix.round }}
+    name: ${{ matrix.alt }}-${{ matrix.order }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        kind: [plain, hardened, nofile]
-        round: [1, 2, 3]
+        alt: [zswap-8GiB-100, zswap-12GiB-100, zswap-off-50]
+        order: [old-first, new-first]
     steps:
       - name: Harden runner
-        if: matrix.kind != 'plain'
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
-          disable-file-monitoring: ${{ matrix.kind == 'nofile' }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: devantler-tech/ksail
@@ -35,44 +33,32 @@ jobs:
       - name: Prepare
         run: |
           set -euo pipefail
-          for i in 1 2 3; do go list -deps ./... >/dev/null && break; sleep 5; done
+          for _ in 1 2 3; do go list -deps ./... >/dev/null && break; sleep 5; done
           GOBIN=$RUNNER_TEMP/bin GOTOOLCHAIN=go1.27.2 GOWORK=off go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
-      - name: Swap
-        env: { KIND: "${{ matrix.kind }}", SIZE: "${{ matrix.kind == 'zswap' && '12G' || '4G' }}" }
-        run: |
-          set -euo pipefail
-          uname -r; free -m; swapon --show; df -h / /mnt || true
-          if [ "$KIND" = zram ]; then
-            sudo modprobe zram || { sudo apt-get update -q && sudo apt-get install -yq "linux-modules-extra-$(uname -r)" && sudo modprobe zram; }
-            dev=$(sudo zramctl --find --algorithm zstd --size "$SIZE")
-            sudo mkswap "$dev" && sudo swapon --priority 100 "$dev"
-          else
-            f=$(mktemp "$RUNNER_TEMP/swap.XXXXXX"); chmod 600 "$f"; sudo fallocate -l 4294967296 "$f"; sudo mkswap "$f"; sudo swapon "$f"
-          fi
-          if [ "$KIND" = zswap ]; then
-            sudo modprobe zstd || true
-            echo zstd | sudo tee /sys/module/zswap/parameters/compressor || true
-            echo 40 | sudo tee /sys/module/zswap/parameters/max_pool_percent
-            echo Y | sudo tee /sys/module/zswap/parameters/enabled
-          fi
-          grep -H . /sys/module/zswap/parameters/* || true; swapon --show
-      - name: Scan
+          sudo fallocate -l 4G /swap-old; sudo fallocate -l 12G /swap-new
+          sudo chmod 600 /swap-old /swap-new; sudo mkswap /swap-old; sudo mkswap /swap-new
+      - name: Scan twice
         env:
-          GOMEMLIMIT: 8GiB
-          GOGC: "100"
+          ALT: ${{ matrix.alt }}
+          ORDER: ${{ matrix.order }}
           GOTOOLCHAIN: local
         run: |
           set -uo pipefail
-          vmstat --wide --one-header 30 >vm.txt & v=$!
-          (while sleep 120; do echo "TOP $(date +%T)"; for p in /proc/[0-9]*; do awk -v p="${p#/proc/}" '/^Name/{n=$2}/^VmRSS/{r=$2}/^VmSwap/{s=$2}END{if(r+s>60000)printf "TOPP %s %s rss=%d swap=%d MB\n",p,n,r/1024,s/1024}' "$p/status" 2>/dev/null; done; awk '/^(Slab|SUnreclaim|Shmem|AnonPages|MemAvailable|KernelStack|Percpu|VmallocUsed):/{printf "TOPM %s%d ",$1,$2/1024}END{print ""}' /proc/meminfo; done) >top.txt 2>&1 & t=$!
-          GODEBUG=gctrace=1 /usr/bin/time -f 'TIME elapsed=%e rss=%M user=%U sys=%S' "$RUNNER_TEMP/bin/govulncheck" -format=json -scan=symbol ./... >scan.json 2>err.txt; rc=$?
-          kill $v $t
-          echo "RESULT rc=$rc $(grep TIME err.txt)"
-          echo "RESULT gcs=$(grep -c '^gc ' err.txt)"
-          grep '^gc ' err.txt | sort -t'>' -k3 | awk '{print $0}' | tail -n 2
-          grep '^gc ' err.txt | sed -E 's/.* ([0-9]+)->([0-9]+)->([0-9]+) MB.*/\3/' | sort -n | tail -1 | sed 's/^/RESULT max_live_mb=/'
-          jq -s '[.[]|select(.finding.trace[0].function?)|.finding.osv]|unique|join(",")' scan.json | sed 's/^/RESULT findings=/'
-          jq -s -c '[.[]|select(has("finding"))]|length' scan.json | sed 's/^/RESULT finding_count=/'
-          cat top.txt vm.txt; grep -v '^gc ' err.txt | tail -5
-          sudo grep -H . /sys/kernel/debug/zswap/* 2>/dev/null || true; zramctl || true
-          exit $rc
+          Z=/sys/module/zswap/parameters
+          one() { # label swapfile zswap limit gogc
+            sudo sysctl -q vm.drop_caches=3
+            if [ "$3" = Y ]; then echo zstd | sudo tee $Z/compressor >/dev/null; echo 40 | sudo tee $Z/max_pool_percent >/dev/null; fi
+            sudo swapon "$2"; echo "$3" | sudo tee $Z/enabled >/dev/null
+            vmstat --wide --one-header 30 >"vm-$1" &
+            v=$!
+            GOMEMLIMIT=$4 GOGC=$5 timeout 2100 /usr/bin/time -f 'elapsed=%e rss=%M user=%U sys=%S' "$RUNNER_TEMP/bin/govulncheck" -format=json -scan=symbol ./... >"/tmp/$1.json" 2>"/tmp/$1.err"; rc=$?
+            kill $v
+            sudo swapoff "$2"
+            echo "RESULT $1 $3 $4 $5 rc=$rc $(grep elapsed "/tmp/$1.err") $(awk 'NR>2{n++;w+=$16;s+=$14;u+=$13;if($3>m)m=$3}END{if(n)printf "us=%d sy=%d wa=%d maxswap=%.1fGB",u/n,s/n,w/n,m/1e6}' "vm-$1")"
+            jq -s -c '[.[]|select(has("finding"))]|sort_by(tojson)' "/tmp/$1.json" | sha256sum | sed "s/^/RESULT $1 findings /"
+          }
+          IFS=- read -r z limit gogc <<<"$ALT"
+          old() { one old /swap-old N 8GiB 100; }
+          new() { one new /swap-new Y "$limit" "$gogc"; }
+          echo "alternative $z $limit $gogc"
+          if [ "$ORDER" = old-first ]; then old; new; else new; old; fi
