@@ -13,8 +13,8 @@ cd "$module"
 errors="$(mktemp)"
 trap 'rm -f "$errors"' EXIT
 
-transport='TLS handshake timeout|i/o timeout|connection reset by peer|connection refused|connection timed out|network is unreachable|broken pipe|temporary failure in name resolution|server misbehaving|unexpected EOF|: EOF$|stream error: |http2: |Client\.Timeout exceeded|context deadline exceeded|: (429|500|502|503|504) [A-Z]'
-permanent='checksum mismatch|SECURITY ERROR|unknown revision|no matching versions|: (400|401|403|404|410) [A-Z]'
+transport='TLS handshake timeout|bad record MAC|i/o timeout|connection reset by peer|connection refused|connection timed out|network is unreachable|no route to host|broken pipe|temporary failure in name resolution|server misbehaving|server closed idle connection|unexpected EOF$|: EOF$|stream error: |http2: |Client\.Timeout exceeded|context deadline exceeded|: (429|500|502|503|504) [A-Z]'
+permanent='checksum mismatch|SECURITY ERROR|unknown revision|no matching versions|errors parsing|: (400|401|403|404|410) [A-Z]'
 
 for ((attempt = 1; ; attempt++)); do
   status=0

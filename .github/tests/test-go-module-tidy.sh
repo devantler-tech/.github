@@ -108,15 +108,28 @@ run() { # run <label> <failures> <failure-text> <want-exit> <want-calls>
 get='go: example.com/m@v1.0.0: Get "https://proxy.golang.org/example.com/m/@v/v1.0.0.zip"'
 read='go: example.com/m@v1.0.0: reading https://proxy.golang.org/example.com/m/@v/v1.0.0.mod'
 run 'a tidy that works runs once' 0 'unused' 0 1
-run 'a TLS handshake timeout is retried' 2 "$get: net/http: TLS handshake timeout" 0 3
-run 'a dropped stream is retried' 1 "$get: stream error: stream ID 1; INTERNAL_ERROR; received from peer" 0 2
-run 'a proxy server error is retried' 1 "$read: 502 Bad Gateway" 0 2
-run 'a closed connection is retried' 1 "$get: EOF" 0 2
+for text in \
+  "net/http: TLS handshake timeout" "local error: tls: bad record MAC" \
+  "read tcp 10.0.0.2:4->142.250.1.1:443: read: connection reset by peer" \
+  "dial tcp 142.250.1.1:443: connect: connection refused" "dial tcp 142.250.1.1:443: connect: connection timed out" \
+  "dial tcp 142.250.1.1:443: connect: network is unreachable" "dial tcp 142.250.1.1:443: connect: no route to host" \
+  "write: broken pipe" "lookup proxy.golang.org: Temporary failure in name resolution" \
+  "lookup proxy.golang.org on 127.0.0.53:53: server misbehaving" "http: server closed idle connection" \
+  "unexpected EOF" "EOF" "stream error: stream ID 1; INTERNAL_ERROR; received from peer" \
+  "http2: client connection lost" "net/http: request canceled (Client.Timeout exceeded while awaiting headers)" \
+  "context deadline exceeded" "dial tcp 142.250.1.1:443: i/o timeout"; do
+  run "retried: $text" 2 "$get: $text" 0 3
+done
+for status in "429 Too Many Requests" "500 Internal Server Error" "502 Bad Gateway" "503 Service Unavailable" "504 Gateway Timeout"; do
+  run "retried: $status" 1 "$read: $status" 0 2
+done
 run 'an unreachable proxy fails after 3 attempts with its own exit status' 9 "$get: i/o timeout" 7 3
 run 'a checksum mismatch fails at once' 9 'verifying example.com/m@v1.0.0: checksum mismatch' 7 1
 run 'a missing version fails at once' 9 "$read: 404 Not Found" 7 1
 run 'an unknown revision fails at once' 9 'go: example.com/m@v9.9.9: invalid version: unknown revision v9.9.9' 7 1
 run 'invalid module input fails at once' 9 'go: errors parsing go.mod: go.mod:3: unknown directive: nonsense' 7 1
+run 'an unfinished string in go.mod fails at once' 9 'go: errors parsing go.mod: go.mod:1:8: unexpected EOF in string' 7 1
+run 'an unfinished string in a dependency fails at once' 9 "$get: parsing go.mod: go.mod:1:8: unexpected EOF in string" 7 1
 run 'a checksum mismatch beside a transport error fails at once' 9 \
   "$get: i/o timeout; verifying example.com/n@v1.0.0: checksum mismatch" 7 1
 echo 'PASS: only a lost download runs go mod tidy again'
