@@ -207,11 +207,8 @@ func inspectPRFeedback(ctx context.Context, api reader, o statusOptions, now tim
 	if !valid || !slices.Equal(statuses, statusAfter) {
 		return unknown("required_statuses_changed")
 	}
-	for key, initial := range workflows.Origins {
-		final, valid := readWorkflowOrigin(ctx, api, key)
-		if !valid || initial != final {
-			return unknown("workflow_source_ref_changed")
-		}
+	if !workflowOriginsUnchanged(ctx, api, workflows.Origins) {
+		return unknown("workflow_source_ref_changed")
 	}
 	if repositoryScan != nil {
 		final, valid, failed := collectRepositoryCodeQL(ctx, api, o, repoID, pullAfter, now)

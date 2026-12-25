@@ -90,11 +90,8 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 		!verifyGroupStatusSources(ctx, api, o.statusOptions, finalStatuses, currentRuns, workflows.Evidence) {
 		return unknown("required_statuses_changed")
 	}
-	for key, initial := range workflows.Origins {
-		final, valid := readWorkflowOrigin(ctx, api, key)
-		if !valid || initial != final {
-			return unknown("workflow_source_ref_changed")
-		}
+	if !workflowOriginsUnchanged(ctx, api, workflows.Origins) {
+		return unknown("workflow_source_ref_changed")
 	}
 	if finalBefore, reason := collectBefore(); reason != "" || !reflect.DeepEqual(before, finalBefore) {
 		return unknown("checks_before_queue_changed")
