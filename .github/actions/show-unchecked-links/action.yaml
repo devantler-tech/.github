@@ -1,0 +1,20 @@
+name: Show unchecked links
+description: Show the links that tolerate-unavailable-sites let pass without a check, as one warning on the run
+author: devantler-tech
+runs:
+  using: composite
+  steps:
+    - name: Show links that were not checked
+      shell: bash
+      run: |
+        # MegaLinter hides the output of a check that passes, so the link check keeps this list.
+        file="$RUNNER_TEMP/tolerate-unavailable-sites/unchecked-links"
+        if [ ! -s "$file" ]; then
+          exit 0
+        fi
+        total=$(wc -l < "$file" | tr -d ' ')
+        echo "::warning title=Links not checked::Nobody could check these links ($total), because their site refused or did not answer:%0A$(
+          head -n 20 "$file" | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'
+        )The step's log has the full list."
+        # The dash keeps a line from being read as a workflow command.
+        sed 's/^/- /' "$file"
