@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Shared mechanics for the tests that pin rendered rulesets: reading the render, breaking it and
+# reporting. No expected policy value belongs here; each test writes out the ruleset it pins.
+# Callers define fail. The first three functions print one value or refuse one input; the rest say
+# which of the caller's variables they read.
+
+# Print, as one JSON array, the objects in the render at $1 that the jq condition $2 selects.
+select_rendered() {
+  yq -o=json -I=0 '.' "$1" | jq -s "[.[] | select($2)]" || {
+    fail 'unreadable render'
+    return 1
+  }
+}
+
+# Require the workflow at $1 to run the command $2 exactly once in the required manifest job,
+# with nothing that could skip it or ignore its result.
+check_ci() {
+  local steps
+  steps="$(yq -o=json -I=0 '.jobs["validate-manifests"].steps' "$1")" || {
+    fail 'unreadable CI'
+    return 1
+  }
+  jq -e --arg command "$2" '[.[] | select(.run == $command)]
+    | length == 1 and (.[0] | has("if") | not)
+      and (.[0] | has("continue-on-error") | not)' <<<"$steps" >/dev/null || {
+    fail 'missing unconditional CI guard'
+    return 1
+  }
+}
+
+# refuse <what> <reason> <check> [<argument>...]: the check must fail, and for that reason.
+# Reads: work.
+refuse() {
+  local what="$1" reason="$2"
+  shift 2
+  if "$@" >"${work:?}/diagnostic" 2>&1; then
+    fail "accepted $what"
+    exit 1
+  fi
+  grep -qF -- "$reason" "$work/diagnostic" || {
+    fail "refused $what for another reason: $(<"$work/diagnostic")"
+    exit 1
+  }
+}
+
+# The check $1 must refuse a render whose reader prints plausible output and then fails.
+# Reads: work, with the good render at render.yaml.
+refuse_failed_reader() {
+  local real_yq
+  real_yq="$(command -v yq)"
+  mkdir "${work:?}/bin"
+  cat >"$work/bin/yq" <<'WRAPPER'
+#!/usr/bin/env bash
+"$REAL_YQ" "$@"
+exit 42
+WRAPPER
+  chmod +x "$work/bin/yq"
+  REAL_YQ="$real_yq" PATH="$work/bin:$PATH" refuse 'a failed reader' 'unreadable render' "$1" "$work/render.yaml"
+}
+
+# check_ci must refuse the real CI workflow once the step that runs $1 is removed, conditional or
+# allowed to fail. Reads: root, work.
+refuse_weakened_ci() {
+  local step mutation
+  step=".jobs[\"validate-manifests\"].steps[] | select(.run == \"$1\")"
+  for mutation in "del($step)" "($step).if = \"false\"" "($step).continue-on-error = true"; do
+    yq "$mutation" "${root:?}/.github/workflows/ci.yaml" >"${work:?}/ci.yaml"
+    refuse "weakened CI guard $mutation" 'missing unconditional CI guard' check_ci "$work/ci.yaml" "$1"
+  done
+}
+
+# assert_value <label> <expected> <yq expression>: compare one plain value of the pinned ruleset.
+# Reads: render, the rendered file, and selector, the yq expression that picks the ruleset.
+assert_value() {
+  local label="$1" expected="$2" expression="$3" actual
+  actual="$(yq -r "${selector:?} | ${expression}" "${render:?}")"
+  [[ "${actual}" == "${expected}" ]] ||
+    fail "${label}: expected '${expected}', got '${actual}'"
+}
+
+# assert_json <label> <expected> <yq expression>: the same for a list or an object, as compact JSON.
+assert_json() {
+  local label="$1" expected="$2" expression="$3" actual
+  actual="$(yq -o=json -I=0 "${selector:?} | ${expression}" "${render:?}")"
+  [[ "${actual}" == "${expected}" ]] ||
+    fail "${label}: expected '${expected}', got '${actual}'"
+}
