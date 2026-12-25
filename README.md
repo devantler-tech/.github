@@ -1226,6 +1226,9 @@ It requires a report from a scan that examined files and found zero errors
 and warnings. Configure the applicable linters in the caller’s root
 `.mega-linter.yml`.
 
+The schema check tries a lost schema download three times. If the download still
+fails, the check fails too, because it could not check every file.
+
 ```yaml
 jobs:
   megalinter:
