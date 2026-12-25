@@ -102,12 +102,12 @@ func passThrough(args []string) bool {
 }
 
 // lycheeArguments asks for a report this command can read, and for short waits: a site that
-// does not answer no longer fails the check, so trying it for minutes gains nothing. Lychee
+// does not answer no longer fails the check, and judge asks it once more anyway. Lychee
 // refuses a repeated option, so the arguments a repository passes itself are left alone. The
 // same settings in a lychee.toml are replaced.
 func lycheeArguments(args []string) []string {
 	kept := []string{"--format", "json"}
-	for _, limit := range [][]string{{"--timeout", "15", "-t"}, {"--max-retries", "1"}} {
+	for _, limit := range [][]string{{"--timeout", "15", "-t"}, {"--max-retries", "0"}} {
 		if !slices.ContainsFunc(args, func(arg string) bool {
 			return arg == limit[0] || strings.HasPrefix(arg, limit[0]+"=") || slices.Contains(limit[2:], arg)
 		}) {

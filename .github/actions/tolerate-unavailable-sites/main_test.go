@@ -213,7 +213,7 @@ func TestSecondTryDecides(t *testing.T) {
 			if code == http.StatusNotFound {
 				failures = 1
 			}
-			expect(t, "<"+server.URL+"/page>", failures, wanted, "--max-retries", "0")
+			expect(t, "<"+server.URL+"/page>", failures, wanted)
 		})
 	}
 }
