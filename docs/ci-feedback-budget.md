@@ -167,13 +167,8 @@ The recognized catalogue Dependency Review and Go validation workflow versions
 may report a native skip for this event. Their reviewed workflow contents must
 match, and all their native jobs must be skipped. Updated contents require a new
 qualification before an all-skipped run can count. GitHub excludes merge groups
-from Code Scanning merge protection. [GitHub Code Scanning rule applicability](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations)
-
-GitHub’s documentation does not say whether its Code Quality rule covers merge groups.
-The observer leaves that rule out of the merge-group clock because GitHub does not
-evaluate it there: the rule blocks while a result is missing, and on 25 December 2026
-all 40 sampled queue merges in KHoist, Business Site and Monorepo landed before the first
-Code Quality analysis of their commit was created. Pull requests still count it.
+from Code Scanning merge protection. The observer reports unknown when an active
+Code Quality rule lacks verified merge-group applicability or outcomes. [GitHub Code Scanning rule applicability](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations)
 
 The catalogue action is opt-in and default-off. Required current-head reporting,
 consumer adoption, and rollout-switch retirement are tracked in issue #654.

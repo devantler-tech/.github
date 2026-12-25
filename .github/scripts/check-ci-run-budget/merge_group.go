@@ -71,12 +71,10 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 	if !verifyGroupStatusSources(ctx, api, o.statusOptions, statuses, currentRuns, workflows.Evidence) {
 		return unknown("required_status_sources_unverified")
 	}
-	// GitHub documents that its code scanning rules do not apply to merge groups.
-	// Its Code Quality rule blocks while a result is missing, yet groups merge before
-	// any analysis of their commit has started, so that rule is not evaluated on them
-	// either (docs/ci-feedback-budget.md). Do not infer it for other managed analyses.
+	// GitHub documents that its code scanning rules do not apply to merge
+	// groups. Do not infer the same exclusion for other managed analyses.
 	for _, service := range required.Managed {
-		if service != "code-scanning" && service != "code-quality" {
+		if service != "code-scanning" {
 			return unknown("merge_group_managed_outcomes_unverified")
 		}
 	}

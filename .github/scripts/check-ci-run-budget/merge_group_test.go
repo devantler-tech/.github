@@ -121,19 +121,10 @@ func groupFixtureTime() time.Time {
 	return time.Date(2026, 10, 19, 2, 0, 0, 0, time.UTC)
 }
 
-func withCodeQualityRule(f *groupFixtureAPI) {
-	for i := 0; i < len(f.pages); i += 2 {
-		f.pages[i] = strings.TrimSuffix(f.pages[i], "]") +
-			`,{"ruleset_id":8,"ruleset_source":"example","ruleset_source_type":"Organization","type":"code_quality","parameters":{"severity":"all"}}]`
-	}
-}
-
 func TestMergeGroupTimesTheRequiredVerdictOnTheLiveIntegration(t *testing.T) {
 	o := groupOptions()
 	for _, seconds := range []int{899, 900, 901} {
 		f := groupFixture(t, o)
-		// GitHub does not evaluate its Code Quality rule on a merge group.
-		withCodeQualityRule(&f)
 		created := time.Date(2026, 10, 19, 0, 0, 0, 0, time.UTC)
 		completed := created.Add(time.Duration(seconds) * time.Second).Format(time.RFC3339)
 		for _, path := range []string{statusJobPath, checkPath} {
@@ -204,6 +195,12 @@ func TestMergeGroupRefusesStaleOrIncompleteEvidence(t *testing.T) {
 			total := uint64(1)
 			final.Total, final.Nodes = &total, final.Nodes[:1]
 			f.finalQueue = &final
+		}},
+		{"unknown Code Quality applicability", "merge_group_managed_outcomes_unverified", func(f *groupFixtureAPI) {
+			for i := 0; i < len(f.pages); i += 2 {
+				f.pages[i] = strings.TrimSuffix(f.pages[i], "]") +
+					`,{"ruleset_id":8,"ruleset_source":"example","ruleset_source_type":"Organization","type":"code_quality","parameters":{"severity":"all"}}]`
+			}
 		}},
 	}
 	for _, test := range cases {
