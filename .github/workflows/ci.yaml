@@ -1978,6 +1978,20 @@ jobs:
         shell: bash
         run: bash .github/tests/test-dotnet-helper-checkout.sh
 
+  # ── lint-catalogue-files ────────────────────────────────────
+  # Every other MegaLinter job scans a small fixture. This one scans the repository
+  # itself, on every pull request and on main, and fails on any finding.
+  lint-catalogue-files:
+    name: "🧹 Lint this repository's own files"
+    if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    permissions:
+      contents: read
+    uses: $/.github/workflows/validate-megalinter.yaml
+    with:
+      flavor: go
+      use-current-actionlint: true
+      use-current-zizmor: true
+
   # ── lint-readme-parity ──────────────────────────────────────
   lint-readme-parity:
     timeout-minutes: 5
@@ -5264,6 +5278,7 @@ jobs:
       - lint-readme-parity
       - lint-shell-pipelines
       - lint-ci-coverage-parity
+      - lint-catalogue-files
       - test-go-storage-contracts
       - test-publish-contracts
       - test-zizmor
@@ -5377,6 +5392,7 @@ jobs:
             ${{ needs.lint-readme-parity.result }}
             ${{ needs.lint-shell-pipelines.result }}
             ${{ needs.lint-ci-coverage-parity.result }}
+            ${{ needs.lint-catalogue-files.result }}
             ${{ needs.test-go-storage-contracts.result }}
             ${{ needs.test-publish-contracts.result }}
             ${{ needs.test-zizmor.result }}
