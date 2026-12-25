@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Shared mechanics for the tests that pin rendered rulesets: reading the render, breaking it and
 # reporting. No expected policy value belongs here; each test writes out the ruleset it pins.
-# Callers define fail. The first three functions print one value or refuse one input; the rest say
-# which of the caller's variables they read.
+# Callers define fail. A function that uses another variable of the caller names it under "Reads".
 
 # Print, as one JSON array, the objects in the render at $1 that the jq condition $2 selects.
 select_rendered() {
