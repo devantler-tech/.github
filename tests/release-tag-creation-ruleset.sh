@@ -10,6 +10,8 @@ fail() {
   printf 'release-tag-creation-ruleset: %s\n' "$*" >&2
   return 1
 }
+# shellcheck source=tests/ruleset.shlib
+source "$root/tests/ruleset.shlib"
 lifecycle='["Observe","Create","Update","LateInitialize"]'
 refs='[{"include":["refs/tags/v*","refs/tags/v*/**/*"],"exclude":[]}]'
 provider='{"kind":"ProviderConfig","name":"default"}'
@@ -41,10 +43,7 @@ protection="$(jq -cn --argjson provider "$provider" '{
 }')"
 check_rules() {
   local observed
-  observed="$(yq -o=json -I=0 '.' "$1" | jq -s '[.[] | select(.kind == "OrganizationRuleset")]')" || {
-    fail 'unreadable render'
-    return 1
-  }
+  observed="$(select_rendered "$1" '.kind == "OrganizationRuleset"')" || return 1
   jq -e --argjson organization "$organization" --argjson protection "$protection" '
     def one($name): [.[] | select(.metadata.name == $name)];
     def created($name; $spec):
@@ -62,25 +61,12 @@ check_rules() {
     return 1
   }
 }
-check_ci() {
-  local steps
-  steps="$(yq -o=json -I=0 '.jobs["validate-manifests"].steps' "$1")" || {
-    fail 'unreadable CI'
-    return 1
-  }
-  jq -e '[.[] | select(.run == "bash tests/release-tag-creation-ruleset.sh")]
-    | length == 1 and (.[0] | has("if") | not)
-      and (.[0] | has("continue-on-error") | not)' <<<"$steps" >/dev/null || {
-    fail 'missing unconditional CI guard'
-    return 1
-  }
-}
 kubectl kustomize "$root/deploy" >"$work/render.yaml" || {
   fail 'render failed'
   exit 1
 }
 check_rules "$work/render.yaml"
-check_ci "$root/.github/workflows/ci.yaml"
+check_ci "$root/.github/workflows/ci.yaml" 'bash tests/release-tag-creation-ruleset.sh'
 # Exercise the rendered policies, not second synthetic resources.
 organization_selector='select(.kind == "OrganizationRuleset" and .metadata.name == "restrict-release-tag-creation")'
 protect_selector='select(.kind == "OrganizationRuleset" and .metadata.name == "protect-release-tags")'
@@ -126,11 +112,7 @@ for mutation in "${mutations[@]}"; do
   selector="${mutation%%|*}"
   change="${mutation#*|}"
   yq "(${selector}) |= (${change})" "$work/render.yaml" >"$work/bad.yaml"
-  if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
-    fail "accepted mutation ${change} on ${selector}"
-    exit 1
-  fi
-  grep -qF 'unexpected release tag policy' "$work/diagnostic"
+  refuse "mutation ${change} on ${selector}" 'unexpected release tag policy' check_rules "$work/bad.yaml"
 done
 # A duplicate or a third ruleset restricting tag creation would add another bypass list.
 for control in duplicate extra-creation; do
@@ -150,35 +132,9 @@ for control in duplicate extra-creation; do
     } >"$work/bad.yaml"
     ;;
   esac
-  if check_rules "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
-    fail "accepted $control ruleset"
-    exit 1
-  fi
-  grep -qF 'unexpected release tag policy' "$work/diagnostic"
+  refuse "$control ruleset" 'unexpected release tag policy' check_rules "$work/bad.yaml"
 done
 # Plausible output followed by reader failure must not satisfy a conditional call.
-mkdir "$work/bin"
-real_yq="$(command -v yq)"
-cat >"$work/bin/yq" <<'WRAPPER'
-#!/usr/bin/env bash
-"$REAL_YQ" "$@"
-exit 42
-WRAPPER
-chmod +x "$work/bin/yq"
-if REAL_YQ="$real_yq" PATH="$work/bin:$PATH" check_rules "$work/render.yaml" >"$work/diagnostic" 2>&1; then
-  fail 'accepted failed reader'
-  exit 1
-fi
-grep -qF 'unreadable render' "$work/diagnostic"
-for mutation in \
-  'del(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/release-tag-creation-ruleset.sh"))' \
-  '(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/release-tag-creation-ruleset.sh")).if = "false"' \
-  '(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/release-tag-creation-ruleset.sh")).continue-on-error = true'; do
-  yq "$mutation" "$root/.github/workflows/ci.yaml" >"$work/ci.yaml"
-  if check_ci "$work/ci.yaml" >"$work/diagnostic" 2>&1; then
-    fail 'accepted weakened CI guard'
-    exit 1
-  fi
-  grep -qF 'missing unconditional CI guard' "$work/diagnostic"
-done
+refuse_failed_reader check_rules
+refuse_weakened_ci 'bash tests/release-tag-creation-ruleset.sh'
 printf 'release-tag-creation-ruleset: PASS; exact release-identity bypass lists, bypass-free tag immutability and %d rejection controls\n' "$((${#mutations[@]} + 2 + 1 + 3))"
