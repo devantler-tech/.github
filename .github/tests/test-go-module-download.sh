@@ -38,16 +38,9 @@ if (($# > 0)); then exit 0; fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-blocks() {
-  local label="$1" mutation="$2" out
-  cp "$action" "$work/action.yaml"
-  yq -i "$mutation" "$work/action.yaml"
-  if out="$(bash "$0" "$work/action.yaml" 2>&1)"; then
-    fail "$label: accepted broken wiring"
-  fi
-  [[ "$out" == *'3-attempt retried module download'* ]] || fail "$label: wrong refusal: $out"
-  echo "PASS: rejects $label"
-}
+# shellcheck source=.github/tests/download-wiring-cases.sh
+source "$root/.github/tests/download-wiring-cases.sh"
+blocks() { refuse_wiring "$action" "$work" "$@"; }
 blocks 'a missing download' '.runs.steps = []'
 blocks 'an unbounded attempt count' '.runs.steps[0].env |= del(.RETRY_MAX_ATTEMPTS)'
 blocks 'more attempts' '.runs.steps[0].env.RETRY_MAX_ATTEMPTS = "5"'

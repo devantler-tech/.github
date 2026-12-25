@@ -50,14 +50,9 @@ result="$(check "$work/production.json" "$work/projection.json" "$work/ci.json")
 bash "$root/.github/scripts/generate-apply-signed-fixes-ci.sh" "$production" "$work/generated.yaml"
 cmp -s <(yq -o=json '.' "$work/generated.yaml" | jq -S '.') <(jq -S '.' "$work/projection.json") || fail 'the signed-fix projection is stale; regenerate it'
 count=0
-while IFS=$'\t' read -r scope mutation diagnostic; do
-  for f in production projection ci; do cp "$work/$f.json" "$work/m-$f.json"; done
-  jq "$mutation" "$work/$scope.json" >"$work/m-$scope.json"
-  jq -e --slurp ".[0] != .[1]" "$work/$scope.json" "$work/m-$scope.json" >/dev/null || fail "mutation changed nothing: $mutation"
-  if result="$(check "$work/m-production.json" "$work/m-projection.json" "$work/m-ci.json")"; then fail "accepted: $mutation"; fi
-  grep -qF "$diagnostic" <<<"$result" || fail "wrong reason for $mutation: $result"
-  count=$((count + 1))
-done <<'CASES'
+# shellcheck source=.github/tests/mutation-cases.sh
+source "$root/.github/tests/mutation-cases.sh"
+refuse_projection_mutations "$work" <<'CASES'
 projection	.jobs["apply-fixes"].permissions["id-token"]="write"	must hold no id-token grant anywhere
 projection	.jobs["apply-fixes"].steps += [{name:"extra", run:"echo unexpected"}]	changed production behaviour
 projection	.jobs["apply-fixes"].if="true"	changed production behaviour
