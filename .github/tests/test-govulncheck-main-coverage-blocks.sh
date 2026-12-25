@@ -33,29 +33,8 @@ fixtures="${2:-.github/tests/govulncheck-main-coverage-fixture}"
 
 status=0
 
-check() {
-  local fixture="$1" expected="$2" out rc
-  local path="$fixtures/$fixture"
-
-  if [[ ! -f "$path" ]]; then
-    echo "::error::fixture $path is missing — the negative test cannot prove the gate bites"
-    status=1
-    return
-  fi
-
-  out="$(bash "$guard" "$path" 2>&1)" && rc=0 || rc=$?
-
-  if [[ "$rc" -eq 0 ]]; then
-    echo "::error file=$path::the guard PASSED a deliberately-bad fixture — it has stopped biting. Expected it to report: $expected"
-    status=1
-  elif ! grep -qF "$expected" <<<"$out"; then
-    echo "::error file=$path::the guard failed, but not for the expected reason. Expected a message containing: $expected"
-    while IFS= read -r line; do echo "    got: $line"; done <<<"$out"
-    status=1
-  else
-    echo "blocks $fixture ✅"
-  fi
-}
+# shellcheck source=.github/tests/guard-fixture-checks.sh
+source "$(dirname "$0")/guard-fixture-checks.sh"
 
 # The event fixture must isolate exactly the extra event constraint. A malformed
 # completion comparison could otherwise make its generic rejection false-pass.
@@ -99,23 +78,6 @@ check allow-file-not-working-dir-relative.yaml \
   "'allow-file' is not composed from the resolved module directory"
 
 # ── Controls: the guard must accept correct input ────────────────────────────────
-passes() {
-  local label="$1" path="$2" out rc
-  if [[ ! -f "$path" ]]; then
-    echo "::error::$path is missing — the accept-side control cannot run"
-    status=1
-    return
-  fi
-  out="$(bash "$guard" "$path" 2>&1)" && rc=0 || rc=$?
-  if [[ "$rc" -eq 0 ]]; then
-    echo "passes $label ✅"
-  else
-    echo "::error file=$path::the guard REJECTS $label; the negative fixtures above prove nothing about a gate that fails everything"
-    while IFS= read -r line; do echo "    got: $line"; done <<<"$out"
-    status=1
-  fi
-}
-
 # The fixture base. Without this, a bad fixture's rejection could come from the shared
 # scaffold rather than from its defect, and every assertion above would still pass.
 passes "the good fixture" "$fixtures/good.yaml"
