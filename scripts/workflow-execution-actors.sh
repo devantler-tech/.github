@@ -75,6 +75,16 @@ unknown_row() {
   unknown=1
 }
 
+# Prints the actor, and the triggering actor when it differs, of the workflow run jq is reading.
+# shellcheck disable=SC2016 # $run is a jq variable inside the single-quoted filter.
+run_actors='def run_actors:
+  . as $run |
+  ({role:"actor", value:($run.actor // {})},
+   (if (($run.triggering_actor.id // null) != ($run.actor.id // null))
+    then {role:"triggering_actor", value:$run.triggering_actor} else empty end)) |
+  [$run.event, .role, .value.login, .value.type, (.value.id | tostring),
+   ($run.id | tostring), ($run.run_attempt | tostring)] | @tsv;'
+
 # read_window <workflow-id> <created-range> <append-to>
 # Appends the runs created in one closed range to <append-to> (repository: $repo). Returns 0 when
 # the range was read completely, 3 when it reached GitHub's 1,000-result cap (so a narrower range
@@ -84,16 +94,10 @@ read_window() {
   local workflow_id="$1" window="$2" append_to="$3"
   local page="$tmp/page" run_rows="$tmp/run-rows"
   local run_count run_count_value_count actual_run_count
-  # shellcheck disable=SC2016 # $run is a jq variable inside the single-quoted filter.
   if ! gh api "repos/$org/$repo/actions/workflows/$workflow_id/runs?per_page=100&created=$window" \
-    --paginate --jq '
+    --paginate --jq "$run_actors"'
       (["__META__", (.total_count | tostring), "-", "-", "-", "-", "-"] | @tsv),
-      (.workflow_runs[] as $run |
-        ({role:"actor", value:($run.actor // {})},
-         (if (($run.triggering_actor.id // null) != ($run.actor.id // null))
-          then {role:"triggering_actor", value:$run.triggering_actor} else empty end)) |
-        [$run.event, .role, .value.login, .value.type, (.value.id | tostring),
-         ($run.id | tostring), ($run.run_attempt | tostring)] | @tsv)
+      (.workflow_runs[] | run_actors)
     ' >"$page" 2>"$tmp/error"; then
     return 1
   fi
@@ -196,15 +200,8 @@ while IFS= read -r repo; do
       attempt=1
       while [ "$attempt" -lt "$run_attempt" ]; do
         attempt_rows="$tmp/attempt-$run_id-$attempt"
-        # shellcheck disable=SC2016 # $run is a jq variable inside the single-quoted filter.
-        if ! gh api "repos/$org/$repo/actions/runs/$run_id/attempts/$attempt" --jq '
-          . as $run |
-          ({role:"actor", value:($run.actor // {})},
-           (if (($run.triggering_actor.id // null) != ($run.actor.id // null))
-            then {role:"triggering_actor", value:$run.triggering_actor} else empty end)) |
-          [$run.event, .role, .value.login, .value.type, (.value.id | tostring),
-           ($run.id | tostring), ($run.run_attempt | tostring)] | @tsv
-        ' >"$attempt_rows" 2>"$tmp/error"; then
+        if ! gh api "repos/$org/$repo/actions/runs/$run_id/attempts/$attempt" \
+          --jq "$run_actors run_actors" >"$attempt_rows" 2>"$tmp/error"; then
           history_complete=0
           break 2
         fi
