@@ -23,6 +23,8 @@ type feedbackReceipt struct {
 	Managed        []receipt               `json:"managed_analyses,omitempty"`
 	RepositoryScan *repositoryScanEvidence `json:"repository_code_scanning,omitempty"`
 	Queue          *mergeGroupIdentity     `json:"queue,omitempty"`
+	BeforeQueue    *beforeQueueEvidence    `json:"before_queue,omitempty"`
+	NotApplied     []string                `json:"rules_not_applied_to_merge_groups,omitempty"`
 }
 
 func collectFeedbackManaged(ctx context.Context, api reader, o statusOptions, services []string,
