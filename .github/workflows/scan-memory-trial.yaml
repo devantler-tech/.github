@@ -1,0 +1,77 @@
+# Throwaway measurement for #671 on a branch. Never merge.
+name: Scan memory trial
+on:
+  push:
+    branches: [claude/scan-memory-trial-671]
+permissions: {}
+jobs:
+  scan:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: base, limit: 8GiB, gogc: "100", swap: disk, size: 4G }
+          - { name: zswap-8, limit: 8GiB, gogc: "100", swap: zswap, size: 12G }
+          - { name: disk-14, limit: 14GiB, gogc: "100", swap: disk, size: 4G }
+          - { name: zswap-14, limit: 14GiB, gogc: "100", swap: zswap, size: 12G }
+          - { name: zram-12, limit: 12GiB, gogc: "100", swap: zram, size: 12G }
+          - { name: zram-18, limit: 18GiB, gogc: "100", swap: zram, size: 16G }
+          - { name: arm-zswap-14, limit: 14GiB, gogc: "100", swap: zswap, size: 12G, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: devantler-tech/ksail
+          ref: e98bdd871f34f0309ad6f76cecc8d268caa6bdc7
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do go list -deps ./... >/dev/null && break; sleep 5; done
+          GOBIN=$RUNNER_TEMP/bin GOTOOLCHAIN=go1.27.2 GOWORK=off go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+      - name: Swap
+        env: { KIND: "${{ matrix.swap }}", SIZE: "${{ matrix.size }}" }
+        run: |
+          set -euo pipefail
+          uname -r; free -m; swapon --show; df -h / /mnt || true
+          if [ "$KIND" = zram ]; then
+            sudo modprobe zram || { sudo apt-get update -q && sudo apt-get install -yq "linux-modules-extra-$(uname -r)" && sudo modprobe zram; }
+            dev=$(sudo zramctl --find --algorithm zstd --size "$SIZE")
+            sudo mkswap "$dev" && sudo swapon --priority 100 "$dev"
+          else
+            f=/swap-trial; sudo fallocate -l "$SIZE" "$f"; sudo chmod 600 "$f"; sudo mkswap "$f"; sudo swapon --priority 50 "$f"
+          fi
+          if [ "$KIND" = zswap ]; then
+            sudo modprobe zstd || true
+            echo zstd | sudo tee /sys/module/zswap/parameters/compressor || true
+            echo 40 | sudo tee /sys/module/zswap/parameters/max_pool_percent
+            echo Y | sudo tee /sys/module/zswap/parameters/enabled
+          fi
+          grep -H . /sys/module/zswap/parameters/* || true; swapon --show
+      - name: Scan
+        env:
+          GOMEMLIMIT: ${{ matrix.limit }}
+          GOGC: ${{ matrix.gogc }}
+          GOTOOLCHAIN: local
+        run: |
+          set -uo pipefail
+          vmstat --wide --one-header 30 >vm.txt & v=$!
+          GODEBUG=gctrace=1 /usr/bin/time -f 'TIME elapsed=%e rss=%M user=%U sys=%S' "$RUNNER_TEMP/bin/govulncheck" -format=json -scan=symbol ./... >scan.json 2>err.txt; rc=$?
+          kill $v
+          echo "RESULT rc=$rc $(grep TIME err.txt)"
+          echo "RESULT gcs=$(grep -c '^gc ' err.txt)"
+          grep '^gc ' err.txt | sort -t'>' -k3 | awk '{print $0}' | tail -n 2
+          grep '^gc ' err.txt | sed -E 's/.* ([0-9]+)->([0-9]+)->([0-9]+) MB.*/\3/' | sort -n | tail -1 | sed 's/^/RESULT max_live_mb=/'
+          jq -s '[.[]|select(.finding.trace[0].function?)|.finding.osv]|unique|join(",")' scan.json | sed 's/^/RESULT findings=/'
+          jq -s -c '[.[]|select(has("finding"))]|length' scan.json | sed 's/^/RESULT finding_count=/'
+          cat vm.txt; grep -v '^gc ' err.txt | tail -5
+          sudo grep -H . /sys/kernel/debug/zswap/* 2>/dev/null || true; zramctl || true
+          exit $rc
