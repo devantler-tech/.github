@@ -14,8 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        order: [disk, compressed]
-        machine: [1, 2, 3, 4, 5, 6, 7, 8]
+        order: [small, compressed]
+        machine: [1, 2, 3, 4]
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -61,4 +61,6 @@ jobs:
           old() { one old /swap-old N 8GiB 100; }
           new() { one new /swap-new Y "$limit" "$gogc"; }
           echo "alternative $z $limit $gogc"
-          if [ "$ORDER" = disk ]; then old; else new; fi
+          if [ "$ORDER" = small ]; then one old /swap-old Y "$limit" "$gogc"; f=old; else new; f=new; fi
+          jq -s -r '[.[]|.finding//empty|[.osv,.trace[0].module,.trace[0].version,(.trace[0].package//"-"),(.trace[0].receiver//"-"),(.trace[0].function//"-"),(.fixed_version//"-")]|join(" ")]|sort|unique[]|"LIST "+.' "/tmp/$f.json"
+          jq -s -c '[.[]|.finding//empty|{o:.osv,t:[.trace[]|[.package,.receiver,.function]|map(.//"")|join(".")]}]|sort_by(tojson)[]' "/tmp/$f.json" | sed "s/^/PATHS /"
