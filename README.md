@@ -1077,7 +1077,8 @@ Duplicate keys, additional fields, symlinks, conflicted inventory and untracked
 declarations fail. No endpoint, password, image, command or SQL can be supplied.
 The declaration alone turns the fixture on, for called workflows and for
 organization-required runs. A module without one starts no database. Remove the
-retired `enable-postgresql-fixture` input before updating an existing caller.
+retired `enable-postgresql-fixture` input in the same change that updates an
+existing caller; removing it earlier turns the fixture off on the old version.
 A declaration change selects full Go validation.
 
 Test and Coverage each provision a fresh, fixed digest-pinned PostgreSQL 17 service

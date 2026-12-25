@@ -21,6 +21,12 @@ export FIXTURE_MODULE_BINDING="\${{ steps.module-directory.outputs.module-direct
 [[ "$(yq '.on.workflow_call.inputs | has("enable-postgresql-fixture")' "$workflow")" == false ]] || fail 'retired fixture input returned'
 yq -e '[.jobs.changes.steps[] | select(.name == "Checkout immutable PostgreSQL fixture reader") | select(.if == strenv(FIXTURE_READER_GUARD) and .with.repository == strenv(FIXTURE_REPOSITORY) and .with.ref == strenv(FIXTURE_REF) and .with["persist-credentials"] == false and .with.path == ".devantler-tech-go-fixture" and .with["sparse-checkout"] == ".github/scripts/go-postgresql-fixture.sh")] | length == 1' "$workflow" >/dev/null || fail 'declaration reader origin is not immutable'
 yq -e '[.jobs.changes.steps[] | select(.name == "Select PostgreSQL fixture mode") | select((.env | keys | join(",")) == "FIXTURE_MODULE" and .env.FIXTURE_MODULE == strenv(FIXTURE_MODULE_BINDING) and .if == null and .["continue-on-error"] != true)] | length == 1' "$workflow" >/dev/null || fail 'declaration-only admission binding changed'
+yq -e '[.jobs.changes.steps[] | select(.name == "Resolve PostgreSQL fixture declaration") | select(.id == "fixture" and .if == strenv(FIXTURE_READER_GUARD) and .["continue-on-error"] != true)] | length == 1' "$workflow" >/dev/null || fail 'declaration resolution can be skipped or ignored'
+for field in enabled owner namespace database; do
+  fallback=''
+  [[ "$field" != enabled ]] || fallback=" || 'false'"
+  FIELD="fixture-$field" EXPECTED="\${{ steps.fixture.outputs.$field$fallback }}" yq -e '.jobs.changes.outputs[strenv(FIELD)] == strenv(EXPECTED)' "$workflow" >/dev/null || fail "resolved $field does not reach consumer jobs"
+done
 for job in test coverage; do
   JOB="$job" yq -e '.jobs[strenv(JOB)].services.postgres.image == strenv(FIXTURE_IMAGE_BINDING)' "$workflow" >/dev/null || fail "$job has no normalized conditional fixture image"
   JOB="$job" yq -e '.jobs[strenv(JOB)].services.postgres.env.POSTGRES_USER == strenv(FIXTURE_OWNER_BINDING) and .jobs[strenv(JOB)].services.postgres.env.POSTGRES_PASSWORD == "fixture-only" and .jobs[strenv(JOB)].services.postgres.env.POSTGRES_DB == "postgres"' "$workflow" >/dev/null || fail "$job fixture identity is not bound"
@@ -165,6 +171,9 @@ for job in test coverage; do
 done
 for mutation in \
   '.on.workflow_call.inputs.enable-postgresql-fixture = {"required": false, "type": "boolean", "default": false}' \
+  '(.jobs.changes.steps[] | select(.name == "Resolve PostgreSQL fixture declaration").continue-on-error) = true' \
+  '(.jobs.changes.steps[] | select(.name == "Resolve PostgreSQL fixture declaration").if) = false' \
+  '.jobs.changes.outputs.fixture-enabled = "false"' \
   '.jobs.test.services.postgres.image = "postgres:latest"' \
   '.jobs.coverage.services.postgres.volumes = ["/:/host"]' \
   '.jobs.test.services.postgres.options |= sub("--restart unless-stopped "; "")' \
@@ -182,4 +191,4 @@ for mutation in \
   yq "$mutation" "$workflow" >"$scratch/mutated.yaml"
   if bash "$0" --inspect "$scratch/mutated.yaml" >"$scratch/out" 2>"$scratch/error"; then fail "mutated workflow was admitted: $mutation"; fi
 done
-printf 'PASS: actual admission, recovering TCP services, reader/provision cleanup, uncached test routing and fifteen workflow refusals\n'
+printf 'PASS: actual admission, recovering TCP services, reader/provision cleanup, uncached test routing and eighteen workflow refusals\n'
