@@ -135,17 +135,9 @@ cat >"$policies/starters.json" <<'JSON'
 }
 JSON
 
-# The live copies of those two files, as GitHub stores them.
-in_sync='[
-  {"id": 1, "name": "Allow observed events", "enforcement": "disabled", "source_type": "Organization",
-   "conditions": {"repository_name": {"include": ["~ALL"], "exclude": []}},
-   "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["push", "pull_request", "schedule"]}}]},
-  {"id": 2, "name": "Restrict deploy starters in example", "enforcement": "disabled", "source_type": "Organization",
-   "conditions": {"repository_name": {"include": ["example"], "exclude": []},
-                  "workflow_path": {"include": [".github/workflows/cd.yaml"], "exclude": []}},
-   "rules": [{"type": "restrict_actions_actors", "parameters": {"allowed_actors": [
-     {"id": 26203420, "type": "User"}, {"id": 118344674, "type": "Bot"}]}}]}
-]'
+# The live copies of those two files, as GitHub stores them: numbered, and without the review record.
+in_sync="$(jq -s '[.[0] + {id: 1}, (.[1] | del(.exception)) + {id: 2}] | map(.source_type = "Organization")' \
+  "$policies/events.json" "$policies/starters.json")"
 
 state="$tmp/state.json"
 log="$tmp/gh.log"

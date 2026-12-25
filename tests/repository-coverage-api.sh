@@ -6,29 +6,14 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+# shellcheck source=tests/installation-audit.shlib
+source "$root/tests/installation-audit.shlib"
 mkdir -p "$work/bin" "$work/fixtures"
 export GH_TOKEN=fixture_installation_token
 export GITHUB_ACTIONS=true GITHUB_EVENT_NAME=schedule GITHUB_REPOSITORY=devantler-tech/.github GITHUB_REF=refs/heads/main
 export GITHUB_WORKFLOW_REF=devantler-tech/.github/.github/workflows/repository-coverage-check.yaml@refs/heads/main
-# The App-JWT installation lookup is retired: any curl call fails the case.
-printf '#!/usr/bin/env bash\nexit 85\n' >"$work/bin/curl"
-chmod +x "$work/bin/curl"
-cat >"$work/bin/gh" <<'STUB'
-#!/usr/bin/env bash
-set -euo pipefail
-if [[ $# == 6 && "$1" == api && "$2" == --method && "$3" == GET && "$4" == --paginate && "$5" == --slurp &&
-  "$6" == 'orgs/devantler-tech/installations?per_page=100' ]]; then
-  printf 'installation-proof\n' >>"$AUDIT_REQUESTS"
-  file="$AUDIT_FIXTURES/installations.json"
-  if [[ "${AUDIT_SELECTION_CHANGED:-false}" == true && "$(grep -cFx installation-proof "$AUDIT_REQUESTS")" == 2 ]]; then
-    file="$AUDIT_FIXTURES/installations-after.json"
-  fi
-  cat "$file"
-  [[ "${AUDIT_PROOF_FAILURE:-false}" != true ]] || exit 22
-  exit 0
-fi
-[[ $# == 6 && "$1" == api && "$2" == --method && "$3" == GET && "$4" == --paginate && "$5" == --slurp &&
-  "$6" == 'installation/repositories?per_page=100' ]] || exit 81
+write_audit_api "$work/bin" <<'STUB'
+[[ "$endpoint" == 'installation/repositories?per_page=100' ]] || exit 81
 printf 'repositories\n' >>"$AUDIT_REQUESTS"
 file="$AUDIT_FIXTURES/repositories.json"
 if [[ "${AUDIT_CHANGED:-false}" == true && "$(grep -cFx repositories "$AUDIT_REQUESTS")" == 2 ]]; then
@@ -37,7 +22,6 @@ fi
 cat "$file"
 [[ "${AUDIT_FAILURE:-false}" != true ]] || exit 84
 STUB
-chmod +x "$work/bin/gh"
 : >"$work/render.yaml"
 for ((i = 1; i <= 10; i++)); do
   printf -- '---\nkind: Repository\nspec:\n  forProvider:\n    name: fixture-repo-%s\n' "$i" >>"$work/render.yaml"

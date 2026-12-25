@@ -176,14 +176,17 @@ invoke() {
     EXPECT_AUTH=false \
     GITHUB_OUTPUT="$work/output" "$@" bash -x "$root/.github/scripts/prepare-prebuilt-webapp.sh")
 }
+pinned_only() { # <file> — the selected image is pinned and every other document value is kept
+  yq -o=json -I=0 '.' "$1" | jq -s -e --arg image "ghcr.io/devantler-tech/app@$image_digest" '
+    . == [
+      {apiVersion:"v1",kind:"ConfigMap",metadata:{name:"unrelated"},data:{literal:"keep me"}},
+      {apiVersion:"kro.run/v1alpha1",kind:"WebApp",metadata:{name:"app",namespace:"app"},
+        spec:{name:"app",image:$image,host:"example.invalid"}}
+    ]' >/dev/null
+}
 reset_fixture
 invoke none >"$work/log" 2>&1 || fail "healthy source-bound WebApp refused: $(cat "$work/log")"
-yq -o=json -I=0 '.' "$work/deploy/webapp.yaml" | jq -s -e --arg image "ghcr.io/devantler-tech/app@$image_digest" '
-  . == [
-    {apiVersion:"v1",kind:"ConfigMap",metadata:{name:"unrelated"},data:{literal:"keep me"}},
-    {apiVersion:"kro.run/v1alpha1",kind:"WebApp",metadata:{name:"app",namespace:"app"},
-      spec:{name:"app",image:$image,host:"example.invalid"}}
-  ]' >/dev/null || fail 'did not pin only the selected image and preserve other documents'
+pinned_only "$work/deploy/webapp.yaml" || fail 'did not pin only the selected image and preserve other documents'
 grep -qx "digest=$image_digest" "$work/output" || fail 'missing verified image output'
 grep -qx "public-digest=$public_digest" "$work/output" || fail 'missing verified public digest output'
 
@@ -374,14 +377,6 @@ reset_split_fixture() { # <app-manifest> — the healthy WebApp moved to deploy/
   [[ "$1" == webapp.yaml ]] || mv "$work/deploy/webapp.yaml" "$work/deploy/$1"
   cp "$work/deploy/$1" "$work/before.yaml"
   printf 'resources: [prod]\n' >"$work/deploy/kustomization.yaml"
-}
-pinned_only() { # <file> — the selected image is pinned and every other document value is kept
-  yq -o=json -I=0 '.' "$1" | jq -s -e --arg image "ghcr.io/devantler-tech/app@$image_digest" '
-    . == [
-      {apiVersion:"v1",kind:"ConfigMap",metadata:{name:"unrelated"},data:{literal:"keep me"}},
-      {apiVersion:"kro.run/v1alpha1",kind:"WebApp",metadata:{name:"app",namespace:"app"},
-        spec:{name:"app",image:$image,host:"example.invalid"}}
-    ]' >/dev/null
 }
 reset_split_fixture webapp.yaml
 mkdir -p "$work/deploy/base"

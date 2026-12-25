@@ -64,13 +64,16 @@ premerge_state="not-posted"
 # an APPROVED superseded by CHANGES_REQUESTED (or dismissed) must not count.
 # Verdict chronology is submission chronology; editing an older review body
 # must not make its verdict supersede a later state transition.
-cr_latest_verdict_at_head="$(jq -r --arg sha "$head_sha" '
+# shellcheck disable=SC2016 # $sha is a jq variable inside the single-quoted filter.
+latest_verdict='def latest_verdict($sha):
   [.[]
    | select(.user.login == "coderabbitai[bot]")
    | select(.commit_id == $sha)
    | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED"
             or .state == "DISMISSED")]
-  | sort_by(.submitted_at // "") | last | .state // empty' "$reviews_json")"
+  | sort_by(.submitted_at // "") | last;'
+cr_latest_verdict_at_head="$(jq -r --arg sha "$head_sha" "$latest_verdict"'
+  latest_verdict($sha) | .state // empty' "$reviews_json")"
 
 cr_approved_anywhere="$(jq -r '
   [.[] | select(.user.login == "coderabbitai[bot]" and .state == "APPROVED")]
@@ -98,15 +101,10 @@ fi
 # comments). GraphQL lastEditedAt makes an edited older review supersede a
 # later-submitted approval durably. The probe states distinguish "no such
 # review" from "review with an empty body".
-cr_commented_probe="$(jq -r --arg sha "$head_sha" '
+cr_commented_probe="$(jq -r --arg sha "$head_sha" "$latest_verdict"'
   def effective_at:
     [.submitted_at, .last_edited_at] | map(select(. != null)) | max // "";
-  ([.[]
-   | select(.user.login == "coderabbitai[bot]")
-   | select(.commit_id == $sha)
-   | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED"
-             or .state == "DISMISSED")]
-   | sort_by(.submitted_at // "") | last | (.submitted_at // "")) as $verdict_at
+  (latest_verdict($sha) | .submitted_at // "") as $verdict_at
   | [.[]
      | select(.user.login == "coderabbitai[bot]")
      | select(.commit_id == $sha)

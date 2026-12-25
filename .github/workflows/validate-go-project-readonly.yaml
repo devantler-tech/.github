@@ -1049,6 +1049,9 @@ jobs:
         if: needs.changes.outputs.require-clean-megalinter == 'true'
         id: copy-paste-policy
         uses: $/.github/actions/require-zero-jscpd
+      - name: Retry lost schema downloads
+        id: schema-downloads
+        uses: $/.github/actions/retry-schema-downloads
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: "\U0001F9F9 Lint"

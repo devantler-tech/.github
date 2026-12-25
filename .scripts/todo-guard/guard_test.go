@@ -29,15 +29,30 @@ func fixtureGuard(t *testing.T, upstream http.HandlerFunc) *guard {
 	u, _ := url.Parse(s.URL)
 	return newGuard(config{API: u, Repository: "offline/fixture", Server: "https://example.invalid", Token: "fixture-token", SHA: strings.Repeat("1", 40)}, s.Client())
 }
+
+// countWrites counts every request that could change something before answering it.
+func countWrites(writes *int, answer http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" {
+			*writes++
+		}
+		answer(w, r)
+	}
+}
+
+// listThenCloseIssue asks for the open issues, tries to close issue 11, and returns the list response.
+func listThenCloseIssue(t *testing.T, g http.Handler) *httptest.ResponseRecorder {
+	t.Helper()
+	list := request(t, g, "GET", "/repos/offline/fixture/issues?per_page=100&page=1&state=open", "")
+	request(t, g, "PATCH", "/repos/offline/fixture/issues/11", `{"state":"closed"}`)
+	return list
+}
 func TestFailedSearchNeverAuthorizesCreation(t *testing.T) {
 	writes := 0
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" {
-			writes++
-		}
+	g := fixtureGuard(t, countWrites(&writes, func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(503)
 		io.WriteString(w, `{"message":"unavailable"}`)
-	})
+	}))
 	request(t, g, "GET", "/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Task&per_page=30", "")
 	request(t, g, "POST", "/repos/offline/fixture/issues", `{"title":"Task","body":"source","labels":[],"assignees":[]}`)
 	if writes != 0 {
@@ -157,19 +172,15 @@ func TestSearchCompletesEveryPageBeforeReturning(t *testing.T) {
 }
 func TestFailedLaterIssuePageDeniesClosure(t *testing.T) {
 	writes := 0
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" {
-			writes++
-		}
+	g := fixtureGuard(t, countWrites(&writes, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("page") == "2" {
 			w.WriteHeader(503)
 			return
 		}
 		w.Header().Set("Link", fmt.Sprintf("<http://%s/repos/offline/fixture/issues?per_page=100&page=2&state=open>; rel=\"next\"", r.Host))
 		io.WriteString(w, `[{"number":11,"title":"Task","state":"open","html_url":"https://example.invalid/offline/fixture/issues/11"}]`)
-	})
-	w := request(t, g, "GET", "/repos/offline/fixture/issues?per_page=100&page=1&state=open", "")
-	request(t, g, "PATCH", "/repos/offline/fixture/issues/11", `{"state":"closed"}`)
+	}))
+	w := listThenCloseIssue(t, g)
 	if w.Code < 400 || writes != 0 || g.verdict() == nil {
 		t.Fatalf("partial issue evidence authorized closure: %d writes=%d", w.Code, writes)
 	}
@@ -280,15 +291,11 @@ func TestCompressedNativeResponses(t *testing.T) {
 }
 func TestNonterminalLastLinkCannotAuthorizeClosure(t *testing.T) {
 	writes := 0
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" {
-			writes++
-		}
+	g := fixtureGuard(t, countWrites(&writes, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Link", fmt.Sprintf("<http://%s/repos/offline/fixture/issues?per_page=100&page=2&state=open>; rel=\"last\"", r.Host))
 		io.WriteString(w, `[{"number":11,"title":"Task","state":"open","html_url":"https://example.invalid/offline/fixture/issues/11"}]`)
-	})
-	w := request(t, g, "GET", "/repos/offline/fixture/issues?per_page=100&page=1&state=open", "")
-	request(t, g, "PATCH", "/repos/offline/fixture/issues/11", `{"state":"closed"}`)
+	}))
+	w := listThenCloseIssue(t, g)
 	if w.Code < 400 || writes != 0 || g.Verdict() == nil {
 		t.Fatalf("incomplete list authorized closure: %d writes=%d", w.Code, writes)
 	}

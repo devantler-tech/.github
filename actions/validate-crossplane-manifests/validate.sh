@@ -55,12 +55,12 @@ while IFS= read -r source; do
   sources=$((sources + 1))
   file="${work}/source-${sources}.yaml"
   case "${source}" in
-    https://*)
-      curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 60 -o "${file}" -- "${source}" ||
-        unusable "could not read the schema source ${source}"
-      ;;
-    *://*) unusable "a schema source must be a local file or an https:// address: ${source}" ;;
-    *) cp -- "${source}" "${file}" 2>/dev/null || unusable "could not read the schema source ${source}" ;;
+  https://*)
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 60 -o "${file}" -- "${source}" ||
+      unusable "could not read the schema source ${source}"
+    ;;
+  *://*) unusable "a schema source must be a local file or an https:// address: ${source}" ;;
+  *) cp -- "${source}" "${file}" 2>/dev/null || unusable "could not read the schema source ${source}" ;;
   esac
   yq e "${declares}" "${file}" >"${file}.schemas" || unusable "the schema source does not parse: ${source}"
   has_kind "${file}.schemas" || unusable "the schema source declares no provider or definition: ${source}"
@@ -83,10 +83,10 @@ done <<<"${SCHEMAS:-}"
 crossplane="${CROSSPLANE_BIN:-}"
 if [ -z "${crossplane}" ]; then
   case "$(uname -s)-$(uname -m)" in
-    Linux-x86_64) platform=linux_amd64 checksum=065dd6b40c9ea5fc71e49900d5c924cc0bec7f58375922ddbde6b402f292347e ;;
-    Linux-aarch64) platform=linux_arm64 checksum=2ae3bfe43206e47454c2634dace1427bd35794f616619e8f34ce23ce5b811dfd ;;
-    Darwin-arm64) platform=darwin_arm64 checksum=6e0e00370fce82299b931fabee8559eed8a79446172ceb2c24c6d1d76f76fb8c ;;
-    *) unusable "no pinned crossplane binary for $(uname -s) $(uname -m)" ;;
+  Linux-x86_64) platform=linux_amd64 checksum=065dd6b40c9ea5fc71e49900d5c924cc0bec7f58375922ddbde6b402f292347e ;;
+  Linux-aarch64) platform=linux_arm64 checksum=2ae3bfe43206e47454c2634dace1427bd35794f616619e8f34ce23ce5b811dfd ;;
+  Darwin-arm64) platform=darwin_arm64 checksum=6e0e00370fce82299b931fabee8559eed8a79446172ceb2c24c6d1d76f76fb8c ;;
+  *) unusable "no pinned crossplane binary for $(uname -s) $(uname -m)" ;;
   esac
   crossplane="${work}/crossplane"
   curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "${crossplane}" \

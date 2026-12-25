@@ -1144,6 +1144,9 @@ jobs:
         if: needs.changes.outputs.require-clean-megalinter == 'true'
         id: copy-paste-policy
         uses: $/.github/actions/require-zero-jscpd
+      - name: Retry lost schema downloads
+        id: schema-downloads
+        uses: $/.github/actions/retry-schema-downloads
 
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
@@ -1305,7 +1308,7 @@ jobs:
       && needs.verify-fix-head.result == 'success'
       && needs.tidy.result == 'success'
       && needs.tidy.outputs.fixes-created == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1325,7 +1328,7 @@ jobs:
       && needs.golangci-lint.result == 'success'
       && needs.golangci-lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1353,7 +1356,7 @@ jobs:
       && needs.lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped')
       && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped

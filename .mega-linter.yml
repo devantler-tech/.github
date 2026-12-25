@@ -24,6 +24,11 @@ BASH_SHFMT_ARGUMENTS: [-i, "2"]
 REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE:
   ["bash", "/github/workspace/.scripts/scan-osv-source.sh"]
 
+# Trivy reads its YAML exception file only when it is named. The full path also
+# works when a test scans one folder of this repository.
+REPOSITORY_TRIVY_ARGUMENTS:
+  ["--ignorefile", "/github/workspace/.trivyignore.yaml"]
+
 # Full catalogue scans need time for external requests and retries. Keep the
 # scanner bounded inside the 20-minute job so it can report individual links.
 SPELL_LYCHEE_TIMEOUT_SECONDS: 540

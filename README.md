@@ -608,11 +608,12 @@ repeat the burst after a failure.
 **Which botantler pull requests qualify.** Both botantler Apps open programmed updates and agents'
 work, because the GitHub token broker mints from either App for every caller. So for those two
 authors the workflow also checks the branch, on live state, before it approves or arms anything. It
-accepts skill updates (`deps/agent-skills-update` and `deps/agent-skills-update-*`), template syncs
-(`chore/template-sync_*`), Cask bumps in homebrew-tap (`bump-*`) and agent-plugins' release pull
-request (`release-please--branches--main`), from the repository itself and never from a fork. Any
-other branch, agents' namespaces included, merges through the green-review gate instead. A new
-updater adds its branch to `.scripts/is-armable-bot-branch.sh`. Other trusted authors are unaffected.
+accepts template syncs (`chore/template-sync_*`), Cask bumps in homebrew-tap (`bump-*`) and
+agent-plugins' release pull request (`release-please--branches--main`), from the repository itself
+and never from a fork. Any other branch, agents' namespaces included, merges through the green-review
+gate instead. So do skill updates (`deps/agent-skills-update*`): they change what our agents are told
+to do, so each one is read first. A new updater adds its branch to
+`.scripts/is-armable-bot-branch.sh`. Other trusted authors are unaffected.
 
 **With review enforcement turned on** — the `enforce-review-gates` input, or the
 `ENFORCE_MERGE_GATES` repository/organization variable — it additionally requires, on the PR's
@@ -1159,19 +1160,19 @@ generator and regenerate it; CI checks the complete projection and credential bo
 
 #### Inputs
 
-| Key                         | Type            | Default | Required | Description                                                                                                                                                             |
-|-----------------------------|-----------------|---------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login                                                                                                                                               |
-| `working-directory`         | Input (string)  | `""`    | No       | Go module directory; empty selects the repository root                                                                                                                  |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the tracked module-local PostgreSQL 17 test fixture                                                                                                           |
-| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                             |
-| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                                       |
-| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                                   |
-| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free.           |
-| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                                        |
-| `apply-signed-fixes`        | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                               |
-| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                                 |
-| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                             |
+| Key                         | Type            | Default | Required | Description                                                                                                                                                   |
+|-----------------------------|-----------------|---------|----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login                                                                                                                                     |
+| `working-directory`         | Input (string)  | `""`    | No       | Go module directory; empty selects the repository root                                                                                                        |
+| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the tracked module-local PostgreSQL 17 test fixture                                                                                                 |
+| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                   |
+| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                             |
+| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                         |
+| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free. |
+| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                              |
+| `apply-signed-fixes`        | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                     |
+| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                       |
+| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                   |
 
 </details>
 
@@ -1225,6 +1226,9 @@ caller’s complete checkout with the pinned MegaLinter cupcake or Go flavor.
 It requires a report from a scan that examined files and found zero errors
 and warnings. Configure the applicable linters in the caller’s root
 `.mega-linter.yml`.
+
+The schema check tries a lost schema download three times. If the download still
+fails, the check fails too, because it could not check every file.
 
 ```yaml
 jobs:

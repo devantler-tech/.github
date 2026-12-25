@@ -33,3 +33,10 @@ rules:
   # every call site. A global disable is clearer than an `ignore` on each.
   secrets-outside-env:
     disable: true
+  # dangerous-triggers: one accepted finding, the comment trigger in
+  # enable-auto-merge.yaml. The reason is beside the trigger. Keep it here with
+  # its line number: an inline ignore would silence this rule for the whole file.
+  # If the line moves, the finding returns. Check the trigger, then update the number.
+  dangerous-triggers:
+    ignore:
+      - enable-auto-merge.yaml:81

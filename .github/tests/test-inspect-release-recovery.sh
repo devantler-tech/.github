@@ -12,87 +12,13 @@ fail() {
   exit 1
 }
 [[ -f "$workflow" ]] || fail 'read-only workflow is missing'
-# Collect, keyed by identity, every broker trust policy in $1 that could admit the workflow ref $3:
-# one whose name or content matches $2, one whose job_workflow_ref (anchored, as the broker matches
-# it) admits $3, or one with no job_workflow_ref at all. A policy whose one issuer is the platform
-# cluster is judged by its name and content alone, since that issuer never signs a workflow token. The
-# broker reads <identity>.sts.yaml for any identity, dot-prefixed ones included.
-collect_policies() {
-  local policy found=()
-  shopt -s nullglob dotglob
-  found=("$1"/*.sts.yaml)
-  shopt -u nullglob dotglob
-  ((${#found[@]} > 0)) || fail "no broker trust policies found in $1"
-  for policy in "${found[@]}"; do
-    yq -o=json -I=0 '.' "$policy" | jq -c --arg identity "$(basename "$policy" .sts.yaml)" '{($identity): .}'
-  done | jq -s --arg names "$2" --arg ref "$3" '
-    def cluster:
-      .issuer == "https://oidc.platform.devantler.tech" and
-      (keys as $fields | [
-        ["issuer","permissions","subject"],
-        ["issuer","permissions","repositories","subject"],
-        ["issuer","permissions","repository_ids","subject"]
-      ] | any(.[]; . == $fields));
-    def admits: (cluster | not) and ((.claim_pattern.job_workflow_ref // null) as $p | $p == null or ($ref | test("^(?:" + $p + ")$")));
-    add | with_entries(select((.key + (.value | tostring) | test($names)) or (.value | admits)))'
-}
+# shellcheck source=.github/tests/release-recovery-fixtures.sh
+source "$root/.github/tests/release-recovery-fixtures.sh"
 policy_names='inspect-release-recovery|release-recovery-inspect'
 policy_ref='devantler-tech/.github/.github/workflows/inspect-release-recovery.yaml@refs/heads/main'
 collect_policies "$root/.github/chainguard" "$policy_names" "$policy_ref" >"$work/policies.json"
 # The collector must see every policy shape that could admit the inspector, and only those.
-mkdir "$work/chainguard-control"
-cat >"$work/chainguard-control/.release-recovery-inspect.sts.yaml" <<'YAML'
-issuer: https://token.actions.githubusercontent.com
-subject: repo:devantler-tech/.github:ref:refs/heads/main
-claim_pattern:
-  repository_owner_id: "178524219"
-  job_workflow_ref: devantler-tech/\.github/\.github/workflows/inspect-release-recovery\.yaml@refs/heads/main
-permissions:
-  contents: read
-YAML
-sed 's#inspect-release-recovery\\.yaml#[a-z-]+\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" >"$work/chainguard-control/generic.sts.yaml"
-sed '/job_workflow_ref/d' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" >"$work/chainguard-control/unpinned.sts.yaml"
-sed 's#inspect-release-recovery\\.yaml#create-release\\.yaml#' "$work/chainguard-control/.release-recovery-inspect.sts.yaml" >"$work/chainguard-control/other.sts.yaml"
-# A policy for the cluster's own tokens cannot admit a workflow. It counts once its name or content
-# matches, its issuer is spelled in any other way, or it has any field but these three and the list of
-# repositories its token is for: the broker reads field names in any case.
-cat >"$work/chainguard-control/cluster.sts.yaml" <<'YAML'
-issuer: https://oidc.platform.devantler.tech
-subject: system:serviceaccount:example:example
-permissions:
-  contents: read
-YAML
-sed 's#:example$#:release-recovery-inspect#' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-named.sts.yaml"
-sed 's#^issuer: .*#&/#' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-slash.sts.yaml"
-{
-  cat "$work/chainguard-control/cluster.sts.yaml"
-  echo 'issuer_pattern: .*'
-} >"$work/chainguard-control/cluster-pattern.sts.yaml"
-{
-  cat "$work/chainguard-control/cluster.sts.yaml"
-  echo 'Issuer_Pattern: .*'
-} >"$work/chainguard-control/cluster-case.sts.yaml"
-sed '/^issuer:/d' "$work/chainguard-control/cluster.sts.yaml" >"$work/chainguard-control/cluster-none.sts.yaml"
-{
-  cat "$work/chainguard-control/cluster.sts.yaml"
-  printf 'repositories:\n  - example\n'
-} >"$work/chainguard-control/cluster-repositories.sts.yaml"
-{
-  cat "$work/chainguard-control/cluster.sts.yaml"
-  printf 'Repositories:\n  - example\n'
-} >"$work/chainguard-control/cluster-spelled.sts.yaml"
-{
-  cat "$work/chainguard-control/cluster.sts.yaml"
-  printf 'repository_ids:\n  - 123\n'
-} >"$work/chainguard-control/cluster-repository-ids.sts.yaml"
-{
-  cat "$work/chainguard-control/cluster.sts.yaml"
-  printf 'Repository_Ids:\n  - 123\n'
-} >"$work/chainguard-control/cluster-repository-ids-spelled.sts.yaml"
-{
-  cat "$work/chainguard-control/cluster-repositories.sts.yaml"
-  printf 'repository_ids:\n  - 123\n'
-} >"$work/chainguard-control/cluster-two-selectors.sts.yaml"
+write_policy_controls "$work/chainguard-control" .release-recovery-inspect inspect-release-recovery read
 [[ "$(collect_policies "$work/chainguard-control" "$policy_names" "$policy_ref" | jq -c 'keys')" == '[".release-recovery-inspect","cluster-case","cluster-named","cluster-none","cluster-pattern","cluster-repository-ids-spelled","cluster-slash","cluster-spelled","cluster-two-selectors","generic","unpinned"]' ]] ||
   fail 'the trust policy collector misclassified a policy for the inspector'
 yq -o=json '.' "$workflow" >"$work/workflow.json"
@@ -189,22 +115,7 @@ mkdir -p "$work/bin" "$work/archive/catalogue/.github/scripts/inspect-release-re
 printf 'module fixture\n\ngo 1.23.0\n' >"$work/archive/catalogue/.github/scripts/inspect-release-recovery/go.mod"
 printf 'package main\nfunc main() {}\n' >"$work/archive/catalogue/.github/scripts/inspect-release-recovery/main.go"
 tar -czf "$work/valid.tar.gz" -C "$work/archive" catalogue
-cat >"$work/bin/curl" <<'CURL'
-#!/usr/bin/env bash
-set -euo pipefail
-fixture="$(cd "$(dirname "$0")/.." && pwd -P)"
-printf 'request\n' >> "$fixture/transport-used"
-[[ -z "${GH_TOKEN-}${GITHUB_TOKEN-}${CURL_HOME-}${HTTPS_PROXY-}" ]]
-expected=(--disable --fail --silent --show-error --location
-  --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 --retry 3
-  --output "$fixture/runner/inspector.tar.gz"
-  'https://codeload.github.com/devantler-tech/.github/tar.gz/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')
-[[ "$#" == "${#expected[@]}" ]]
-index=0
-for arg in "$@"; do [[ "$arg" == "${expected[index]}" ]]; index=$((index+1)); done
-cp "$fixture/payload.tar.gz" "$fixture/runner/inspector.tar.gz"
-CURL
-chmod +x "$work/bin/curl"
+write_source_curl "$work" inspector.tar.gz
 cp "$work/valid.tar.gz" "$work/payload.tar.gz"
 mkdir "$work/download"
 (

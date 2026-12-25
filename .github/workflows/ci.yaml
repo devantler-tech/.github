@@ -4492,6 +4492,12 @@ jobs:
       - name: Verify the native copy-paste verdict
         run: bash .github/tests/test-megalinter-jscpd.sh
 
+      - name: Install the production schema check wrapper
+        uses: $/.github/actions/retry-schema-downloads
+
+      - name: Verify that the schema check never passes unchecked
+        run: bash .github/tests/test-schema-downloads.sh
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]

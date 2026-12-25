@@ -23,7 +23,7 @@ The comment lets Renovate update the version, if your Renovate configuration rea
 
 ## Inputs
 
-| Name      | Description                                                  | Default             |
-|-----------|--------------------------------------------------------------|---------------------|
-| `version` | KSail version to install. `latest` installs the newest one.  | `latest`            |
-| `token`   | Token used to download the public release.                   | `${{ github.token }}` |
+| Name      | Description                                                 | Default               |
+|-----------|-------------------------------------------------------------|-----------------------|
+| `version` | KSail version to install. `latest` installs the newest one. | `latest`              |
+| `token`   | Token used to download the public release.                  | `${{ github.token }}` |
