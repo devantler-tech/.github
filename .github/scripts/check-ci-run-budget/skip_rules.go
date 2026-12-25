@@ -144,6 +144,9 @@ func readJobGates(workflow string) (map[string]jobGate, error) {
 }
 
 func readCondition(value string, nested []string) (string, error) {
+	// These blocks keep their last newline. After an expression in ${{ }} that newline
+	// makes the condition a text, which GitHub always reads as true.
+	keepsNewline := value == ">" || value == "|"
 	switch value {
 	case ">", ">-", "|", "|-":
 		value = strings.Join(nested, " ")
@@ -156,7 +159,7 @@ func readCondition(value string, nested []string) (string, error) {
 	value = strings.Join(strings.Fields(value), " ")
 	if inner, opened := strings.CutPrefix(value, "${{ "); opened {
 		inner, closed := strings.CutSuffix(inner, " }}")
-		if !closed || strings.Contains(inner, "${{") || strings.Contains(inner, "}}") {
+		if keepsNewline || !closed || strings.Contains(inner, "${{") || strings.Contains(inner, "}}") {
 			return "", errJobGates
 		}
 		value = inner
