@@ -28,7 +28,8 @@ func TestChildZeroExitCannotHideAPIFailure(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	err := RunChild(ctx, g, []string{"/bin/sh", "-c", `curl -s -H 'Authorization: token fixture-token' "$INPUT_GITHUB_URL/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Task&per_page=30" >/dev/null; curl -s -X POST -H 'Authorization: token fixture-token' -d '{"title":"Task","body":"source","labels":[],"assignees":[]}' "$INPUT_GITHUB_URL/repos/offline/fixture/issues" >/dev/null; exit 0`}, []string{"PATH=/usr/bin:/bin"}, io.Discard)
+	// The scanner sees a login in the curl header; the token is made up.
+	err := RunChild(ctx, g, []string{"/bin/sh", "-c", `curl -s -H 'Authorization: token fixture-token' "$INPUT_GITHUB_URL/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Task&per_page=30" >/dev/null; curl -s -X POST -H 'Authorization: token fixture-token' -d '{"title":"Task","body":"source","labels":[],"assignees":[]}' "$INPUT_GITHUB_URL/repos/offline/fixture/issues" >/dev/null; exit 0`}, []string{"PATH=/usr/bin:/bin"}, io.Discard) // betterleaks:allow
 	if err == nil || writes != 0 {
 		t.Fatalf("zero child exit hid API failure or replayed a write: err=%v writes=%d", err, writes)
 	}
