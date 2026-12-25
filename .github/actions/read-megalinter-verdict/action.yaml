@@ -45,8 +45,17 @@ runs:
     - name: Annotate linter findings
       if: steps.report.outputs.clean != 'true'
       shell: bash
+      env:
+        OPEN_FINDINGS: ${{ inputs.linters-with-open-findings }}
       run: |
         report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+        if [[ -n "${OPEN_FINDINGS:-}" ]]; then
+          jq -r --arg open "$OPEN_FINDINGS" '
+            ($open | [splits("[[:space:]]+") | select(. != "")]) - [.linters[].name] | .[] |
+            select(test("\\A[A-Z0-9_]{1,128}\\z")) |
+            "::warning title=MegaLinter::\(.) is in linters-with-open-findings, but the scan did not run it."
+          ' "$report" 2>/dev/null || true
+        fi
         if ! annotations=$(jq -rs '
           def count: type == "number" and . >= 0 and floor == .;
           def valid_linter:

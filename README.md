@@ -1253,8 +1253,8 @@ A repository with old findings can require the scan before all of them are gone.
 linters that still have findings in `linters-with-open-findings`, by their MegaLinter key.
 Every other linter must be clean, so a new finding there fails the check. The named linters
 still run and still show their findings in the log. New findings in a named linter do not
-fail the check, so keep the list short and remove a name as soon as its findings are gone. The
-check gives a notice when that is the case.
+fail the check, and neither does a crash of that linter. So keep the list short and remove a
+name as soon as its findings are gone. The check gives a notice when that is the case.
 
 ```yaml
     with:

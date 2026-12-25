@@ -317,6 +317,9 @@ jq '.linters[0].name = "YAML_YAMLLINT\n::error::injected"' "$scratch/findings.js
 [[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
 rm "$report"
 [[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
+# A listed name that the scan did not run is named, so a misspelling is easy to find.
+jq '.linters[0].name = "SPELL_CSPELL"' "$scratch/clean.json" >"$report"
+[[ "$(OPEN_FINDINGS='SPELL_CSPELL SPELL_CSPEL ::error::x' bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter::SPELL_CSPEL is in linters-with-open-findings, but the scan did not run it.' ]]
 
 LINT_RESULT=success FINDINGS_CLEAN=true bash -euo pipefail -c "$go_gate"
 for pair in 'success false' 'success' 'skipped true' 'failure true'; do
