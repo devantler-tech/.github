@@ -11,6 +11,7 @@ exclude = [
   '^https://codeload\.github\.com/\$CATALOGUE_REPOSITORY/tar\.gz/\$CATALOGUE_SHA$',
   '^https://files\.pythonhosted\.org/packages/\$(%7B|\{)package_path(%7D|\})/zizmor-',
   '^https://github\.com/\$(%7B|\{)REPO(%7D|\})/issues/\$(%7B|\{)ISSUE_NUMBER(%7D|\})$',
+  '^https://github\.com/google/osv-scanner/releases/download/\OSV_VERSION(%7D|\})/osv-scanner_linux_amd64$',
   '^https://nuget\.pkg\.github\.com/\$$',
   # Made-up packages, repositories and advisories in offline test data.
   '^https://github\.com/offline/fixture-(dependency|package)$',
