@@ -6,7 +6,7 @@ on:
 permissions: {}
 jobs:
   scan:
-    name: ${{ matrix.machine }}-${{ matrix.order }}
+    name: ${{ matrix.order }}-${{ matrix.machine }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -14,9 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        alt: [zswap-8GiB-100]
-        machine: [a, b, c]
-        order: [old-first, new-first]
+        order: [disk, compressed]
+        machine: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -36,11 +35,11 @@ jobs:
           set -euo pipefail
           for _ in 1 2 3; do go list -deps ./... >/dev/null && break; sleep 5; done
           GOBIN=$RUNNER_TEMP/bin GOTOOLCHAIN=go1.27.2 GOWORK=off go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
-          sudo fallocate -l 4G /swap-old; sudo fallocate -l 12G /swap-new
+          sudo fallocate -l 4G /swap-old; sudo fallocate -l 8G /swap-new
           sudo chmod 600 /swap-old /swap-new; sudo mkswap /swap-old; sudo mkswap /swap-new
-      - name: Scan twice
+      - name: Scan once
         env:
-          ALT: ${{ matrix.alt }}
+          ALT: zswap-8GiB-100
           ORDER: ${{ matrix.order }}
           GOTOOLCHAIN: local
         run: |
@@ -62,4 +61,4 @@ jobs:
           old() { one old /swap-old N 8GiB 100; }
           new() { one new /swap-new Y "$limit" "$gogc"; }
           echo "alternative $z $limit $gogc"
-          if [ "$ORDER" = old-first ]; then old; new; else new; old; fi
+          if [ "$ORDER" = disk ]; then old; else new; fi
