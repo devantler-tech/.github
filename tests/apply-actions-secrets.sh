@@ -11,6 +11,8 @@ fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
+# shellcheck source=tests/workflow-boundary.shlib
+source "$root/tests/workflow-boundary.shlib"
 cases=0
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'STUB'
@@ -720,12 +722,7 @@ verify() {
     ([.. | strings | select(test("\\{\\{[^}]*(secrets|inputs|event)[^}]*\\}\\}"; "i"))] | length) == 0
   ' "$1" >/dev/null 2>&1
 }
-verify "$work/workflow.json" || fail 'the workflow lost its reviewed boundary'
-while IFS=$'\t' read -r name mutation; do
-  jq "$mutation" "$work/workflow.json" >"$work/mutated.json"
-  if verify "$work/mutated.json"; then fail "accepted $name"; fi
-  cases=$((cases + 1))
-done <<'CASES'
+verify_workflow <<'CASES'
 any branch	.jobs["actions-secrets-apply"].if="true"
 a pull request trigger	.on.pull_request={}
 a run that is started again	.jobs["actions-secrets-apply"].if |= sub(" && github.run_attempt == 1";"")

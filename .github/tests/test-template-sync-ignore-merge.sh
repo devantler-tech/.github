@@ -19,6 +19,8 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=.github/tests/template-sync-fixtures.sh
+source "$repo_root/.github/tests/template-sync-fixtures.sh"
 merger="$repo_root/.github/scripts/merge-template-sync-ignore.sh"
 signer="$repo_root/.github/scripts/replace-template-sync-commit.sh"
 workflow="$repo_root/.github/workflows/template-sync.yaml"
@@ -86,21 +88,8 @@ write_fake_gh() {
   cat >"$1/gh" <<'FAKE_GH'
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "${1:-}" == "api" ]] || exit 91
-shift
-method=GET
-endpoint=""
-accept=""
-while (($#)); do
-  case "$1" in
-    -X|--method) method="$2"; shift 2 ;;
-    --input) [[ "$2" == "-" ]] || exit 92; shift 2 ;;
-    -H|--header) accept="$2"; shift 2 ;;
-    --*) exit 90 ;;
-    *) [[ -z "$endpoint" ]] || exit 93; endpoint="$1"; shift ;;
-  esac
-done
-printf '%s %s\n' "$method" "$endpoint" >>"$FAKE_GH_LOG"
+source "$TEMPLATE_SYNC_FIXTURES"
+parse_gh_api_call "$@"
 
 case "$method $endpoint" in
   "GET repos/example/template/contents/.templatesyncignore?ref=main" | "GET repos/example/template/contents/lists/.templatesyncignore?ref=main")
@@ -146,13 +135,6 @@ case "$method $endpoint" in
 esac
 FAKE_GH
   chmod +x "$1/gh"
-}
-
-init_repo() {
-  git init -q -b main "$1"
-  git -C "$1" config user.name "Test User"
-  git -C "$1" config user.email "test@example.com"
-  git -C "$1" config commit.gpgsign false
 }
 
 # The template ships a test it marks template-only, added to its list AFTER the target was created.

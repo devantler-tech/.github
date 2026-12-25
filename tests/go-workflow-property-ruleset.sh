@@ -9,6 +9,8 @@ fail() {
   printf 'go-workflow-property-ruleset: %s\n' "$*" >&2
   return 1
 }
+# shellcheck source=tests/ruleset.shlib
+source "$root/tests/ruleset.shlib"
 # Compare the opt-in rule in the render at $1 with the language rule beside it.
 check_rule() {
   local rendered
@@ -77,26 +79,13 @@ check_values() {
     return 1
   }
 }
-check_ci() {
-  local steps
-  steps="$(yq -o=json -I=0 '.jobs["validate-manifests"].steps' "$1")" || {
-    fail 'unreadable CI'
-    return 1
-  }
-  jq -e '[.[] | select(.run == "bash tests/go-workflow-property-ruleset.sh")]
-    | length == 1 and (.[0] | has("if") | not)
-      and (.[0] | has("continue-on-error") | not)' <<<"$steps" >/dev/null || {
-    fail 'missing unconditional CI guard'
-    return 1
-  }
-}
 kubectl kustomize "$root/deploy" >"$work/render.yaml" || {
   fail 'render failed'
   exit 1
 }
 check_rule "$work/render.yaml"
 check_values "$work/render.yaml"
-check_ci "$root/.github/workflows/ci.yaml"
+check_ci "$root/.github/workflows/ci.yaml" 'bash tests/go-workflow-property-ruleset.sh'
 selector='select(.kind == "OrganizationRuleset" and .metadata.name == "require-workflows-go-by-property")'
 mutations=(
   '.spec.managementPolicies += ["Delete"]'
@@ -128,20 +117,12 @@ mutations=(
 )
 for mutation in "${mutations[@]}"; do
   yq "($selector) |= ($mutation)" "$work/render.yaml" >"$work/bad.yaml"
-  if check_rule "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
-    fail "accepted mutation $mutation"
-    exit 1
-  fi
-  grep -qF 'unexpected opted-in Go projects policy' "$work/diagnostic"
+  refuse "mutation $mutation" 'unexpected opted-in Go projects policy' check_rule "$work/bad.yaml"
 done
 # A second copy of the rule, or none at all, is not the reviewed policy.
 for control in "[$selector | .metadata.name = \"duplicate-go-opt-in\"] + [.] | .[]" "del($selector)"; do
   yq "$control" "$work/render.yaml" >"$work/bad.yaml"
-  if check_rule "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
-    fail "accepted control $control"
-    exit 1
-  fi
-  grep -qF 'unexpected opted-in Go projects policy' "$work/diagnostic"
+  refuse "control $control" 'unexpected opted-in Go projects policy' check_rule "$work/bad.yaml"
 done
 # Opting in another repository, or dropping platform, is a reviewed decision.
 value_selector='select(.kind == "RepositoryCustomProperty" and .spec.forProvider.propertyName == "AlwaysValidateGoProject")'
@@ -149,21 +130,7 @@ for control in \
   "($value_selector | select(.spec.forProvider.repository == \"ksail\")).spec.forProvider.propertyValue = [\"true\"]" \
   "($value_selector | select(.spec.forProvider.repository == \"platform\")).spec.forProvider.propertyValue = [\"false\"]"; do
   yq "$control" "$work/render.yaml" >"$work/bad.yaml"
-  if check_values "$work/bad.yaml" >"$work/diagnostic" 2>&1; then
-    fail "accepted value control $control"
-    exit 1
-  fi
-  grep -qF 'unexpected opted-in repositories' "$work/diagnostic"
+  refuse "value control $control" 'unexpected opted-in repositories' check_values "$work/bad.yaml"
 done
-for mutation in \
-  'del(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/go-workflow-property-ruleset.sh"))' \
-  '(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/go-workflow-property-ruleset.sh")).if = "false"' \
-  '(.jobs["validate-manifests"].steps[] | select(.run == "bash tests/go-workflow-property-ruleset.sh")).continue-on-error = true'; do
-  yq "$mutation" "$root/.github/workflows/ci.yaml" >"$work/ci.yaml"
-  if check_ci "$work/ci.yaml" >"$work/diagnostic" 2>&1; then
-    fail 'accepted weakened CI guard'
-    exit 1
-  fi
-  grep -qF 'missing unconditional CI guard' "$work/diagnostic"
-done
+refuse_weakened_ci 'bash tests/go-workflow-property-ruleset.sh'
 printf 'go-workflow-property-ruleset: PASS; opt-in rule mirrors the language rule; %s rejection controls\n' "$((${#mutations[@]} + 7))"

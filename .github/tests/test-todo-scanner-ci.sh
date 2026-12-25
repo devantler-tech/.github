@@ -37,17 +37,9 @@ guard() {
 }
 guard "$work/ci.json"
 [[ "${2:-}" != --guard-only ]] || exit 0
-while IFS=$'\t' read -r label mutation diagnostic; do
-  jq "$mutation" "$work/ci.json" >"$work/mutated.json"
-  if guard "$work/mutated.json" >"$work/result" 2>&1; then
-    echo "FAIL: $label was accepted" >&2
-    exit 1
-  fi
-  grep -qF "$diagnostic" "$work/result" || {
-    cat "$work/result"
-    exit 1
-  }
-done <<'CASES'
+# shellcheck source=.github/tests/mutation-cases.sh
+source "$root/.github/tests/mutation-cases.sh"
+refuse_mutations "$work/ci.json" <<'CASES'
 write permission	.jobs["test-todo-scanner"].permissions.issues="write"	contents-read-only
 live credential	.jobs["test-todo-scanner"].env.TOKEN="${{ secrets.APP_PRIVATE_KEY }}"	live credentials
 persisted checkout	.jobs["test-todo-scanner"].steps |= map(if (.uses // ""|startswith("actions/checkout@")) then .with["persist-credentials"]=true else . end)	persisted credentials

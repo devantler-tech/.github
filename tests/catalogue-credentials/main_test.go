@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -26,6 +27,49 @@ func fixture(t *testing.T, files map[string]string) string {
 	return root
 }
 
+// decodeFixture parses action metadata that a test hands straight to the auditor.
+func decodeFixture(t *testing.T, body string) object {
+	t.Helper()
+	metadata, err := decode([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return metadata
+}
+
+// runGit runs one Git command in root and returns its trimmed output.
+func runGit(t *testing.T, root string, args ...string) string {
+	t.Helper()
+	output, err := exec.Command("git", append([]string{"-C", root}, args...)...).Output()
+	if err != nil {
+		t.Fatalf("git %v: %v %s", args, err, output)
+	}
+	return strings.TrimSpace(string(output))
+}
+
+// commitFixture commits path in the repository at root and returns the new revision.
+func commitFixture(t *testing.T, root, path string) string {
+	t.Helper()
+	runGit(t, root, "add", "--", path)
+	runGit(t, root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "fixture")
+	return runGit(t, root, "rev-parse", "HEAD")
+}
+
+// auditHelperCheckout audits a workflow that checks out revision as helper and runs its fixture action.
+func auditHelperCheckout(t *testing.T, root, revision string) error {
+	t.Helper()
+	ci := "permissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n        with: {repository: devantler-tech/.github, ref: " + revision + ", path: helper}\n      - uses: ./helper/actions/fixture\n"
+	if e := os.MkdirAll(filepath.Join(root, ".github/workflows"), 0700); e != nil {
+		t.Fatal(e)
+	}
+	if e := os.WriteFile(filepath.Join(root, ".github/workflows/ci.yaml"), []byte(ci), 0600); e != nil {
+		t.Fatal(e)
+	}
+	a := auditor{root: root, sources: map[string]object{}, active: map[string]bool{}}
+	c := context{"github.repository": "devantler-tech/.github", "github.event_name": "pull_request", "github.token": builtinToken{}, "secrets.github_token": builtinToken{}}
+	return a.workflow(".github/workflows/ci.yaml", "", c, nil, nil, nil)
+}
+
 // TestCredentialAuthority rejects new reachable writers while admitting proven skipped leaves.
 func TestCredentialAuthority(t *testing.T) {
 	cases := []struct{ name, ci, called, want string }{
@@ -36,6 +80,8 @@ func TestCredentialAuthority(t *testing.T) {
 		{"missing dry run exposes writer", "permissions: {}\njobs:\n  caller:\n    permissions: {contents: write}\n    uses: ./.github/workflows/callee.yaml\n", "on:\n  workflow_call:\n    inputs:\n      dry-run: {type: boolean, default: false}\npermissions: {}\njobs:\n  writer:\n    if: ${{ !inputs.dry-run }}\n    permissions: {contents: write}\n    steps: [{run: echo fixture}]\n", "write authority"},
 		{"skipped dependency blocks writer", "permissions: {}\njobs:\n  skip:\n    if: false\n    permissions: {}\n    steps: [{run: echo fixture}]\n  writer:\n    needs: skip\n    permissions: {contents: write}\n    steps: [{run: echo fixture}]\n", "", ""},
 		{"always restores writer", "permissions: {}\njobs:\n  skip:\n    if: false\n    permissions: {}\n    steps: [{run: echo fixture}]\n  writer:\n    needs: skip\n    if: ${{ always() }}\n    permissions: {contents: write}\n    steps: [{run: echo fixture}]\n", "", "write authority"},
+		{"skipped result blocks writer", "permissions: {}\njobs:\n  skip:\n    if: false\n    permissions: {}\n    steps: [{run: echo fixture}]\n  writer:\n    needs: skip\n    if: ${{ always() && needs.skip.result != 'skipped' }}\n    permissions: {contents: write}\n    steps: [{run: echo fixture}]\n", "", ""},
+		{"skipped output is empty", "permissions: {}\njobs:\n  skip:\n    if: false\n    permissions: {}\n    outputs: {changed: 'true'}\n    steps: [{run: echo fixture}]\n  writer:\n    needs: skip\n    if: ${{ always() && needs.skip.outputs.changed != '' }}\n    permissions: {contents: write}\n    steps: [{run: echo fixture}]\n", "", ""},
 		{"unknown gate cannot clear writer", "permissions: {}\njobs:\n  writer:\n    if: ${{ vars.MAYBE == 'false' }}\n    permissions: {contents: write}\n    steps: [{run: echo fixture}]\n", "", "write authority"},
 		{"bulk inheritance", "permissions: {}\njobs:\n  caller:\n    permissions: {contents: read}\n    secrets: inherit\n    uses: ./.github/workflows/callee.yaml\n", "on: {workflow_call: {}}\npermissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps: [{run: echo fixture}]\n", "external secret"},
 		{"mutable first party source", "permissions: {}\njobs:\n  caller:\n    permissions: {contents: read}\n    uses: devantler-tech/.github/.github/workflows/callee.yaml@main\n", "", "UNKNOWN"},

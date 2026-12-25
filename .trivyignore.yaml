@@ -1,0 +1,29 @@
+# These two test modules pin an old golang.org/x/text on purpose: their tests
+# prove that the vulnerability check finds it. Nothing builds or ships them.
+# Any other finding, or the same one in another file, still fails the scan.
+vulnerabilities:
+  - id: CVE-2020-14040
+    paths:
+      - .github/tests/govulncheck-allowlist/go.mod
+      - .github/tests/govulncheck-generics/go.mod
+    statement: Deliberately vulnerable test module
+  - id: CVE-2021-38561
+    paths:
+      - .github/tests/govulncheck-allowlist/go.mod
+      - .github/tests/govulncheck-generics/go.mod
+    statement: Deliberately vulnerable test module
+  - id: CVE-2022-32149
+    paths:
+      - .github/tests/govulncheck-allowlist/go.mod
+      - .github/tests/govulncheck-generics/go.mod
+    statement: Deliberately vulnerable test module
+  - id: CVE-2026-56851
+    paths:
+      - .github/tests/govulncheck-allowlist/go.mod
+      - .github/tests/govulncheck-generics/go.mod
+    statement: Deliberately vulnerable test module
+  - id: CVE-2026-56852
+    paths:
+      - .github/tests/govulncheck-allowlist/go.mod
+      - .github/tests/govulncheck-generics/go.mod
+    statement: Deliberately vulnerable test module

@@ -23,18 +23,24 @@ base='{
   ]
 }'
 
-# expect <case> <want-exit> <jq-edit> [<message-fragment>]
-expect() {
-  local name="$1" want="$2" edit="$3" fragment="${4:-}" dir out rc
+# expect_file <case> <file-name> <want-exit> <jq-edit> [<message-fragment>]
+# Validates a folder that holds the base policy, changed by <jq-edit>, as <file-name>.
+expect_file() {
+  local name="$1" file="$2" want="$3" edit="$4" fragment="${5:-}" dir out rc
   dir="$tmp/$name"
   mkdir "$dir"
-  jq "$edit" <<<"$base" >"$dir/policy.json"
+  jq "$edit" <<<"$base" >"$dir/$file"
   rc=0
   out="$(bash "$validate" "$dir" 2>&1)" || rc=$?
   [ "$rc" = "$want" ] || fail "$name: exit $rc, want $want: $out"
   if [ -n "$fragment" ]; then
     grep -qF -- "$fragment" <<<"$out" || fail "$name: output lacks '$fragment': $out"
   fi
+}
+
+# expect <case> <want-exit> <jq-edit> [<message-fragment>]: the same for a file name that is not approved.
+expect() {
+  expect_file "$1" policy.json "${@:2}"
 }
 
 expect valid 0 '.'
@@ -153,19 +159,6 @@ expect all-files-all-repositories 0 '.conditions.workflow_path = {"include": ["~
 
 # Moving a policy to active is the maintainer's call, one file at a time: only a file on the
 # validator's approval list may be active, and approval never allows evaluate.
-# expect_file <case> <file-name> <want-exit> <jq-edit> [<message-fragment>]
-expect_file() {
-  local name="$1" file="$2" want="$3" edit="$4" fragment="${5:-}" dir out rc
-  dir="$tmp/$name"
-  mkdir "$dir"
-  jq "$edit" <<<"$base" >"$dir/$file"
-  rc=0
-  out="$(bash "$validate" "$dir" 2>&1)" || rc=$?
-  [ "$rc" = "$want" ] || fail "$name: exit $rc, want $want: $out"
-  if [ -n "$fragment" ]; then
-    grep -qF -- "$fragment" <<<"$out" || fail "$name: output lacks '$fragment': $out"
-  fi
-}
 approved=restrict-deploy-starters-world-at-ruin.json
 expect_file approved-active "$approved" 0 '.enforcement = "active"'
 expect_file approved-disabled "$approved" 0 '.'
