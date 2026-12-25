@@ -1,0 +1,21 @@
+name: Tidy Go module
+description: Run go mod tidy once, running it again only when a module download failed in transit.
+inputs:
+  module-directory:
+    description: The Go module directory, relative to the workspace, to tidy.
+    required: true
+runs:
+  using: composite
+  steps:
+    # Tidy also downloads modules that `go mod download` does not cover, such as the test
+    # dependencies of dependencies, so one dropped module-proxy connection could still fail
+    # the job (devantler-tech/.github#1248). Guarded by test-go-module-tidy.sh.
+    - name: Tidy the Go module
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        MODULE_DIR: ${{ inputs.module-directory }}
+        TIDY_MAX_ATTEMPTS: "3"
+        TIDY_BASE_DELAY: "5"
+      run: bash "$ACTION_PATH/tidy.sh" "$MODULE_DIR"
