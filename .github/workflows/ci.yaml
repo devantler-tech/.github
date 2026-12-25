@@ -2327,6 +2327,10 @@ jobs:
         shell: bash
         run: bash .github/tests/test-go-module-download.sh
 
+      - name: 🧪 Check go mod tidy retries only a lost download
+        shell: bash
+        run: bash .github/tests/test-go-module-tidy.sh
+
       - name: Check native Go cache evidence and failure controls
         shell: bash
         run: bash .github/tests/test-go-cache-native-observer.sh

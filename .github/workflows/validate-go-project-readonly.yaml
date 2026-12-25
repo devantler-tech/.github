@@ -430,7 +430,10 @@ jobs:
         with:
           module-directory: ${{ needs.changes.outputs.module-directory }}
       - name: "\U0001F9F9 go mod tidy"
-        run: go mod tidy
+        id: tidy-go-module
+        uses: $/.github/actions/tidy-go-module
+        with:
+          module-directory: ${{ needs.changes.outputs.module-directory }}
       # Anchored at the repository ROOT: `git add .` is cwd-scoped and this job's
       # defaults.run.working-directory can be a nested module.
       - name: "\U0001F4E6 Prepare and upload applied fixes"

@@ -175,6 +175,10 @@ hexadecimal checksum. Other matches are discarded before validation or saving.
 Right after the guard, the internal `download-go-modules` action downloads whatever the
 restore did not supply through the shared bounded retry, so one dropped module-proxy stream
 cannot fail the job; the build, test or lint that follows still runs once (#911).
+`go mod tidy` can still need modules that download does not cover, so the Tidy job runs it through
+the internal `tidy-go-module` action. That action runs tidy again only after a transport error; a
+checksum mismatch, a missing version or invalid input fails at once (#1248). Keep
+`test-go-module-tidy.sh` passing.
 A new job that sets up Go needs the same path, restore, guard and download steps and no save.
 Keep `test-go-module-download.sh` passing for the retry boundaries.
 MegaLinter runs in a container that cannot see the restored path, so its job moves the
