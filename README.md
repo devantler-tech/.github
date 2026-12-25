@@ -1270,7 +1270,7 @@ name as soon as its findings are gone. The check gives a notice when that is the
 | `validate-workflow-queues`   | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
 | `use-current-actionlint`     | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
 | `use-current-zizmor`         | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
-| `linters-with-open-findings` | Input (string)  | *(empty)* | No       | Linters, separated by spaces, that may still report findings. Every other linter must be clean.       |
+| `linters-with-open-findings` | Input (string)  | _(empty)_ | No       | Linters, separated by spaces, that may still report findings. Every other linter must be clean.       |
 
 </details>
 
