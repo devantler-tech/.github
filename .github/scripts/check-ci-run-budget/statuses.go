@@ -31,17 +31,8 @@ func (o statusOptions) event() string {
 }
 
 type statusReceipt struct {
-	Schema      int              `json:"schema"`
-	State       string           `json:"state"`
-	Scope       string           `json:"scope"`
-	Reason      string           `json:"reason"`
-	Repository  string           `json:"repository,omitempty"`
-	PullRequest uint64           `json:"pull_request,omitempty"`
-	Head        string           `json:"head_sha,omitempty"`
-	BaseBranch  string           `json:"base_branch,omitempty"`
-	BaseSHA     string           `json:"base_sha,omitempty"`
-	Fingerprint string           `json:"policy_sha256,omitempty"`
-	Statuses    []statusEvidence `json:"statuses,omitempty"`
+	pullRequestReceipt
+	Statuses []statusEvidence `json:"statuses,omitempty"`
 }
 
 type statusEvidence struct {
@@ -288,17 +279,16 @@ func observeStatuses(ctx context.Context, api reader, o statusOptions, repoID ui
 	return evidence, true
 }
 
+func initialStatusReceipt() statusReceipt {
+	return statusReceipt{pullRequestReceipt: refusedPullRequestReceipt("pull_request_required_statuses")}
+}
+
 func inspectStatuses(ctx context.Context, api reader, o statusOptions, now time.Time) (statusReceipt, int) {
-	result := statusReceipt{Schema: 1, State: "unknown", Scope: "pull_request_required_statuses", Reason: "invalid_arguments"}
+	result := initialStatusReceipt()
 	unknown := func(reason string) (statusReceipt, int) { result.Reason = reason; return result, 2 }
-	if !o.policyOptions.valid() || !shaPattern.MatchString(o.head) || o.pullRequest == 0 {
+	policy, observed := result.observePolicy(ctx, api, o)
+	if !observed {
 		return result, 2
-	}
-	result.Repository, result.PullRequest, result.Head = o.repository, o.pullRequest, o.head
-	result.BaseBranch, result.BaseSHA = o.branch, o.baseSHA
-	policy, code := inspectPolicy(ctx, o.policyOptions, api)
-	if code != 0 {
-		return unknown("branch_policy_unverified")
 	}
 	pr, valid := readStatusPullRequest(ctx, api, o, policy.Policy.RepositoryID)
 	if !valid {
@@ -328,22 +318,9 @@ func inspectStatuses(ctx context.Context, api reader, o statusOptions, now time.
 
 func executeStatuses(args []string, out io.Writer, api reader, now time.Time) int {
 	flags := flag.NewFlagSet("check-ci-run-budget statuses", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	var o statusOptions
-	flags.StringVar(&o.repository, "repository", "", "")
-	flags.StringVar(&o.head, "head-sha", "", "")
-	flags.StringVar(&o.branch, "base-branch", "", "")
-	flags.StringVar(&o.baseSHA, "base-sha", "", "")
-	flags.Uint64Var(&o.pullRequest, "pull-request", 0, "")
-	result := statusReceipt{Schema: 1, State: "unknown", Scope: "pull_request_required_statuses", Reason: "invalid_arguments"}
-	code := 2
-	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		result, code = inspectStatuses(ctx, api, o, now)
-	}
-	if err := json.NewEncoder(out).Encode(result); err != nil {
-		return 2
-	}
-	return code
+	o.bindFlags(flags)
+	return runCommand(flags, args, out, initialStatusReceipt(), func(ctx context.Context) (statusReceipt, int) {
+		return inspectStatuses(ctx, api, o, now)
+	})
 }

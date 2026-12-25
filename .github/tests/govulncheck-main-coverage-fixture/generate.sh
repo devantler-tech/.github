@@ -14,8 +14,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 formatter="$(cd ../.. && pwd)/scripts/format-generated-yaml.sh"
 
-GOOD_GATE="github.repository != 'x/y'
-      && ((
+# The two arms every fixture's gate is composed from, unless its defect is inside one.
+PULL_REQUEST_ARM="(
         (
           needs.changes.outputs.go == 'true'
           || (
@@ -23,10 +23,14 @@ GOOD_GATE="github.repository != 'x/y'
           )
         )
         && github.event_name == 'pull_request'
-      ) || (
+      )"
+DEFAULT_BRANCH_ARM="(
         needs.changes.outputs.go != ''
         && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      ))"
+      )"
+GOOD_ARMS="($PULL_REQUEST_ARM || $DEFAULT_BRANCH_ARM)"
+GOOD_GATE="github.repository != 'x/y'
+      && $GOOD_ARMS"
 
 GOOD_GO_FILTER="            go:
               - '**/*.go'"
@@ -96,33 +100,14 @@ emit event-gated.yaml \
   "$GOOD_GO_FILTER" "$GOOD_VULN_FILTER" "$GOOD_OUTPUTS" \
   "github.repository != 'x/y'
       && github.event_name == 'pull_request'
-      && ((
-        (
-          needs.changes.outputs.go == 'true'
-          || (
-            needs.changes.outputs.govulncheck == 'true'
-          )
-        )
-        && github.event_name == 'pull_request'
-      ) || (
-        needs.changes.outputs.go != ''
-        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      ))"
+      && $GOOD_ARMS"
 
 # ── 2. No default-branch clause at all: the path filter is the only gate. ─────────
 emit no-default-branch-clause.yaml \
   "no default-branch clause, so a non-Go push to the default branch reports green unscanned. Trips several coupled assertions; the blocks test pins the primary one." \
   "$GOOD_GO_FILTER" "$GOOD_VULN_FILTER" "$GOOD_OUTPUTS" \
   "github.repository != 'x/y'
-      && ((
-        (
-          needs.changes.outputs.go == 'true'
-          || (
-            needs.changes.outputs.govulncheck == 'true'
-          )
-        )
-        && github.event_name == 'pull_request'
-      ) || (
+      && ($PULL_REQUEST_ARM || (
         needs.changes.outputs.go != ''
       ))"
 
@@ -150,18 +135,7 @@ emit path-filter-inside-function-call.yaml \
   "$GOOD_GO_FILTER" "$GOOD_VULN_FILTER" "$GOOD_OUTPUTS" \
   "github.repository != 'x/y'
       && contains(fromJSON('[\"true\"]'), needs.changes.outputs.go)
-      && ((
-        (
-          needs.changes.outputs.go == 'true'
-          || (
-            needs.changes.outputs.govulncheck == 'true'
-          )
-        )
-        && github.event_name == 'pull_request'
-      ) || (
-        needs.changes.outputs.go != ''
-        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      ))"
+      && $GOOD_ARMS"
 
 # ── 6. A top-level ref predicate excludes the default branch anyway. ──────────────
 emit top-level-ref-predicate.yaml \
@@ -169,36 +143,14 @@ emit top-level-ref-predicate.yaml \
   "$GOOD_GO_FILTER" "$GOOD_VULN_FILTER" "$GOOD_OUTPUTS" \
   "github.repository != 'x/y'
       && github.ref != 'refs/heads/main'
-      && ((
-        (
-          needs.changes.outputs.go == 'true'
-          || (
-            needs.changes.outputs.govulncheck == 'true'
-          )
-        )
-        && github.event_name == 'pull_request'
-      ) || (
-        needs.changes.outputs.go != ''
-        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      ))"
+      && $GOOD_ARMS"
 
 # An extra arm must not scan a non-default push.
 emit extra-arm-not-pr-gated.yaml \
   "a third OR-arm scans non-default pushes." \
   "$GOOD_GO_FILTER" "$GOOD_VULN_FILTER" "$GOOD_OUTPUTS" \
   "github.repository != 'x/y'
-      && ((
-        (
-          needs.changes.outputs.go == 'true'
-          || (
-            needs.changes.outputs.govulncheck == 'true'
-          )
-        )
-        && github.event_name == 'pull_request'
-      ) || (
-        needs.changes.outputs.go != ''
-        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      ) || (
+      && ($PULL_REQUEST_ARM || $DEFAULT_BRANCH_ARM || (
         needs.changes.outputs.go == 'true'
         && github.event_name == 'push'
       ))"
@@ -229,10 +181,7 @@ emit govulncheck-output-not-consumed.yaml \
       && ((
         needs.changes.outputs.go == 'true'
         && github.event_name == 'pull_request'
-      ) || (
-        needs.changes.outputs.go != ''
-        && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      ))"
+      ) || $DEFAULT_BRANCH_ARM)"
 
 # ── 13. The dedicated output is never exposed, so the trigger silently never fires. ─
 emit missing-govulncheck-output.yaml \

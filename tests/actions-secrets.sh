@@ -10,6 +10,8 @@ fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
+# shellcheck source=tests/workflow-boundary.shlib
+source "$root/tests/workflow-boundary.shlib"
 cases=0
 mkdir -p "$work/bin" "$work/api"
 # The stand-in answers exactly the requests the check makes. A missing fixture is a 404, and a file
@@ -640,12 +642,7 @@ verify() {
     ([.. | strings | select(test("\\{\\{[^}]*secrets *[.\\[]"; "i"))] | length) == 0
   ' "$1" >/dev/null 2>&1
 }
-verify "$work/workflow.json" || fail 'the workflow lost its reviewed boundary'
-while IFS=$'\t' read -r name mutation; do
-  jq "$mutation" "$work/workflow.json" >"$work/mutated.json"
-  if verify "$work/mutated.json"; then fail "accepted $name"; fi
-  cases=$((cases + 1))
-done <<'CASES'
+verify_workflow <<'CASES'
 any branch	.jobs["actions-secrets-check"].if="true"
 a pull request trigger	.on.pull_request={}
 pushes to any branch	.on.push={"paths":["x"]}

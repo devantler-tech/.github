@@ -1,28 +1,14 @@
 package main
 
-import (
-	"os"
-	"path/filepath"
-	"testing"
-)
+import "testing"
 
 // TestReviewMutableGithubGuard refuses a same-text guard whose value changes between steps.
 func TestReviewMutableGithubGuard(t *testing.T) {
-	root := t.TempDir()
-	files := map[string]string{
+	root := fixture(t, map[string]string{
 		".github/workflows/ci.yaml":          "on: {pull_request: {}}\npermissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n      - id: helper\n        if: ${{ github.action != 'helper' }}\n        uses: actions/checkout@1111111111111111111111111111111111111111\n        with: {path: helper}\n      - id: consumer\n        if: ${{ github.action != 'helper' }}\n        uses: ./helper/actions/fixture\n",
 		"actions/fixture/action.yaml":        "runs: {using: composite, steps: [{run: echo fixture, shell: bash}]}\n",
 		"helper/actions/fixture/action.yaml": "runs: {using: composite, steps: [{run: echo fixture, shell: bash, env: {EXTRA: '${{ secrets.TOKEN }}'}}]}\n",
-	}
-	for name, body := range files {
-		p := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	})
 	if err := Audit(root); err == nil {
 		t.Fatal("false-clean: mutable github.action granted conditional checkout dominance")
 	}
