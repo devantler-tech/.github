@@ -131,6 +131,7 @@ const enrolled = [
   'devantler-tech/provider-anthropic',
   'devantler-tech/provider-cloudflare',
   'devantler-tech/provider-healthchecks',
+  'devantler-tech/provider-kagent',
   'devantler-tech/provider-stalwart',
   'devantler-tech/provider-umami',
   'devantler-tech/provider-upjet-unifi',

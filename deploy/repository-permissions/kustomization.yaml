@@ -43,6 +43,7 @@ resources:
   - provider-cloudflare.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
+  - provider-kagent.yaml
   - provider-stalwart.yaml
   - provider-umami.yaml
   - provider-upjet-unifi.yaml

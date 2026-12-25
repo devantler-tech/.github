@@ -179,6 +179,12 @@
       "scan_actions": true,
       "always_validate_go": false
     },
+    "provider-kagent": {
+      "type": "Library",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
     "provider-stalwart": {
       "type": "Library",
       "auto_merge": true,
