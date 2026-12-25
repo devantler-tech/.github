@@ -167,22 +167,30 @@ func TestRawPathsAndCredentialsAreBound(t *testing.T) {
 	}
 }
 
-func TestConcurrentCreationConsumesSearchBeforeSend(t *testing.T) {
-	started := make(chan struct{})
-	release := make(chan struct{})
-	writes := 0
+// heldCreationGuard returns a guard whose search already found no duplicate. Its upstream
+// holds the first write until release closes, then lets finish answer it.
+func heldCreationGuard(t *testing.T, writes *int, started, release chan struct{}, finish func(http.ResponseWriter)) *guard {
+	t.Helper()
 	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {
 			io.WriteString(w, `{"total_count":0,"incomplete_results":false,"items":[]}`)
 			return
 		}
-		writes++
+		*writes++
 		close(started)
 		<-release
+		finish(w)
+	})
+	request(t, g, "GET", "/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Task&per_page=30", "")
+	return g
+}
+
+func TestConcurrentCreationConsumesSearchBeforeSend(t *testing.T) {
+	writes, started, release := 0, make(chan struct{}), make(chan struct{})
+	g := heldCreationGuard(t, &writes, started, release, func(w http.ResponseWriter) {
 		w.WriteHeader(201)
 		io.WriteString(w, `{"number":8}`)
 	})
-	request(t, g, "GET", "/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Task&per_page=30", "")
 	done := make(chan int, 2)
 	body := `{"title":"Task","body":"source","labels":[],"assignees":[]}`
 	go func() { done <- request(t, g, "POST", "/repos/offline/fixture/issues", body).Code }()
@@ -195,21 +203,11 @@ func TestConcurrentCreationConsumesSearchBeforeSend(t *testing.T) {
 	}
 }
 func TestAcceptedMutationWithLostResponseDeniesQueuedWrite(t *testing.T) {
-	started := make(chan struct{})
-	release := make(chan struct{})
-	writes := 0
-	g := fixtureGuard(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "GET" {
-			io.WriteString(w, `{"total_count":0,"incomplete_results":false,"items":[]}`)
-			return
-		}
-		writes++
-		close(started)
-		<-release
+	writes, started, release := 0, make(chan struct{}), make(chan struct{})
+	g := heldCreationGuard(t, &writes, started, release, func(w http.ResponseWriter) {
 		conn, _, _ := w.(http.Hijacker).Hijack()
 		conn.Close()
 	})
-	request(t, g, "GET", "/search/issues?q=repo%3Aoffline%2Ffixture+is%3Aissue+in%3Atitle+Task&per_page=30", "")
 	done := make(chan int, 2)
 	go func() {
 		done <- request(t, g, "POST", "/repos/offline/fixture/issues", `{"title":"Task","body":"source","labels":[],"assignees":[]}`).Code
