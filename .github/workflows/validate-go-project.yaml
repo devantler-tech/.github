@@ -865,6 +865,13 @@ jobs:
       # GOMEMLIMIT is soft; extra swap lets live data exceed that target without
       # competing as sharply with the runner agent. This does not establish the
       # cause of historical runner losses or change the scanner's verdict rules.
+      # Some runners have a disk too slow for this much swapping, so swapped memory is kept
+      # compressed in RAM first. Eight KSail scans each way, 4 GiB of disk swap against 8 GiB of
+      # compressed swap: 935 s against 782 s on average, 1,198 s against 883 s at worst (#671).
+      # Compressed pages still reserve swap space, hence the larger file where the disk also has
+      # room for the module cache. Compression is only about speed, so a kernel that lacks it
+      # does not fail the scan. The compressor is set because the measurements used lzo; four
+      # scans with zstd were not faster than disk swap.
       - name: Prepare bounded swap headroom for the scanner
         id: scan-swap
         timeout-minutes: 1
@@ -876,6 +883,8 @@ jobs:
             echo '::error::Insufficient disk for 4 GiB of scanner swap plus 4 GiB of free headroom.'
             exit 1
           fi
+          swap_bytes=4294967296
+          if (( available_kib >= 20971520 )); then swap_bytes=8589934592; fi
           swap_file=$(mktemp "$RUNNER_TEMP/govulncheck-swap.XXXXXX")
           rollback() {
             status=$?
@@ -886,10 +895,13 @@ jobs:
           }
           trap rollback ERR
           chmod 600 "$swap_file"
-          sudo fallocate -l 4294967296 -- "$swap_file"
+          sudo fallocate -l "$swap_bytes" -- "$swap_file"
           sudo mkswap -- "$swap_file"
           sudo swapon -- "$swap_file"
           swapon --show=NAME --noheadings --raw | grep -Fx -- "$swap_file"
+          if ! sudo sh -c 'cd /sys/module/zswap/parameters && echo lzo >compressor && echo 40 >max_pool_percent && echo Y >enabled'; then
+            echo '::notice::Could not compress swapped memory; the scan may wait longer for the disk.'
+          fi
           printf 'path=%s\n' "$swap_file" >> "$GITHUB_OUTPUT"
 
       # Restore and validate the archive once per job. Re-extracting it on retry collides with
