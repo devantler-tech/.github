@@ -41,11 +41,15 @@ function evaluate(gate, fixture) {
   for (const [key, value] of Object.entries(values)) {
     expression = expression.replaceAll(key, JSON.stringify(value));
   }
+  // test-lint-recovery-gates.sh repeats these lines: each evaluator reads its own closed syntax, and
+  // sharing them needs a JavaScript module, while this catalogue's scripts are Bash or Go only.
+  // jscpd:ignore-start
   expression = expression.replace(/'(?:[^']|'')*'|"(?:[^"\\]|\\.)*"/g, literal => {
     const value = literal.startsWith("'") ? literal.slice(1, -1).replaceAll("''", "'") : JSON.parse(literal);
     return JSON.stringify(value.toLowerCase());
   });
   const syntax = expression.replace(/"(?:[^"\\]|\\.)*"/g, 'true');
+  // jscpd:ignore-end
   assert.match(syntax, /^(?:true|false|\s|&&|\|\||==|!=|[()])*$/, 'unsupported gate syntax');
   return Boolean(Function(`"use strict"; return (${expression});`)());
 }
