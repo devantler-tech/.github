@@ -1,0 +1,25 @@
+name: Tolerate unavailable sites
+description: Make MegaLinter's link check block on dead links only, not on sites that refuse or do not answer
+author: devantler-tech
+runs:
+  using: composite
+  steps:
+    - name: Install the link check wrapper
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        directory="$RUNNER_TEMP/tolerate-unavailable-sites"
+        mkdir -m 0755 "$directory"
+        # MegaLinter's images use another C library than the runner, so link nothing.
+        CGO_ENABLED=0 GOWORK=off GOFLAGS='' GOTOOLCHAIN=auto \
+          go build -C "$ACTION_PATH" -trimpath -o "$directory/lychee" .
+        chmod 0755 "$directory/lychee"
+        # A setting made here replaces the repository's own. A repository that already has
+        # a link check command keeps it, and can start this wrapper from that command.
+        if grep -Eqs "^[\"']?SPELL_LYCHEE_CLI_EXECUTABLE[\"']?[[:space:]]*:" "$GITHUB_WORKSPACE"/.mega-linter.y*ml; then
+          echo '::notice::This repository has its own link check command, so it decides how to use the shared one.'
+          exit 0
+        fi
+        # MegaLinter runs in a container that sees the runner's temporary folder here.
+        echo 'SPELL_LYCHEE_CLI_EXECUTABLE=/github/runner_temp/tolerate-unavailable-sites/lychee' >> "$GITHUB_ENV"

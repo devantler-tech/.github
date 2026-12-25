@@ -97,6 +97,9 @@ yq -o=json . "$workflow" | jq -e '
         (has("if") | not) and (has("continue-on-error") | not))) and
       (any(.[]; .id == "schema-downloads" and .uses == "$/.github/actions/retry-schema-downloads" and
         (has("if") | not) and (has("continue-on-error") | not))) and
+      (any(.[]; .id == "unavailable-sites" and .uses == "$/.github/actions/tolerate-unavailable-sites" and
+        (has("if") | not) and (has("continue-on-error") | not))) and
+      (map(.id) | index("unavailable-sites") < index("scan")) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
 ' >/dev/null
 export RUNNER_TEMP="$scratch"
@@ -198,6 +201,10 @@ yq -o=json . "$go_workflow" | jq -e '
   (.jobs.lint.steps | map(.id) | index("schema-downloads") < index("ml")) and
   (.jobs.lint.steps[] | select(.id == "schema-downloads") |
     .uses == "$/.github/actions/retry-schema-downloads" and
+    (has("if") | not) and (has("continue-on-error") | not)) and
+  (.jobs.lint.steps | map(.id) | index("unavailable-sites") < index("ml")) and
+  (.jobs.lint.steps[] | select(.id == "unavailable-sites") |
+    .uses == "$/.github/actions/tolerate-unavailable-sites" and
     (has("if") | not) and (has("continue-on-error") | not)) and
   (.jobs.lint.steps | map(.id) | index("verdict") < index("fixes")) and
   (.jobs.lint.steps[] | select(.id == "verdict") |

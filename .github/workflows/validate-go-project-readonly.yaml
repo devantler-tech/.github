@@ -1044,6 +1044,9 @@ jobs:
       - name: Retry lost schema downloads
         id: schema-downloads
         uses: $/.github/actions/retry-schema-downloads
+      - name: Tolerate sites that refuse or do not answer
+        id: unavailable-sites
+        uses: $/.github/actions/tolerate-unavailable-sites
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
       - name: "\U0001F9F9 Lint"

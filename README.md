@@ -1228,6 +1228,17 @@ and warnings. Configure the applicable linters in the caller’s root
 The schema check tries a lost schema download three times. If the download still
 fails, the check fails too, because it could not check every file.
 
+The link check fails only for links that are wrong: a page that is gone, a host name
+that does not exist, an invalid certificate, or a missing file or heading. A site that
+refuses automated visitors, limits them or does not answer gives a warning in the log.
+The same applies to `validate-go-project`. A repository that sets its own
+`SPELL_LYCHEE_CLI_EXECUTABLE` keeps it. To use the shared rule there, that command puts
+`/github/runner_temp/tolerate-unavailable-sites` first on its `PATH`.
+
+Lychee gets no answer from some sites. The check then asks them once more itself, without
+the repository’s own Lychee settings such as headers or a proxy. A command set in a file
+named by `EXTENDS` is not seen, so set it in the repository’s own `.mega-linter.yml`.
+
 ```yaml
 jobs:
   megalinter:
