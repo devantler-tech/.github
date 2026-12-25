@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"io"
 	"reflect"
@@ -12,25 +11,18 @@ import (
 )
 
 func initialMergeGroupReceipt() feedbackReceipt {
-	return feedbackReceipt{
-		Schema: 1, State: "unknown", Scope: "merge_group_ci_feedback",
-		Reason: "invalid_arguments", BudgetSeconds: 900,
-	}
+	return feedbackReceipt{pullRequestReceipt: refusedPullRequestReceipt("merge_group_ci_feedback"), BudgetSeconds: 900}
 }
 
 func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOptions, now time.Time) (feedbackReceipt, int) {
 	result := initialMergeGroupReceipt()
 	unknown := func(reason string) (feedbackReceipt, int) { result.Reason = reason; return result, 2 }
-	if !o.policyOptions.valid() || !shaPattern.MatchString(o.head) || !shaPattern.MatchString(o.prHead) ||
-		o.pullRequest == 0 || o.head == o.baseSHA || o.head == o.prHead {
+	if !shaPattern.MatchString(o.prHead) || o.head == o.baseSHA || o.head == o.prHead {
 		return result, 2
 	}
-	result.Repository, result.PullRequest, result.Head = o.repository, o.pullRequest, o.head
-	result.BaseBranch, result.BaseSHA = o.branch, o.baseSHA
-
-	policy, code := inspectPolicy(ctx, o.policyOptions, api)
-	if code != 0 {
-		return unknown("branch_policy_unverified")
+	policy, observed := result.observePolicy(ctx, api, o.statusOptions)
+	if !observed {
+		return result, 2
 	}
 	if !slices.ContainsFunc(policy.Policy.Rules, func(rule branchRule) bool { return rule.Type == "merge_queue" }) {
 		return unknown("merge_queue_policy_absent")
@@ -71,12 +63,26 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 	if !verifyGroupStatusSources(ctx, api, o.statusOptions, statuses, currentRuns, workflows.Evidence) {
 		return unknown("required_status_sources_unverified")
 	}
-	// GitHub documents that its code scanning rules do not apply to merge
-	// groups. Do not infer the same exclusion for other managed analyses.
 	for _, service := range required.Managed {
-		if service != "code-scanning" {
+		switch service {
+		case codeQuality:
+		case "code-scanning":
+			// GitHub documents that this rule does not apply to merge groups. Say so in the
+			// receipt, so that nobody reads the group as scanned.
+			result.NotApplied = append(result.NotApplied, service)
+		default:
 			return unknown("merge_group_managed_outcomes_unverified")
 		}
+	}
+	collectBefore := func() (*beforeQueueEvidence, string) {
+		if workflows.Failed {
+			return nil, ""
+		}
+		return collectBeforeQueue(ctx, api, o, repoID, required, workflows.Evidence, group.EnqueuedAt, now)
+	}
+	before, reason := collectBefore()
+	if reason != "" {
+		return unknown(reason)
 	}
 
 	finalStatuses, valid := observeStatuses(ctx, api, o.statusOptions, repoID, required.StatusApps, now)
@@ -84,11 +90,11 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 		!verifyGroupStatusSources(ctx, api, o.statusOptions, finalStatuses, currentRuns, workflows.Evidence) {
 		return unknown("required_statuses_changed")
 	}
-	for key, initial := range workflows.Origins {
-		final, valid := readWorkflowOrigin(ctx, api, key)
-		if !valid || initial != final {
-			return unknown("workflow_source_ref_changed")
-		}
+	if !workflowOriginsUnchanged(ctx, api, workflows.Origins) {
+		return unknown("workflow_source_ref_changed")
+	}
+	if finalBefore, reason := collectBefore(); reason != "" || !reflect.DeepEqual(before, finalBefore) {
+		return unknown("checks_before_queue_changed")
 	}
 	finalPolicy, code := inspectPolicy(ctx, o.policyOptions, api)
 	finalGroup, valid := readMergeGroup(ctx, api, o, repoID, now)
@@ -107,7 +113,7 @@ func inspectMergeGroupFeedback(ctx context.Context, api reader, o mergeGroupOpti
 	}
 
 	measured := result
-	measured.Statuses, measured.Workflows = statuses, workflows.Evidence
+	measured.Statuses, measured.Workflows, measured.BeforeQueue = statuses, workflows.Evidence, before
 	code = measured.measure()
 	switch code {
 	case 0:
@@ -166,53 +172,10 @@ func verifyGroupStatusSources(ctx context.Context, api reader, o statusOptions, 
 
 func executeMergeGroupFeedback(args []string, out io.Writer, api reader, now time.Time) int {
 	flags := flag.NewFlagSet("check-ci-run-budget merge-group", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	var o mergeGroupOptions
-	flags.StringVar(&o.repository, "repository", "", "")
-	flags.StringVar(&o.head, "head-sha", "", "")
+	o.bindFlags(flags)
 	flags.StringVar(&o.prHead, "pr-head-sha", "", "")
-	flags.StringVar(&o.branch, "base-branch", "", "")
-	flags.StringVar(&o.baseSHA, "base-sha", "", "")
-	flags.Uint64Var(&o.pullRequest, "pull-request", 0, "")
-	result := initialMergeGroupReceipt()
-	code := 2
-	if err := flags.Parse(args); err == nil && flags.NArg() == 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		result, code = inspectMergeGroupFeedback(ctx, api, o, now)
-	}
-	if err := json.NewEncoder(out).Encode(result); err != nil {
-		return 2
-	}
-	return code
-}
-
-// reviewedMergeGroupSkip admits only the checked contents of catalogue
-// workflows whose reviewed event conditions deliberately skip all group jobs.
-// A changed workflow must be qualified again rather than trusting its name.
-func reviewedMergeGroupSkip(ctx context.Context, api reader, repository, path, revision string) bool {
-	if repository != "devantler-tech/.github" || !shaPattern.MatchString(revision) {
-		return false
-	}
-	var allowedBlobs []string
-	switch path {
-	case ".github/workflows/dependency-review.yaml":
-		allowedBlobs = []string{"0763d09ee208c62dccf792663f9492ff727faea2"}
-	case ".github/workflows/validate-go-project.yaml":
-		allowedBlobs = []string{
-			"cae4d8942d43259ca7da38e70f9ff84596178a38",
-			"d7d931710a9f4f75bba0569ab6658e5eab1f0275",
-			"4449455a760d3a0643ef34b74ed8d3ee8215e279",
-		}
-	default:
-		return false
-	}
-	var file struct {
-		Type string `json:"type"`
-		Path string `json:"path"`
-		SHA  string `json:"sha"`
-	}
-	route := "repos/" + repository + "/contents/" + path + "?ref=" + revision
-	return readJSON(ctx, api, route, &file) == nil && file.Type == "file" && file.Path == path &&
-		slices.Contains(allowedBlobs, file.SHA)
+	return runCommand(flags, args, out, initialMergeGroupReceipt(), func(ctx context.Context) (feedbackReceipt, int) {
+		return inspectMergeGroupFeedback(ctx, api, o, now)
+	})
 }

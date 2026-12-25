@@ -19,7 +19,9 @@ is marked attempted before sending, so a lost response cannot authorize retries.
 Completed close operations are retained in partial-failure diagnostics. The child
 process's zero exit does not override an observed failure.
 
-Only the known language-rule routes receive read retries before mutation. Redirects
+Only the known language-rule routes receive read retries before mutation: up to five
+attempts with about 37 seconds of waiting in total. The error names the last HTTP status,
+or says that there was no response. Redirects
 are disabled. The child receives an ephemeral scoped CA and controlled proxy settings;
 inherited proxy/CA overrides are removed. Tokens remain in their respective REST and
 project headers and are absent from language-rule requests and diagnostics.

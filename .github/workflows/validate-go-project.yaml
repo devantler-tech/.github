@@ -22,11 +22,6 @@ on:
         type: string
         default: ""
         description: "Tracked Go module directory to validate. Calls with an empty input select the repository root. An input-free required run selects a tracked root module, or the sole tracked nested module; ambiguous or unsafe layouts fail."
-      enable-postgresql-fixture:
-        required: false
-        type: boolean
-        default: false
-        description: "Opt in to the tracked closed-schema PostgreSQL 17 test fixture. Called false/omitted inputs are inert. Input-free required runs opt in only through a tracked module-local declaration. No production endpoint or credentials are accepted; rollout and retirement: devantler-tech/.github#573."
       enable-test-parallelism:
         required: false
         type: boolean
@@ -88,7 +83,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-postgresql-fixture }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 
 permissions: {}
@@ -113,10 +108,12 @@ jobs:
       REQUIRE_CLEAN_MEGALINTER: >-
         ${{ (github.repository == 'devantler-tech/bookkeeper'
         || github.repository == 'devantler-tech/business-site'
+        || github.repository == 'devantler-tech/khoist'
         || github.repository == 'devantler-tech/ksail'
         || github.repository == 'devantler-tech/provider-anthropic'
         || github.repository == 'devantler-tech/provider-cloudflare'
         || github.repository == 'devantler-tech/provider-healthchecks'
+        || github.repository == 'devantler-tech/provider-kagent'
         || github.repository == 'devantler-tech/provider-stalwart'
         || github.repository == 'devantler-tech/provider-umami'
         || github.repository == 'devantler-tech/provider-upjet-unifi')
@@ -298,19 +295,13 @@ jobs:
         shell: bash
         env:
           FIXTURE_MODULE: ${{ steps.module-directory.outputs.module-directory }}
-          FIXTURE_OPT_IN: ${{ inputs.enable-postgresql-fixture }}
-          DIRECT_REQUIRED_RUN: ${{ toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
         run: |
           set -euo pipefail
           mode=disabled
           if [[ -n "$FIXTURE_MODULE" ]]; then
-            if [[ "$FIXTURE_OPT_IN" == true ]]; then
-              mode=enabled
-            elif [[ "$DIRECT_REQUIRED_RUN" == true ]]; then
-              declaration="$FIXTURE_MODULE/.go-test-fixture.json"
-              tracked="$(git ls-files -- "$declaration")"
-              if [[ -n "$tracked" || -e "$declaration" || -L "$declaration" ]]; then mode=optional; fi
-            fi
+            declaration="$FIXTURE_MODULE/.go-test-fixture.json"
+            tracked="$(git ls-files -- "$declaration")"
+            if [[ -n "$tracked" || -e "$declaration" || -L "$declaration" ]]; then mode=declared; fi
           fi
           printf 'mode=%s\n' "$mode" >>"$GITHUB_OUTPUT"
 
@@ -473,7 +464,10 @@ jobs:
           module-directory: ${{ needs.changes.outputs.module-directory }}
 
       - name: 🧹 go mod tidy
-        run: go mod tidy
+        id: tidy-go-module
+        uses: $/.github/actions/tidy-go-module
+        with:
+          module-directory: ${{ needs.changes.outputs.module-directory }}
 
       # Anchored at the repository ROOT: `git add .` is cwd-scoped and this job's
       # defaults.run.working-directory can be a nested module.
@@ -872,6 +866,13 @@ jobs:
       # GOMEMLIMIT is soft; extra swap lets live data exceed that target without
       # competing as sharply with the runner agent. This does not establish the
       # cause of historical runner losses or change the scanner's verdict rules.
+      # Some runners have a disk too slow for this much swapping, so swapped memory is kept
+      # compressed in RAM first. Eight KSail scans each way, 4 GiB of disk swap against 8 GiB of
+      # compressed swap: 935 s against 782 s on average, 1,198 s against 883 s at worst (#671).
+      # Compressed pages still reserve swap space, hence the larger file where the disk also has
+      # room for the module cache. Compression is only about speed, so a kernel that lacks it
+      # does not fail the scan. The compressor is set because the measurements used lzo; four
+      # scans with zstd were not faster than disk swap.
       - name: Prepare bounded swap headroom for the scanner
         id: scan-swap
         timeout-minutes: 1
@@ -883,6 +884,8 @@ jobs:
             echo '::error::Insufficient disk for 4 GiB of scanner swap plus 4 GiB of free headroom.'
             exit 1
           fi
+          swap_bytes=4294967296
+          if (( available_kib >= 20971520 )); then swap_bytes=8589934592; fi
           swap_file=$(mktemp "$RUNNER_TEMP/govulncheck-swap.XXXXXX")
           rollback() {
             status=$?
@@ -893,10 +896,13 @@ jobs:
           }
           trap rollback ERR
           chmod 600 "$swap_file"
-          sudo fallocate -l 4294967296 -- "$swap_file"
+          sudo fallocate -l "$swap_bytes" -- "$swap_file"
           sudo mkswap -- "$swap_file"
           sudo swapon -- "$swap_file"
           swapon --show=NAME --noheadings --raw | grep -Fx -- "$swap_file"
+          if ! sudo sh -c 'cd /sys/module/zswap/parameters && echo lzo >compressor && echo 40 >max_pool_percent && echo Y >enabled'; then
+            echo '::notice::Could not compress swapped memory; the scan may wait longer for the disk.'
+          fi
           printf 'path=%s\n' "$swap_file" >> "$GITHUB_OUTPUT"
 
       # Restore and validate the archive once per job. Re-extracting it on retry collides with
@@ -1078,6 +1084,8 @@ jobs:
         uses: $/.github/actions/download-go-modules
         with:
           module-directory: ${{ needs.changes.outputs.module-directory }}
+          # The container has an older Go, so its linters need the module's version too.
+          toolchain: ${{ steps.setup-go.outputs.go-version }}
 
       # MegaLinter's container mounts the workspace and the runner temp directory, not the
       # restored path, so Syft's go list would download every module again (devantler-tech/ksail#8078).
@@ -1129,6 +1137,12 @@ jobs:
         if: needs.changes.outputs.require-clean-megalinter == 'true'
         id: copy-paste-policy
         uses: $/.github/actions/require-zero-jscpd
+      - name: Retry lost schema downloads
+        id: schema-downloads
+        uses: $/.github/actions/retry-schema-downloads
+      - name: Tolerate sites that refuse or do not answer
+        id: unavailable-sites
+        uses: $/.github/actions/tolerate-unavailable-sites
 
       # Keep this pin aligned with the generated read-only projection and all five
       # native scanner cases (test-catalogue-tool-pin-parity.sh).
@@ -1290,7 +1304,7 @@ jobs:
       && needs.verify-fix-head.result == 'success'
       && needs.tidy.result == 'success'
       && needs.tidy.outputs.fixes-created == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ab2b3e3c2b8e77595d8e6694341adee4cb61ad77 # v26.21.40
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1310,7 +1324,7 @@ jobs:
       && needs.golangci-lint.result == 'success'
       && needs.golangci-lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ab2b3e3c2b8e77595d8e6694341adee4cb61ad77 # v26.21.40
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1338,7 +1352,7 @@ jobs:
       && needs.lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped')
       && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ab2b3e3c2b8e77595d8e6694341adee4cb61ad77 # v26.21.40
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@ec3f8c93253b92d0211a23b2e562c63824fff71e # v27.3.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped

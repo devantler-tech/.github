@@ -88,7 +88,7 @@ actions/<action-name>/            # One directory per composite action
 ```
 
 `ci.yaml` holds one `test-<action>` job per action, one `[Test]` job per reusable workflow, and this
-repository's own `validate-manifests` job, all behind the single `CI - Required Checks` gate. The
+repository's own `validate-manifests` and `lint-catalogue-files` (full MegaLinter scan) jobs, all behind the single `CI - Required Checks` gate. The
 catalogue's documentation is the root [README](../../README.md); each
 action also has its own README.
 
@@ -182,6 +182,9 @@ commits, it comes from the pull request title.
 2. Add a row to the Actions table in the catalogue part of [README.md](../../README.md)
 3. Add a `test-<action-name>` job to `.github/workflows/ci.yaml` (`persist-credentials: false` on checkout), wired into `ci-required-checks` (both `needs:` and the inline summary step's `JOB_RESULTS` value)
 4. Run `zizmor` locally before pushing
+5. Add the action to `src/data/projects-inventory.txt` in `devantler-tech/business-site`, in a pull request of its own.
+   The monorepo compares that list with this repository, so its next product update fails until the entry is there.
+   A new reusable workflow needs an entry too.
 
 ### Actionlint compatibility
 

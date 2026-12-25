@@ -121,8 +121,8 @@ func TestProductionInventoryReadmeRoute(t *testing.T) {
 	if got := selectJobs(i, "pull_request", []string{"AGENTS.md"}); len(got) != len(i.Jobs) {
 		t.Fatalf("AGENTS-only selection narrowed: %v", got)
 	}
-	action := selectJobs(i, "pull_request", []string{"actions/approve-pr/action.yaml"})
-	if got := selectJobs(i, "pull_request", []string{"actions/approve-pr/action.yaml", "AGENTS.md"}); !reflect.DeepEqual(got, action) {
+	action := selectJobs(i, "pull_request", []string{"actions/validate-naming/action.yaml"})
+	if got := selectJobs(i, "pull_request", []string{"actions/validate-naming/action.yaml", "AGENTS.md"}); !reflect.DeepEqual(got, action) {
 		t.Fatalf("AGENTS companion changed an action selection: %v vs %v", got, action)
 	}
 }

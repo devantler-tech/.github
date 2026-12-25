@@ -1736,5 +1736,17 @@
     "WantFailure": true,
     "StopAfterInitialFailure": true,
     "ForbiddenOutput": ["Issue closed"]
+  },
+  {
+    "Name": "language rules arrive on the fifth read after a rate limit",
+    "Files": {
+      "ordinary.sh": {
+        "Before": "",
+        "After": "# Ordinary comment\nprintf hello\n"
+      }
+    },
+    "LostLanguageReads": 4,
+    "Operations": [],
+    "Output": []
   }
 ]

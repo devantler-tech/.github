@@ -22,9 +22,11 @@ fixture_route() {
 
 ordinary_comment_route="$(fixture_route ordinary)"
 pull_request_comment_route="$(fixture_route pull_request)"
+# required-ci-call.jq holds the rule for a call that gates required CI.
 guard() {
-  jq -e --arg condition "$condition" --arg eligibility "$eligibility" \
+  jq -L "$root/.github/tests" -e --arg condition "$condition" --arg eligibility "$eligibility" \
     --arg ordinary_route "$ordinary_comment_route" --arg pr_route "$pull_request_comment_route" '
+    include "required-ci-call";
     def runnable: .if == null and (.["continue-on-error"] // false) == false and
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
     .workflow as $w | .ci as $ci | $w.jobs["dry-run"] as $job |
@@ -66,12 +68,7 @@ guard() {
     then error("actual offline decision suites must execute")
     elif (["test-enable-auto-merge","test-enable-auto-merge-actor-trust","test-enable-auto-merge-queued"] |
       all(. as $name | $ci.jobs[$name].uses == "$/.github/workflows/enable-auto-merge-dry-run.yaml" and
-        $ci.jobs[$name].with["dry-run"] == true and $ci.jobs[$name].secrets == null and
-        $ci.jobs[$name].if == $condition and $ci.jobs[$name].needs == null and
-        ($ci.jobs[$name]["continue-on-error"] // false) == false and
-        ($ci.jobs["ci-required-checks"].needs | index($name)) != null and
-        any($ci.jobs["ci-required-checks"].steps[]; (.env.JOB_RESULTS // "" |
-          contains("needs."+$name+".result")) and (.run // "" | contains("$JOB_RESULTS"))))) | not
+        $ci.jobs[$name].with["dry-run"] == true and secret_free_required_call($ci; $name; $condition))) | not
     then error("secret-free reusable calls must gate required CI")
     elif (["test-auto-merge-dry-run.sh","test-auto-merge-fixture.sh","test-auto-merge-fixture-controls.sh"] | all(. as $script |
       [$ci.jobs["test-enable-auto-merge-author-gate"].steps[] |
@@ -93,22 +90,10 @@ guard() {
 guard "$work/bundle.json" >/dev/null
 [[ "${3:-}" != --guard-only ]] || exit 0
 count=0
-while IFS=$'\t' read -r label mutation diagnostic; do
-  jq "$mutation" "$work/bundle.json" >"$work/mutated.json"
-  if guard "$work/mutated.json" >"$work/result" 2>&1; then
-    echo "FAIL: $label was accepted" >&2
-    exit 1
-  fi
-  grep -qF "$diagnostic" "$work/result" || {
-    cat "$work/result" >&2
-    exit 1
-  }
-  count=$((count + 1))
-done <<'CASES'
-required secret	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY.required=true	declare no secrets
-optional App key restored	.workflow.on.workflow_call.secrets.APP_PRIVATE_KEY={required:false}	declare no secrets
-another optional secret	.workflow.on.workflow_call.secrets.OTHER_KEY={required:false}	declare no secrets
-empty secret declaration	.workflow.on.workflow_call.secrets={}	declare no secrets
+# shellcheck source=.github/tests/mutation-cases.sh
+source "$root/.github/tests/mutation-cases.sh"
+refuse_declared_secrets "$work/bundle.json"
+refuse_mutations "$work/bundle.json" <<'CASES'
 live path changed	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
 redundant eligibility runner	.workflow.jobs.eligibility.if=null	eligibility boundary
 ordinary issue comment allocates a runner	.workflow.jobs.eligibility.if="!inputs.dry-run"	eligibility boundary

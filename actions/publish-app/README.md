@@ -68,6 +68,7 @@ version check gives curl its login and bearer token in private config files.
 | `prebuilt-ci-run-attempt`         | `prebuilt-webapp` mode only: that run's successful, still current attempt                                                                                                    | In `prebuilt-webapp` mode                   | `""`                  |
 | `prebuilt-ci-auth-mode`           | Authentication for GitHub Actions evidence reads. `job-token` is available in `prebuilt-webapp` mode                                                                         | No                                          | `anonymous`           |
 | `prebuilt-webapp-release-version` | Append `--release-version` and the admitted stable version to the verified prebuilt WebApp's arguments                                                                       | No                                          | `"false"`             |
+| `platforms`                       | `deployment` mode only: `linux/amd64`, `linux/arm64` or both, separated by a comma. Empty builds for the runner's own platform                                               | No                                          | `""`                  |
 | `github-token`                    | Token for the default-branch fetch, registry reads and GHCR writes                                                                                                           | No                                          | `${{ github.token }}` |
 
 `deploy-path` and `app-manifest` must be plain names joined by `/` (letters, digits, `.`, `_`
@@ -126,6 +127,16 @@ jobs:
         with:
           app-name: my-app
           app-manifest: base/deployment.yaml # optional; default deployment.yaml
+          platforms: linux/amd64,linux/arm64 # optional; default is the runner's own platform
+```
+
+With several platforms, compile on the runner's own processor and let the compiler target the other one.
+Otherwise the build needs emulation, which this action does not set up:
+
+```dockerfile
+FROM --platform=$BUILDPLATFORM golang:<version> AS build
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /out/app .
 ```
 
 ### Publish a prebuilt WebApp

@@ -1,12 +1,12 @@
 # Setup KSail CLI
 
-Install the [KSail](https://github.com/devantler-tech/ksail) CLI via Homebrew for managing Kubernetes clusters.
+Install the [KSail](https://github.com/devantler-tech/ksail) CLI in a GitHub Actions job.
 
-Uses the released Homebrew channel and installs the `devantler-tech/tap/ksail` cask
-from the first-party tap, trusting that tap before tapping it (Homebrew 6 refuses
-to tap an untrusted tap that contains casks). Supported runners are macOS ARM64
-and Linux AMD64/ARM64, matching KSail's published cask archives. Tap and download
-failures use bounded retries; a trust failure stops installation immediately.
+The action downloads the release archive for the runner and compares it with the checksum published
+in the same release. If they differ, the step fails and nothing is installed. Downloads are retried
+a few times, so a brief network error does not fail the job.
+
+Supported runners are Linux (X64 and ARM64) and macOS (ARM64).
 
 ## Usage
 
@@ -14,4 +14,16 @@ failures use bounded retries; a trust failure stops installation immediately.
 steps:
   - name: Setup KSail CLI
     uses: devantler-tech/.github/actions/setup-ksail-cli@<full-commit-sha> # vX.Y.Z
+    with:
+      # renovate: datasource=github-releases depName=devantler-tech/ksail extractVersion=^v(?<version>.+)$
+      version: "7.224.0"
 ```
+
+The comment lets Renovate update the version, if your Renovate configuration reads such comments.
+
+## Inputs
+
+| Name      | Description                                                 | Default               |
+|-----------|-------------------------------------------------------------|-----------------------|
+| `version` | KSail version to install. `latest` installs the newest one. | `latest`              |
+| `token`   | Token used to download the public release.                  | `${{ github.token }}` |

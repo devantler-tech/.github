@@ -1,0 +1,18 @@
+name: Retry schema downloads
+description: Make MegaLinter's schema check retry failed downloads, and fail if they never succeed
+author: devantler-tech
+runs:
+  using: composite
+  steps:
+    - name: Install the schema check wrapper
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        directory="$RUNNER_TEMP/retry-schema-downloads"
+        mkdir -m 0755 "$directory"
+        install -m 0755 "$ACTION_PATH/v8r-with-retry.sh" "$directory/v8r-with-retry"
+        # MegaLinter runs in a container that sees the runner's temporary folder here.
+        for linter in JSON_V8R YAML_V8R; do
+          echo "${linter}_CLI_EXECUTABLE=/github/runner_temp/retry-schema-downloads/v8r-with-retry"
+        done >> "$GITHUB_ENV"

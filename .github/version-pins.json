@@ -3,12 +3,6 @@
   "pins": [
     {
       "kind": "action",
-      "pin": "Homebrew/actions/setup-homebrew@9938643fc0d849caeb9950072e7d54294e160eb2",
-      "files": ["actions/setup-ksail-cli/action.yaml"],
-      "refresh": "Upstream publishes no tags or releases. Dependabot proposes moves to newer main commits; each such PR must move this pin too. Review the upstream commit range before merging."
-    },
-    {
-      "kind": "action",
       "pin": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
       "files": ["workflow-templates/example.yaml"],
       "refresh": "Dependabot does not read workflow-templates/. Keep it equal to the checkout pin Dependabot moves in .github/workflows; new repositories then track it themselves."
@@ -106,12 +100,6 @@
         "actions/create-issues-from-todos/action.yaml"
       ],
       "refresh": "Go toolchain for the catalogue's own helpers. Move every listed file together with the go directives of the modules they build."
-    },
-    {
-      "kind": "tool",
-      "pin": "go-version: 99.99.99",
-      "files": [".github/workflows/ci.yaml"],
-      "refresh": "Never refreshed: a deliberately unpublished version for the unpublished-version refusal fixture."
     },
     {
       "kind": "tool",

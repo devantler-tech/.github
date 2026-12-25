@@ -84,6 +84,7 @@ runs:
         RETRY_MAX_ATTEMPTS: "3"
         RETRY_BASE_DELAY: "5"
       run: bash "$ACTION_PATH/download.sh" "$WORK_DIR" "$ACTION_PATH/../../../.scripts/retry.sh"
+    # This also downloads a Go toolchain, so a lost download is tried again as above.
     - name: Install the reviewed scanner version
       if: ${{ inputs.phase != 'scan' }}
       shell: bash
@@ -94,7 +95,10 @@ runs:
         # Scanning below still uses the caller's setup-go installation.
         GOTOOLCHAIN: go1.27.2
         GOWORK: "off"
-      run: go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+        ACTION_PATH: ${{ github.action_path }}
+        RETRY_MAX_ATTEMPTS: "3"
+        RETRY_BASE_DELAY: "5"
+      run: bash "$ACTION_PATH/../../../.scripts/retry.sh" go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
     - name: Scan and enforce reachable findings
       id: scan
       if: ${{ inputs.phase != 'prepare' }}

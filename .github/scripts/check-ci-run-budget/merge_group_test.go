@@ -21,6 +21,7 @@ type groupFixtureAPI struct {
 	finalQueue          *mergeQueuePage
 	status              workflowSource
 	rerunAfterQueueRead bool
+	beforeQueue         workflowSource
 }
 
 func (f *groupFixtureAPI) readMergeQueue(_ context.Context, _ policyOptions, _ uint64, cursor string) (mergeQueuePage, error) {
@@ -43,6 +44,9 @@ func (f *groupFixtureAPI) readWorkflowSource(ctx context.Context, node string) (
 	if node == groupStatusSource {
 		return f.status, nil
 	}
+	if f.beforeQueue.ID != "" && node == f.beforeQueue.ID {
+		return f.beforeQueue, nil
+	}
 	return f.feedbackFixtureAPI.readWorkflowSource(ctx, node)
 }
 
@@ -53,8 +57,7 @@ func groupOptions() mergeGroupOptions {
 func groupFixture(t *testing.T, o mergeGroupOptions) groupFixtureAPI {
 	t.Helper()
 	f := groupFixtureAPI{feedbackFixtureAPI: feedbackFixture(t, o.statusOptions)}
-	// Code scanning is a PR-only rule. Code Quality is tested independently
-	// below because its absence from native group runs is not authoritative.
+	// before_queue_test.go adds the rules whose checks run before the queue.
 	var rules []json.RawMessage
 	if err := json.Unmarshal([]byte(f.pages[0]), &rules); err != nil {
 		t.Fatal(err)
@@ -121,6 +124,31 @@ func groupFixtureTime() time.Time {
 	return time.Date(2026, 10, 19, 2, 0, 0, 0, time.UTC)
 }
 
+// replaceFinalQueueEntry makes the closing queue read return another entry for the group.
+func replaceFinalQueueEntry(f *groupFixtureAPI) {
+	final := f.queue
+	final.Nodes = append([]mergeQueueEntry(nil), final.Nodes...)
+	final.Nodes[1].ID = "MQE_replaced"
+	f.finalQueue = &final
+}
+
+// evictFinalQueueEntry makes the closing queue read return no entry for the group.
+func evictFinalQueueEntry(f *groupFixtureAPI) {
+	final := f.queue
+	total := uint64(1)
+	final.Total, final.Nodes = &total, final.Nodes[:1]
+	f.finalQueue = &final
+}
+
+// failRequiredWorkflow makes the group's required workflow run conclude as failed.
+func failRequiredWorkflow(f *groupFixtureAPI) {
+	const runPath = "repos/example/repo/actions/runs/44"
+	before := f.responses[runPath]
+	failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
+	f.responses[runPath] = failed
+	f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+}
+
 func TestMergeGroupTimesTheRequiredVerdictOnTheLiveIntegration(t *testing.T) {
 	o := groupOptions()
 	for _, seconds := range []int{899, 900, 901} {
@@ -184,24 +212,8 @@ func TestMergeGroupRefusesStaleOrIncompleteEvidence(t *testing.T) {
 		{"source ref moves", "workflow_source_ref_changed", func(f *groupFixtureAPI) {
 			f.changes[feedbackSourcePath] = strings.ReplaceAll(f.responses[feedbackSourcePath], feedbackNewSource, feedbackOldSource)
 		}},
-		{"queue entry replaced during measurement", "subject_or_policy_changed", func(f *groupFixtureAPI) {
-			final := f.queue
-			final.Nodes = append([]mergeQueueEntry(nil), final.Nodes...)
-			final.Nodes[1].ID = "MQE_replaced"
-			f.finalQueue = &final
-		}},
-		{"entry evicted during measurement", "subject_or_policy_changed", func(f *groupFixtureAPI) {
-			final := f.queue
-			total := uint64(1)
-			final.Total, final.Nodes = &total, final.Nodes[:1]
-			f.finalQueue = &final
-		}},
-		{"unknown Code Quality applicability", "merge_group_managed_outcomes_unverified", func(f *groupFixtureAPI) {
-			for i := 0; i < len(f.pages); i += 2 {
-				f.pages[i] = strings.TrimSuffix(f.pages[i], "]") +
-					`,{"ruleset_id":8,"ruleset_source":"example","ruleset_source_type":"Organization","type":"code_quality","parameters":{"severity":"all"}}]`
-			}
-		}},
+		{"queue entry replaced during measurement", "subject_or_policy_changed", replaceFinalQueueEntry},
+		{"entry evicted during measurement", "subject_or_policy_changed", evictFinalQueueEntry},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -235,27 +247,13 @@ func TestMergeGroupRevalidatesFailedWorkflows(t *testing.T) {
 				f.pages[i] = strings.ReplaceAll(f.pages[i], `"ruleset_id":9`, `"ruleset_id":10`)
 			}
 		}},
-		{"group replaced", "unknown", "subject_or_policy_changed", 2, func(f *groupFixtureAPI) {
-			final := f.queue
-			final.Nodes = append([]mergeQueueEntry(nil), final.Nodes...)
-			final.Nodes[1].ID = "MQE_replaced"
-			f.finalQueue = &final
-		}},
-		{"group evicted", "unknown", "subject_or_policy_changed", 2, func(f *groupFixtureAPI) {
-			final := f.queue
-			total := uint64(1)
-			final.Total, final.Nodes = &total, final.Nodes[:1]
-			f.finalQueue = &final
-		}},
+		{"group replaced", "unknown", "subject_or_policy_changed", 2, replaceFinalQueueEntry},
+		{"group evicted", "unknown", "subject_or_policy_changed", 2, evictFinalQueueEntry},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			o := groupOptions()
 			f := groupFixture(t, o)
-			const runPath = "repos/example/repo/actions/runs/44"
-			before := f.responses[runPath]
-			failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
-			f.responses[runPath] = failed
-			f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+			failRequiredWorkflow(&f)
 			if tc.change != nil {
 				tc.change(&f)
 			}
@@ -275,11 +273,7 @@ func TestMergeGroupRevalidatesFailedWorkflows(t *testing.T) {
 func TestMergeGroupFailureCannotHideUnreadableRequiredWorkflowSource(t *testing.T) {
 	o := groupOptions()
 	f := groupFixture(t, o)
-	const runPath = "repos/example/repo/actions/runs/44"
-	before := f.responses[runPath]
-	failed := strings.Replace(before, `"conclusion":"success"`, `"conclusion":"failure"`, 1)
-	f.responses[runPath] = failed
-	f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], before, failed, 1)
+	failRequiredWorkflow(&f)
 	for i := 0; i < len(f.pages); i += 2 {
 		f.pages[i] = strings.Replace(f.pages[i], fmt.Sprintf(`"path":%q}]`, feedbackWorkflow),
 			fmt.Sprintf(`"path":%q},{"repository_id":116,"ref":"refs/heads/main","path":".github/workflows/other.yaml"}]`, feedbackWorkflow), 1)
@@ -288,57 +282,5 @@ func TestMergeGroupFailureCannotHideUnreadableRequiredWorkflowSource(t *testing.
 	if code != 2 || got.State != "unknown" || got.Reason != "required_workflows_unverified" ||
 		got.ElapsedSeconds != nil || f.calls["repositories/116"] != 1 {
 		t.Fatalf("later unreadable source was ignored: %+v code=%d", got, code)
-	}
-}
-
-func TestMergeGroupAcceptsOnlyAnExplicitlyReviewedSkip(t *testing.T) {
-	o := groupOptions()
-	base := groupFixture(t, o)
-	runPath := "repos/example/repo/actions/runs/44"
-	jobsPath := runPath + "/jobs?filter=latest&per_page=100&page=1"
-	catalogueOrigin := "repos/devantler-tech/.github/branches/main"
-	catalogueOriginCompare := fmt.Sprintf("repos/devantler-tech/.github/compare/%s...%s?per_page=1", feedbackOldSource, feedbackNewSource)
-	oldCompare := fmt.Sprintf("repos/example/catalogue/compare/%s...%s?per_page=1", feedbackOldSource, feedbackNewSource)
-	blob := "repos/devantler-tech/.github/contents/" + feedbackWorkflow + "?ref=" + feedbackOldSource
-	for _, test := range []struct {
-		name, file, conclusion string
-		want                   string
-	}{
-		{"earlier reviewed workflow", fmt.Sprintf(`{"type":"file","path":%q,"sha":"cae4d8942d43259ca7da38e70f9ff84596178a38"}`, feedbackWorkflow),
-			"skipped", "over_budget"},
-		{"reviewed protected workflow", fmt.Sprintf(`{"type":"file","path":%q,"sha":"d7d931710a9f4f75bba0569ab6658e5eab1f0275"}`, feedbackWorkflow),
-			"skipped", "over_budget"},
-		{"reviewed workflow with shared signature verification", fmt.Sprintf(`{"type":"file","path":%q,"sha":"4449455a760d3a0643ef34b74ed8d3ee8215e279"}`, feedbackWorkflow),
-			"skipped", "over_budget"},
-		{"unreviewed workflow revision", fmt.Sprintf(`{"type":"file","path":%q,"sha":%q}`, feedbackWorkflow, feedbackOldSource),
-			"skipped", "unknown"},
-		{"unverified file type", fmt.Sprintf(`{"type":"symlink","path":%q,"sha":"cae4d8942d43259ca7da38e70f9ff84596178a38"}`, feedbackWorkflow),
-			"skipped", "unknown"},
-		{"skipped run with a successful job", fmt.Sprintf(`{"type":"file","path":%q,"sha":"cae4d8942d43259ca7da38e70f9ff84596178a38"}`, feedbackWorkflow),
-			"success", "unknown"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			f := groupFixture(t, o)
-			f.responses["repositories/115"] = `{"id":115,"full_name":"devantler-tech/.github"}`
-			f.responses[catalogueOrigin] = base.responses[feedbackSourcePath]
-			f.responses[catalogueOriginCompare] = base.responses[oldCompare]
-			f.source.File.Repo = "devantler-tech/.github"
-			f.source.File.URL = strings.ReplaceAll(f.source.File.URL, "example/catalogue", f.source.File.Repo)
-			f.responses[blob] = test.file
-			previous := f.responses[runPath]
-			f.responses[runPath] = strings.Replace(previous, `"conclusion":"success"`, `"conclusion":"skipped"`, 1)
-			f.responses[groupRunsPath] = strings.Replace(f.responses[groupRunsPath], previous, f.responses[runPath], 1)
-			f.responses[jobsPath] = strings.Replace(f.responses[jobsPath], `"conclusion":"success"`,
-				fmt.Sprintf(`"conclusion":%q`, test.conclusion), 1)
-			got, code := inspectMergeGroupFeedback(context.Background(), &f, o, groupFixtureTime())
-			if test.want == "unknown" {
-				if code != 2 || got.Reason != "required_workflows_unverified" || got.ElapsedSeconds != nil {
-					t.Fatalf("unverified skip admitted: %+v code=%d", got, code)
-				}
-			} else if code != 1 || got.State != test.want || len(got.Workflows) != 1 ||
-				got.Workflows[0].Run.State != "event_skipped" || got.LastRunID != 42 {
-				t.Fatalf("reviewed event-specific skip rejected: %+v code=%d", got, code)
-			}
-		})
 	}
 }

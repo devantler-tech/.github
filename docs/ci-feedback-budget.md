@@ -163,12 +163,34 @@ serves these reads separately, so a change after the corresponding final read
 can make the receipt stale. A failure verdict also requires verified evidence
 for every required workflow.
 
-The recognized catalogue Dependency Review and Go validation workflow versions
-may report a native skip for this event. Their reviewed workflow contents must
-match, and all their native jobs must be skipped. Updated contents require a new
-qualification before an all-skipped run can count. GitHub excludes merge groups
-from Code Scanning merge protection. The observer reports unknown when an active
-Code Quality rule lacks verified merge-group applicability or outcomes. [GitHub Code Scanning rule applicability](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations)
+The catalogue Dependency Review and Go validation workflows skip merge groups by
+design. The observer accepts such a skip only when all of these hold:
+
+- Every job of the workflow, read at the commit that ran, carries the reviewed event
+  condition or waits for a job that does. An edit elsewhere in the workflow needs no
+  new review. A changed condition, or a job outside it, does: update
+  `reviewedSkipConditions` in the same pull request, or the observer’s tests fail.
+- Every native job in the merge group’s run was skipped.
+- The same workflow ran on the pull request’s own head, passed with at least one
+  executed job, and finished before the queue entry.
+
+GitHub publishes its verdict on a Code Quality rule only after the merge, and that
+verdict can say `pass` for a pull request on which the analysis never ran. The
+observer therefore looks for the analysis itself: one passing Code Quality run on the
+pull request’s own head, finished before the queue entry. Without it, the result is
+unknown. The result is also unknown when Code Quality runs on the integration commit,
+because its time would then belong in the queue’s clock.
+
+The receipt lists these earlier runs under `before_queue`, outside the elapsed time.
+They cover the pull request’s own head, not the integration commit. GitHub excludes
+merge groups from Code Scanning merge protection, so the receipt names that rule under
+`rules_not_applied_to_merge_groups` and makes no claim about its outcome.
+[GitHub Code Scanning rule applicability](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection#exceptions-and-limitations)
+
+A passing receipt needs the group to be green while it is still in the queue. GitHub
+merges the first group seconds after its last required check, and the observer needs
+about a minute. For that group it reports unknown once the merge moves the protected
+branch.
 
 The catalogue action is opt-in and default-off. Required current-head reporting,
 consumer adoption, and rollout-switch retirement are tracked in issue #654.

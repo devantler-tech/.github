@@ -44,7 +44,7 @@ assert.equal(parallelCaller['test-parallelism'], 8, 'native worker proof selecte
 for (const [, caller] of callerEntries.filter(([id]) => id !== 'test-validate-go-project')) {
   assert.notEqual(caller.with['enable-test-parallelism'], true, 'native default proof became opted in');
 }
-assert.equal(ci.jobs['test-validate-go-postgresql-fixture'].with['enable-postgresql-fixture'], true, 'native database caller lost explicit admission');
+assert.equal(ci.jobs['test-validate-go-postgresql-fixture'].with['working-directory'], 'tests/go-postgresql-fixture', 'native database caller lost its declared fixture module');
 for (const j of callers) {
   assert.deepEqual(j.permissions, {contents: 'read', 'pull-requests': 'read', 'code-quality': 'write'}, 'fixture grants mutation permissions');
   assert.equal(j.secrets, undefined, 'fixture forwards a secret');
@@ -127,10 +127,12 @@ const requireClean = production.jobs.changes.env.REQUIRE_CLEAN_MEGALINTER;
 const enrolled = [
   'devantler-tech/bookkeeper',
   'devantler-tech/business-site',
+  'devantler-tech/khoist',
   'devantler-tech/ksail',
   'devantler-tech/provider-anthropic',
   'devantler-tech/provider-cloudflare',
   'devantler-tech/provider-healthchecks',
+  'devantler-tech/provider-kagent',
   'devantler-tech/provider-stalwart',
   'devantler-tech/provider-umami',
   'devantler-tech/provider-upjet-unifi',

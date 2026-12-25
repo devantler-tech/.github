@@ -49,96 +49,84 @@ The portfolio's whole-PR fifteen-minute objective remains [#654](https://github.
 
 ## Baseline by direct runner job
 
-| Job ID                                             | Successful samples |                                          Maximum seconds | Limit minutes |
-|----------------------------------------------------|-------------------:|---------------------------------------------------------:|--------------:|
-| `select-ci-tests`                                  |                  3 |                                                       27 |  5 (retained) |
-| `test-validate-retired-repo-links`                 |                  6 |                                                       90 |             5 |
-| `test-validate-retired-repo-links-disabled`        |                  3 |                                                       28 |             5 |
-| `test-validate-shell-pipelines`                    |                  6 |                                                      102 |             5 |
-| `test-validate-shell-pipelines-scope`              |                  3 |                                                       24 |             5 |
-| `test-validate-naming`                             |                  6 |                                                       77 |             5 |
-| `test-validate-naming-rejects`                     |                  3 |                                                       36 |             5 |
-| `test-approve-pr`                                  |                  3 |                                                       16 |             5 |
-| `test-approve-pr-credential-boundary`              |                  3 |                                                       16 |             5 |
-| `test-cleanup-ghcr-packages`                       |                  3 |                                                       20 |             5 |
-| `test-todo-scanner`                                |                  3 |                                                      175 |            10 |
-| `test-create-issues-from-todos`                    |                  3 |                                                       84 |             5 |
-| `test-dependency-review`                           |                  2 |                                                       18 |             5 |
-| `test-dependency-review-comments`                  |                 27 |                                                       40 | 10 (retained) |
-| `test-diagnose-flux`                               |                  3 |                                                       19 |             5 |
-| `test-enable-auto-merge-on-pr`                     |                  2 |                                                       23 |             5 |
-| `test-enable-auto-merge-on-pr-credential-boundary` |                  3 |                                                       17 |             5 |
-| `test-free-disk-space`                             |                  3 |                                                      137 |            10 |
-| `test-free-disk-space-keep`                        |                  3 |                                                       18 |             5 |
-| `test-login-to-ghcr`                               |                  3 |                                                       19 |             5 |
-| `test-check-ci-run-budget`                         |                  6 |                                                       98 |  5 (retained) |
-| `test-aggregate-job-checks-empty`                  |                  3 |                                                       20 |             5 |
-| `test-aggregate-job-checks-success`                |                  3 |                                                       21 |             5 |
-| `test-aggregate-job-checks-failure`                |                  3 |                                                       16 |             5 |
-| `test-aggregate-job-checks-unknown`                |                  3 |                                                       16 |             5 |
-| `test-run-dotnet-tests`                            |                  9 |                                                       87 |             5 |
-| `test-run-dotnet-tests-mtp`                        |                  9 |                                                       90 |             5 |
-| `test-run-dotnet-tests-preserves-source-mapping`   |                  3 |                                                       70 |             5 |
-| `test-setup-agent-skills-inline`                   |                  6 |                                                       27 |             5 |
-| `test-setup-agent-skills-pinned`                   |                  3 |                                                       19 |             5 |
-| `test-setup-agent-skills-missing-input`            |                  3 |                                                       20 |             5 |
-| `test-setup-agent-skills-malformed-line`           |                  3 |                                                       16 |             5 |
-| `test-setup-agent-skills-multi-agent`              |                  3 |                                                       26 |             5 |
-| `test-setup-go-toolchain`                          |                  9 |                                                       70 |             5 |
-| `test-setup-go-toolchain-private-modules`          |                  3 |                                                       30 |             5 |
-| `test-setup-ksail-cli`                             |                  6 |                                                       81 |             5 |
-| `test-retry-script`                                |                  3 |                                                       17 |             5 |
-| `test-guard-installed-skill-edits`                 |                  3 |                                                       21 |             5 |
-| `test-ensure-gh-skill-script`                      |                  3 |                                                       29 |             5 |
-| `test-gh-skill-install-script`                     |                  3 |                                                       19 |             5 |
-| `test-agent-skills-retry-env`                      |                  6 |                                                       40 |             5 |
-| `test-update-agent-skills-noop`                    |                  6 |                                                       25 |             5 |
-| `test-update-agent-skills-dry-run`                 |                  3 |                                                       19 |             5 |
-| `test-update-agent-skills-missing-dir`             |                  3 |                                                       17 |             5 |
-| `test-update-agent-skills-mark-internal`           |                  6 |                                                       48 |             5 |
-| `test-upload-coverage`                             |                  3 |                                                       25 |             5 |
-| `test-login-to-ghcr-empty-token`                   |                  3 |                                                       21 |             5 |
-| `test-setup-go-toolchain-invalid-version`          |                  3 |                                                       19 |             5 |
-| `test-upsert-issue`                                |                  3 |                                                       23 |             5 |
-| `test-run-dotnet-tests-missing-working-directory`  |                  3 |                                                       38 |             5 |
-| `test-run-dotnet-tests-blocks`                     |                  3 |                                                       44 |             5 |
-| `test-run-dotnet-tests-gate-lockstep`              |                  3 |                                                       21 |             5 |
-| `test-run-dotnet-tests-coverage-inline-lockstep`   |                  3 |                                                       18 |             5 |
-| `lint-shell-pipelines`                             |                  3 |                                                       41 |             5 |
-| `lint-readme-parity`                               |                  3 |                                                       23 |             5 |
-| `test-publish-contracts`                           |                  3 |                                                      156 |            10 |
-| `lint-ci-coverage-parity`                          |                  3 |                                                      308 |            10 |
-| `test-go-storage-contracts`                        |                  0 | unmeasured (split from `lint-ci-coverage-parity`, #1051) |            15 |
-| `test-go-cache-native-observer`                    |                  3 |                                                       30 |  5 (retained) |
-| `test-run-dotnet-tests-workflow`                   |                  9 |                                                       60 |             5 |
-| `test-run-dotnet-tests-workflow-authenticated`     |                  6 |                                                       68 |             5 |
-| `test-enable-auto-merge-author-gate`               |                  3 |                                                       24 |             5 |
-| `test-enable-auto-merge-queue`                     |                  9 |                                                       27 |             5 |
-| `test-enable-auto-merge-pentad-gate`               |                  3 |                                                       27 |             5 |
-| `test-create-release-config`                       |                  3 |                                                      190 |            10 |
-| `test-release-please-semantics`                    |                  3 |                                                       19 |             5 |
-| `test-govulncheck-allowlist-honored`               |                 18 |                                                       60 |             5 |
-| `test-govulncheck-strict-blocks`                   |                 18 |                                                       66 |             5 |
-| `test-govulncheck-action-lockstep`                 |                  3 |                                                       18 |             5 |
-| `test-govulncheck-timeout`                         |                  3 |                                                       61 |             5 |
-| `test-govulncheck-timeout-retry-live`              |                  3 |                                                      100 | 10 (retained) |
-| `test-govulncheck-main-coverage`                   |                  3 |                                                       17 |             5 |
-| `test-govulncheck-main-coverage-blocks`            |                  3 |                                                       18 |             5 |
-| `test-go-filter-nested-modules`                    |                  3 |                                                       21 |             5 |
-| `test-go-filter-nested-modules-blocks`             |                  3 |                                                       17 |             5 |
-| `test-suite-default-branch-coverage`               |                  3 |                                                       47 |             5 |
-| `test-suite-default-branch-coverage-blocks`        |                  3 |                                                       20 |             5 |
-| `test-zizmor-blocks`                               |                  3 |                                                       26 |             5 |
-| `test-zizmor-action-lockstep`                      |                  3 |                                                       18 |             5 |
-| `test-validate-go-lint-blocks`                     |                  3 |                                                       35 |             5 |
-| `test-validate-go-test-blocks`                     |                  3 |                                                       27 |             5 |
-| `test-validate-go-gate-lockstep`                   |                  3 |                                                      206 |            10 |
-| `test-validate-go-project-concurrency-key`         |                  3 |                                                       18 |             5 |
-| `test-lint-blocks`                                 |                  3 |                                                      118 |             5 |
-| `test-prepare-fixes`                               |                 15 |                                                       21 |             5 |
-| `test-lint-gate-lockstep`                          |                  3 |                                                      133 |            10 |
-| `validate-manifests`                               |                  3 |                                                       97 |             5 |
-| `ci-required-checks`                               |                  3 |                                                       10 |             5 |
+| Job ID                                            | Successful samples |                                          Maximum seconds | Limit minutes |
+|---------------------------------------------------|-------------------:|---------------------------------------------------------:|--------------:|
+| `select-ci-tests`                                 |                  3 |                                                       27 |  5 (retained) |
+| `test-validate-retired-repo-links`                |                  6 |                                                       90 |             5 |
+| `test-validate-retired-repo-links-disabled`       |                  3 |                                                       28 |             5 |
+| `test-validate-shell-pipelines`                   |                  6 |                                                      102 |             5 |
+| `test-validate-shell-pipelines-scope`             |                  3 |                                                       24 |             5 |
+| `test-validate-naming`                            |                  6 |                                                       77 |             5 |
+| `test-validate-naming-rejects`                    |                  3 |                                                       36 |             5 |
+| `test-todo-scanner`                               |                  3 |                                                      175 |            10 |
+| `test-create-issues-from-todos`                   |                  3 |                                                       84 |             5 |
+| `test-dependency-review`                          |                  2 |                                                       18 |             5 |
+| `test-dependency-review-comments`                 |                 27 |                                                       40 | 10 (retained) |
+| `test-diagnose-flux`                              |                  3 |                                                       19 |             5 |
+| `test-check-ci-run-budget`                        |                  6 |                                                       98 |  5 (retained) |
+| `test-aggregate-job-checks-empty`                 |                  3 |                                                       20 |             5 |
+| `test-aggregate-job-checks-success`               |                  3 |                                                       21 |             5 |
+| `test-aggregate-job-checks-failure`               |                  3 |                                                       16 |             5 |
+| `test-aggregate-job-checks-unknown`               |                  3 |                                                       16 |             5 |
+| `test-run-dotnet-tests`                           |                  9 |                                                       87 |             5 |
+| `test-run-dotnet-tests-mtp`                       |                  9 |                                                       90 |             5 |
+| `test-run-dotnet-tests-preserves-source-mapping`  |                  3 |                                                       70 |             5 |
+| `test-setup-agent-skills-inline`                  |                  6 |                                                       27 |             5 |
+| `test-setup-agent-skills-pinned`                  |                  3 |                                                       19 |             5 |
+| `test-setup-agent-skills-missing-input`           |                  3 |                                                       20 |             5 |
+| `test-setup-agent-skills-malformed-line`          |                  3 |                                                       16 |             5 |
+| `test-setup-agent-skills-multi-agent`             |                  3 |                                                       26 |             5 |
+| `test-setup-ksail-cli`                            |                  6 |                                                       81 |             5 |
+| `test-retry-script`                               |                  3 |                                                       17 |             5 |
+| `test-guard-installed-skill-edits`                |                  3 |                                                       21 |             5 |
+| `test-ensure-gh-skill-script`                     |                  3 |                                                       29 |             5 |
+| `test-gh-skill-install-script`                    |                  3 |                                                       19 |             5 |
+| `test-agent-skills-retry-env`                     |                  6 |                                                       40 |             5 |
+| `test-update-agent-skills-noop`                   |                  6 |                                                       25 |             5 |
+| `test-update-agent-skills-dry-run`                |                  3 |                                                       19 |             5 |
+| `test-update-agent-skills-missing-dir`            |                  3 |                                                       17 |             5 |
+| `test-update-agent-skills-mark-internal`          |                  6 |                                                       48 |             5 |
+| `test-upload-coverage`                            |                  3 |                                                       25 |             5 |
+| `test-upsert-issue`                               |                  3 |                                                       23 |             5 |
+| `test-run-dotnet-tests-missing-working-directory` |                  3 |                                                       38 |             5 |
+| `test-run-dotnet-tests-blocks`                    |                  3 |                                                       44 |             5 |
+| `test-run-dotnet-tests-gate-lockstep`             |                  3 |                                                       21 |             5 |
+| `test-run-dotnet-tests-coverage-inline-lockstep`  |                  3 |                                                       18 |             5 |
+| `lint-shell-pipelines`                            |                  3 |                                                       41 |             5 |
+| `lint-readme-parity`                              |                  3 |                                                       23 |             5 |
+| `test-publish-contracts`                          |                  3 |                                                      156 |            10 |
+| `lint-ci-coverage-parity`                         |                  3 |                                                      308 |            10 |
+| `test-go-storage-contracts`                       |                  0 | unmeasured (split from `lint-ci-coverage-parity`, #1051) |            15 |
+| `test-go-cache-native-observer`                   |                  3 |                                                       30 |  5 (retained) |
+| `test-run-dotnet-tests-workflow`                  |                  9 |                                                       60 |             5 |
+| `test-run-dotnet-tests-workflow-authenticated`    |                  6 |                                                       68 |             5 |
+| `test-enable-auto-merge-author-gate`              |                  3 |                                                       24 |             5 |
+| `test-enable-auto-merge-queue`                    |                  9 |                                                       27 |             5 |
+| `test-enable-auto-merge-pentad-gate`              |                  3 |                                                       27 |             5 |
+| `test-create-release-config`                      |                  3 |                                                      190 |            10 |
+| `test-release-please-semantics`                   |                  3 |                                                       19 |             5 |
+| `test-govulncheck-allowlist-honored`              |                 18 |                                                       60 |             5 |
+| `test-govulncheck-strict-blocks`                  |                 18 |                                                       66 |             5 |
+| `test-govulncheck-action-lockstep`                |                  3 |                                                       18 |             5 |
+| `test-govulncheck-timeout`                        |                  3 |                                                       61 |             5 |
+| `test-govulncheck-timeout-retry-live`             |                  3 |                                                      100 | 10 (retained) |
+| `test-govulncheck-main-coverage`                  |                  3 |                                                       17 |             5 |
+| `test-govulncheck-main-coverage-blocks`           |                  3 |                                                       18 |             5 |
+| `test-go-filter-nested-modules`                   |                  3 |                                                       21 |             5 |
+| `test-go-filter-nested-modules-blocks`            |                  3 |                                                       17 |             5 |
+| `test-suite-default-branch-coverage`              |                  3 |                                                       47 |             5 |
+| `test-suite-default-branch-coverage-blocks`       |                  3 |                                                       20 |             5 |
+| `test-zizmor-blocks`                              |                  3 |                                                       26 |             5 |
+| `test-zizmor-action-lockstep`                     |                  3 |                                                       18 |             5 |
+| `test-validate-go-lint-blocks`                    |                  3 |                                                       35 |             5 |
+| `test-validate-go-test-blocks`                    |                  3 |                                                       27 |             5 |
+| `test-validate-go-gate-lockstep`                  |                  3 |                                                      206 |            10 |
+| `test-validate-go-project-concurrency-key`        |                  3 |                                                       18 |             5 |
+| `test-lint-blocks`                                |                  3 |                                                      118 |             5 |
+| `test-prepare-fixes`                              |                 15 |                                                       21 |             5 |
+| `test-lint-gate-lockstep`                         |                  3 |                                                      133 |            10 |
+| `validate-manifests`                              |                  3 |                                                       97 |             5 |
+| `ci-required-checks`                              |                  3 |                                                       10 |             5 |
 
 The four historical `test-govulncheck-main-coverage*` and
 `test-go-filter-nested-modules*` rows now share `test-go-workflow-guards`, retaining

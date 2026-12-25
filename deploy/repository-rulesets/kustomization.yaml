@@ -15,6 +15,7 @@ resources:
   - require-merge-queue-on-ksail.yaml
   - require-merge-queue-on-monorepo.yaml
   - require-merge-queue-on-platform.yaml
+  - require-pr-body-contracts-on-monorepo.yaml
   - require-scaffold-validation-on-platform-tenant-template.yaml
   - require-reviewed-admission-on-monorepo.yaml
   - require-reviewed-admission-on-dotgithub.yaml

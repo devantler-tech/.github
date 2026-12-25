@@ -145,9 +145,8 @@ original test commands still run and Go validates their inputs. Save only on the
 branch, after success on a cache miss, without broad restore prefixes. Keep
 `test-go-build-cache.sh` and the read-only workflow projection passing.
 
-**Disposable PostgreSQL fixtures:** Called validation defaults off; input-free
-required runs opt in only through a regular tracked module-local closed-schema
-declaration. Immutable catalogue code accepts bounded namespace/database data,
+**Disposable PostgreSQL fixtures:** Called and required runs opt in only through a
+regular tracked module-local closed-schema declaration; without one, no service starts. Immutable catalogue code accepts bounded namespace/database data,
 not endpoints, credentials, SQL or commands. Test and Coverage each start their own
 fixed digest-pinned PostgreSQL 17 service with separate restricted roles. Observe the
 job's exact service identity and state before provisioning. Recover only a cleanly
@@ -157,8 +156,7 @@ a fixed bound and executes its SQL batch once. Publish fixture URLs only after
 success, and remove helper checkout before Go execution. Opted-in runs disable
 cached test verdicts while retaining full test scopes and race/coverage settings.
 Keep declaration/refusal controls, actual service bindings and native database/role
-controls required; preserve the inert omitted/false called state. Pilot adoption
-and release-gate retirement remain #573.
+controls required.
 
 **Go module cache:** setup-go's own cache is off in every Go job and in the internal
 `govulncheck` action, because it saves a multi-gigabyte archive from any ref whose key
@@ -175,6 +173,10 @@ hexadecimal checksum. Other matches are discarded before validation or saving.
 Right after the guard, the internal `download-go-modules` action downloads whatever the
 restore did not supply through the shared bounded retry, so one dropped module-proxy stream
 cannot fail the job; the build, test or lint that follows still runs once (#911).
+`go mod tidy` can still need modules that download does not cover, so the Tidy job runs it through
+the internal `tidy-go-module` action. That action runs tidy again only after a transport error; a
+checksum mismatch, a missing version or invalid input fails at once (#1248). Keep
+`test-go-module-tidy.sh` passing.
 A new job that sets up Go needs the same path, restore, guard and download steps and no save.
 Keep `test-go-module-download.sh` passing for the retry boundaries.
 MegaLinter runs in a container that cannot see the restored path, so its job moves the

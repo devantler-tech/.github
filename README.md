@@ -10,8 +10,8 @@ To find an application's README, CI results or manual-run form, follow the
 [GitHub navigation guide](docs/github-navigation.md).
 
 New repositories deliberately enrolled in Renovate inherit the organization's
-[onboarding preset](renovate-config.json): recommended updates with the Dependency Dashboard
-disabled. Renovate [discovers this preset during onboarding](https://docs.renovatebot.com/config-presets/#grouporganization-level-presets).
+[onboarding preset](renovate-config.json): recommended updates after a seven-day wait, with the
+Dependency Dashboard disabled. Renovate [discovers this preset during onboarding](https://docs.renovatebot.com/config-presets/#grouporganization-level-presets).
 Templates using Dependabot need no inactive Renovate config. Existing Renovate configurations
 keep their own settings; this preset does not enroll repositories or replace them.
 
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # an action — a step in your own job
-      - uses: devantler-tech/.github/actions/setup-go-toolchain@<full-commit-sha> # vX.Y.Z
+      - uses: devantler-tech/.github/actions/validate-shell-pipelines@<full-commit-sha> # vX.Y.Z
 
   release:
     # a reusable workflow — the whole job comes from here
@@ -86,30 +86,25 @@ declaration. These are steps inside a caller-owned job, not required workflows.
 <details>
 <summary>Browse available interfaces</summary>
 
-| Reference                                                                    | Purpose                                                                                                     | Source                                                         |
-|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
-| [aggregate-job-checks](actions/aggregate-job-checks/README.md)               | Aggregate multiple job results into a single required check                                                 | [action.yaml](actions/aggregate-job-checks/action.yaml)        |
-| [approve-pr](actions/approve-pr/README.md)                                   | Approve a PR using a GitHub App identity                                                                    | [action.yaml](actions/approve-pr/action.yaml)                  |
-| [check-ci-run-budget](actions/check-ci-run-budget/README.md)                 | Opt-in, metadata-only 15-minute budget check for one exact completed workflow run                           | [action.yaml](actions/check-ci-run-budget/action.yaml)         |
-| [cleanup-ghcr-packages](actions/cleanup-ghcr-packages/README.md)             | Clean up old GHCR packages                                                                                  | [action.yaml](actions/cleanup-ghcr-packages/action.yaml)       |
-| [create-issues-from-todos](actions/create-issues-from-todos/README.md)       | Create GitHub issues from TODO comments, with optional project integration                                  | [action.yaml](actions/create-issues-from-todos/action.yaml)    |
-| [dependency-review](actions/dependency-review/README.md)                     | Scan a PR's dependency changes for vulnerabilities and disallowed licenses                                  | [action.yaml](actions/dependency-review/action.yaml)           |
-| [diagnose-flux](actions/diagnose-flux/README.md)                             | Dump Flux reconcile state, controller logs, and failing pod logs on a stuck deploy                          | [action.yaml](actions/diagnose-flux/action.yaml)               |
-| [enable-auto-merge-on-pr](actions/enable-auto-merge-on-pr/README.md)         | Enable auto-merge on a pull request                                                                         | [action.yaml](actions/enable-auto-merge-on-pr/action.yaml)     |
-| [free-disk-space](actions/free-disk-space/README.md)                         | Reclaim runner disk by removing large preinstalled toolchains                                               | [action.yaml](actions/free-disk-space/action.yaml)             |
-| [login-to-ghcr](actions/login-to-ghcr/README.md)                             | Login to GitHub Container Registry                                                                          | [action.yaml](actions/login-to-ghcr/action.yaml)               |
-| [prepare-read-only-workspace](actions/prepare-read-only-workspace/README.md) | Audit the runner before checking out the repository without persistent Git credentials                      | [action.yaml](actions/prepare-read-only-workspace/action.yaml) |
-| [publish-app](actions/publish-app/README.md)                                 | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml)                 |
-| [run-dotnet-tests](actions/run-dotnet-tests/README.md)                       | Test .NET solution or project with coverage                                                                 | [action.yaml](actions/run-dotnet-tests/action.yaml)            |
-| [setup-container-builder](actions/setup-container-builder/README.md)         | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)     |
-| [setup-go-toolchain](actions/setup-go-toolchain/README.md)                   | Setup Go with private module discovery                                                                      | [action.yaml](actions/setup-go-toolchain/action.yaml)          |
-| [setup-ksail-cli](actions/setup-ksail-cli/README.md)                         | Install KSail CLI via Homebrew                                                                              | [action.yaml](actions/setup-ksail-cli/action.yaml)             |
-| [upload-coverage](actions/upload-coverage/README.md)                         | Upload a Cobertura coverage report to GitHub Code Quality                                                   | [action.yaml](actions/upload-coverage/action.yaml)             |
-| [upsert-issue](actions/upsert-issue/README.md)                               | Create, update, reopen, or close a GitHub issue by title                                                    | [action.yaml](actions/upsert-issue/action.yaml)                |
-| [triage-stale-issues](actions/triage-stale-issues/README.md)                 | Remind inactive issues, then close after a further grace period                                             | [action.yaml](actions/triage-stale-issues/action.yaml)         |
-| [validate-naming](actions/validate-naming/README.md)                         | Validate Kubernetes manifest and machine patch names                                                        | [action.yaml](actions/validate-naming/action.yaml)             |
-| [validate-retired-repo-links](actions/validate-retired-repo-links/README.md) | Catch links to retired repositories with documented historical exceptions                                   | [action.yaml](actions/validate-retired-repo-links/action.yaml) |
-| [validate-shell-pipelines](actions/validate-shell-pipelines/README.md)       | Detect early-exit assertions that can invert results under pipefail                                         | [action.yaml](actions/validate-shell-pipelines/action.yaml)    |
+| Reference                                                                        | Purpose                                                                                                     | Source                                                           |
+|----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------|
+| [aggregate-job-checks](actions/aggregate-job-checks/README.md)                   | Aggregate multiple job results into a single required check                                                 | [action.yaml](actions/aggregate-job-checks/action.yaml)          |
+| [check-ci-run-budget](actions/check-ci-run-budget/README.md)                     | Opt-in, metadata-only 15-minute budget check for one exact completed workflow run                           | [action.yaml](actions/check-ci-run-budget/action.yaml)           |
+| [create-issues-from-todos](actions/create-issues-from-todos/README.md)           | Create GitHub issues from TODO comments, with optional project integration                                  | [action.yaml](actions/create-issues-from-todos/action.yaml)      |
+| [dependency-review](actions/dependency-review/README.md)                         | Scan a PR's dependency changes for vulnerabilities and disallowed licenses                                  | [action.yaml](actions/dependency-review/action.yaml)             |
+| [diagnose-flux](actions/diagnose-flux/README.md)                                 | Dump Flux reconcile state, controller logs, and failing pod logs on a stuck deploy                          | [action.yaml](actions/diagnose-flux/action.yaml)                 |
+| [prepare-read-only-workspace](actions/prepare-read-only-workspace/README.md)     | Audit the runner before checking out the repository without persistent Git credentials                      | [action.yaml](actions/prepare-read-only-workspace/action.yaml)   |
+| [publish-app](actions/publish-app/README.md)                                     | Publish a release signed as the calling workflow on its release tag; refuses tags not on the default branch | [action.yaml](actions/publish-app/action.yaml)                   |
+| [run-dotnet-tests](actions/run-dotnet-tests/README.md)                           | Test .NET solution or project with coverage                                                                 | [action.yaml](actions/run-dotnet-tests/action.yaml)              |
+| [setup-container-builder](actions/setup-container-builder/README.md)             | Set up QEMU and Docker Buildx for multi-platform container builds                                           | [action.yaml](actions/setup-container-builder/action.yaml)       |
+| [setup-ksail-cli](actions/setup-ksail-cli/README.md)                             | Install a chosen KSail CLI version and check its published checksum                                         | [action.yaml](actions/setup-ksail-cli/action.yaml)               |
+| [upload-coverage](actions/upload-coverage/README.md)                             | Upload a Cobertura coverage report to GitHub Code Quality                                                   | [action.yaml](actions/upload-coverage/action.yaml)               |
+| [upsert-issue](actions/upsert-issue/README.md)                                   | Create, update, reopen, or close a GitHub issue by title                                                    | [action.yaml](actions/upsert-issue/action.yaml)                  |
+| [triage-stale-issues](actions/triage-stale-issues/README.md)                     | Remind inactive issues, then close after a further grace period                                             | [action.yaml](actions/triage-stale-issues/action.yaml)           |
+| [validate-crossplane-manifests](actions/validate-crossplane-manifests/README.md) | Check Crossplane manifests against the provider versions your cluster runs                                  | [action.yaml](actions/validate-crossplane-manifests/action.yaml) |
+| [validate-naming](actions/validate-naming/README.md)                             | Validate Kubernetes manifest and machine patch names                                                        | [action.yaml](actions/validate-naming/action.yaml)               |
+| [validate-retired-repo-links](actions/validate-retired-repo-links/README.md)     | Catch links to retired repositories with documented historical exceptions                                   | [action.yaml](actions/validate-retired-repo-links/action.yaml)   |
+| [validate-shell-pipelines](actions/validate-shell-pipelines/README.md)           | Detect early-exit assertions that can invert results under pipefail                                         | [action.yaml](actions/validate-shell-pipelines/action.yaml)      |
 
 </details>
 
@@ -613,11 +608,12 @@ repeat the burst after a failure.
 **Which botantler pull requests qualify.** Both botantler Apps open programmed updates and agents'
 work, because the GitHub token broker mints from either App for every caller. So for those two
 authors the workflow also checks the branch, on live state, before it approves or arms anything. It
-accepts skill updates (`deps/agent-skills-update` and `deps/agent-skills-update-*`), template syncs
-(`chore/template-sync_*`), Cask bumps in homebrew-tap (`bump-*`) and agent-plugins' release pull
-request (`release-please--branches--main`), from the repository itself and never from a fork. Any
-other branch, agents' namespaces included, merges through the green-review gate instead. A new
-updater adds its branch to `.scripts/is-armable-bot-branch.sh`. Other trusted authors are unaffected.
+accepts template syncs (`chore/template-sync_*`), Cask bumps in homebrew-tap (`bump-*`) and
+agent-plugins' release pull request (`release-please--branches--main`), from the repository itself
+and never from a fork. Any other branch, agents' namespaces included, merges through the green-review
+gate instead. So do skill updates (`deps/agent-skills-update*`): they change what our agents are told
+to do, so each one is read first. A new updater adds its branch to
+`.scripts/is-armable-bot-branch.sh`. Other trusted authors are unaffected.
 
 **With review enforcement turned on** — the `enforce-review-gates` input, or the
 `ENFORCE_MERGE_GATES` repository/organization variable — it additionally requires, on the PR's
@@ -1034,19 +1030,18 @@ jobs:
 
 #### Inputs
 
-| Key                         | Type            | Default | Required | Description                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-|-----------------------------|-----------------|---------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login. Signed fixes exclude exactly dependabot[bot], dependabot, renovate[bot], renovatebot and renovate                                                                                                                                                                                                                                                                                                                              |
-| `apply-signed-fixes`        | Input (boolean) | `true`  | No       | Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit (on by default; the org-required direct run is opted in by its workflow ref). Pass false to keep a caller read-only. Forks, Dependabot/Renovate branches and non-PR events are always read-only and fail with their diff if changes remain; other same-repository automation branches (release, bot-authored) do receive fixer commits like any contributor branch |
-| `working-directory`         | Input (string)  | `""`    | No       | Tracked module directory. Empty called inputs select the root; input-free required runs prefer a tracked root module, otherwise the sole tracked nested module. Unsafe or ambiguous selection fails.                                                                                                                                                                                                                                                      |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the module-local PostgreSQL 17 fixture declaration; input-free required runs use only an explicit tracked declaration. No production endpoints or credentials are accepted.                                                                                                                                                                                                                                                                     |
-| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Go test workers in both Test and race/atomic Coverage.                                                                                                                                                                                                                                                                                                                                                                                  |
-| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8; used only when the parallelism opt-in is true.                                                                                                                                                                                                                                                                                                                                                                             |
-| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for deadcode and vulnerability analysis; lower it for smaller runners. Decimal Go units are accepted up to 8GiB; total runner memory is not capped.                                                                                                                                                                                                                                                                                    |
-| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free.                                                                                                                                                                                                                                                                                             |
-| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup and Go results stay unchanged.                                                                                                                                                                                                                                                                                                                        |
-| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Opt in to complete workflow-file patches for manual application, including after lint errors; existing upload eligibility still applies                                                                                                                                                                                                                                                                                                                   |
-| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the Go test suite on every default-branch run, not just when the diff touched a Go file. On by default: a test can take a non-Go file as its subject, so a diff-only gate leaves the default branch reporting green over a suite it never ran. Set to `false` to accept a default branch that can report green without the suite having run                                                                                                           |
+| Key                       | Type            | Default | Required | Description                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+|---------------------------|-----------------|---------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pr-owner`                | Input (string)  | -       | No       | Pull request author login. Signed fixes exclude exactly dependabot[bot], dependabot, renovate[bot], renovatebot and renovate                                                                                                                                                                                                                                                                                                                              |
+| `apply-signed-fixes`      | Input (boolean) | `true`  | No       | Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit (on by default; the org-required direct run is opted in by its workflow ref). Pass false to keep a caller read-only. Forks, Dependabot/Renovate branches and non-PR events are always read-only and fail with their diff if changes remain; other same-repository automation branches (release, bot-authored) do receive fixer commits like any contributor branch |
+| `working-directory`       | Input (string)  | `""`    | No       | Tracked module directory. Empty called inputs select the root; input-free required runs prefer a tracked root module, otherwise the sole tracked nested module. Unsafe or ambiguous selection fails.                                                                                                                                                                                                                                                      |
+| `enable-test-parallelism` | Input (boolean) | `false` | No       | Opt in to bounded Go test workers in both Test and race/atomic Coverage.                                                                                                                                                                                                                                                                                                                                                                                  |
+| `test-parallelism`        | Input (number)  | `8`     | No       | Worker count from 1 through 8; used only when the parallelism opt-in is true.                                                                                                                                                                                                                                                                                                                                                                             |
+| `go-memory-limit`         | Input (string)  | `8GiB`  | No       | Soft Go heap limit for deadcode and vulnerability analysis; lower it for smaller runners. Decimal Go units are accepted up to 8GiB; total runner memory is not capped.                                                                                                                                                                                                                                                                                    |
+| `minimum-free-disk-gib`   | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free.                                                                                                                                                                                                                                                                                             |
+| `measure-disk-usage`      | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup and Go results stay unchanged.                                                                                                                                                                                                                                                                                                                        |
+| `manual-workflow-fixes`   | Input (boolean) | `false` | No       | Opt in to complete workflow-file patches for manual application, including after lint errors; existing upload eligibility still applies                                                                                                                                                                                                                                                                                                                   |
+| `test-default-branch`     | Input (boolean) | `true`  | No       | Run the Go test suite on every default-branch run, not just when the diff touched a Go file. On by default: a test can take a non-Go file as its subject, so a diff-only gate leaves the default branch reporting green over a suite it never ran. Set to `false` to accept a default branch that can report green without the suite having run                                                                                                           |
 
 #### Bounded Go test workers
 
@@ -1080,9 +1075,11 @@ Only these three string fields are accepted. Namespace and database identifiers
 are bounded ASCII; the database belongs to the namespace and ends in `_test`.
 Duplicate keys, additional fields, symlinks, conflicted inventory and untracked
 declarations fail. No endpoint, password, image, command or SQL can be supplied.
-Called workflows additionally pass `enable-postgresql-fixture: true`; omitted or
-false inputs ignore declarations. Input-free required runs opt in only through
-the tracked declaration. A declaration change selects full Go validation.
+The declaration alone turns the fixture on, for called workflows and for
+organization-required runs. A module without one starts no database. Remove the
+retired `enable-postgresql-fixture` input in the same change that updates an
+existing caller; removing it earlier turns the fixture off on the old version.
+A declaration change selects full Go validation.
 
 Test and Coverage each provision a fresh, fixed digest-pinned PostgreSQL 17 service
 and derive separate owner, migrator and runtime roles. Runtime has no superuser,
@@ -1096,7 +1093,6 @@ After successful provisioning, tests receive `EXAMPLE_TEST_DATABASE_URL` and
 supplied by the workflow. Opted-in test runs disable cached verdicts with
 `-count=1`, retaining full scope and race/coverage
 settings. This is disposable CI infrastructure, never a production connection.
-Pilot adoption and release-gate retirement remain in [#573](https://github.com/devantler-tech/.github/issues/573).
 
 Default-branch maintenance validation runs on Go-changing pushes to the configured
 default branch. The temporary `maintenance-default-branch` input is removed;
@@ -1164,19 +1160,18 @@ generator and regenerate it; CI checks the complete projection and credential bo
 
 #### Inputs
 
-| Key                         | Type            | Default | Required | Description                                                                                                                                                             |
-|-----------------------------|-----------------|---------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `pr-owner`                  | Input (string)  | -       | No       | Pull request author login                                                                                                                                               |
-| `working-directory`         | Input (string)  | `""`    | No       | Go module directory; empty selects the repository root                                                                                                                  |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Opt in to the tracked module-local PostgreSQL 17 test fixture                                                                                                           |
-| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                             |
-| `test-parallelism`          | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                                       |
-| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                                   |
-| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free.           |
-| `measure-disk-usage`        | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                                        |
-| `apply-signed-fixes`        | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                               |
-| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                                 |
-| `test-default-branch`       | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                             |
+| Key                       | Type            | Default | Required | Description                                                                                                                                                   |
+|---------------------------|-----------------|---------|----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pr-owner`                | Input (string)  | -       | No       | Pull request author login                                                                                                                                     |
+| `working-directory`       | Input (string)  | `""`    | No       | Go module directory; empty selects the repository root                                                                                                        |
+| `enable-test-parallelism` | Input (boolean) | `false` | No       | Opt in to bounded Test and Coverage workers                                                                                                                   |
+| `test-parallelism`        | Input (number)  | `8`     | No       | Worker count from 1 through 8 when the parallelism opt-in is true                                                                                             |
+| `go-memory-limit`         | Input (string)  | `8GiB`  | No       | Soft Go heap limit for analysis; lower it for smaller runners, up to the 8GiB ceiling                                                                         |
+| `minimum-free-disk-gib`   | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free. |
+| `measure-disk-usage`      | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                              |
+| `apply-signed-fixes`      | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                     |
+| `manual-workflow-fixes`   | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                       |
+| `test-default-branch`     | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                   |
 
 </details>
 
@@ -1202,19 +1197,18 @@ use `validate-go-project.yaml`.
 
 #### Inputs
 
-| Key                         | Type            | Default | Required | Description                                                               |
-|-----------------------------|-----------------|---------|----------|---------------------------------------------------------------------------|
-| `pr-owner`                  | Input (string)  | -       | No       | Preserved production input                                                |
-| `apply-signed-fixes`        | Input (boolean) | `true`  | No       | Preserved production input; the CI caller passes `false`                  |
-| `working-directory`         | Input (string)  | `""`    | No       | Preserved production input; the CI caller passes `""`, so no job executes |
-| `enable-postgresql-fixture` | Input (boolean) | `false` | No       | Preserved production input                                                |
-| `enable-test-parallelism`   | Input (boolean) | `false` | No       | Preserved production input                                                |
-| `test-parallelism`          | Input (number)  | `8`     | No       | Preserved production input                                                |
-| `go-memory-limit`           | Input (string)  | `8GiB`  | No       | Preserved production input                                                |
-| `minimum-free-disk-gib`     | Input (number)  | `64`    | No       | Preserved production input                                                |
-| `measure-disk-usage`        | Input (boolean) | `false` | No       | Preserved production input                                                |
-| `manual-workflow-fixes`     | Input (boolean) | `false` | No       | Preserved production input                                                |
-| `test-default-branch`       | Input (boolean) | `true`  | No       | Preserved production input                                                |
+| Key                       | Type            | Default | Required | Description                                                               |
+|---------------------------|-----------------|---------|----------|---------------------------------------------------------------------------|
+| `pr-owner`                | Input (string)  | -       | No       | Preserved production input                                                |
+| `apply-signed-fixes`      | Input (boolean) | `true`  | No       | Preserved production input; the CI caller passes `false`                  |
+| `working-directory`       | Input (string)  | `""`    | No       | Preserved production input; the CI caller passes `""`, so no job executes |
+| `enable-test-parallelism` | Input (boolean) | `false` | No       | Preserved production input                                                |
+| `test-parallelism`        | Input (number)  | `8`     | No       | Preserved production input                                                |
+| `go-memory-limit`         | Input (string)  | `8GiB`  | No       | Preserved production input                                                |
+| `minimum-free-disk-gib`   | Input (number)  | `64`    | No       | Preserved production input                                                |
+| `measure-disk-usage`      | Input (boolean) | `false` | No       | Preserved production input                                                |
+| `manual-workflow-fixes`   | Input (boolean) | `false` | No       | Preserved production input                                                |
+| `test-default-branch`     | Input (boolean) | `true`  | No       | Preserved production input                                                |
 
 </details>
 
@@ -1230,6 +1224,20 @@ caller’s complete checkout with the pinned MegaLinter cupcake or Go flavor.
 It requires a report from a scan that examined files and found zero errors
 and warnings. Configure the applicable linters in the caller’s root
 `.mega-linter.yml`.
+
+The schema check tries a lost schema download three times. If the download still
+fails, the check fails too, because it could not check every file.
+
+The link check fails only for links that are wrong: a page that is gone, a host name
+that does not exist, an invalid certificate, or a missing file or heading. A site that
+refuses automated visitors, limits them or does not answer gives a warning in the log.
+The same applies to `validate-go-project`. A repository that sets its own
+`SPELL_LYCHEE_CLI_EXECUTABLE` keeps it. To use the shared rule there, that command puts
+`/github/runner_temp/tolerate-unavailable-sites` first on its `PATH`.
+
+Lychee gets no answer from some sites. The check then asks them once more itself, without
+the repository’s own Lychee settings such as headers or a proxy. A command set in a file
+named by `EXTENDS` is not seen, so set it in the repository’s own `.mega-linter.yml`.
 
 ```yaml
 jobs:

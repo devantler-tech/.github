@@ -27,6 +27,7 @@ resources:
   - grant-maintainers-on-healthchecks.yaml
   - grant-maintainers-on-fleetdm.yaml
   - grant-maintainers-on-provider-healthchecks.yaml
+  - grant-maintainers-on-provider-kagent.yaml
   - grant-maintainers-on-provider-stalwart.yaml
   - grant-maintainers-on-provider-umami.yaml
   - grant-maintainers-on-provider-upjet-unifi.yaml
@@ -59,6 +60,7 @@ resources:
   - grant-admins-on-provider-cloudflare.yaml
   - grant-admins-on-healthchecks.yaml
   - grant-admins-on-provider-healthchecks.yaml
+  - grant-admins-on-provider-kagent.yaml
   - grant-admins-on-provider-stalwart.yaml
   - grant-admins-on-provider-umami.yaml
   - grant-admins-on-provider-upjet-unifi.yaml

@@ -11,6 +11,10 @@ compile() {
 }
 compile "$work/healthy.json"
 jq -e '.Exchanges|length == 5 and .[4].Response == "fixture diff\n"' "$work/plan.json" >/dev/null
+jq '. + {LostLanguageReads:4}' "$work/healthy.json" >"$work/lost-language.json"
+compile "$work/lost-language.json"
+jq -e '(.Exchanges|length) == 9 and ([.Exchanges[:4][].Status]|unique) == [429] and .Exchanges[4].Status == 200 and
+  ([.Exchanges[:5][].Path]|unique|length) == 1' "$work/plan.json" >/dev/null
 jq '. + {ForbiddenOutput:["Issue created:"],InitialReads:[
   {Method:"GET",Path:"/repos/offline/fixture/issues?per_page=100&page=1&state=open",Status:422,Response:"{\"message\":\"Offline issue read failure\"}"},
   {Method:"GET",Path:"/repos/offline/fixture/milestones?per_page=100&page=1&state=open",Status:200,Response:"[]"}]}' \
@@ -31,4 +35,4 @@ jq -e '.Exchanges|length == 6 and .[4].Status == 503 and .[5].Status == 503' "$w
 jq '. + {StopAfterInitialFailure:true,WantFailure:true} | .InitialReads |= .[:1]' "$work/issues.json" >"$work/early.json"
 compile "$work/early.json"
 jq -e '.WantFailure == true and (.Exchanges|length == 3 and .[2].Status == 422)' "$work/plan.json" >/dev/null
-echo 'PASS: healthy, rejected-read, partial-read and diff-failure replay plans'
+echo 'PASS: healthy, lost-language, rejected-read, partial-read and diff-failure replay plans'

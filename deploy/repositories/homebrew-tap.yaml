@@ -19,7 +19,17 @@ spec:
   forProvider:
     name: homebrew-tap
     description: "Homebrew tap for KSail (command line and desktop app) and World at Ruin."
-    topics: ["homebrew", "homebrew-tap", "homebrew-cask", "kubernetes", "cli"]
+    # "marketplace" stays because the provider wrote it here itself in June and still
+    # owns it: leaving it out of Git does not remove it, it only causes drift.
+    topics:
+      [
+        "marketplace",
+        "homebrew",
+        "homebrew-tap",
+        "homebrew-cask",
+        "kubernetes",
+        "cli",
+      ]
   providerConfigRef:
     kind: ProviderConfig
     name: default

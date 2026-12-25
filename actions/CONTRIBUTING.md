@@ -10,8 +10,8 @@ Keep this guide for catalogue-specific conventions rather than duplicating that 
 
 Use the `<active-verb>-<purpose>` pattern:
 
-- ✅ `enable-auto-merge-on-pr`, `setup-go-toolchain`, `login-to-ghcr`
-- ❌ `auto-merge-action`, `go-setup`, `ghcr`
+- ✅ `triage-stale-issues`, `setup-ksail-cli`, `validate-naming`
+- ❌ `stale-action`, `ksail-setup`, `naming`
 
 ### Inputs and Outputs
 
@@ -152,7 +152,7 @@ retry brew install <formula>
 `RETRY_MAX_ATTEMPTS`, `RETRY_BASE_DELAY`, `RETRY_MAX_DELAY`) and exits non-zero
 with the command's last status once attempts are exhausted, so a genuine failure
 still reds the check. Only wrap the **network** commands — leave local operations
-unwrapped. It is used by `setup-ksail-cli` (`brew tap` / `brew install`).
+unwrapped. It is used by `setup-ksail-cli` (`gh release download`).
 The standalone [setup](https://github.com/devantler-tech/setup-agent-skills-action)
 and [update](https://github.com/devantler-tech/update-agent-skills-action) actions
 own their installer and registry retry helpers as part of the reliability pillar

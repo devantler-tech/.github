@@ -6,7 +6,8 @@ workflow="$root/.github/workflows/validate-go-project.yaml"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-yq -r '.jobs.tidy.steps[] | select(.name == "🧹 go mod tidy") | .run' "$workflow" >"$tmp/tidy.sh"
+yq -e '.jobs.tidy.steps[] | select(.name == "🧹 go mod tidy") | .uses == "$/.github/actions/tidy-go-module"' "$workflow" >/dev/null
+printf 'bash "%s" .\n' "$root/.github/actions/tidy-go-module/tidy.sh" >"$tmp/tidy.sh"
 yq -r '.jobs.tidy.steps[] | select(.name == "❌ Fail if uncommitted changes remain (read-only mode)") | .run' "$workflow" >"$tmp/read-only.sh"
 yq -r '.jobs.deadcode.steps[] | select(.name == "📥 Install deadcode") | .run' "$workflow" >"$tmp/install-deadcode.sh"
 yq -r '.jobs.deadcode.steps[] | select(.name == "🔍 Check for dead code") | .run' "$workflow" >"$tmp/deadcode.sh"

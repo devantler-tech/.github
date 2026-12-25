@@ -83,7 +83,8 @@ yq -o=json . "$workflow" | jq -e '
         index("workflow-queues") < index("current-actionlint") and
         index("current-actionlint") < index("current-zizmor") and
         index("current-zizmor") < index("copy-paste-policy") and
-        index("copy-paste-policy") < index("scan") and index("scan") < index("report")) and
+        index("copy-paste-policy") < index("scan") and index("schema-downloads") < index("scan") and
+        index("scan") < index("report")) and
       (any(.[]; .id == "workflow-queues" and .if == "inputs.validate-workflow-queues" and
         (has("continue-on-error") | not))) and
       (any(.[]; .id == "current-actionlint" and .if == "inputs.use-current-actionlint" and
@@ -94,6 +95,11 @@ yq -o=json . "$workflow" | jq -e '
         (has("continue-on-error") | not))) and
       (any(.[]; .id == "copy-paste-policy" and .uses == "$/.github/actions/require-zero-jscpd" and
         (has("if") | not) and (has("continue-on-error") | not))) and
+      (any(.[]; .id == "schema-downloads" and .uses == "$/.github/actions/retry-schema-downloads" and
+        (has("if") | not) and (has("continue-on-error") | not))) and
+      (any(.[]; .id == "unavailable-sites" and .uses == "$/.github/actions/tolerate-unavailable-sites" and
+        (has("if") | not) and (has("continue-on-error") | not))) and
+      (map(.id) | index("unavailable-sites") < index("scan")) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
 ' >/dev/null
 export RUNNER_TEMP="$scratch"
@@ -192,6 +198,14 @@ yq -o=json . "$go_workflow" | jq -e '
     .uses == "$/.github/actions/require-zero-jscpd" and
     .if == "needs.changes.outputs.require-clean-megalinter == '\''true'\''" and
     (has("continue-on-error") | not)) and
+  (.jobs.lint.steps | map(.id) | index("schema-downloads") < index("ml")) and
+  (.jobs.lint.steps[] | select(.id == "schema-downloads") |
+    .uses == "$/.github/actions/retry-schema-downloads" and
+    (has("if") | not) and (has("continue-on-error") | not)) and
+  (.jobs.lint.steps | map(.id) | index("unavailable-sites") < index("ml")) and
+  (.jobs.lint.steps[] | select(.id == "unavailable-sites") |
+    .uses == "$/.github/actions/tolerate-unavailable-sites" and
+    (has("if") | not) and (has("continue-on-error") | not)) and
   (.jobs.lint.steps | map(.id) | index("verdict") < index("fixes")) and
   (.jobs.lint.steps[] | select(.id == "verdict") |
     .uses == "$/.github/actions/read-megalinter-verdict" and

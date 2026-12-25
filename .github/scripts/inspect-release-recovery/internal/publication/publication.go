@@ -70,6 +70,19 @@ type inventory struct {
 	Latest   string // the latest release's id, or "" when the repository has none
 }
 
+// newPost prepares one authenticated JSON request without sending it.
+func (p *publisher) newPost(ctx context.Context, path, token string, payload []byte) (*http.Request, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, p.base+path, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("Accept", "application/vnd.github+json")
+	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	request.Header.Set("Content-Type", "application/json")
+	return request, nil
+}
+
 // capability proves Contents write with GitHub's permission-gated, non-persisting preview.
 // Repository permissions describe a role and cannot establish a granular token's authority.
 // Draft visibility depends on this proof. The preview targets a separate probe tag at the
@@ -92,14 +105,10 @@ func (p *publisher) capability(ctx context.Context, a *inspection.Admission, tok
 	if err != nil {
 		return errors.New("could not encode the writer capability request")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, p.base+"/repos/"+a.Repository+"/releases/generate-notes", bytes.NewReader(payload))
+	request, err := p.newPost(ctx, "/repos/"+a.Repository+"/releases/generate-notes", token, payload)
 	if err != nil {
 		return errors.New("invalid fixed writer capability request")
 	}
-	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	request.Header.Set("Content-Type", "application/json")
 	response, err := p.client.Do(request)
 	if err != nil {
 		return errors.New("writer capability request failed")
@@ -228,14 +237,10 @@ func (p *publisher) create(ctx context.Context, a *inspection.Admission, token s
 	if err != nil {
 		return "", errors.New("could not encode the publication request")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, p.base+"/repos/"+a.Repository+"/releases", bytes.NewReader(payload))
+	request, err := p.newPost(ctx, "/repos/"+a.Repository+"/releases", token, payload)
 	if err != nil {
 		return "", errors.New("invalid fixed API request")
 	}
-	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	request.Header.Set("Content-Type", "application/json")
 	response, err := p.client.Do(request)
 	if err != nil {
 		return "", errors.New("publication outcome is unknown after a failed request; " + unknownOutcome)

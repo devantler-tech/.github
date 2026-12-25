@@ -46,14 +46,15 @@ cat >"$work/policy.jq" <<'JQ'
     (($order|index("validate-go-mod-cache")) == ($order|index("go-mod-cache")) + 1);
   # Right after the guard, the job downloads what the restore did not supply, retrying only
   # the download, so one dropped module-proxy stream cannot fail a build, test or lint (#911).
-  def downloads($steps; $dir):
+  # MegaLinter's container has an older Go, so its job also fetches the toolchain here.
+  def downloads($steps; $dir; $toolchain):
     ($steps | map(.id // .name)) as $order |
     ($steps | map(select(.id == "download-go-modules"))) as $download |
     ($download | length == 1) and
     ($download[0].uses == "$/.github/actions/download-go-modules") and
     ($download[0].if == null) and
     (($download[0]."continue-on-error" // false) == false) and
-    ($download[0].with == {"module-directory": ("${{ " + $dir + " }}")}) and
+    ($download[0].with == ({"module-directory": ("${{ " + $dir + " }}")} + $toolchain)) and
     (($order|index("download-go-modules")) == ($order|index("validate-go-mod-cache")) + 1);
   # MegaLinter runs in a container: the restored modules must reach it through the temp mount.
   def shares_with_megalinter($steps):
@@ -65,7 +66,8 @@ cat >"$work/policy.jq" <<'JQ'
     ($share[0].run | test("(?m)^ *mv \"\\$GO_MOD_CACHE_PATH\" \"\\$RUNNER_TEMP/go-mod-cache\"$")) and
     ($share[0].run | test("(?m)^ *if \\[\\[ .*stat -c %d")) and
     (($steps[] | select(.id == "ml") | .env.GOMODCACHE) == "/github/runner_temp/go-mod-cache") and
-    (($order | index("go-mod-cache")) < ($order | index("Share Go module cache with MegaLinter"))) and
+    (($steps[] | select(.id == "ml") | .env.GOTOOLCHAIN) == "go${{ steps.setup-go.outputs.go-version }}") and
+    (($order | index("download-go-modules")) < ($order | index("Share Go module cache with MegaLinter"))) and
     (($order | index("Share Go module cache with MegaLinter")) < ($order | index("ml")));
   # Every Go-cache writer in the workflow, by the path it saves.
   def writers($path):
@@ -76,7 +78,8 @@ cat >"$work/policy.jq" <<'JQ'
      | select(any((.value.steps // [])[];(.uses // "") | startswith("actions/setup-go@"))) | .key ] | sort) as $go_jobs |
   ($go_jobs == ["build","coverage","deadcode","golangci-lint","lint","test","tidy"]) and
   all($go_jobs[]; . as $id | restores($workflow[0].jobs[$id].steps; "needs.changes.outputs.module-directory"; $id == "golangci-lint"; null)) and
-  all($go_jobs[]; downloads($workflow[0].jobs[.].steps; "needs.changes.outputs.module-directory")) and
+  all($go_jobs[]; downloads($workflow[0].jobs[.].steps; "needs.changes.outputs.module-directory";
+    if . == "lint" then {"toolchain": "${{ steps.setup-go.outputs.go-version }}"} else {} end)) and
   restores($action[0].runs.steps; "inputs.work-dir"; false; "${{ inputs.phase != 'scan' }}") and
   shares_with_megalinter($workflow[0].jobs.lint.steps) and
   # The scanner is the eighth Go setup: it must stay behind the composite action checked above.
@@ -174,6 +177,9 @@ reject workflow $'.jobs.test.if = "needs.changes.outputs.go == \'true\' && githu
 reject workflow '.jobs.lint.steps |= map(select(.name != "Share Go module cache with MegaLinter"))'
 reject workflow '(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | .if) = "false"'
 reject workflow '(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | ."continue-on-error") = true'
+reject workflow '(.jobs.lint.steps[] | select(.id == "download-go-modules") | .with) |= del(.toolchain)'
+reject workflow '(.jobs.test.steps[] | select(.id == "download-go-modules") | .with.toolchain) = "1.27.5"'
+reject workflow '(.jobs.lint.steps[] | select(.id == "ml") | .env.GOTOOLCHAIN) = "auto"'
 reject workflow '(.jobs.lint.steps[] | select(.id == "ml") | .env) |= del(.GOMODCACHE)'
 reject workflow '(.jobs.lint.steps[] | select(.id == "ml") | .env.GOMODCACHE) = "/root/go/pkg/mod"'
 reject workflow '(.jobs.lint.steps[] | select(.name == "Share Go module cache with MegaLinter") | .run) = "true"'

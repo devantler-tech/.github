@@ -51,6 +51,7 @@ repositories=(
   provider-cloudflare
   healthchecks
   provider-healthchecks
+  provider-kagent
   provider-stalwart
   provider-umami
   provider-upjet-unifi

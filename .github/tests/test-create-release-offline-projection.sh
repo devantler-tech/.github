@@ -57,16 +57,9 @@ jq -S '.' "$work/projection.json" >"$work/checked.json"
 cmp -s "$work/generated.json" "$work/checked.json" || fail 'the release projection is stale; regenerate it'
 
 count=0
-while IFS=$'\t' read -r scope mutation diagnostic; do
-  for f in production projection ci; do cp "$work/$f.json" "$work/m-$f.json"; done
-  jq "$mutation" "$work/$scope.json" >"$work/m-$scope.json"
-  jq -e --slurp ".[0] != .[1]" "$work/$scope.json" "$work/m-$scope.json" >/dev/null || fail "mutation changed nothing: $mutation"
-  if result="$(check "$work/m-production.json" "$work/m-projection.json" "$work/m-ci.json")"; then
-    fail "accepted: $mutation"
-  fi
-  grep -qF "$diagnostic" <<<"$result" || fail "wrong reason for $mutation: $result"
-  count=$((count + 1))
-done <<'CASES'
+# shellcheck source=.github/tests/mutation-cases.sh
+source "$root/.github/tests/mutation-cases.sh"
+refuse_projection_mutations "$work" <<'CASES'
 projection	.jobs.release.permissions["id-token"]="write"	must hold no id-token grant anywhere
 projection	.jobs["offline-test"].permissions["id-token"]="write"	changed production behaviour
 projection	.jobs["offline-test"].steps += [{name:"extra", run:"echo unexpected"}]	changed production behaviour

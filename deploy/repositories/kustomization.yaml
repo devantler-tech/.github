@@ -23,6 +23,7 @@ resources:
   - provider-cloudflare.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
+  - provider-kagent.yaml
   - provider-stalwart.yaml
   - provider-umami.yaml
   - provider-upjet-unifi.yaml
@@ -43,11 +44,13 @@ resources:
   - monorepo.yaml
   # KSail mirrors its existing workflow-mode Pages settings (#232).
   - ksail.yaml
+  - platform.yaml
+  # Adopted once the deployed provider could update a repository that must sign off
+  # web commits.
+  - world-at-ruin.yaml
   # Observe-only (read-only mirror; Crossplane writes nothing). They are listed
   # apart because of their management policy, not their visibility. Promoting
   # them to Observe/Create/Update remains a separate decision for each resource.
-  - platform.yaml
-  - world-at-ruin.yaml
   - ascoachingogvaner.yaml
   - wedding-app.yaml
 # Org-wide repo settings applied to EVERY Repository, single source of truth

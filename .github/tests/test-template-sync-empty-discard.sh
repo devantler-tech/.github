@@ -11,6 +11,8 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=.github/tests/template-sync-fixtures.sh
+source "$repo_root/.github/tests/template-sync-fixtures.sh"
 signer="$repo_root/.github/scripts/replace-template-sync-commit.sh"
 helper="$repo_root/.github/scripts/discard-empty-template-sync.sh"
 
@@ -42,10 +44,7 @@ make_fixture() {
   local fixture="$test_root/$1"
   mkdir -p "$fixture/bin" "$fixture/repo"
 
-  git -C "$fixture/repo" init -q -b main
-  git -C "$fixture/repo" config user.name "Test User"
-  git -C "$fixture/repo" config user.email "test@example.com"
-  git -C "$fixture/repo" config commit.gpgsign false
+  init_repo "$fixture/repo"
   caller "$fixture/repo/.github/workflows/release.yaml" "$newer"
   printf 'base\n' >"$fixture/repo/file.txt"
   git -C "$fixture/repo" add -A
@@ -54,6 +53,7 @@ make_fixture() {
   cat >"$fixture/bin/gh" <<'FAKE_GH'
 #!/usr/bin/env bash
 set -euo pipefail
+source "$TEMPLATE_SYNC_FIXTURES"
 
 [[ "${1:-}" == "api" ]] || exit 91
 shift
@@ -152,21 +152,7 @@ case "$method $endpoint" in
       jq -n --arg sha "$SIGNED_SHA" '{object:{sha:$sha}}'
     fi
     ;;
-  "POST repos/example/consumer/git/trees")
-    # Build the tree the way GitHub does: the base tree with each posted blob written over it.
-    payload="$(cat)"
-    index="$(mktemp)"
-    GIT_INDEX_FILE="$index" git read-tree "$(jq -er '.base_tree' <<<"$payload")"
-    count="$(jq '.tree | length' <<<"$payload")"
-    for ((i = 0; i < count; i++)); do
-      entry="$(jq -c ".tree[$i]" <<<"$payload")"
-      blob="$(jq -j '.content' <<<"$entry" | git hash-object -w --stdin)"
-      GIT_INDEX_FILE="$index" git update-index --add \
-        --cacheinfo "$(jq -r '.mode' <<<"$entry"),$blob,$(jq -r '.path' <<<"$entry")"
-    done
-    jq -n --arg sha "$(GIT_INDEX_FILE="$index" git write-tree)" '{sha:$sha}'
-    rm -f "$index"
-    ;;
+  "POST repos/example/consumer/git/trees") create_posted_tree ;;
   "POST repos/example/consumer/git/commits")
     payload="$(cat)"
     jq -n --arg sha "$SIGNED_SHA" '{sha:$sha,verification:{verified:true,reason:"valid"}}'

@@ -610,6 +610,14 @@ func condition(v any, c context) any {
 	return truth(evaluate(v, c))
 }
 
+// recordSkippedNeed gives a job the result and empty outputs GitHub reports for a skipped need.
+func recordSkippedNeed(jc context, jobs object, need string) {
+	jc["needs."+strings.ToLower(need)+".result"] = "skipped"
+	for _, output := range keys(asObject(asObject(jobs[need])["outputs"])) {
+		jc["needs."+strings.ToLower(need)+".outputs."+strings.ToLower(output)] = ""
+	}
+}
+
 // workflow follows the full job dependency graph before auditing each possibly executed leaf.
 func (a *auditor) workflow(path, revision string, c context, provided, secrets, ceiling object) error {
 	key := revision + ":" + path
@@ -696,10 +704,7 @@ func (a *auditor) workflow(path, revision string, c context, provided, secrets, 
 			}
 			if s {
 				blocked = true
-				jc["needs."+strings.ToLower(n)+".result"] = "skipped"
-				for _, o := range keys(asObject(asObject(jobs[n])["outputs"])) {
-					jc["needs."+strings.ToLower(n)+".outputs."+strings.ToLower(o)] = ""
-				}
+				recordSkippedNeed(jc, jobs, n)
 			}
 		}
 		s := condition(j["if"], jc) == false || (blocked && !statusOverride.MatchString(text(j["if"])))
@@ -723,10 +728,7 @@ func (a *auditor) workflow(path, revision string, c context, provided, secrets, 
 		needs, _ := names(j["needs"])
 		for _, n := range needs {
 			if state[n] {
-				jc["needs."+strings.ToLower(n)+".result"] = "skipped"
-				for _, o := range keys(asObject(asObject(jobs[n])["outputs"])) {
-					jc["needs."+strings.ToLower(n)+".outputs."+strings.ToLower(o)] = ""
-				}
+				recordSkippedNeed(jc, jobs, n)
 			}
 		}
 		jp := wp

@@ -19,7 +19,9 @@ wiring="$(
   .runs.using == "composite" and (.runs.steps | length == 1) and
   $download.shell == "bash" and
   $download["working-directory"] == "${{ github.workspace }}" and
-  $download.run == "bash \"$ACTION_PATH/download.sh\" \"$MODULE_DIR\" \"$ACTION_PATH/../../../.scripts/retry.sh\"" and
+  $download.run == "bash \"$ACTION_PATH/download.sh\" \"$MODULE_DIR\" \"$ACTION_PATH/../../../.scripts/retry.sh\" \"$TOOLCHAIN\"" and
+  $download.env.TOOLCHAIN == "${{ inputs.toolchain }}" and
+  .inputs.toolchain.required == false and .inputs.toolchain.default == "" and
   $download.env.ACTION_PATH == "${{ github.action_path }}" and
   $download.env.MODULE_DIR == "${{ inputs.module-directory }}" and
   $download.env.RETRY_MAX_ATTEMPTS == "3" and
@@ -38,16 +40,9 @@ if (($# > 0)); then exit 0; fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-blocks() {
-  local label="$1" mutation="$2" out
-  cp "$action" "$work/action.yaml"
-  yq -i "$mutation" "$work/action.yaml"
-  if out="$(bash "$0" "$work/action.yaml" 2>&1)"; then
-    fail "$label: accepted broken wiring"
-  fi
-  [[ "$out" == *'3-attempt retried module download'* ]] || fail "$label: wrong refusal: $out"
-  echo "PASS: rejects $label"
-}
+# shellcheck source=.github/tests/download-wiring-cases.sh
+source "$root/.github/tests/download-wiring-cases.sh"
+blocks() { refuse_wiring "$action" "$work" "$@"; }
 blocks 'a missing download' '.runs.steps = []'
 blocks 'an unbounded attempt count' '.runs.steps[0].env |= del(.RETRY_MAX_ATTEMPTS)'
 blocks 'more attempts' '.runs.steps[0].env.RETRY_MAX_ATTEMPTS = "5"'
@@ -71,7 +66,8 @@ cat >"$work/bin/go" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s|%s\n' "$PWD" "$*" >>"$CALLS"
-calls="$(wc -l <"$CALLS")"
+[[ "$1" != env ]] || { [[ "$2" == GOHOSTOS ]] && echo linux || echo amd64; exit 0; }
+calls="$(grep -cv '|env ' "$CALLS")"
 if ((calls <= FAILURES)); then
   echo "verifying example.com/m@v1.0.0: $FAILURE_TEXT" >&2
   exit 1
@@ -112,4 +108,26 @@ run 'a vendoring module downloads nothing' 3 "$stream" 0 0 'vendors its dependen
 rm -rf "$module/vendor"
 # A checksum mismatch is not transient: it fails every attempt and still fails the job.
 run 'a checksum mismatch still fails the job' 9 'checksum mismatch' 1 3 'No build, test or lint step ran.'
+
+# MegaLinter's container has an older Go: the version its linters need is downloaded with the
+# same retry into the module cache it shares, before the modules and also for a vendoring module.
+toolchain_case() { # toolchain_case <label> <failures> <want-exit> <want-calls> <expected-output>
+  local rc=0 out calls
+  : >"$CALLS"
+  out="$(cd "$work" && FAILURES="$2" FAILURE_TEXT="$stream" bash "$script" "module with spaces" "$retry" 1.27.5 2>&1)" || rc=$?
+  calls="$(grep -v '|env ' "$CALLS" | sed "s#^$module|##")"
+  [[ "$rc" == "$3" && "$calls" == "$4" && "$out" == *"$5"* ]] ||
+    fail "$1: wanted exit $3, [$4] and '$5'; got exit $rc, [$calls]: $out"
+  echo "PASS: $1"
+}
+get_go='mod download golang.org/toolchain@v0.0.1-go1.27.5.linux-amd64'
+toolchain_case 'a requested toolchain is downloaded before the modules' 0 0 "$get_go"$'\nmod download' \
+  'Every Go module the job needs is available.'
+toolchain_case 'a lost toolchain download is retried' 2 0 "$get_go"$'\n'"$get_go"$'\n'"$get_go"$'\nmod download' \
+  'Every Go module the job needs is available.'
+toolchain_case 'a toolchain that never downloads fails the job' 9 1 "$get_go"$'\n'"$get_go"$'\n'"$get_go" \
+  'Could not download Go 1.27.5 after 3 attempts'
+mkdir -p "$module/vendor" && : >"$module/vendor/modules.txt"
+toolchain_case 'a vendoring module still gets its toolchain' 0 0 "$get_go" 'vendors its dependencies'
+rm -rf "$module/vendor"
 echo 'PASS: module download retry and failure boundaries'
