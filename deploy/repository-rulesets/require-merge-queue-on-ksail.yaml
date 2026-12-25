@@ -15,8 +15,10 @@
 # "Require CI on the current base" also stays in force on ksail. A pull request behind main can
 # still join the queue (proven by devantler-tech/monorepo#5584).
 #
-# One check takes about 30 minutes, so three entries are checked at once. The two-hour limit
-# leaves room for runner backlogs.
+# One check takes about 20 minutes and five entries are checked at once. With three, 11 of the
+# 52 PRs merged on 25 December 2026 waited more than 5 and up to 21 minutes for their check to
+# start, while runners were free: with 99 queue jobs running, 95 percent of the jobs started
+# within 15 seconds. The two-hour limit leaves room for runner backlogs.
 #
 # Net-new and managed: no external-name, so Crossplane creates it on first reconcile.
 # LateInitialize writes the created id back as the external-name, so a provider restart cannot
@@ -45,7 +47,7 @@ spec:
       - mergeQueue:
           - checkResponseTimeoutMinutes: 120
             groupingStrategy: ALLGREEN
-            maxEntriesToBuild: 3
+            maxEntriesToBuild: 5
             maxEntriesToMerge: 1
             mergeMethod: SQUASH
             minEntriesToMerge: 1
