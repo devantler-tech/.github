@@ -4498,6 +4498,9 @@ jobs:
       - name: Verify that the schema check never passes unchecked
         run: bash .github/tests/test-schema-downloads.sh
 
+      - name: Verify that an unconfirmed secret fails the lint
+        run: bash .github/tests/test-unconfirmed-secrets.sh
+
   test-lint-blocks:
     timeout-minutes: 5
     needs: [select-ci-tests]

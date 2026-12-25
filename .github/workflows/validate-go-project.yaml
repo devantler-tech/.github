@@ -1148,6 +1148,9 @@ jobs:
           REPOSITORY_OSV_SCANNER_CLI_EXECUTABLE: ${{ steps.osv.outputs.executable }}
           GOMODCACHE: /github/runner_temp/go-mod-cache
           MEGALINTER_CONFIG: ${{ github.workspace }}/.mega-linter.yml
+          # Report a possible secret too when its service cannot be reached.
+          REPOSITORY_TRUFFLEHOG_COMMAND_REMOVE_ARGUMENTS: --only-verified
+          REPOSITORY_TRUFFLEHOG_ARGUMENTS: --results=verified,unknown
           VALIDATE_ALL_CODEBASE: true
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLY_FIXES: all

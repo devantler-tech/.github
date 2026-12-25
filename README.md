@@ -1229,6 +1229,9 @@ and warnings. Configure the applicable linters in the caller’s root
 The schema check tries a lost schema download three times. If the download still
 fails, the check fails too, because it could not check every file.
 
+A possible secret also fails the scan when the service it belongs to cannot be
+reached. A secret that the service rejects does not.
+
 ```yaml
 jobs:
   megalinter:

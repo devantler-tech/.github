@@ -49,6 +49,9 @@ jobs:
       REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
       GITHUB_COMMENT_REPORTER: false
       GITHUB_STATUS_REPORTER: false
+      # Report a possible secret too when its service cannot be reached.
+      REPOSITORY_TRUFFLEHOG_COMMAND_REMOVE_ARGUMENTS: --only-verified
+      REPOSITORY_TRUFFLEHOG_ARGUMENTS: --results=verified,unknown
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -148,6 +151,9 @@ jobs:
       REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
       GITHUB_COMMENT_REPORTER: false
       GITHUB_STATUS_REPORTER: false
+      # Report a possible secret too when its service cannot be reached.
+      REPOSITORY_TRUFFLEHOG_COMMAND_REMOVE_ARGUMENTS: --only-verified
+      REPOSITORY_TRUFFLEHOG_ARGUMENTS: --results=verified,unknown
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
