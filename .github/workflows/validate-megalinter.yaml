@@ -24,6 +24,13 @@ on:
         type: boolean
         default: false
 
+      linters-with-open-findings:
+        description: >-
+          Linters, separated by spaces, that may still report findings, such as SPELL_CSPELL.
+          Every other linter must be clean. Leave empty to require a clean scan.
+        type: string
+        default: ""
+
 permissions: {}
 
 jobs:
@@ -117,6 +124,8 @@ jobs:
         uses: $/.github/actions/tolerate-unavailable-sites
       - name: Run MegaLinter Cupcake
         id: scan
+        # The verdict below decides, because only it knows which linters may have findings.
+        continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
         uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
@@ -129,11 +138,13 @@ jobs:
         id: report
         if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         uses: $/.github/actions/read-megalinter-verdict
+        with:
+          linters-with-open-findings: ${{ inputs.linters-with-open-findings }}
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
         shell: bash
         run: |
-          echo '::error::MegaLinter must scan files and report zero findings and fixes.'
+          echo '::error::MegaLinter must scan files and report zero findings and fixes, except in linters named in linters-with-open-findings.'
           exit 1
 
   scan-go:
@@ -223,6 +234,8 @@ jobs:
         uses: $/.github/actions/tolerate-unavailable-sites
       - name: Run MegaLinter Go
         id: scan
+        # The verdict below decides, because only it knows which linters may have findings.
+        continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
         uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
@@ -236,11 +249,13 @@ jobs:
         id: report
         if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         uses: $/.github/actions/read-megalinter-verdict
+        with:
+          linters-with-open-findings: ${{ inputs.linters-with-open-findings }}
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
         shell: bash
         run: |
-          echo '::error::MegaLinter must scan files and report zero findings and fixes.'
+          echo '::error::MegaLinter must scan files and report zero findings and fixes, except in linters named in linters-with-open-findings.'
           exit 1
       - name: Verify the current workflow syntax fixture was scanned
         id: current-actionlint-fixture

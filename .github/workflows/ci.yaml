@@ -1359,7 +1359,8 @@ jobs:
           work=$(mktemp -d "$RUNNER_TEMP/buildx-cache.XXXXXX")
           trap 'rm -rf -- "$work"' EXIT
           # A job-only rerun can reuse successful matrix jobs from the same workflow run.
-          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"
+          # GitHub times out on larger pages once a run of this size has been rerun.
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=30"
           gh api --paginate --slurp "$jobs" > "$work/jobs.json"
           # Older runner CLIs return the log bytes without this opt-in.
           gh api --help > "$work/gh-api-help"
