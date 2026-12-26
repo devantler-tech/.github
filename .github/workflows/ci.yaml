@@ -1992,6 +1992,7 @@ jobs:
       flavor: go
       use-current-actionlint: true
       use-current-zizmor: true
+      download-in-parallel: true
 
   # ── lint-readme-parity ──────────────────────────────────────
   lint-readme-parity:
@@ -4362,18 +4363,20 @@ jobs:
           echo "validate-go-project.yaml concurrency group is invocation-aware ✅"
 
   test-validate-megalinter-workflow:
-    name: "[Test] MegaLinter - Clean repository (${{ matrix.flavor }})"
+    name: "[Test] MegaLinter - Clean repository (${{ matrix.flavor }}, parallel download ${{ matrix.download-in-parallel }})"
     needs: [select-ci-tests]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-validate-megalinter-workflow') }}"
     strategy:
       fail-fast: false
       matrix:
         flavor: [cupcake, go]
+        download-in-parallel: [false, true]
     permissions:
       contents: read
     uses: $/.github/workflows/validate-megalinter.yaml
     with:
       catalogue-fixture: true
+      download-in-parallel: ${{ matrix.download-in-parallel }}
       flavor: ${{ matrix.flavor }}
       use-current-actionlint: true
       use-current-zizmor: true

@@ -6,16 +6,20 @@ workflow="$root/.github/workflows/validate-megalinter.yaml"
 go_workflow="$root/.github/workflows/validate-go-project.yaml"
 verdict_action="$root/.github/actions/read-megalinter-verdict/action.yaml"
 copy_paste_action="$root/.github/actions/require-zero-jscpd/action.yaml"
+production_pin="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "scan").uses' "$workflow")"
+go_pin="$(yq -er '.jobs["scan-go"].steps[] | select(.id == "scan").uses' "$workflow")"
 shared_go_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").uses' "$go_workflow")"
 advisory_pin="$(yq -er '.jobs["test-megalinter-advisory"].steps[] | select(.id == "scan").uses' \
   "$root/.github/workflows/ci.yaml")"
 formatter_pin="$(yq -er '.jobs["test-megalinter-advisory"].steps[] | select(.id == "scan-fixable").uses' \
   "$root/.github/workflows/ci.yaml")"
-# run-megalinter runs the version that the shared Go workflow pins.
-revision="${shared_go_pin##*@}"
-if ! [[ "$shared_go_pin" == "oxsecurity/megalinter/flavors/go@$revision" && "$formatter_pin" == "$shared_go_pin" &&
-  "$advisory_pin" == "oxsecurity/megalinter/flavors/cupcake@$revision" ]]; then
-  echo 'The shared Go workflow and both advisory fixtures must use the same MegaLinter revision.' >&2
+if [[ "$production_pin" != oxsecurity/megalinter/flavors/cupcake@* || "$production_pin" != "$advisory_pin" ]]; then
+  echo 'The required gate and its advisory fixture must use the same pinned MegaLinter action.' >&2
+  exit 1
+fi
+if ! [[ "$go_pin" == "$shared_go_pin" && "$go_pin" == "$formatter_pin" &&
+  "$shared_go_pin" == "oxsecurity/megalinter/flavors/go@${production_pin##*@}" ]]; then
+  echo 'Both required gate flavors and the shared Go workflow must use the same MegaLinter revision.' >&2
   exit 1
 fi
 
@@ -56,7 +60,17 @@ yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["required-linters"].default == "" and
   .on.workflow_call.inputs["required-linters"].type == "string" and
   .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
-  .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
+  .jobs.lint.needs == ["scan-cupcake", "scan-go", "scan-parallel"] and
+  .on.workflow_call.inputs["download-in-parallel"] == {
+    description: .on.workflow_call.inputs["download-in-parallel"].description, type: "boolean", default: false} and
+  .jobs["scan-parallel"].if == "inputs.download-in-parallel" and
+  (.jobs["scan-go"] | del(.name, .if, .steps)) == (.jobs["scan-parallel"] | del(.name, .if, .steps)) and
+  ([.jobs["scan-go"], .jobs["scan-parallel"]] | map(.steps | map(select(.id == "scan") |= del(.name, .uses, .with) |
+    if .id == "current-actionlint-fixture" or .id == "current-zizmor-fixture" then
+      .if |= ltrimstr("inputs.flavor == '\''go'\'' && ") else . end)) | .[0] == .[1]) and
+  ([.jobs["scan-parallel"].steps[] | select(.id == "scan")] | length == 1 and
+    .[0].uses == "$/.github/actions/run-megalinter" and .[0].with == {flavor: "${{ inputs.flavor }}"}) and
+  (.jobs["scan-parallel"].steps[-2:] | all(.if | startswith("inputs.flavor == '\''go'\'' && "))) and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
   .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
   (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
@@ -70,13 +84,14 @@ yq -o=json . "$workflow" | jq -e '
     .id == "current-zizmor-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-zizmor" and
     (.run | contains("ACTION_ZIZMOR") and contains(".files_number == 1")) and
     (has("continue-on-error") | not)) and
-  all(.jobs | to_entries[] | select(.key | startswith("scan-"));
+  all(.jobs | to_entries[] | select(.key == "scan-cupcake" or .key == "scan-go");
     (.key | sub("^scan-"; "")) as $flavor |
-    .value.if == ("inputs.flavor == "+($flavor | @sh)) and
+    .value.if == ("inputs.flavor == "+($flavor | @sh)+" && !inputs.download-in-parallel") and
     (any(.value.steps[]; .id == "report" and
       .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}")) and
     (.value.steps |
-      (all(.[]; .uses // "" | startswith("oxsecurity/") | not)) and
+      ([.[] | .uses // "" | select(startswith("oxsecurity/megalinter/flavors/"))] |
+        length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
       (map(.id) | index("scope") < index("workflow-queues") and
         index("workflow-queues") < index("current-actionlint") and
         index("current-actionlint") < index("current-zizmor") and
@@ -101,7 +116,7 @@ yq -o=json . "$workflow" | jq -e '
       (any(.[]; .id == "unchecked-links" and .uses == "$/.github/actions/show-unchecked-links" and
         .if == "${{ !cancelled() }}" and ."continue-on-error" == true)) and
       (map(.id) | index("scan") < index("unchecked-links")) and
-      (any(.[]; .id == "scan" and .uses == "$/.github/actions/run-megalinter" and .with == {flavor: $flavor} and
+      (any(.[]; .id == "scan" and
         ."continue-on-error" == "${{ inputs.linters-with-open-findings != '\'''\'' }}")) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict" and
         .with == {"linters-with-open-findings": "${{ inputs.linters-with-open-findings }}",
@@ -189,12 +204,18 @@ chmod +x "$scratch/bin/jscpd"
 )
 
 workflow_gate="$(yq -er '.jobs.lint.steps[0].run' "$workflow")"
-FLAVOR=cupcake CUPCAKE_RESULT=success GO_RESULT=skipped bash -euo pipefail -c "$workflow_gate"
-FLAVOR=go CUPCAKE_RESULT=skipped GO_RESULT=success bash -euo pipefail -c "$workflow_gate"
-for results in 'cupcake failure skipped' 'cupcake cancelled skipped' 'cupcake skipped skipped' \
-  'go skipped cancelled' 'go success success' 'unknown skipped skipped'; do
-  read -r flavor cupcake_result go_result <<<"$results"
-  if FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" \
+for results in 'cupcake success skipped skipped' 'go skipped success skipped' \
+  'cupcake skipped skipped success' 'go skipped skipped success'; do
+  read -r flavor cupcake_result go_result parallel_result <<<"$results"
+  FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" PARALLEL_RESULT="$parallel_result" \
+    bash -euo pipefail -c "$workflow_gate"
+done
+for results in 'cupcake failure skipped skipped' 'cupcake cancelled skipped skipped' 'cupcake skipped skipped skipped' \
+  'go skipped cancelled skipped' 'go success success skipped' 'unknown skipped skipped skipped' \
+  'cupcake skipped skipped failure' 'go skipped skipped cancelled' 'cupcake success skipped success' \
+  'go skipped failure success' 'unknown skipped skipped success'; do
+  read -r flavor cupcake_result go_result parallel_result <<<"$results"
+  if FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" PARALLEL_RESULT="$parallel_result" \
     bash -euo pipefail -c "$workflow_gate" >"$scratch/route-error" 2>&1; then
     echo "Expected the reusable workflow to reject routing results '$results'." >&2
     exit 1
