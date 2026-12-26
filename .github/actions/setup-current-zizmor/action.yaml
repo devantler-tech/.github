@@ -30,7 +30,7 @@ runs:
         trap 'rm -f -- "$archive"' EXIT
 
         curl --disable --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-          --retry 2 --max-time 60 \
+          --retry 5 --retry-all-errors --max-time 60 \
           "https://files.pythonhosted.org/packages/${package_path}/zizmor-${version}-py3-none-musllinux_1_2_${architecture}.whl" \
           --output "$archive"
         if ! printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status; then
