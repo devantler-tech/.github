@@ -1,5 +1,5 @@
 name: Run MegaLinter
-description: Run MegaLinter after downloading its image and vulnerability database at the same time
+description: Run MegaLinter while its vulnerability database is still being prepared
 author: devantler-tech
 inputs:
   flavor:

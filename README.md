@@ -1226,8 +1226,8 @@ and warnings. Configure the applicable linters in the caller’s root
 `.mega-linter.yml`.
 
 Pass `download-in-parallel: true` to download the MegaLinter image and the vulnerability database at
-the same time, which makes a scan about a minute shorter. If the database download fails, the scan
-repeats it. This will become the default (#1414).
+the same time. That saves up to a minute where `grype` is the slowest check. If the database download
+fails, `grype` repeats it. The rollout is tracked in #1414.
 
 The schema check tries a lost schema download three times. If the download still
 fails, the check fails too, because it could not check every file.

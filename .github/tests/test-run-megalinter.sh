@@ -20,13 +20,21 @@ stub() {
   stub sha256sum 'cat >/dev/null; exit "${CHECKSUM_STATUS:-0}"'
   stub docker '
     printf "%s\n" "$@" >>"$CALLS"
-    if [[ "$1" == pull ]]; then exit "${PULL_STATUS:-0}"; else exit "${SCAN_STATUS:-0}"; fi'
+    [[ "$1" != pull ]] || exit "${PULL_STATUS:-0}"
+    until [[ -e "$RUNNER_TEMP/run-megalinter/finished" ]]; do /bin/sleep 0.1; done
+    exit "${SCAN_STATUS:-0}"'
   stub timeout 'shift 2; exec "$@"'
   stub tar 'cp "$(dirname "$0")/fake-grype" "$4/grype"'
   stub fake-grype '
     [[ "$2" != update ]] || echo data >"$GRYPE_DB_CACHE_DIR/vulnerability.db"
     [[ "$2" != "${GRYPE_FAILS_ON:-}" ]]'
 }
+
+# The grype in the scanner image.
+mkdir "$scratch/image"
+# shellcheck disable=SC2016 # It expands this when it runs.
+printf '#!/bin/sh\necho "${GRYPE_DB_CACHE_DIR:-none}"\n' >"$scratch/image/grype"
+chmod +x "$scratch/image/grype"
 
 # Runs the action for one flavor in a fresh runner folder. The remaining arguments are the faults.
 run() {
@@ -46,6 +54,10 @@ fail() {
   exit 1
 }
 has() { grep -Fxq -- "$1" "$runner/calls"; }
+# Starts grype as the scan does, and prints the database that it is told to use.
+database_of_grype() {
+  PATH="$scratch/image:$PATH" "$runner/_temp/run-megalinter/grype-with-database" dir:.
+}
 runs=0
 
 version="$(sed -nE 's|.*megalinter/flavors/go@.* # (v.*)|\1|p' "$root/.github/workflows/validate-go-project.yaml")"
@@ -55,13 +67,14 @@ for flavor in cupcake go; do
     fail "$flavor: the pinned version must be downloaded and run"
   for argument in APPLY_FIXES CI=true GITHUB_WORKSPACE=/github/workspace \
     GITHUB_OUTPUT=/github/runner_temp/commands/output RUNNER_TEMP=/github/runner_temp \
-    GRYPE_DB_CACHE_DIR=/github/runner_temp/grype-database \
+    REPOSITORY_GRYPE_CLI_EXECUTABLE=/github/runner_temp/run-megalinter/grype-with-database \
     "$runner/repository:/github/workspace" "$runner/_temp:/github/runner_temp"; do
     has "$argument" || fail "$flavor: the scan did not get $argument"
   done
   for argument in FLAVOR SETTINGS ACTION_PATH ACTIONS_RUNTIME_TOKEN; do
     ! has "$argument" || fail "$flavor: the scan must not get $argument"
   done
+  [[ "$(database_of_grype)" == "$runner/_temp/run-megalinter/database" ]] || fail "$flavor: grype must use the prepared database"
 done
 
 if run cupcake SCAN_STATUS=1; then fail 'a scan with findings must fail'; fi
@@ -69,15 +82,25 @@ if run cupcake SCAN_STATUS=1; then fail 'a scan with findings must fail'; fi
 for fault in CURL_STATUS=22 CHECKSUM_STATUS=1 GRYPE_FAILS_ON=update GRYPE_FAILS_ON=status; do
   run cupcake "$fault" || fail "$fault: the scan must still run"
   has run || fail "$fault: the scan must still run"
-  if has GRYPE_DB_CACHE_DIR=/github/runner_temp/grype-database || [[ -e "$runner/_temp/grype-database" ]]; then
-    fail "$fault: the scan must not use an incomplete database"
-  fi
+  [[ "$(database_of_grype)" == none ]] || fail "$fault: grype must not use an incomplete database"
+  grep -Fq '::warning::The vulnerability database could not be prepared.' "$runner/log" ||
+    fail "$fault: the run must say why it is slower"
   if run cupcake "$fault" SCAN_STATUS=1; then fail "$fault: a scan with findings must fail"; fi
 done
 
 if run cupcake PULL_STATUS=1; then fail 'a scan without its image must fail'; fi
 [[ "$(grep -Fxc pull "$runner/calls")" == 3 ]] || fail 'the image download must be tried three times'
 if has run; then fail 'a scan without its image must not start'; fi
+
+# Grype has to wait for a database that is still on its way, but never forever.
+runner="$scratch/waiting"
+mkdir -p "$runner/_temp/run-megalinter"
+install -m 0755 "$action/grype-with-database.sh" "$runner/_temp/run-megalinter/grype-with-database"
+(/bin/sleep 1 && touch "$runner/_temp/run-megalinter/ready" "$runner/_temp/run-megalinter/finished") &
+[[ "$(PATH="${PATH#"$scratch/bin:"}" database_of_grype)" == "$runner/_temp/run-megalinter/database" ]] || fail 'grype did not wait'
+rm "$runner/_temp/run-megalinter/"{ready,finished}
+cp "$scratch/bin/sleep" "$scratch/image/sleep"
+[[ "$(database_of_grype)" == none ]] || fail 'grype must give up on a database that never comes'
 
 if run unknown; then fail 'an unknown flavor must be refused'; fi
 echo "PASS: $runs runs, with and without failed downloads"

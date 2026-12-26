@@ -38,7 +38,7 @@ on:
         default: ""
 
       download-in-parallel:
-        description: Download the scanner image and its vulnerability database at the same time, which makes a scan about a minute shorter.
+        description: Download the scanner image and its vulnerability database at the same time. Saves up to a minute where grype is the slowest check.
         type: boolean
         default: false
 
