@@ -51,7 +51,7 @@ verb — e.g. `require-pull-request.yaml`). Repo-scoped rulesets live next door 
 | `restrict-release-tag-creation.yaml`                                  | **Restrict release tag creation** (net-new)                                      | Managed (Create) — only the release Apps and organization admins create `v*` tags, in every repository                                                                                                                         |
 | `require-world-at-ruin-trusted-regressions.yaml`                      | **Require workflow - World at Ruin trusted regressions** (retired)               | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
 | `require-monorepo-ci-aggregate-contract.yaml`                         | **Require workflow - Monorepo CI aggregate contract** (retired)                  | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
-| `require-repository-pr-admission.yaml`                                | **Require workflow - Repository PR admission**                                   | Managed (Create) — target monorepo, this catalogue and World at Ruin; trusted shared source runs each product-owned base-revision action, with a repository-bound executed result required for each                            |
+| `require-repository-pr-admission.yaml`                                | **Require workflow - Repository PR admission**                                   | Managed (Create) — target monorepo and this catalogue; World at Ruin is paused for the repair in world-at-ruin#2032; trusted shared source runs each product-owned base-revision action, with a repository-bound executed result required for each                            |
 | `require-workflows-github-broker-policies.yaml`                       | **Require workflow - GitHub token broker policies** (net-new, adopted by its ID) | Managed (Create) — every repository's default branch must pass `check-github-broker-policies.yaml`: each token broker trust policy pins its callers and names no App; organization admin bypass only, no repository opt-out    |
 | `require-current-ci.yaml`                                             | **Require CI on the current base**                                               | Managed (Create) — require current-base GitHub Actions CI on active default branches with direct pull request merges                                                                                                           |
 | `require-dotgithub-deploy-guards.yaml`                                | **Require workflow - .github deploy guards** (retired)                           | Managed (Create), non-deleting — disabled with one inert rule and no workflow association after native shared-admission proof                                                                                                  |
@@ -101,13 +101,14 @@ templates' rulesets and Actions policies are tracked in [#1128](https://github.c
 
 ### Shared admission rollout
 
-The shared runner enrolls monorepo, this configuration catalogue and World at Ruin. All three repositories also require
+The shared runner enrolls monorepo and this configuration catalogue. World at Ruin is paused until
+the repair of its reviewed base has merged (devantler-tech/world-at-ruin#2032). Both enrolled repositories also require
 `Run reviewed product admission` from GitHub Actions. The source-only `Admission not selected`
 result does not satisfy that requirement. Product validators and budgets come from their immutable
 reviewed bases, never from candidate actions. All three former singleton organization associations
 are disabled inert records, without workflow associations or deletion authority. Their identity
-and narrow target selectors remain declared; the common workflow and all three repository result
-bindings stay active without bypasses.
+and narrow target selectors remain declared; the common workflow and the result
+bindings of both enrolled repositories stay active without bypasses.
 
 World's event and engine repairs ([#1550](https://github.com/devantler-tech/world-at-ruin/pull/1550),
 [#1552](https://github.com/devantler-tech/world-at-ruin/pull/1552)) passed full CI and review and merged.

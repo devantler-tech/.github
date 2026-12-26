@@ -1,6 +1,6 @@
-# Shared admission for monorepo, this catalogue and World; product decisions stay local.
-# All three products passed native positive and tampering-refusal controls;
-# their separate executed-result bindings remain mandatory after singleton retirement.
+# Shared admission for monorepo and this catalogue; product decisions stay local.
+# World is taken out for a short time so that its own reviewed base can be repaired
+# (devantler-tech/world-at-ruin#2032). Its complete CI result stays required.
 apiVersion: enterprise.github.m.upbound.io/v1alpha1
 kind: OrganizationRuleset
 metadata:
@@ -19,7 +19,7 @@ spec:
       - refName:
           - include: ["~DEFAULT_BRANCH"]
             exclude: []
-        repositoryId: [786274843, 933213756, 1303188705]
+        repositoryId: [786274843, 933213756]
     rules:
       - requiredWorkflows:
           - requiredWorkflow:

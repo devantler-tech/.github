@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bind all three products and retain each retired singleton as an inert record.
+# Bind two products, keep the paused World record and retain each retired singleton as an inert record.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)"
@@ -48,7 +48,7 @@ check_render() {
       managementPolicies:managed,
       forProvider:{
         name:"Require workflow - Repository PR admission",target:"branch",enforcement:"active",
-        conditions:[{refName:[{include:["~DEFAULT_BRANCH"],exclude:[]}],repositoryId:[786274843,933213756,1303188705]}],
+        conditions:[{refName:[{include:["~DEFAULT_BRANCH"],exclude:[]}],repositoryId:[786274843,933213756]}],
         rules:[{requiredWorkflows:[{requiredWorkflow:[{
           repositoryId:933213756,path:".github/workflows/repository-pr-admission.yaml",ref:"refs/heads/main"
         }]}]}]
@@ -60,7 +60,7 @@ check_render() {
     $dotgithub[0].apiVersion=="repo.github.m.upbound.io/v1alpha1" and
     $dotgithub[0].spec==repository_spec(".github") and
     $world[0].apiVersion=="repo.github.m.upbound.io/v1alpha1" and
-    $world[0].spec==repository_spec("world-at-ruin") and
+    $world[0].spec==(repository_spec("world-at-ruin") | .forProvider.enforcement="disabled") and
     $oldWorld[0].apiVersion=="enterprise.github.m.upbound.io/v1alpha1" and
     $oldWorld[0].spec=={
       managementPolicies:managed,
@@ -134,7 +134,7 @@ done
 for mutation in \
   '.spec.forProvider.conditions[0].repositoryId += [933213756]' \
   '.spec.forProvider.conditions[0].repositoryId = [786274843]' \
-  '.spec.forProvider.conditions[0].repositoryId = [786274843,933213756]' \
+  '.spec.forProvider.conditions[0].repositoryId += [1303188705]' \
   '.spec.forProvider.conditions[0].repositoryId += [123456789]' \
   '.spec.forProvider.rules[0].requiredWorkflows[0].requiredWorkflow[0].repositoryId=786274843' \
   '.spec.forProvider.rules[0].requiredWorkflows[0].requiredWorkflow[0].ref="refs/heads/feature"' \
@@ -161,4 +161,4 @@ for mutation in \
   if check_ci "$work/ci.yaml"; then fail 'accepted skipped or missing required CI invocation'; fi
   count=$((count + 1))
 done
-printf 'repository admission policy: three active products, three inert singleton records and %s refusal controls passed\n' "$count"
+printf 'repository admission policy: two active products, one paused World record, three inert singleton records and %s refusal controls passed\n' "$count"
