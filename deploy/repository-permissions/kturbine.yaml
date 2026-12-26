@@ -1,0 +1,15 @@
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: RepositoryPermissions
+metadata:
+  name: kturbine
+  annotations:
+    crossplane.io/external-name: kturbine
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  forProvider:
+    repository: kturbine
+    enabled: true
+    allowedActions: all
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

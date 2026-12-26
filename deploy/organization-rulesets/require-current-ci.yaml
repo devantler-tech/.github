@@ -33,6 +33,7 @@ spec:
               - homebrew-tap
               - khoist
               - ksail
+              - kturbine
               - kyverno-policies
               - monorepo
               - platform-template
