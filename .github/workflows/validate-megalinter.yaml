@@ -103,8 +103,9 @@ jobs:
           validator=$(mktemp "$RUNNER_TEMP/validate-workflow-queues.XXXXXX")
           trap 'rm -f -- "$validator"' EXIT
           # Use the reviewed template validator to inspect the caller's workflows.
-          curl --fail --silent --show-error --retry 2 --max-time 30 \
-            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh > "$validator"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
+            --output "$validator" \
+            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh
           printf '%s  %s\n' '15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a' "$validator" |
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
@@ -216,8 +217,9 @@ jobs:
           validator=$(mktemp "$RUNNER_TEMP/validate-workflow-queues.XXXXXX")
           trap 'rm -f -- "$validator"' EXIT
           # Use the reviewed template validator to inspect the caller's workflows.
-          curl --fail --silent --show-error --retry 2 --max-time 30 \
-            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh > "$validator"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
+            --output "$validator" \
+            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh
           printf '%s  %s\n' '15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a' "$validator" |
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"

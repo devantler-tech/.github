@@ -124,7 +124,8 @@ yq -o=json . "$verdict_action" | jq -e '
   mkdir "$scratch/queue-bin"
   cat >"$scratch/queue-bin/curl" <<'STUB'
 #!/usr/bin/env bash
-printf '%s\n' "exit \"\${VALIDATOR_STATUS:?}\""
+until [[ "$1" == --output ]]; do shift || exit 2; done
+printf '%s\n' "exit \"\${VALIDATOR_STATUS:?}\"" >"$2"
 STUB
   cat >"$scratch/queue-bin/sha256sum" <<'STUB'
 #!/usr/bin/env bash
