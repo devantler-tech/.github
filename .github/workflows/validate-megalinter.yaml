@@ -138,8 +138,9 @@ jobs:
         id: scan
         # The verdict below decides, because only it knows which linters may have findings.
         continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
-        # prepare-megalinter puts the pinned action here.
-        uses: ./../../_temp/run-megalinter
+        # prepare-megalinter puts the pinned action in this folder, outside the repository. With $/
+        # GitHub would download the image before the first step again.
+        uses: ./../../_temp/run-megalinter # zizmor: ignore[self-repository]
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
@@ -258,8 +259,9 @@ jobs:
         id: scan
         # The verdict below decides, because only it knows which linters may have findings.
         continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
-        # prepare-megalinter puts the pinned action here.
-        uses: ./../../_temp/run-megalinter
+        # prepare-megalinter puts the pinned action in this folder, outside the repository. With $/
+        # GitHub would download the image before the first step again.
+        uses: ./../../_temp/run-megalinter # zizmor: ignore[self-repository]
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
