@@ -1992,7 +1992,6 @@ jobs:
       flavor: go
       use-current-actionlint: true
       use-current-zizmor: true
-      download-in-parallel: true
 
   # ── lint-readme-parity ──────────────────────────────────────
   lint-readme-parity:
