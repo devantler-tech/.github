@@ -1,0 +1,20 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: kturbine
+  annotations:
+    crossplane.io/external-name: kturbine
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Seed main, so the first commit can land by pull request like every other.
+    autoInit: true
+  forProvider:
+    name: kturbine
+    visibility: public
+    archived: false
+    description: "Source code of KTurbine."
+    hasIssues: true
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

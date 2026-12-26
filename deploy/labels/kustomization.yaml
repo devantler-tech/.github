@@ -27,6 +27,7 @@ resources:
   - update-agent-skills-action.yaml
   - guard-installed-skill-edits-action.yaml
   - bookkeeper.yaml
+  - kturbine.yaml
   - dot-github.yaml
   - monorepo.yaml
   - platform.yaml

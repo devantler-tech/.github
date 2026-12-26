@@ -35,6 +35,7 @@ repositories=(
   update-agent-skills-action
   guard-installed-skill-edits-action
   bookkeeper
+  kturbine
   ascoachingogvaner
   aws
   business-site

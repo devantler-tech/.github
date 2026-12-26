@@ -14,6 +14,7 @@ resources:
   - update-agent-skills-action.yaml
   - guard-installed-skill-edits-action.yaml
   - bookkeeper.yaml
+  - kturbine.yaml
   # Actively managed (Observe/Create/Update). The shared policy patch below
   # applies to all Repository resources in this kustomization, while each file
   # retains its own lifecycle policy.
