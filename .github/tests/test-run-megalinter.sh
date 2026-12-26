@@ -15,7 +15,11 @@ stub() {
 }
 # shellcheck disable=SC2016 # The stubs expand these when they run.
 {
-  stub curl 'exit "${CURL_STATUS:-0}"'
+  stub curl '
+    if [[ "${*: -1}" == */flavors/*/action.yml ]]; then
+      echo "${*: -1}" >>"$CALLS"
+      echo "  image: \"docker://${IMAGE:-ghcr.io/oxsecurity/megalinter-$FLAVOR:v1.2.3}\""
+    else exit "${CURL_STATUS:-0}"; fi'
   stub sleep ''
   stub sha256sum 'cat >/dev/null; exit "${CHECKSUM_STATUS:-0}"'
   stub docker '
@@ -60,11 +64,13 @@ database_of_grype() {
 }
 runs=0
 
-version="$(sed -nE 's|.*megalinter/flavors/go@.* # (v.*)|\1|p' "$root/.github/workflows/validate-go-project.yaml")"
+commit="$(sed -nE 's|.*megalinter/flavors/go@([^ ]+) .*|\1|p' "$root/.github/workflows/validate-go-project.yaml")"
 for flavor in cupcake go; do
   run "$flavor" || fail "$flavor: a clean scan must pass"
-  [[ "$(grep -Fxc "ghcr.io/oxsecurity/megalinter-$flavor:$version" "$runner/calls")" == 2 ]] ||
-    fail "$flavor: the pinned version must be downloaded and run"
+  has "https://raw.githubusercontent.com/oxsecurity/megalinter/$commit/flavors/$flavor/action.yml" ||
+    fail "$flavor: the pinned commit must decide which image runs"
+  [[ "$(grep -Fxc "ghcr.io/oxsecurity/megalinter-$flavor:v1.2.3" "$runner/calls")" == 2 ]] ||
+    fail "$flavor: that image must be downloaded and run"
   for argument in APPLY_FIXES CI=true GITHUB_WORKSPACE=/github/workspace \
     GITHUB_OUTPUT=/github/runner_temp/commands/output RUNNER_TEMP=/github/runner_temp \
     REPOSITORY_GRYPE_CLI_EXECUTABLE=/github/runner_temp/run-megalinter/grype-with-database \
@@ -102,5 +108,11 @@ rm "$runner/_temp/run-megalinter/"{ready,finished}
 cp "$scratch/bin/sleep" "$scratch/image/sleep"
 [[ "$(database_of_grype)" == none ]] || fail 'grype must give up on a database that never comes'
 
+for image in '' example.com/other:v1.2.3 ghcr.io/oxsecurity/megalinter-go:v1.2.3; do
+  if run cupcake IMAGE="${image:- }"; then fail "the image '$image' must be refused"; fi
+  if has pull; then fail "the image '$image' must not be downloaded"; fi
+done
+if run cupcake SETTINGS='not json'; then fail 'a scan without its settings must fail'; fi
+if has run; then fail 'a scan without its settings must not start'; fi
 if run unknown; then fail 'an unknown flavor must be refused'; fi
 echo "PASS: $runs runs, with and without failed downloads"

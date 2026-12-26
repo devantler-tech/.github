@@ -12,14 +12,17 @@ cupcake | go) ;;
   ;;
 esac
 
-# Dependabot updates the version there. CI requires the same one everywhere.
+# Dependabot updates the commit there, and CI requires the same one everywhere. The action at that
+# commit names the image, so the version in the comment is never trusted.
 pinned="$ACTION_PATH/../../workflows/validate-go-project.yaml"
-version="$(sed -nE 's|.*uses: oxsecurity/megalinter/flavors/go@[0-9a-f]{40} # (v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p' "$pinned")"
-if ! [[ "$version" =~ ^v[0-9.]+$ ]]; then
-  echo '::error::The shared Go workflow must name exactly one MegaLinter version.'
+commit="$(sed -nE 's|.*uses: oxsecurity/megalinter/flavors/go@([0-9a-f]{40}) .*|\1|p' "$pinned")"
+source="https://raw.githubusercontent.com/oxsecurity/megalinter/$commit/flavors/$FLAVOR/action.yml"
+image="$(curl --disable --fail --silent --show-error --proto '=https' --retry 5 --retry-all-errors \
+  --max-time 30 "$source" | sed -nE 's|^ *image: "?docker://([^"]+)"?$|\1|p')"
+if ! [[ "$image" =~ ^ghcr\.io/oxsecurity/megalinter-$FLAVOR:v[0-9.]+$ ]]; then
+  echo '::error::The pinned MegaLinter action does not name its image.'
   exit 1
 fi
-image="ghcr.io/oxsecurity/megalinter-$FLAVOR:$version"
 directory="$RUNNER_TEMP/run-megalinter"
 mkdir -m 0755 "$directory" "$directory/database"
 install -m 0755 "$ACTION_PATH/grype-with-database.sh" "$directory/grype-with-database"
@@ -56,9 +59,10 @@ done
 
 # Pass on the settings, and the GitHub values with the folders as the container sees them.
 arguments=()
+names="$(jq -r 'keys[] | select(IN("ACTION_PATH", "FLAVOR", "SETTINGS") | not)' <<<"$SETTINGS")"
 while IFS= read -r name; do
   arguments+=(--env "$name")
-done < <(jq -r 'keys[] | select(IN("ACTION_PATH", "FLAVOR", "SETTINGS") | not)' <<<"$SETTINGS")
+done <<<"$names"
 while IFS= read -r name; do
   value="${!name}"
   value="${value/#"$GITHUB_WORKSPACE"//github/workspace}"
