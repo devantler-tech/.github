@@ -55,7 +55,7 @@ runs:
       if: inputs.github-token != ''
       run: |
         set -euo pipefail
-        expected_source_url="https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
+        expected_source_url="https://nuget.pkg.github.com/${REPOSITORY_OWNER}/index.json"
         # A sentinel keeps indexed arrays compatible with the Bash 3.2 shipped on macOS
         # when nounset is enabled; empty-array expansion otherwise raises an error.
         cleanup_modes=("none")
@@ -203,7 +203,7 @@ runs:
               dotnet nuget add source \
                 --configfile "$config_path" \
                 --name github \
-                "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json"
+                "$expected_source_url"
             else
               config_path="$PWD/NuGet.Config"
               cleanup_modes+=("created")
@@ -214,7 +214,7 @@ runs:
                 '<?xml version="1.0" encoding="utf-8"?>' \
                 '<configuration>' \
                 '  <packageSources>' \
-                '    <add key="github" value="https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" />' \
+                "    <add key=\"github\" value=\"$expected_source_url\" />" \
                 '  </packageSources>' \
                 '</configuration>' \
                 >"$config_path"
@@ -234,6 +234,7 @@ runs:
         trap - EXIT
         cleanup_sources
       env:
+        REPOSITORY_OWNER: ${{ github.repository_owner }}
         # NuGet reads source credentials from this process-only environment variable, so the
         # token is neither written to NuGet.Config nor exposed to repository-controlled tests.
         NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ inputs.github-token }};ValidAuthenticationTypes=Basic
