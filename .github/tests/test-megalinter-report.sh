@@ -56,6 +56,7 @@ yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["validate-workflow-queues"].default == false and
   .on.workflow_call.inputs["use-current-actionlint"].default == false and
   .on.workflow_call.inputs["use-current-zizmor"].default == false and
+  .on.workflow_call.inputs["linters-with-open-findings"].default == "" and
   .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
   .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
@@ -100,7 +101,12 @@ yq -o=json . "$workflow" | jq -e '
       (any(.[]; .id == "unavailable-sites" and .uses == "$/.github/actions/tolerate-unavailable-sites" and
         (has("if") | not) and (has("continue-on-error") | not))) and
       (map(.id) | index("unavailable-sites") < index("scan")) and
-      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict"))))
+      (any(.[]; .id == "scan" and
+        ."continue-on-error" == "${{ inputs.linters-with-open-findings != '\'''\'' }}")) and
+      (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict" and
+        .with == {"linters-with-open-findings": "${{ inputs.linters-with-open-findings }}"})) and
+      (any(.[]; .name == "Require a complete report with zero findings" and
+        .if == "steps.report.outputs.clean != '\''true'\''" and (has("continue-on-error") | not)))))
 ' >/dev/null
 export RUNNER_TEMP="$scratch"
 (
@@ -251,6 +257,50 @@ jq '.linters[0].number_fixed = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "an applied fix with exit zero"
 jq '.has_updated_sources = 1' "$scratch/clean.json" >"$report"
 expects_verdict false "a checkout changed by the scan"
+jq '.status = "error"' "$scratch/clean.json" >"$report"
+expects_verdict false "a failed scan without counted findings"
+jq '.return_code = 1' "$scratch/clean.json" >"$report"
+expects_verdict false "a failing exit code without counted findings"
+
+# A repository can name linters that still have findings. Every other linter must be
+# clean, although the overall result of the scan is then an error.
+jq '.status = "error" | .return_code = 1 | .linters = [
+  {name: "BASH_SHFMT", status: "success", return_code: 0, files_number: 1,
+    total_number_errors: 0, total_number_warnings: 0, number_fixed: 0},
+  {name: "SPELL_CSPELL", status: "error", return_code: 1, files_number: 1,
+    total_number_errors: 9, total_number_warnings: 0, number_fixed: 0}
+]' "$scratch/clean.json" >"$scratch/open.json"
+cp "$scratch/open.json" "$report"
+expects_verdict false "findings when no linter is named"
+export OPEN_FINDINGS=' SPELL_CSPELL '
+expects_verdict true "findings in the named linter only"
+while IFS='|' read -r scenario mutation; do
+  jq "$mutation" "$scratch/open.json" >"$report"
+  expects_verdict false "$scenario"
+done <<'CASES'
+an error in another linter|.linters[0].total_number_errors = 1
+a warning in another linter|.linters[0].total_number_warnings = 1
+another linter that failed without a count|.linters[0] += {status: "error", return_code: 1}
+another linter with a warning status|.linters[0].status = "warning"
+a fix by the named linter|.linters[1].number_fixed = 1
+a changed checkout|.has_updated_sources = 1
+a named linter that did not run|del(.linters[1])
+no scanned files|.linters[].files_number = 0
+an empty list of linters|.linters = []
+CASES
+cp "$scratch/open.json" "$report"
+OPEN_FINDINGS='SPELL_CSPELL COPYPASTE_JSCPD' expects_verdict false "a misspelled or disabled second name"
+OPEN_FINDINGS='SPELL' expects_verdict false "a part of a linter name"
+rm "$report"
+expects_verdict false "a missing report with a named linter"
+
+finished="$(yq -er '.runs.steps[] | select(.name == "Name linters that no longer have findings").run' "$verdict_action")"
+cp "$scratch/open.json" "$report"
+[[ -z "$(bash -euo pipefail -c "$finished")" ]]
+jq '.linters[1] += {status: "success", return_code: 0, total_number_errors: 0}' "$scratch/open.json" >"$report"
+expects_verdict true "a named linter without findings"
+[[ "$(bash -euo pipefail -c "$finished")" == '::notice title=MegaLinter::SPELL_CSPELL has no findings left. Remove it from linters-with-open-findings.' ]]
+unset OPEN_FINDINGS
 
 annotations="$(yq -er '.runs.steps[] | select(.name == "Annotate linter findings").run' "$verdict_action")"
 jq '.linters[0] += {name: "YAML_YAMLLINT"}' "$scratch/clean.json" >"$report"
@@ -267,6 +317,9 @@ jq '.linters[0].name = "YAML_YAMLLINT\n::error::injected"' "$scratch/findings.js
 [[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
 rm "$report"
 [[ "$(bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter report::No readable native MegaLinter report.' ]]
+# A listed name that the scan did not run is named, so a misspelling is easy to find.
+jq '.linters[0].name = "SPELL_CSPELL"' "$scratch/clean.json" >"$report"
+[[ "$(OPEN_FINDINGS='SPELL_CSPELL SPELL_CSPEL ::error::x' bash -euo pipefail -c "$annotations")" == '::warning title=MegaLinter::SPELL_CSPEL is in linters-with-open-findings, but the scan did not run it.' ]]
 
 LINT_RESULT=success FINDINGS_CLEAN=true bash -euo pipefail -c "$go_gate"
 for pair in 'success false' 'success' 'skipped true' 'failure true'; do

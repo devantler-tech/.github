@@ -1249,15 +1249,28 @@ jobs:
 
 Include the caller job in the required aggregate check.
 
+A repository with old findings can require the scan before all of them are gone. Name the
+linters that still have findings in `linters-with-open-findings`, by their MegaLinter key.
+Every other linter must be clean, so a new finding there fails the check. The named linters
+still run and still show their findings in the log. New findings in a named linter do not
+fail the check, and neither does a crash of that linter. So keep the list short and remove a
+name as soon as its findings are gone. The check gives a notice when that is the case.
+
+```yaml
+    with:
+      linters-with-open-findings: COPYPASTE_JSCPD SPELL_CSPELL
+```
+
 #### Inputs
 
-| Key                        | Type            | Default   | Required | Description                                                                                           |
-|----------------------------|-----------------|-----------|----------|-------------------------------------------------------------------------------------------------------|
-| `flavor`                   | Input (string)  | `cupcake` | No       | Select `cupcake` or `go`.                                                                             |
-| `catalogue-fixture`        | Input (boolean) | `false`   | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default.                |
-| `validate-workflow-queues` | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
-| `use-current-actionlint`   | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
-| `use-current-zizmor`       | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
+| Key                          | Type            | Default   | Required | Description                                                                                           |
+|------------------------------|-----------------|-----------|----------|-------------------------------------------------------------------------------------------------------|
+| `flavor`                     | Input (string)  | `cupcake` | No       | Select `cupcake` or `go`.                                                                             |
+| `catalogue-fixture`          | Input (boolean) | `false`   | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default.                |
+| `validate-workflow-queues`   | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
+| `use-current-actionlint`     | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
+| `use-current-zizmor`         | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
+| `linters-with-open-findings` | Input (string)  | _(empty)_ | No       | Linters, separated by spaces, that may still report findings. Every other linter must be clean.       |
 
 </details>
 
