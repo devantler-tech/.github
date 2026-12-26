@@ -57,6 +57,8 @@ yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["use-current-actionlint"].default == false and
   .on.workflow_call.inputs["use-current-zizmor"].default == false and
   .on.workflow_call.inputs["linters-with-open-findings"].default == "" and
+  .on.workflow_call.inputs["required-linters"].default == "" and
+  .on.workflow_call.inputs["required-linters"].type == "string" and
   .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
   .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
@@ -107,11 +109,16 @@ yq -o=json . "$workflow" | jq -e '
       (any(.[]; .id == "scan" and
         ."continue-on-error" == "${{ inputs.linters-with-open-findings != '\'''\'' }}")) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict" and
-        .with == {"linters-with-open-findings": "${{ inputs.linters-with-open-findings }}"})) and
+        .with == {"linters-with-open-findings": "${{ inputs.linters-with-open-findings }}",
+          "required-linters": "${{ inputs.required-linters }}"})) and
       (any(.[]; .name == "Require a complete report with zero findings" and
         .if == "steps.report.outputs.clean != '\''true'\''" and (has("continue-on-error") | not)))))
 ' >/dev/null
 export RUNNER_TEMP="$scratch"
+yq -o=json . "$verdict_action" | jq -e '
+  .inputs["required-linters"].default == "" and
+  any(.runs.steps[]; .id == "report" and .env.REQUIRED_LINTERS == "${{ inputs.required-linters }}")
+' >/dev/null
 (
   # Execute the shipped step with offline transport and checksum controls.
   mkdir "$scratch/queue-bin"
@@ -282,6 +289,50 @@ cp "$scratch/open.json" "$report"
 expects_verdict false "findings when no linter is named"
 export OPEN_FINDINGS=' SPELL_CSPELL '
 expects_verdict true "findings in the named linter only"
+(
+  export REQUIRED_LINTERS=' BASH_SHFMT '
+  expects_verdict true "the required tool passed while another tool has open findings"
+  while IFS='|' read -r scenario mutation; do
+    jq "$mutation" "$scratch/open.json" >"$report"
+    expects_verdict false "$scenario"
+  done <<'CASES'
+no required result|del(.linters[0])
+duplicate required result|.linters += [.linters[0]]
+one empty result and one valid result|.linters += [.linters[0] | .files_number = 0]
+missing file count|del(.linters[0].files_number)
+zero files|.linters[0].files_number = 0
+negative file count|.linters[0].files_number = -1
+fractional file count|.linters[0].files_number = 0.5
+text file count|.linters[0].files_number = "1"
+null file count|.linters[0].files_number = null
+boolean file count|.linters[0].files_number = true
+CASES
+  cp "$scratch/open.json" "$report"
+  REQUIRED_LINTERS="BASH_SHFMT BASH_SHELLCHECK" expects_verdict false "a second required tool missing"
+  grep -Fq 'BASH_SHELLCHECK must report one successful scan' "$scratch/error"
+  REQUIRED_LINTERS='  ' expects_verdict false "a blank list of required tools"
+  REQUIRED_LINTERS='::error::injected' expects_verdict false "a malformed linter name"
+  [[ ! -s "$scratch/error" ]]
+  REQUIRED_LINTERS=SPELL_CSPELL expects_verdict false "an exception cannot excuse a required result"
+
+  unset OPEN_FINDINGS
+  jq '.status = "success" | .return_code = 0 | .linters = [
+    .linters[0], (.linters[0] | .name = "BASH_SHELLCHECK")
+  ]' "$scratch/open.json" >"$scratch/strict.json"
+  cp "$scratch/strict.json" "$report"
+  export REQUIRED_LINTERS="BASH_SHFMT BASH_SHELLCHECK"
+  expects_verdict true "both required tools passed without exceptions"
+  while IFS='|' read -r scenario mutation; do
+    jq "$mutation" "$scratch/strict.json" >"$report"
+    expects_verdict false "$scenario despite an overall success"
+  done <<'CASES'
+unsuccessful result|.linters[1].status = "error"
+failed exit code|.linters[1].return_code = 1
+missing status|del(.linters[1].status)
+missing exit code|del(.linters[1].return_code)
+missing scan|del(.linters[1])
+CASES
+)
 while IFS='|' read -r scenario mutation; do
   jq "$mutation" "$scratch/open.json" >"$report"
   expects_verdict false "$scenario"

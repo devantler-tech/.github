@@ -1257,9 +1257,16 @@ still run and still show their findings in the log. New findings in a named lint
 fail the check, and neither does a crash of that linter. So keep the list short and remove a
 name as soon as its findings are gone. The check gives a notice when that is the case.
 
+Use `required-linters` to check that specific tools actually scanned files. Each must
+appear exactly once with a successful result, a positive whole number of files and no
+findings or fixes. A required tool must pass even if it also appears in
+`linters-with-open-findings`. This option checks the report. Enable the tools in your
+MegaLinter configuration first.
+
 ```yaml
     with:
       linters-with-open-findings: COPYPASTE_JSCPD SPELL_CSPELL
+      required-linters: BASH_SHELLCHECK
 ```
 
 #### Inputs
@@ -1272,6 +1279,7 @@ name as soon as its findings are gone. The check gives a notice when that is the
 | `use-current-actionlint`     | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
 | `use-current-zizmor`         | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
 | `linters-with-open-findings` | Input (string)  | _(empty)_ | No       | Linters, separated by spaces, that may still report findings. Every other linter must be clean.       |
+| `required-linters`           | Input (string)  | _(empty)_ | No       | Space-separated names of linters that must each report one clean scan of at least one file.           |
 
 </details>
 

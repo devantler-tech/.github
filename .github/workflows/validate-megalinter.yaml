@@ -30,6 +30,12 @@ on:
           Every other linter must be clean. Leave empty to require a clean scan.
         type: string
         default: ""
+      required-linters:
+        description: >-
+          Space-separated linter names, such as BASH_SHELLCHECK. Each must report exactly
+          one successful scan of at least one file with no findings, even if listed above.
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -143,6 +149,7 @@ jobs:
         uses: $/.github/actions/read-megalinter-verdict
         with:
           linters-with-open-findings: ${{ inputs.linters-with-open-findings }}
+          required-linters: ${{ inputs.required-linters }}
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
         shell: bash
@@ -257,6 +264,7 @@ jobs:
         uses: $/.github/actions/read-megalinter-verdict
         with:
           linters-with-open-findings: ${{ inputs.linters-with-open-findings }}
+          required-linters: ${{ inputs.required-linters }}
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
         shell: bash
