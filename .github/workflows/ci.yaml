@@ -2223,6 +2223,9 @@ jobs:
       - name: Verify the zero-findings report gate
         run: bash .github/tests/test-megalinter-report.sh
 
+      - name: Verify that MegaLinter still starts when a download fails
+        run: bash .github/tests/test-prepare-megalinter.sh
+
       - name: Verify the MegaLinter disk preflight and cleanup fallback
         run: bash .github/tests/test-megalinter-disk-preflight.sh
 

@@ -6,8 +6,8 @@ workflow="$root/.github/workflows/validate-megalinter.yaml"
 go_workflow="$root/.github/workflows/validate-go-project.yaml"
 verdict_action="$root/.github/actions/read-megalinter-verdict/action.yaml"
 copy_paste_action="$root/.github/actions/require-zero-jscpd/action.yaml"
-production_pin="$(yq -er '.jobs["scan-cupcake"].steps[] | select(.id == "scan").uses' "$workflow")"
-go_pin="$(yq -er '.jobs["scan-go"].steps[] | select(.id == "scan").uses' "$workflow")"
+production_pin="$(yq -er '.runs.steps[0].uses' "$root/.github/actions/run-megalinter-cupcake/action.yaml")"
+go_pin="$(yq -er '.runs.steps[0].uses' "$root/.github/actions/run-megalinter-go/action.yaml")"
 shared_go_pin="$(yq -er '.jobs.lint.steps[] | select(.id == "ml").uses' "$go_workflow")"
 advisory_pin="$(yq -er '.jobs["test-megalinter-advisory"].steps[] | select(.id == "scan").uses' \
   "$root/.github/workflows/ci.yaml")"
@@ -63,8 +63,8 @@ yq -o=json . "$workflow" | jq -e '
   .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
   .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
-  (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
-    (.jobs["scan-go"].steps | map(select(.id != "scan" and
+  (.jobs["scan-cupcake"].steps | map(select(.id != "prepare" and .id != "scan"))) ==
+    (.jobs["scan-go"].steps | map(select(.id != "prepare" and .id != "scan" and
       .id != "current-actionlint-fixture" and .id != "current-zizmor-fixture"))) and
   (.jobs["scan-go"].steps[-2] |
     .id == "current-actionlint-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-actionlint" and
@@ -80,8 +80,10 @@ yq -o=json . "$workflow" | jq -e '
     (any(.value.steps[]; .id == "report" and
       .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}")) and
     (.value.steps |
-      ([.[] | .uses // "" | select(startswith("oxsecurity/megalinter/flavors/"))] |
-        length == 1 and (.[0] | startswith("oxsecurity/megalinter/flavors/"+$flavor+"@"))) and
+      (all(.[]; .uses // "" | startswith("oxsecurity/") | not)) and
+      (any(.[]; .id == "prepare" and .uses == "$/.github/actions/prepare-megalinter" and
+        .with == {flavor: $flavor} and (has("if") | not) and (has("continue-on-error") | not))) and
+      (map(.id) | index("scan") == index("prepare") + 1) and
       (map(.id) | index("scope") < index("workflow-queues") and
         index("workflow-queues") < index("current-actionlint") and
         index("current-actionlint") < index("current-zizmor") and
@@ -106,7 +108,7 @@ yq -o=json . "$workflow" | jq -e '
       (any(.[]; .id == "unchecked-links" and .uses == "$/.github/actions/show-unchecked-links" and
         .if == "${{ !cancelled() }}" and ."continue-on-error" == true)) and
       (map(.id) | index("scan") < index("unchecked-links")) and
-      (any(.[]; .id == "scan" and
+      (any(.[]; .id == "scan" and .uses == "./../../_temp/run-megalinter" and
         ."continue-on-error" == "${{ inputs.linters-with-open-findings != '\'''\'' }}")) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict" and
         .with == {"linters-with-open-findings": "${{ inputs.linters-with-open-findings }}",
