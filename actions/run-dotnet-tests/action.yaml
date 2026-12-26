@@ -55,7 +55,6 @@ runs:
       if: inputs.github-token != ''
       run: |
         set -euo pipefail
-        expected_source_url="https://nuget.pkg.github.com/${REPOSITORY_OWNER}/index.json"
         # A sentinel keeps indexed arrays compatible with the Bash 3.2 shipped on macOS
         # when nounset is enabled; empty-array expansion otherwise raises an error.
         cleanup_modes=("none")
@@ -181,8 +180,8 @@ runs:
                 }
               ' <<<"$source_listing"
             )"
-            if [[ "$github_source_url" != "$expected_source_url" ]]; then
-              echo "::error::The existing NuGet source named 'github' does not target $expected_source_url"
+            if [[ "$github_source_url" != "$EXPECTED_SOURCE_URL" ]]; then
+              echo "::error::The existing NuGet source named 'github' does not target $EXPECTED_SOURCE_URL"
               exit 1
             fi
           elif grep -Eiq '^[[:space:]]*[0-9]+\.[[:space:]]+github[[:space:]]+\[Disabled\]' <<<"$source_listing"; then
@@ -203,7 +202,7 @@ runs:
               dotnet nuget add source \
                 --configfile "$config_path" \
                 --name github \
-                "$expected_source_url"
+                "$EXPECTED_SOURCE_URL"
             else
               config_path="$PWD/NuGet.Config"
               cleanup_modes+=("created")
@@ -214,7 +213,7 @@ runs:
                 '<?xml version="1.0" encoding="utf-8"?>' \
                 '<configuration>' \
                 '  <packageSources>' \
-                "    <add key=\"github\" value=\"$expected_source_url\" />" \
+                "    <add key=\"github\" value=\"$EXPECTED_SOURCE_URL\" />" \
                 '  </packageSources>' \
                 '</configuration>' \
                 >"$config_path"
@@ -234,7 +233,7 @@ runs:
         trap - EXIT
         cleanup_sources
       env:
-        REPOSITORY_OWNER: ${{ github.repository_owner }}
+        EXPECTED_SOURCE_URL: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
         # NuGet reads source credentials from this process-only environment variable, so the
         # token is neither written to NuGet.Config nor exposed to repository-controlled tests.
         NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ inputs.github-token }};ValidAuthenticationTypes=Basic
