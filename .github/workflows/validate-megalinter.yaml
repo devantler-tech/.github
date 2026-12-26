@@ -40,7 +40,7 @@ on:
 permissions: {}
 
 jobs:
-  # GitHub downloads the image of a pinned action before it evaluates step conditions. Route
+  # GitHub prepares Docker actions before it evaluates step conditions. Route
   # the flavors at job scope so a runner only pulls the image it uses.
   # The credential census reads explicit jobs without YAML aliases.
   scan-cupcake:
@@ -129,18 +129,13 @@ jobs:
       - name: Tolerate sites that refuse or do not answer
         id: unavailable-sites
         uses: $/.github/actions/tolerate-unavailable-sites
-      - name: Prepare MegaLinter
-        id: prepare
-        uses: $/.github/actions/prepare-megalinter
-        with:
-          flavor: cupcake
       - name: Run MegaLinter Cupcake
         id: scan
         # The verdict below decides, because only it knows which linters may have findings.
         continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
-        # prepare-megalinter puts the pinned action in this folder, outside the repository. With $/
-        # GitHub would download the image before the first step again.
-        uses: ./../../_temp/run-megalinter # zizmor: ignore[self-repository]
+        uses: $/.github/actions/run-megalinter
+        with:
+          flavor: cupcake
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
@@ -250,18 +245,13 @@ jobs:
       - name: Tolerate sites that refuse or do not answer
         id: unavailable-sites
         uses: $/.github/actions/tolerate-unavailable-sites
-      - name: Prepare MegaLinter
-        id: prepare
-        uses: $/.github/actions/prepare-megalinter
-        with:
-          flavor: go
       - name: Run MegaLinter Go
         id: scan
         # The verdict below decides, because only it knows which linters may have findings.
         continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
-        # prepare-megalinter puts the pinned action in this folder, outside the repository. With $/
-        # GitHub would download the image before the first step again.
-        uses: ./../../_temp/run-megalinter # zizmor: ignore[self-repository]
+        uses: $/.github/actions/run-megalinter
+        with:
+          flavor: go
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml

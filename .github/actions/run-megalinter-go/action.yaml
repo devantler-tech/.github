@@ -1,8 +1,0 @@
-name: Run MegaLinter Go
-description: Run the pinned MegaLinter Go image. Only prepare-megalinter starts it, from the runner's temporary folder.
-author: devantler-tech
-runs:
-  using: composite
-  steps:
-    - name: Run MegaLinter Go
-      uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0

@@ -1225,8 +1225,8 @@ It requires a report from a scan that examined files and found zero errors
 and warnings. Configure the applicable linters in the caller’s root
 `.mega-linter.yml`.
 
-Before the scan starts, the MegaLinter image and the vulnerability database are downloaded at the
-same time. If one of these downloads fails, the scan still runs and repeats it, which only takes longer.
+The MegaLinter image and the vulnerability database are downloaded at the same time. If the
+database download fails, the scan repeats it, which only takes longer.
 
 The schema check tries a lost schema download three times. If the download still
 fails, the check fails too, because it could not check every file.

@@ -1,8 +1,0 @@
-name: Run MegaLinter Cupcake
-description: Run the pinned MegaLinter Cupcake image. Only prepare-megalinter starts it, from the runner's temporary folder.
-author: devantler-tech
-runs:
-  using: composite
-  steps:
-    - name: Run MegaLinter Cupcake
-      uses: oxsecurity/megalinter/flavors/cupcake@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
