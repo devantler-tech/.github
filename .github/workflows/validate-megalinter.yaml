@@ -133,6 +133,8 @@ jobs:
       - name: Show links that were not checked
         id: unchecked-links
         if: ${{ !cancelled() }}
+        # Only shows the list, so it must not fail a scan that passed.
+        continue-on-error: true
         uses: $/.github/actions/show-unchecked-links
       - name: Read the MegaLinter verdict
         id: report
@@ -244,6 +246,8 @@ jobs:
       - name: Show links that were not checked
         id: unchecked-links
         if: ${{ !cancelled() }}
+        # Only shows the list, so it must not fail a scan that passed.
+        continue-on-error: true
         uses: $/.github/actions/show-unchecked-links
       - name: Read the MegaLinter verdict
         id: report

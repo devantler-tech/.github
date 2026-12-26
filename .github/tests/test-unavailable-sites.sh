@@ -58,13 +58,17 @@ if ! grep -Fq '::warning title=Links not checked::Nobody could check these links
 fi
 
 # Many links stay one short warning, and a line cannot start a workflow command.
-seq 1 25 | sed 's/^/::error::link /' >"$run/unchecked"
+seq 1 25 | sed 's/^/::error::link ##[error]##[error]/' >"$run/unchecked"
 mv -f "$run/unchecked" "$run/tolerate-unavailable-sites/unchecked-links" 2>/dev/null ||
   sudo mv -f "$run/unchecked" "$run/tolerate-unavailable-sites/unchecked-links"
 RUNNER_TEMP="$run" bash -euo pipefail "$tests/show.sh" >"$tests/shown.log"
 test "$(grep -c '^::' "$tests/shown.log")" = 1
 test "$(grep -o '%0A::error::link' "$tests/shown.log" | wc -l | tr -d ' ')" = 20
 test "$(grep -c '^- ::error::link' "$tests/shown.log")" = 25
+if grep -F '##[' "$tests/shown.log"; then
+  echo 'FAIL: a link can start a workflow command' >&2
+  exit 1
+fi
 
 # Nothing to show gives no warning.
 RUNNER_TEMP="$tests/workspace" bash -euo pipefail "$tests/show.sh" >"$tests/shown.log"

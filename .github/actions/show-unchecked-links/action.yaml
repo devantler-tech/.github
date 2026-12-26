@@ -13,8 +13,10 @@ runs:
           exit 0
         fi
         total=$(wc -l < "$file" | tr -d ' ')
+        # The runner reads "##[" as the start of a command anywhere in a line.
+        list=$(sed 's/##\[/# #[/g' "$file")
         echo "::warning title=Links not checked::Nobody could check these links ($total), because their site refused or did not answer:%0A$(
-          head -n 20 "$file" | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'
+          head -n 20 <<< "$list" | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}'
         )The step's log has the full list."
-        # The dash keeps a line from being read as a workflow command.
-        sed 's/^/- /' "$file"
+        # The dash keeps the runner from reading "::" at the start of a line as a command.
+        awk '{print "- " $0}' <<< "$list"

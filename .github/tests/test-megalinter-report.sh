@@ -102,7 +102,7 @@ yq -o=json . "$workflow" | jq -e '
         (has("if") | not) and (has("continue-on-error") | not))) and
       (map(.id) | index("unavailable-sites") < index("scan")) and
       (any(.[]; .id == "unchecked-links" and .uses == "$/.github/actions/show-unchecked-links" and
-        .if == "${{ !cancelled() }}" and (has("continue-on-error") | not))) and
+        .if == "${{ !cancelled() }}" and ."continue-on-error" == true)) and
       (map(.id) | index("scan") < index("unchecked-links")) and
       (any(.[]; .id == "scan" and
         ."continue-on-error" == "${{ inputs.linters-with-open-findings != '\'''\'' }}")) and
@@ -218,7 +218,7 @@ yq -o=json . "$go_workflow" | jq -e '
   (.jobs.lint.steps | map(.id) | index("ml") < index("unchecked-links")) and
   (.jobs.lint.steps[] | select(.id == "unchecked-links") |
     .uses == "$/.github/actions/show-unchecked-links" and
-    .if == "${{ !cancelled() }}" and (has("continue-on-error") | not)) and
+    .if == "${{ !cancelled() }}" and ."continue-on-error" == true) and
   (.jobs.lint.steps | map(.id) | index("verdict") < index("fixes")) and
   (.jobs.lint.steps[] | select(.id == "verdict") |
     .uses == "$/.github/actions/read-megalinter-verdict" and
