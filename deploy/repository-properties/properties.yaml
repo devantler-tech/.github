@@ -904,6 +904,66 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
+  name: kturbine-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "kturbine"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Application"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: kturbine-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "kturbine"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: kturbine-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "kturbine"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: kturbine-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "kturbine"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
   name: kyverno-policies-type
 spec:
   managementPolicies: [Observe, Create, Update]

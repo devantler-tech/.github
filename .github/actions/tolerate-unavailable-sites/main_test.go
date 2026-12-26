@@ -38,7 +38,7 @@ func checkThrough(t *testing.T, transport http.RoundTripper, document string, ar
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	status := run(append(append([]string{"--format", "detailed", "--no-progress"}, args...), file), &out, &out, transport)
+	status := run(append(append([]string{"--format", "detailed", "--no-progress"}, args...), file), &out, &out, transport, filepath.Join(filepath.Dir(file), "unchecked-links"))
 	return status, out.String()
 }
 
@@ -92,12 +92,12 @@ func hanging(t *testing.T) string {
 func TestAnswers(t *testing.T) {
 	t.Parallel()
 	for code, blocks := range map[int]bool{
-		200: false, 401: true, 403: false, 404: true, 405: true, 408: false, 410: true,
+		200: false, 401: true, 403: false, 404: true, 405: true, 408: false, 410: true, 415: false,
 		429: false, 500: false, 502: false, 503: false, 504: false, 520: false,
 	} {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			t.Parallel()
-			failures, wanted := 0, "Site unavailable, link not checked"
+			failures, wanted := 0, "Link not checked"
 			switch {
 			case blocks:
 				failures, wanted = 1, "Broken link"
@@ -156,7 +156,7 @@ func TestSitesThatDoNotAnswerWarn(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			expect(t, "<"+address+">", 0, "Site unavailable, link not checked")
+			expect(t, "<"+address+">", 0, "Link not checked")
 		})
 	}
 }
@@ -165,8 +165,8 @@ func TestSitesThatDoNotAnswerWarn(t *testing.T) {
 func TestHostNames(t *testing.T) {
 	t.Parallel()
 	for name, failure := range map[string]net.DNSError{
-		"Broken link":                        {Err: "no such host", IsNotFound: true},
-		"Site unavailable, link not checked": {Err: "server misbehaving", IsTemporary: true},
+		"Broken link":      {Err: "no such host", IsNotFound: true},
+		"Link not checked": {Err: "server misbehaving", IsTemporary: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -184,7 +184,7 @@ func TestHostNames(t *testing.T) {
 // KSail lets time-outs pass in its lychee.toml. Lychee then passes and still counts them.
 func TestAcceptedTimeouts(t *testing.T) {
 	t.Parallel()
-	expect(t, "<"+hanging(t)+">", 0, "Site unavailable, link not checked", "--accept-timeouts=true", "--timeout", "1")
+	expect(t, "<"+hanging(t)+">", 0, "Link not checked", "--accept-timeouts=true", "--timeout", "1")
 }
 
 func TestAnswerTheRepositoryDoesNotAccept(t *testing.T) {
@@ -208,7 +208,7 @@ func TestMissingHostIsAskedBeforeHangingSites(t *testing.T) {
 		return nil, ctx.Err()
 	}}
 	var out bytes.Buffer
-	failures := judge(report{TimeoutMap: map[string][]link{"a.md": links}}, &out, transport, 100*time.Millisecond)
+	failures, _ := judge(report{TimeoutMap: map[string][]link{"a.md": links}}, &out, transport, 100*time.Millisecond)
 	if failures != 1 || !strings.Contains(out.String(), "no time left for a second try") {
 		t.Fatalf("%d failures:\n%s", failures, out.String())
 	}
@@ -220,7 +220,7 @@ func TestLinkThatWasNeverAsked(t *testing.T) {
 	for text, want := range map[string]int{"Network error: x": 1, "Timeout": 0} {
 		rows := map[string][]link{"a.md": {entry("https://site.example/", text)}}
 		var out bytes.Buffer
-		if failures := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, 0); failures != want {
+		if failures, _ := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, 0); failures != want {
 			t.Errorf("%s: %d failures:\n%s", text, failures, out.String())
 		}
 	}
@@ -266,6 +266,43 @@ func TestSecondTryDecides(t *testing.T) {
 			}
 			expect(t, "<"+server.URL+"/page>", failures, wanted)
 		})
+	}
+}
+
+// A page that answers on the second try can still lack the heading.
+func TestSecondTryDoesNotReadHeadings(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	t.Cleanup(server.Close)
+	rows := map[string][]link{"a.md": {entry(server.URL+"/#heading", "Network error: x")}}
+	var out bytes.Buffer
+	failures, unchecked := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, askBudget)
+	if failures != 0 || len(unchecked) != 1 {
+		t.Fatalf("%d failures, %d unchecked:\n%s", failures, len(unchecked), out.String())
+	}
+}
+
+// A later step shows this file, so it holds every link nobody could check and no other.
+func TestUncheckedLinksAreKept(t *testing.T) {
+	t.Parallel()
+	links := []link{entry("https://site.example/gone", "x"), entry("https://site.example/busy", "x")}
+	links[0].Status.Code, links[1].Status.Code = http.StatusNotFound, http.StatusServiceUnavailable
+	path := filepath.Join(t.TempDir(), "unchecked-links")
+	for range 2 { // MegaLinter can start the check more than once
+		failures, unchecked := judge(report{ErrorMap: map[string][]link{"a.md": links}}, io.Discard, http.DefaultTransport, askBudget)
+		if failures != 1 {
+			t.Fatalf("%d failures", failures)
+		}
+		if err := note(path, unchecked); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := strings.Repeat("Link not checked: \"https://site.example/busy\" in \"a.md\": \"x\"\n", 2)
+	if got, err := os.ReadFile(path); err != nil || string(got) != want {
+		t.Fatalf("%v:\n%s", err, got)
+	}
+	if err := note(filepath.Join(path, "missing"), []string{"x"}); err == nil {
+		t.Fatal("a list that could not be written was not noticed")
 	}
 }
 

@@ -63,10 +63,22 @@ const (
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, http.DefaultTransport))
+	notes, err := uncheckedLinks()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, http.DefaultTransport, notes))
 }
 
-func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper) int {
+// uncheckedLinks is the file next to this program that lists the links nobody could check.
+// MegaLinter hides the output of a check that passes, so a later step reads this file.
+func uncheckedLinks() (string, error) {
+	self, err := os.Executable()
+	return filepath.Join(filepath.Dir(self), "unchecked-links"), err
+}
+
+func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper, notes string) int {
 	if passThrough(args) {
 		return execute(args, out, diagnostics)
 	}
@@ -85,7 +97,11 @@ func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper)
 		return 1
 	}
 
-	failures := judge(scan, out, transport, askBudget)
+	failures, unchecked := judge(scan, out, transport, askBudget)
+	if err := note(notes, unchecked); err != nil {
+		fmt.Fprintln(diagnostics, err)
+		return 1
+	}
 	fmt.Fprintf(out, "Checked %d links.\n", *scan.Total)
 	// MegaLinter reads the number of errors from this line.
 	fmt.Fprintf(out, "Errors............%d\n", failures)
@@ -93,6 +109,19 @@ func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper)
 		return 2
 	}
 	return 0
+}
+
+// note adds to the file, because MegaLinter can start this command more than once.
+func note(path string, lines []string) error {
+	if len(lines) == 0 {
+		return nil
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(file, strings.Join(lines, ""))
+	return errors.Join(err, file.Close())
 }
 
 func passThrough(args []string) bool {
@@ -199,8 +228,9 @@ func complete(count *int, rows map[string][]link) bool {
 	return results == *count
 }
 
-// judge prints every link that did not work and returns how many of them are wrong.
-func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.Duration) int {
+// judge prints every link that did not work. It returns how many of them are wrong, and a line
+// for each one that could not be checked.
+func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.Duration) (int, []string) {
 	// Links without a connection go first: only they can hide a host name that does not exist.
 	var unanswered, timedOut []string
 	for _, rows := range []map[string][]link{scan.ErrorMap, scan.TimeoutMap} {
@@ -219,7 +249,7 @@ func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.
 	second := askAll(append(unanswered, timedOut...), transport, budget)
 
 	failures := 0
-	var lines []string
+	var lines, unchecked []string
 	for _, rows := range []map[string][]link{scan.ErrorMap, scan.TimeoutMap} {
 		for source, links := range rows {
 			for _, entry := range links {
@@ -238,7 +268,7 @@ func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.
 						}
 					}
 				}
-				label := "Site unavailable, link not checked"
+				label := "Link not checked"
 				switch result {
 				case working:
 					label = "Worked on the second try"
@@ -247,13 +277,18 @@ func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.
 					failures++
 				}
 				// Quoted, so that a link or a server cannot add lines to the log.
-				lines = append(lines, fmt.Sprintf("%s: %q in %q: %q\n", label, entry.URL, source, reason))
+				line := fmt.Sprintf("%s: %q in %q: %q\n", label, entry.URL, source, reason)
+				lines = append(lines, line)
+				if result == unavailable {
+					unchecked = append(unchecked, line)
+				}
 			}
 		}
 	}
 	slices.Sort(lines)
+	slices.Sort(unchecked)
 	fmt.Fprint(out, strings.Join(lines, ""))
-	return failures
+	return failures, unchecked
 }
 
 func (entry link) timedOut() bool {
@@ -276,8 +311,8 @@ func judgeCode(code int) verdict {
 	switch {
 	case code >= 200 && code < 300:
 		return working
-	case code == http.StatusForbidden, code == http.StatusRequestTimeout, code == http.StatusTooManyRequests,
-		code >= http.StatusInternalServerError:
+	case code == http.StatusForbidden, code == http.StatusRequestTimeout, code == http.StatusUnsupportedMediaType,
+		code == http.StatusTooManyRequests, code >= http.StatusInternalServerError:
 		return unavailable
 	default:
 		return broken
@@ -343,7 +378,11 @@ func ask(ctx context.Context, client *http.Client, target string) answer {
 		return answer{judgeError(err), err.Error()}
 	}
 	defer response.Body.Close()
-	return answer{judgeCode(response.StatusCode), response.Status}
+	result := answer{judgeCode(response.StatusCode), response.Status}
+	if result.verdict == working && request.URL.Fragment != "" {
+		return answer{unavailable, result.reason + ", but its headings were not read"}
+	}
+	return result
 }
 
 func judgeError(err error) verdict {

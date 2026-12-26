@@ -1225,12 +1225,17 @@ It requires a report from a scan that examined files and found zero errors
 and warnings. Configure the applicable linters in the caller’s root
 `.mega-linter.yml`.
 
+Pass `download-in-parallel: true` to download the MegaLinter image and the vulnerability database at
+the same time. That saves up to a minute where `grype` is the slowest check. If the database download
+fails, `grype` repeats it. The rollout is tracked in #1414.
+
 The schema check tries a lost schema download three times. If the download still
 fails, the check fails too, because it could not check every file.
 
 The link check fails only for links that are wrong: a page that is gone, a host name
 that does not exist, an invalid certificate, or a missing file or heading. A site that
-refuses automated visitors, limits them or does not answer gives a warning in the log.
+refuses automated visitors, limits them, has a server error or does not answer is not
+checked. The run then shows one warning that lists those links.
 The same applies to `validate-go-project`. A repository that sets its own
 `SPELL_LYCHEE_CLI_EXECUTABLE` keeps it. To use the shared rule there, that command puts
 `/github/runner_temp/tolerate-unavailable-sites` first on its `PATH`.
@@ -1249,15 +1254,37 @@ jobs:
 
 Include the caller job in the required aggregate check.
 
+A repository with old findings can require the scan before all of them are gone. Name the
+linters that still have findings in `linters-with-open-findings`, by their MegaLinter key.
+Every other linter must be clean, so a new finding there fails the check. The named linters
+still run and still show their findings in the log. New findings in a named linter do not
+fail the check, and neither does a crash of that linter. So keep the list short and remove a
+name as soon as its findings are gone. The check gives a notice when that is the case.
+
+Use `required-linters` to check that specific tools actually scanned files. Each must
+appear exactly once with a successful result, a positive whole number of files and no
+findings or fixes. A required tool must pass even if it also appears in
+`linters-with-open-findings`. This option checks the report. Enable the tools in your
+MegaLinter configuration first.
+
+```yaml
+    with:
+      linters-with-open-findings: COPYPASTE_JSCPD SPELL_CSPELL
+      required-linters: BASH_SHELLCHECK
+```
+
 #### Inputs
 
-| Key                        | Type            | Default   | Required | Description                                                                                           |
-|----------------------------|-----------------|-----------|----------|-------------------------------------------------------------------------------------------------------|
-| `flavor`                   | Input (string)  | `cupcake` | No       | Select `cupcake` or `go`.                                                                             |
-| `catalogue-fixture`        | Input (boolean) | `false`   | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default.                |
-| `validate-workflow-queues` | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
-| `use-current-actionlint`   | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
-| `use-current-zizmor`       | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
+| Key                          | Type            | Default   | Required | Description                                                                                           |
+|------------------------------|-----------------|-----------|----------|-------------------------------------------------------------------------------------------------------|
+| `flavor`                     | Input (string)  | `cupcake` | No       | Select `cupcake` or `go`.                                                                             |
+| `catalogue-fixture`          | Input (boolean) | `false`   | No       | Select the built-in fixture for catalogue CI. Other repositories must use the default.                |
+| `validate-workflow-queues`   | Input (boolean) | `false`   | No       | Validate GitHub Actions concurrency queues before applying the bundled actionlint compatibility rule. |
+| `use-current-actionlint`     | Input (boolean) | `false`   | No       | Select the pinned actionlint release that supports current GitHub Actions syntax.                     |
+| `use-current-zizmor`         | Input (boolean) | `false`   | No       | Select the pinned zizmor release that supports current GitHub Actions syntax.                         |
+| `download-in-parallel`       | Input (boolean) | `false`   | No       | Download the scanner image and its vulnerability database at the same time.                           |
+| `linters-with-open-findings` | Input (string)  | _(empty)_ | No       | Linters, separated by spaces, that may still report findings. Every other linter must be clean.       |
+| `required-linters`           | Input (string)  | _(empty)_ | No       | Space-separated names of linters that must each report one clean scan of at least one file.           |
 
 </details>
 

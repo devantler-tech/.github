@@ -1,0 +1,18 @@
+name: Run MegaLinter
+description: Run MegaLinter while its vulnerability database is still being prepared
+author: devantler-tech
+inputs:
+  flavor:
+    description: MegaLinter flavor to run (cupcake or go).
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Run MegaLinter
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        FLAVOR: ${{ inputs.flavor }}
+        # The settings that GitHub would give a Docker action: those of the workflow, job and step.
+        SETTINGS: ${{ toJSON(env) }}
+      run: bash "$ACTION_PATH/run.sh"

@@ -1359,7 +1359,8 @@ jobs:
           work=$(mktemp -d "$RUNNER_TEMP/buildx-cache.XXXXXX")
           trap 'rm -rf -- "$work"' EXIT
           # A job-only rerun can reuse successful matrix jobs from the same workflow run.
-          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100"
+          # GitHub times out on larger pages once a run of this size has been rerun.
+          jobs="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=30"
           gh api --paginate --slurp "$jobs" > "$work/jobs.json"
           # Older runner CLIs return the log bytes without this opt-in.
           gh api --help > "$work/gh-api-help"
@@ -2221,6 +2222,9 @@ jobs:
 
       - name: Verify the zero-findings report gate
         run: bash .github/tests/test-megalinter-report.sh
+
+      - name: Verify that MegaLinter gets its settings and keeps its result
+        run: bash .github/tests/test-run-megalinter.sh
 
       - name: Verify the MegaLinter disk preflight and cleanup fallback
         run: bash .github/tests/test-megalinter-disk-preflight.sh
@@ -4358,18 +4362,20 @@ jobs:
           echo "validate-go-project.yaml concurrency group is invocation-aware ✅"
 
   test-validate-megalinter-workflow:
-    name: "[Test] MegaLinter - Clean repository (${{ matrix.flavor }})"
+    name: "[Test] MegaLinter - Clean repository (${{ matrix.flavor }}, parallel download ${{ matrix.download-in-parallel }})"
     needs: [select-ci-tests]
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') && contains(fromJSON(needs.select-ci-tests.outputs.selected), 'test-validate-megalinter-workflow') }}"
     strategy:
       fail-fast: false
       matrix:
         flavor: [cupcake, go]
+        download-in-parallel: [false, true]
     permissions:
       contents: read
     uses: $/.github/workflows/validate-megalinter.yaml
     with:
       catalogue-fixture: true
+      download-in-parallel: ${{ matrix.download-in-parallel }}
       flavor: ${{ matrix.flavor }}
       use-current-actionlint: true
       use-current-zizmor: true

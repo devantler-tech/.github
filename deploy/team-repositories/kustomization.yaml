@@ -42,6 +42,7 @@ resources:
   - grant-maintainers-on-khoist.yaml
   - grant-maintainers-on-business-site.yaml
   - grant-maintainers-on-bookkeeper.yaml
+  - grant-maintainers-on-kturbine.yaml
   # Active Admins policy (one admin grant per active repository).
   - grant-admins-on-dot-github.yaml
   - grant-admins-on-agent-plugins.yaml
@@ -71,3 +72,4 @@ resources:
   - grant-admins-on-khoist.yaml
   - grant-admins-on-business-site.yaml
   - grant-admins-on-bookkeeper.yaml
+  - grant-admins-on-kturbine.yaml

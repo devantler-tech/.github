@@ -1031,7 +1031,8 @@ jobs:
         run: |
           set -euo pipefail
           tool_dir="$(mktemp -d "$RUNNER_TEMP/osv-scanner.XXXXXXXX")"
-          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+          curl --fail --silent --show-error --location \
+            --retry 5 --retry-all-errors --max-time 60 \
             --proto '=https' --proto-redir '=https' --output "$tool_dir/osv-scanner" \
             "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
           printf '%s  %s\n' "$OSV_SHA256" "$tool_dir/osv-scanner" | sha256sum -c -
@@ -1071,6 +1072,12 @@ jobs:
           # concurrency key is still reported. Keep in lockstep with the read-only projection
           # (test-actionlint-arguments-lockstep.sh).
           ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
+      - name: Show links that were not checked
+        id: unchecked-links
+        if: ${{ !cancelled() }}
+        # Only shows the list, so it must not fail a scan that passed.
+        continue-on-error: true
+        uses: $/.github/actions/show-unchecked-links
       - name: Read the MegaLinter verdict
         if: needs.changes.outputs.require-clean-megalinter == 'true'
         id: verdict
