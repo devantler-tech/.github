@@ -57,8 +57,20 @@ yq -o=json . "$workflow" | jq -e '
   .on.workflow_call.inputs["use-current-actionlint"].default == false and
   .on.workflow_call.inputs["use-current-zizmor"].default == false and
   .on.workflow_call.inputs["linters-with-open-findings"].default == "" and
+  .on.workflow_call.inputs["required-linters"].default == "" and
+  .on.workflow_call.inputs["required-linters"].type == "string" and
   .jobs.lint.name == "MegaLinter" and .jobs.lint.if == "always()" and
-  .jobs.lint.needs == ["scan-cupcake", "scan-go"] and
+  .jobs.lint.needs == ["scan-cupcake", "scan-go", "scan-parallel"] and
+  .on.workflow_call.inputs["download-in-parallel"] == {
+    description: .on.workflow_call.inputs["download-in-parallel"].description, type: "boolean", default: false} and
+  .jobs["scan-parallel"].if == "inputs.download-in-parallel" and
+  (.jobs["scan-go"] | del(.name, .if, .steps)) == (.jobs["scan-parallel"] | del(.name, .if, .steps)) and
+  ([.jobs["scan-go"], .jobs["scan-parallel"]] | map(.steps | map(select(.id == "scan") |= del(.name, .uses, .with) |
+    if .id == "current-actionlint-fixture" or .id == "current-zizmor-fixture" then
+      .if |= ltrimstr("inputs.flavor == '\''go'\'' && ") else . end)) | .[0] == .[1]) and
+  ([.jobs["scan-parallel"].steps[] | select(.id == "scan")] | length == 1 and
+    .[0].uses == "$/.github/actions/run-megalinter" and .[0].with == {flavor: "${{ inputs.flavor }}"}) and
+  (.jobs["scan-parallel"].steps[-2:] | all(.if | startswith("inputs.flavor == '\''go'\'' && "))) and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
   .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and
   (.jobs["scan-cupcake"].steps | map(select(.id != "scan"))) ==
@@ -72,9 +84,9 @@ yq -o=json . "$workflow" | jq -e '
     .id == "current-zizmor-fixture" and .if == "inputs.catalogue-fixture && inputs.use-current-zizmor" and
     (.run | contains("ACTION_ZIZMOR") and contains(".files_number == 1")) and
     (has("continue-on-error") | not)) and
-  all(.jobs | to_entries[] | select(.key | startswith("scan-"));
+  all(.jobs | to_entries[] | select(.key == "scan-cupcake" or .key == "scan-go");
     (.key | sub("^scan-"; "")) as $flavor |
-    .value.if == ("inputs.flavor == "+($flavor | @sh)) and
+    .value.if == ("inputs.flavor == "+($flavor | @sh)+" && !inputs.download-in-parallel") and
     (any(.value.steps[]; .id == "report" and
       .if == "${{ !cancelled() && (steps.scan.outcome == '\''success'\'' || steps.scan.outcome == '\''failure'\'') }}")) and
     (.value.steps |
@@ -107,17 +119,23 @@ yq -o=json . "$workflow" | jq -e '
       (any(.[]; .id == "scan" and
         ."continue-on-error" == "${{ inputs.linters-with-open-findings != '\'''\'' }}")) and
       (any(.[]; .id == "report" and .uses == "$/.github/actions/read-megalinter-verdict" and
-        .with == {"linters-with-open-findings": "${{ inputs.linters-with-open-findings }}"})) and
+        .with == {"linters-with-open-findings": "${{ inputs.linters-with-open-findings }}",
+          "required-linters": "${{ inputs.required-linters }}"})) and
       (any(.[]; .name == "Require a complete report with zero findings" and
         .if == "steps.report.outputs.clean != '\''true'\''" and (has("continue-on-error") | not)))))
 ' >/dev/null
 export RUNNER_TEMP="$scratch"
+yq -o=json . "$verdict_action" | jq -e '
+  .inputs["required-linters"].default == "" and
+  any(.runs.steps[]; .id == "report" and .env.REQUIRED_LINTERS == "${{ inputs.required-linters }}")
+' >/dev/null
 (
   # Execute the shipped step with offline transport and checksum controls.
   mkdir "$scratch/queue-bin"
   cat >"$scratch/queue-bin/curl" <<'STUB'
 #!/usr/bin/env bash
-printf '%s\n' "exit \"\${VALIDATOR_STATUS:?}\""
+until [[ "$1" == --output ]]; do shift || exit 2; done
+printf '%s\n' "exit \"\${VALIDATOR_STATUS:?}\"" >"$2"
 STUB
   cat >"$scratch/queue-bin/sha256sum" <<'STUB'
 #!/usr/bin/env bash
@@ -186,12 +204,18 @@ chmod +x "$scratch/bin/jscpd"
 )
 
 workflow_gate="$(yq -er '.jobs.lint.steps[0].run' "$workflow")"
-FLAVOR=cupcake CUPCAKE_RESULT=success GO_RESULT=skipped bash -euo pipefail -c "$workflow_gate"
-FLAVOR=go CUPCAKE_RESULT=skipped GO_RESULT=success bash -euo pipefail -c "$workflow_gate"
-for results in 'cupcake failure skipped' 'cupcake cancelled skipped' 'cupcake skipped skipped' \
-  'go skipped cancelled' 'go success success' 'unknown skipped skipped'; do
-  read -r flavor cupcake_result go_result <<<"$results"
-  if FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" \
+for results in 'cupcake success skipped skipped' 'go skipped success skipped' \
+  'cupcake skipped skipped success' 'go skipped skipped success'; do
+  read -r flavor cupcake_result go_result parallel_result <<<"$results"
+  FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" PARALLEL_RESULT="$parallel_result" \
+    bash -euo pipefail -c "$workflow_gate"
+done
+for results in 'cupcake failure skipped skipped' 'cupcake cancelled skipped skipped' 'cupcake skipped skipped skipped' \
+  'go skipped cancelled skipped' 'go success success skipped' 'unknown skipped skipped skipped' \
+  'cupcake skipped skipped failure' 'go skipped skipped cancelled' 'cupcake success skipped success' \
+  'go skipped failure success' 'unknown skipped skipped success'; do
+  read -r flavor cupcake_result go_result parallel_result <<<"$results"
+  if FLAVOR="$flavor" CUPCAKE_RESULT="$cupcake_result" GO_RESULT="$go_result" PARALLEL_RESULT="$parallel_result" \
     bash -euo pipefail -c "$workflow_gate" >"$scratch/route-error" 2>&1; then
     echo "Expected the reusable workflow to reject routing results '$results'." >&2
     exit 1
@@ -281,6 +305,50 @@ cp "$scratch/open.json" "$report"
 expects_verdict false "findings when no linter is named"
 export OPEN_FINDINGS=' SPELL_CSPELL '
 expects_verdict true "findings in the named linter only"
+(
+  export REQUIRED_LINTERS=' BASH_SHFMT '
+  expects_verdict true "the required tool passed while another tool has open findings"
+  while IFS='|' read -r scenario mutation; do
+    jq "$mutation" "$scratch/open.json" >"$report"
+    expects_verdict false "$scenario"
+  done <<'CASES'
+no required result|del(.linters[0])
+duplicate required result|.linters += [.linters[0]]
+one empty result and one valid result|.linters += [.linters[0] | .files_number = 0]
+missing file count|del(.linters[0].files_number)
+zero files|.linters[0].files_number = 0
+negative file count|.linters[0].files_number = -1
+fractional file count|.linters[0].files_number = 0.5
+text file count|.linters[0].files_number = "1"
+null file count|.linters[0].files_number = null
+boolean file count|.linters[0].files_number = true
+CASES
+  cp "$scratch/open.json" "$report"
+  REQUIRED_LINTERS="BASH_SHFMT BASH_SHELLCHECK" expects_verdict false "a second required tool missing"
+  grep -Fq 'BASH_SHELLCHECK must report one successful scan' "$scratch/error"
+  REQUIRED_LINTERS='  ' expects_verdict false "a blank list of required tools"
+  REQUIRED_LINTERS='::error::injected' expects_verdict false "a malformed linter name"
+  [[ ! -s "$scratch/error" ]]
+  REQUIRED_LINTERS=SPELL_CSPELL expects_verdict false "an exception cannot excuse a required result"
+
+  unset OPEN_FINDINGS
+  jq '.status = "success" | .return_code = 0 | .linters = [
+    .linters[0], (.linters[0] | .name = "BASH_SHELLCHECK")
+  ]' "$scratch/open.json" >"$scratch/strict.json"
+  cp "$scratch/strict.json" "$report"
+  export REQUIRED_LINTERS="BASH_SHFMT BASH_SHELLCHECK"
+  expects_verdict true "both required tools passed without exceptions"
+  while IFS='|' read -r scenario mutation; do
+    jq "$mutation" "$scratch/strict.json" >"$report"
+    expects_verdict false "$scenario despite an overall success"
+  done <<'CASES'
+unsuccessful result|.linters[1].status = "error"
+failed exit code|.linters[1].return_code = 1
+missing status|del(.linters[1].status)
+missing exit code|del(.linters[1].return_code)
+missing scan|del(.linters[1])
+CASES
+)
 while IFS='|' read -r scenario mutation; do
   jq "$mutation" "$scratch/open.json" >"$report"
   expects_verdict false "$scenario"

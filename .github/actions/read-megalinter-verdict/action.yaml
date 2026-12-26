@@ -4,6 +4,9 @@ inputs:
   linters-with-open-findings:
     description: Linters, separated by spaces, that may still report findings. Empty means none.
     default: ""
+  required-linters:
+    description: Space-separated names of linters that must each report one clean scan of at least one file.
+    default: ""
 outputs:
   clean:
     description: Whether the native report proves a complete scan without findings outside the named linters
@@ -16,24 +19,36 @@ runs:
       shell: bash
       env:
         OPEN_FINDINGS: ${{ inputs.linters-with-open-findings }}
+        REQUIRED_LINTERS: ${{ inputs.required-linters }}
       run: |
         report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
         # With named linters the overall status says nothing about the others, so
         # each of those must have succeeded itself. A name the scan did not run is
         # refused: it is a typing error, or a linter that someone switched off.
-        if jq -es --arg open "${OPEN_FINDINGS:-}" '
-          ($open | [splits("[[:space:]]+") | select(. != "")]) as $open |
+        if jq -es --arg open "${OPEN_FINDINGS:-}" --arg required "${REQUIRED_LINTERS:-}" '
+          def names: [splits("[[:space:]]+") | select(. != "")];
+          def succeeded: .status == "success" and .return_code == 0;
+          def clean: .total_number_errors == 0 and .total_number_warnings == 0;
+          def scanned($name):
+            [.[] | select(.name == $name)] |
+            length == 1 and (.[0] | succeeded and clean and
+              (.files_number | type == "number" and isfinite and . > 0 and floor == .));
+          ($open | names) as $open |
+          ($required | names) as $tools |
+          ($required == "" or $tools != []) and
           length == 1 and (.[0] |
             type == "object" and .has_updated_sources == 0 and
-            ($open != [] or (.status == "success" and .return_code == 0)) and
+            ($open != [] or succeeded) and
             (.linters | type == "array" and length > 0 and
               any(.[]; (.files_number | type == "number") and (.files_number > 0)) and
               ($open - map(.name) == []) and
+              (. as $rows | all($tools[]; . as $tool |
+                if ($rows | scanned($tool)) then true
+                elif test("\\A[A-Z0-9_]{1,128}\\z") then
+                  error("\($tool) must report one successful scan with files and no findings")
+                else false end)) and
               all(.[]; .number_fixed == 0 and
-                ((.name | IN($open[])) or (
-                  .total_number_errors == 0 and .total_number_warnings == 0 and
-                  ($open == [] or (.status == "success" and .return_code == 0))
-                ))
+                ((.name | IN($open[])) or (clean and ($open == [] or succeeded)))
               )
             )
           )

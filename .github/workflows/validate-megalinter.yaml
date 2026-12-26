@@ -30,6 +30,17 @@ on:
           Every other linter must be clean. Leave empty to require a clean scan.
         type: string
         default: ""
+      required-linters:
+        description: >-
+          Space-separated linter names, such as BASH_SHELLCHECK. Each must report exactly
+          one successful scan of at least one file with no findings, even if listed above.
+        type: string
+        default: ""
+
+      download-in-parallel:
+        description: Download the scanner image and its vulnerability database at the same time. Saves up to a minute where grype is the slowest check.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -39,7 +50,7 @@ jobs:
   # The credential census reads explicit jobs without YAML aliases.
   scan-cupcake:
     name: Scan with MegaLinter Cupcake
-    if: inputs.flavor == 'cupcake'
+    if: inputs.flavor == 'cupcake' && !inputs.download-in-parallel
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -97,8 +108,9 @@ jobs:
           validator=$(mktemp "$RUNNER_TEMP/validate-workflow-queues.XXXXXX")
           trap 'rm -f -- "$validator"' EXIT
           # Use the reviewed template validator to inspect the caller's workflows.
-          curl --fail --silent --show-error --retry 2 --max-time 30 \
-            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh > "$validator"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
+            --output "$validator" \
+            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh
           printf '%s  %s\n' '15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a' "$validator" |
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
@@ -142,6 +154,7 @@ jobs:
         uses: $/.github/actions/read-megalinter-verdict
         with:
           linters-with-open-findings: ${{ inputs.linters-with-open-findings }}
+          required-linters: ${{ inputs.required-linters }}
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
         shell: bash
@@ -151,7 +164,7 @@ jobs:
 
   scan-go:
     name: Scan with MegaLinter Go
-    if: inputs.flavor == 'go'
+    if: inputs.flavor == 'go' && !inputs.download-in-parallel
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -209,8 +222,9 @@ jobs:
           validator=$(mktemp "$RUNNER_TEMP/validate-workflow-queues.XXXXXX")
           trap 'rm -f -- "$validator"' EXIT
           # Use the reviewed template validator to inspect the caller's workflows.
-          curl --fail --silent --show-error --retry 2 --max-time 30 \
-            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh > "$validator"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
+            --output "$validator" \
+            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh
           printf '%s  %s\n' '15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a' "$validator" |
             sha256sum -c -
           bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
@@ -255,6 +269,7 @@ jobs:
         uses: $/.github/actions/read-megalinter-verdict
         with:
           linters-with-open-findings: ${{ inputs.linters-with-open-findings }}
+          required-linters: ${{ inputs.required-linters }}
       - name: Require a complete report with zero findings
         if: steps.report.outputs.clean != 'true'
         shell: bash
@@ -276,12 +291,147 @@ jobs:
           jq -e 'any(.linters[]; .name == "ACTION_ZIZMOR" and .files_number == 1)' \
             "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
 
+  # Replaces both scan jobs above once download-in-parallel is the default. It needs a job of its
+  # own, because GitHub downloads the image of a pinned action even for a step that is skipped.
+  scan-parallel:
+    name: Scan with MegaLinter, downloading in parallel
+    if: inputs.download-in-parallel
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      VALIDATE_ALL_CODEBASE: true
+      APPLY_FIXES: none
+      FAIL_IF_UPDATED_SOURCES: true
+      ERROR_ON_MISSING_EXEC_BIT: true
+      FORMATTERS_DISABLE_ERRORS: false
+      JSON_REPORTER: true
+      JSON_REPORTER_OUTPUT_DETAIL: simple
+      JSON_REPORTER_FILE_NAME: mega-linter-report.json
+      REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+      GITHUB_COMMENT_REPORTER: false
+      GITHUB_STATUS_REPORTER: false
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Reserve space for scanner databases
+        uses: $/.github/actions/reserve-megalinter-disk
+      - name: Checkout consumer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve scan scope
+        id: scope
+        shell: bash
+        env:
+          CATALOGUE_FIXTURE: ${{ inputs.catalogue-fixture }}
+          CALLER: ${{ github.repository }}
+          FLAVOR: ${{ inputs.flavor }}
+        run: |
+          case "$FLAVOR" in
+            cupcake) fixture=megalinter-clean ;;
+            go) fixture=megalinter-go-clean ;;
+            *) echo '::error::MegaLinter flavor must be cupcake or go.'; exit 1 ;;
+          esac
+          workspace=/github/workspace
+          if [[ "$CATALOGUE_FIXTURE" == true ]]; then
+            test "$CALLER" = devantler-tech/.github
+            workspace+=/.github/fixtures/"$fixture"
+          fi
+          printf 'workspace=%s\n' "$workspace" >> "$GITHUB_OUTPUT"
+      - name: Validate workflow concurrency queues
+        id: workflow-queues
+        if: inputs.validate-workflow-queues
+        shell: bash
+        env:
+          SCAN_WORKSPACE: ${{ steps.scope.outputs.workspace }}
+          USE_CURRENT_ACTIONLINT: ${{ inputs.use-current-actionlint }}
+        run: |
+          validator=$(mktemp "$RUNNER_TEMP/validate-workflow-queues.XXXXXX")
+          trap 'rm -f -- "$validator"' EXIT
+          # Use the reviewed template validator to inspect the caller's workflows.
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
+            --output "$validator" \
+            https://raw.githubusercontent.com/devantler-tech/application-template/879c91f4ef62d9de5d5c67fea942bcbae98e1f5c/scripts/validate-workflow-queues.sh
+          printf '%s  %s\n' '15bffe116c1dc431d65d2284d36b0a68db1cda5bc19235659c98604e7f7b615a' "$validator" |
+            sha256sum -c -
+          bash "$validator" "$GITHUB_WORKSPACE${SCAN_WORKSPACE#/github/workspace}"
+          if [[ "$USE_CURRENT_ACTIONLINT" != true ]]; then
+            printf '%s\n' 'ACTION_ACTIONLINT_ARGUMENTS=-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section' >> "$GITHUB_ENV"
+          fi
+      - name: Set up current actionlint
+        id: current-actionlint
+        if: inputs.use-current-actionlint
+        uses: $/.github/actions/setup-current-actionlint
+      - name: Set up current zizmor
+        id: current-zizmor
+        if: inputs.use-current-zizmor
+        uses: $/.github/actions/setup-current-zizmor
+      - name: Require zero copy-paste findings
+        id: copy-paste-policy
+        uses: $/.github/actions/require-zero-jscpd
+      - name: Retry lost schema downloads
+        id: schema-downloads
+        uses: $/.github/actions/retry-schema-downloads
+      - name: Tolerate sites that refuse or do not answer
+        id: unavailable-sites
+        uses: $/.github/actions/tolerate-unavailable-sites
+      - name: Run MegaLinter
+        id: scan
+        # The verdict below decides, because only it knows which linters may have findings.
+        continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
+        uses: $/.github/actions/run-megalinter
+        with:
+          flavor: ${{ inputs.flavor }}
+        env:
+          DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
+          MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
+          # Lets the Go image download the toolchain that a module asks for.
+          GOTOOLCHAIN: auto
+      - name: Show links that were not checked
+        id: unchecked-links
+        if: ${{ !cancelled() }}
+        # Only shows the list, so it must not fail a scan that passed.
+        continue-on-error: true
+        uses: $/.github/actions/show-unchecked-links
+      - name: Read the MegaLinter verdict
+        id: report
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
+        uses: $/.github/actions/read-megalinter-verdict
+        with:
+          linters-with-open-findings: ${{ inputs.linters-with-open-findings }}
+          required-linters: ${{ inputs.required-linters }}
+      - name: Require a complete report with zero findings
+        if: steps.report.outputs.clean != 'true'
+        shell: bash
+        run: |
+          echo '::error::MegaLinter must scan files and report zero findings and fixes, except in linters named in linters-with-open-findings.'
+          exit 1
+      - name: Verify the current workflow syntax fixture was scanned
+        id: current-actionlint-fixture
+        if: inputs.flavor == 'go' && inputs.catalogue-fixture && inputs.use-current-actionlint
+        shell: bash
+        run: |
+          jq -e 'any(.linters[]; .name == "ACTION_ACTIONLINT" and .files_number == 1)' \
+            "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
+      - name: Verify the workflow security fixture was scanned
+        id: current-zizmor-fixture
+        if: inputs.flavor == 'go' && inputs.catalogue-fixture && inputs.use-current-zizmor
+        shell: bash
+        run: |
+          jq -e 'any(.linters[]; .name == "ACTION_ZIZMOR" and .files_number == 1)' \
+            "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
+
   lint:
     name: MegaLinter
     if: always()
     needs:
       - scan-cupcake
       - scan-go
+      - scan-parallel
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 2
     permissions: {}
@@ -292,8 +442,10 @@ jobs:
           FLAVOR: ${{ inputs.flavor }}
           CUPCAKE_RESULT: ${{ needs.scan-cupcake.result }}
           GO_RESULT: ${{ needs.scan-go.result }}
+          PARALLEL_RESULT: ${{ needs.scan-parallel.result }}
         run: |
-          case "$FLAVOR:$CUPCAKE_RESULT:$GO_RESULT" in
-            cupcake:success:skipped|go:skipped:success) ;;
+          case "$FLAVOR:$CUPCAKE_RESULT:$GO_RESULT:$PARALLEL_RESULT" in
+            cupcake:success:skipped:skipped | go:skipped:success:skipped) ;;
+            cupcake:skipped:skipped:success | go:skipped:skipped:success) ;;
             *) echo '::error::The selected MegaLinter scan must finish with a clean verdict.'; exit 1 ;;
           esac
