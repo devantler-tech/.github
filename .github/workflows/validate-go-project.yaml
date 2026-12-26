@@ -1170,6 +1170,13 @@ jobs:
           # (test-actionlint-arguments-lockstep.sh).
           ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
 
+      - name: Show links that were not checked
+        id: unchecked-links
+        if: ${{ !cancelled() }}
+        # Only shows the list, so it must not fail a scan that passed.
+        continue-on-error: true
+        uses: $/.github/actions/show-unchecked-links
+
       - name: Read the MegaLinter verdict
         if: needs.changes.outputs.require-clean-megalinter == 'true'
         id: verdict

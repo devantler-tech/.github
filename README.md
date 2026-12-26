@@ -1230,7 +1230,8 @@ fails, the check fails too, because it could not check every file.
 
 The link check fails only for links that are wrong: a page that is gone, a host name
 that does not exist, an invalid certificate, or a missing file or heading. A site that
-refuses automated visitors, limits them or does not answer gives a warning in the log.
+refuses automated visitors, limits them, has a server error or does not answer is not
+checked. The run then shows one warning that lists those links.
 The same applies to `validate-go-project`. A repository that sets its own
 `SPELL_LYCHEE_CLI_EXECUTABLE` keeps it. To use the shared rule there, that command puts
 `/github/runner_temp/tolerate-unavailable-sites` first on its `PATH`.

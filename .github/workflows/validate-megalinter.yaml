@@ -130,6 +130,12 @@ jobs:
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
+      - name: Show links that were not checked
+        id: unchecked-links
+        if: ${{ !cancelled() }}
+        # Only shows the list, so it must not fail a scan that passed.
+        continue-on-error: true
+        uses: $/.github/actions/show-unchecked-links
       - name: Read the MegaLinter verdict
         id: report
         if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
@@ -237,6 +243,12 @@ jobs:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
           GOTOOLCHAIN: auto
+      - name: Show links that were not checked
+        id: unchecked-links
+        if: ${{ !cancelled() }}
+        # Only shows the list, so it must not fail a scan that passed.
+        continue-on-error: true
+        uses: $/.github/actions/show-unchecked-links
       - name: Read the MegaLinter verdict
         id: report
         if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
