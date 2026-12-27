@@ -5168,6 +5168,9 @@ jobs:
       - name: 🧪 Test release tag creation rulesets
         run: bash tests/release-tag-creation-ruleset.sh
 
+      - name: 🧪 Test the version tag rule for the KTurbine trial
+        run: bash tests/kturbine-trial-tag-ruleset.sh
+
       - name: 🧪 Test the GitHub token broker policy ruleset
         run: bash tests/github-broker-policies-ruleset.sh
 

@@ -1,0 +1,12 @@
+---
+# KTurbine delivers its changes as draft pull requests, to its test repository only:
+# 1486045217 is provider-umami. Its token refresher in the platform cluster may ask.
+issuer: https://oidc.platform.devantler.tech
+subject: system:serviceaccount:kturbine:github-token-refresher
+repository_ids:
+  - 1486045217
+permissions:
+  contents: write
+  issues: read
+  metadata: read
+  pull_requests: write
