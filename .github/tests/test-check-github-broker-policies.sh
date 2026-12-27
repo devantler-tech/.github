@@ -289,6 +289,15 @@ readonly not_reviewed='is not exactly the reviewed policy of a platform workload
 dotgithub_expect() { repository=devantler-tech/.github identity="$1" expect "$2" "$3" "$4" "$5"; }
 dotgithub_expect agentic-engineer 0 '1 broker trust policies' "the agents' reviewed policy" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect crossplane-github 0 '1 broker trust policies' "Crossplane's reviewed policy" "$(workload "$crossplane" "$crossplane_grant")"
+# KTurbine opens drafts in its test repository, provider-umami, and may do nothing anywhere else.
+readonly kturbine=system:serviceaccount:kturbine:github-token-refresher
+readonly kturbine_grant=$'  contents: write\n  issues: read\n  metadata: read\n  pull_requests: write' kturbine_repository=$'repository_ids:\n  - 1486045217'
+dotgithub_expect kturbine 0 '1 broker trust policies' "KTurbine's reviewed policy" "$(workload "$kturbine" "$kturbine_grant" "$kturbine_repository")"
+dotgithub_expect kturbine 1 "$not_reviewed" 'KTurbine without its repository' "$(workload "$kturbine" "$kturbine_grant")"
+dotgithub_expect kturbine 1 "$not_reviewed" 'KTurbine with a second repository' "$(workload "$kturbine" "$kturbine_grant" "$kturbine_repository"$'\n  - 494599576')"
+dotgithub_expect kturbine 1 "$not_reviewed" 'KTurbine with workflow files' "$(workload "$kturbine" "$kturbine_grant"$'\n  workflows: write' "$kturbine_repository")"
+dotgithub_expect kturbine 1 "$not_reviewed" "the engine's own account" "$(workload "${kturbine%:*}:kturbine" "$kturbine_grant" "$kturbine_repository")"
+dotgithub_expect kturbine 1 "$not_reviewed" "the agents' policy under KTurbine's identity" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the retired Claude lane's policy" "$(workload "$claude" "$claude_grant" "$claude_repository")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the agents' policy under the retired Claude lane's identity" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" "the Claude lane's refresher for the agents' token" "$(workload "$claude" "$agents_grant")"

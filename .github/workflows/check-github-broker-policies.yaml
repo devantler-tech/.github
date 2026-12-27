@@ -137,6 +137,12 @@ jobs:
               "subject": "system:serviceaccount:observability:github-token-refresher",
               "repository_ids": [494599576],
               "permissions": {"issues": "write", "metadata": "read"}
+            },
+            "kturbine": {
+              "issuer": "https://oidc.platform.devantler.tech",
+              "subject": "system:serviceaccount:kturbine:github-token-refresher",
+              "repository_ids": [1486045217],
+              "permissions": {"contents": "write", "issues": "read", "metadata": "read", "pull_requests": "write"}
             }
           }'
           # The broker decodes a policy through JSON with Go's case-insensitive
