@@ -113,6 +113,12 @@
       "scan_actions": true,
       "always_validate_go": false
     },
+    "handbook": {
+      "type": "Documentation",
+      "auto_merge": false,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
     "healthchecks": {
       "type": "Infrastructure",
       "auto_merge": true,

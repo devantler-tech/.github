@@ -42,6 +42,7 @@ resources:
   - anthropic.yaml
   - provider-anthropic.yaml
   - provider-cloudflare.yaml
+  - handbook.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-kagent.yaml
