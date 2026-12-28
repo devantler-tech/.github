@@ -8,7 +8,7 @@ fail() {
 }
 
 usage() {
-  echo "usage: $0 --base-sha <sha> --branch-prefix <prefix> [--pre-sync-sha <sha> --pre-sync-path <path>]" >&2
+  echo "usage: $0 --base-sha <sha> --branch-prefix <prefix> [--pre-sync-sha <sha> --pre-sync-path <path>] [--preview]" >&2
   exit 2
 }
 
@@ -16,6 +16,7 @@ base_sha=""
 branch_prefix=""
 pre_sync_sha=""
 pre_sync_path=""
+preview=false
 while (($#)); do
   case "$1" in
   --base-sha)
@@ -38,6 +39,10 @@ while (($#)); do
     pre_sync_path="$2"
     shift 2
     ;;
+  --preview)
+    preview=true
+    shift
+    ;;
   *)
     usage
     ;;
@@ -56,7 +61,11 @@ command -v jq >/dev/null || fail "jq is unavailable"
 
 current_sha="$(git rev-parse HEAD)" || fail "could not read the caller checkout head"
 if [[ "$current_sha" == "$base_sha" || (-n "$pre_sync_sha" && "$current_sha" == "$pre_sync_sha") ]]; then
-  echo "No template-sync commit was created; signature replacement is unnecessary."
+  if "$preview"; then
+    echo "Template sync preview found no changes."
+  else
+    echo "No template-sync commit was created; signature replacement is unnecessary."
+  fi
   exit 0
 fi
 
@@ -97,10 +106,12 @@ message="$(git show -s --format=%B HEAD)" || fail "could not read the sync commi
 [[ -n "$message" ]] || fail "sync commit message is empty"
 
 ref_endpoint="repos/${GITHUB_REPOSITORY}/git/ref/heads/${branch}"
-remote_ref="$(gh api "$ref_endpoint")" || fail "could not read the generated remote branch"
-remote_sha="$(jq -er '.object.sha' <<<"$remote_ref")" || fail "generated remote branch response has no sha"
-[[ "$remote_sha" == "$current_sha" ]] ||
-  fail "generated remote branch moved after the sync action (expected $current_sha, found $remote_sha)"
+if ! "$preview"; then
+  remote_ref="$(gh api "$ref_endpoint")" || fail "could not read the generated remote branch"
+  remote_sha="$(jq -er '.object.sha' <<<"$remote_ref")" || fail "generated remote branch response has no sha"
+  [[ "$remote_sha" == "$current_sha" ]] ||
+    fail "generated remote branch moved after the sync action (expected $current_sha, found $remote_sha)"
+fi
 
 # Catalogue pins never move backwards (#1239, #256). Template sync copies the TEMPLATE's
 # pins over the target's, so a template that lags its consumer would
@@ -342,10 +353,19 @@ fi
 # files whose replacement version is older even though their catalogue did not change.
 guard_cross_file_pins "$candidate_tree"
 
+base_tree="$(git rev-parse "${base_sha}^{tree}")" || fail "could not read the base tree"
+if "$preview"; then
+  if [[ "$candidate_tree" == "$base_tree" ]]; then
+    echo "Template sync preview found no changes."
+  else
+    git diff --stat "$base_tree" "$candidate_tree"
+  fi
+  exit 0
+fi
+
 # A proposal that equals the base would be a pull request with no changed files: the template
 # lagged this repository and every pin it touched was restored, or the commit was empty. Close
 # that pull request instead of signing it (#467).
-base_tree="$(git rev-parse "${base_sha}^{tree}")" || fail "could not read the base tree"
 if [[ "$candidate_tree" == "$base_tree" ]]; then
   bash "$(dirname "${BASH_SOURCE[0]}")/discard-empty-template-sync.sh" \
     --base-sha "$base_sha" --branch-prefix "$branch_prefix" --tree "$candidate_tree" ||

@@ -973,6 +973,13 @@ marked comment, and the sync PR carries the merged list. The caller's own entrie
 are kept. To keep a single template entry out, add a `!<entry>` line to the caller's
 list. With `use-app-token: true`, the merge and the sync are signed as one commit.
 
+Set `preview: true` on a workflow call to inspect the proposed template
+changes. The preview runs the shared pull, ignore handling and conflict checks with a
+contents-read token. When `use-app-token: true` is selected, it also applies the publishing
+job's pin-preservation rules before reporting the diff. The caller still declares the permissions shown above because
+GitHub validates every job in the reusable workflow when it loads the run. Use the
+separate `dry-run` input for interface checks.
+
 #### Inputs
 
 | Key                              | Type            | Default                                          | Required | Description                                                                   |
@@ -988,6 +995,7 @@ list. With `use-app-token: true`, the merge and the sync are signed as one commi
 | `use-app-token`                  | Input (boolean) | `false`                                          | No       | Opt in to a signed App-authored sync PR that triggers the caller's CI         |
 | `leave-out-workflow-files`       | Input (boolean) | `false`                                          | No       | Keep this repository's workflow files and list the changed ones on the PR     |
 | `dry-run`                        | Input (boolean) | `false`                                          | No       | Skip the sync and PR creation (validate workflow interface only)              |
+| `preview`                        | Input (boolean) | `false`                                          | No       | Run the template pull and show its local diff with a contents-read token      |
 
 > **Note:** The calling workflow runs the sync job with `contents: write` and `pull-requests: write` (declared by the reusable workflow).
 
