@@ -16,6 +16,8 @@ fail() {
 }
 
 catalogue="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# shellcheck source=actions/publish-app/app-container.shlib
+source "$catalogue/actions/publish-app/app-container.shlib"
 name='[A-Za-z0-9_-][A-Za-z0-9_.-]*'
 
 check_inputs() {
@@ -214,9 +216,11 @@ resolve_manifest() {
   [[ -f "$cursor" ]] || fail "app manifest $cursor not found (check the deploy-path and app-manifest inputs)"
   manifest_file="$cursor"
   if [[ "$MODE" == deployment ]]; then
-    local matches
-    matches="$(APP_NAME="$APP_NAME" yq '[.spec.template.spec.containers[] | select(.name == strenv(APP_NAME))] | length' "$manifest_file")" ||
-      fail "cannot read $manifest_file as a Deployment"
+    local selector matches
+    if ! selector="$(app_container_selector "$manifest_file")" ||
+      ! matches="$(APP_NAME="$APP_NAME" yq "[$selector] | length" "$manifest_file")"; then
+      fail "cannot read app containers in $manifest_file"
+    fi
     [[ "$matches" == 1 ]] || fail "expected exactly one container named '$APP_NAME' in $manifest_file, found $matches"
   fi
 }

@@ -74,6 +74,10 @@ version check gives curl its login and bearer token in private config files.
 `deploy-path` and `app-manifest` must be plain names joined by `/` (letters, digits, `.`, `_`
 and `-`; no leading `/`, no empty, `.`, `..` or hidden component, no line break), and no
 directory on the way, nor the manifest itself, may be a link. A refused value is not echoed.
+To publish a CronJob, keep `mode: deployment` and set `app-manifest: cronjob.yaml` and
+`app-name` to the name of the container in the Job template. The action pins that
+container's image before publishing the complete manifests directory.
+
 Keep the tagged deployment files pristine before calling the action. With
 `prebuilt-webapp-release-version: "true"`, the verified WebApp receives the
 argument after the original image checks. A source `--release-version` argument

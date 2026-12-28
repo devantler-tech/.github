@@ -26,7 +26,7 @@ jobs:
       contents: read
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -143,6 +143,12 @@ jobs:
               "subject": "system:serviceaccount:kturbine:github-token-refresher",
               "repository_ids": [1486045217],
               "permissions": {"contents": "write", "issues": "read", "metadata": "read", "pull_requests": "write"}
+            },
+            "portal-project-code": {
+              "issuer": "https://oidc.platform.devantler.tech",
+              "subject": "system:serviceaccount:business-site:business-site-ses",
+              "repository_ids": [1247203767],
+              "permissions": {"contents": "read", "metadata": "read"}
             }
           }'
           # The broker decodes a policy through JSON with Go's case-insensitive

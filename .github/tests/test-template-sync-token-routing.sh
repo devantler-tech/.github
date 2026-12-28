@@ -36,6 +36,13 @@ expected_app_token_guard='${{ inputs.use-app-token }}'
 [[ "$app_token_guard" == "$expected_app_token_guard" ]] ||
   fail "the App-token path must run only when use-app-token is explicitly enabled"
 
+keep_workflow_files="$(yq -r '.jobs.template-sync.env.KEEP_WORKFLOW_FILES // ""' "$workflow")"
+# shellcheck disable=SC2016
+[[ "$keep_workflow_files" == '${{ inputs.leave-out-workflow-files && !inputs.use-app-token }}' ]] ||
+  fail "workflow files may be left out only when the caller asks for it and has no App token"
+[[ "$(yq -r '.on.workflow_call.inputs.leave-out-workflow-files.default' "$workflow")" == "false" ]] ||
+  fail "leave-out-workflow-files must default to false, so existing callers see no change"
+
 source_token="$(
   yq -r \
     '.jobs.template-sync.steps[]
