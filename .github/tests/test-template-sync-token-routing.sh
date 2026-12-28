@@ -77,34 +77,41 @@ deprecated_token="$(
 # shellcheck disable=SC2016
 publish_guard='${{ !inputs.dry-run && !inputs.preview }}'
 # shellcheck disable=SC2016
-preview_guard='${{ !inputs.dry-run && inputs.preview }}'
+preview_guard="\${{ !inputs.dry-run && inputs.preview && github.event_name == 'workflow_dispatch' }}"
+reject_guard="\${{ !inputs.dry-run && inputs.preview && github.event_name != 'workflow_dispatch' }}"
 # shellcheck disable=SC2016
 preview_mode='${{ inputs.preview }}'
 # shellcheck disable=SC2016
-preview_branch="\${{ inputs.preview && format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) || inputs.pr-branch-name-prefix }}"
+preview_branch="\${{ format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) }}"
 # shellcheck disable=SC2016
 read_token='${{ github.token }}'
+app_enabled='${{ inputs.use-app-token }}'
 yq -o=json '.' "$workflow" |
   jq -e --arg publish_guard "$publish_guard" --arg preview_guard "$preview_guard" \
-    --arg preview_mode "$preview_mode" --arg preview_branch "$preview_branch" \
-    --arg publish_token "$expected_token" --arg read_token "$read_token" '
+    --arg reject_guard "$reject_guard" --arg preview_mode "$preview_mode" --arg preview_branch "$preview_branch" \
+    --arg publish_token "$expected_token" --arg read_token "$read_token" --arg app_enabled "$app_enabled" '
       .jobs["template-sync"] as $publish |
       .jobs.preview as $preview |
-      $preview.steps[2].with.ref as $helper_ref |
+      .jobs["reject-non-manual-preview"] as $reject |
       ($publish.steps[0:7] | map(select(.id != "app-token")) |
         walk(if type == "string" and . == $publish_token then $read_token else . end) |
-        .[2].with.repository = "devantler-tech/.github" | .[2].with.ref = $helper_ref) as $read_steps |
+        .[5].with.pr_branch_name_prefix = $preview_branch) as $read_steps |
       .on.workflow_call.inputs.preview.default == false and
       $publish.if == $publish_guard and
+      $reject.if == $reject_guard and $reject.permissions == {} and
+      ($reject.steps | length == 1 and (.[0].run | contains("exit 1"))) and
       $preview.if == $preview_guard and
       $preview.permissions == {"contents":"read"} and
       $preview.env == $publish.env and
-      ($helper_ref | test("^[a-f0-9]{40}$")) and
-      ($preview.steps | length) == 7 and
+      ($preview.steps | length) == 9 and
       $preview.steps[0:6] == $read_steps and
       ($preview.steps[5] | (.uses | startswith("AndreasAugustin/actions-template-sync@"))
         and .with.is_dry_run == $preview_mode and .with.pr_branch_name_prefix == $preview_branch) and
-      $preview.steps[6].name == "Report the proposed template changes"
+      ($preview.steps[6] | .if == $app_enabled and .uses == $read_steps[2].uses and .with == $read_steps[2].with) and
+      ($preview.steps[7] | .name == "Report the proposed template changes" and
+        .env.GH_TOKEN == $read_token and .env.PIN_POLICY == $app_enabled and .env.BRANCH_PREFIX == $preview_branch and
+        (.run | contains("replace-template-sync-commit.sh") and contains("--preview"))) and
+      ($preview.steps[8].run | contains("rm -rf -- .devantler-tech-actions"))
     ' >/dev/null ||
   fail "preview must share the sync checks with read-only permissions, dry-run publishing disabled, and a distinct branch prefix"
 

@@ -111,7 +111,7 @@ commit_all() {
   git -C "$1" commit -q -m "$2"
 }
 
-# run_case <dir> <expected-tree> → sets rc; stdout/stderr in <dir>/output and <dir>/error.
+# run_case <dir> <expected-tree> [helper option] → sets rc; stdout/stderr in <dir>/output and <dir>/error.
 # Execute the real signing helper and capture its status, output and API calls.
 run_case() {
   local dir="$1"
@@ -123,11 +123,12 @@ run_case() {
   export REMOTE_SHA
   export FAKE_GH_LOG="$dir/gh.log" FAKE_GH_UPDATED="$dir/updated" FAKE_COMPARE="$dir/compare"
   export FAKE_WRONG_TREE="$dir/wrong-tree"
+  shift 2
   rc=0
   (
     cd "$dir/repo"
     PATH="$dir/bin:$PATH" GITHUB_REPOSITORY=example/consumer \
-      "$helper" --base-sha "$base" --branch-prefix chore/template-sync
+      "$helper" --base-sha "$base" --branch-prefix chore/template-sync "$@"
   ) >"$dir/output" 2>"$dir/error" || rc=$?
 }
 
@@ -175,6 +176,13 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
     ".github/workflows/cd.yaml=$dir/expect/cd.yaml" \
     ".github/workflows/release.yaml=$dir/keep-release.yaml" \
     ".github/workflows/template-sync.yaml=$dir/keep-template-sync.yaml")"
+  run_case "$dir" "$expected" --preview
+  [[ "$rc" -eq 0 ]] || fail "preview — the pin checks failed: $(cat "$dir/error")"
+  expected_diff="$(git -C "$r" diff --stat "$base" "$expected")"
+  [[ "$(cat "$dir/output")" == "$expected_diff" ]] || fail "preview — diff does not match the corrected tree"
+  [[ -s "$dir/gh.log" ]] && ! grep -vE '^GET repos/[^/]+/[^/]+/compare/' "$dir/gh.log" ||
+    fail "preview — API access was not limited to read-only catalogue comparisons"
+  : >"$dir/gh.log"
   run_case "$dir" "$expected"
   [[ "$rc" -eq 0 ]] || fail "downgrade — the helper failed instead of signing the corrected tree (signed '$(cat "$dir/wrong-tree" 2>/dev/null)'): $(cat "$dir/error")"
   # The workflow captures stdout as the signing result, so it must be the sha alone: a warning there
