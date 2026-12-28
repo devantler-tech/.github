@@ -30,5 +30,6 @@ devantler-tech/agent-plugins:release-please--branches--main) exit 0 ;; # release
 esac
 case "$branch" in
 chore/template-sync_?*) exit 0 ;; # template sync
+chore/website-news) exit 0 ;;     # posts a customer wrote for their website
 esac
 exit 1

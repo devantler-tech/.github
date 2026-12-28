@@ -1,0 +1,19 @@
+---
+# Organization trust policy for a website's own news workflow (.github/workflows/update-news.yaml
+# in the application template's website starter), served by the GitHub token broker
+# (devantler-tech/monorepo ADR 0020). The workflow lives in each website, so this names the file in
+# the repository that runs it. Only its run on main may exchange its Actions OIDC token, and what is
+# on main has passed that repository's checks. The token is scoped to the calling repository only
+# (caller_repository), with what the update needs: push one branch and open its pull request. It
+# can't change workflow files. It names no App, so the broker mints from botantler-1 or botantler-2.
+issuer: https://token.actions.githubusercontent.com
+# Both GitHub subject forms are admitted: repo:devantler-tech/<name>, and the immutable
+# repo:devantler-tech@<owner ID>/<name>@<repository ID> form (use_immutable_subject).
+subject_pattern: repo:devantler-tech(/[A-Za-z0-9._-]+|@178524219/[A-Za-z0-9._-]+@[0-9]+):ref:refs/heads/main
+claim_pattern:
+  repository_owner_id: "178524219"
+  job_workflow_ref: devantler-tech/[A-Za-z0-9._-]+/\.github/workflows/update-news\.yaml@refs/heads/main
+caller_repository: true
+permissions:
+  contents: write
+  pull_requests: write
