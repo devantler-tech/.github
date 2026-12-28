@@ -1110,7 +1110,8 @@ case_cronjob() {
       .[0].image == $pin and .[1].image == "ghcr.io/devantler-tech/sidecar:1.0.0") and
     (.spec | has("template") | not)
   ' >/dev/null || return 1
-  yq eval -e '.spec.template.spec.containers[0].image == "ghcr.io/devantler-tech/app:placeholder"' +    "$ws/deploy/deployment.yaml" >/dev/null
+  yq eval -e '.spec.template.spec.containers[0].image == "ghcr.io/devantler-tech/app:placeholder"' \
+    "$ws/deploy/deployment.yaml" >/dev/null
 }
 case_cronjob "$action_dir" || fail "did not publish and pin the CronJob: $(cat "$log")"
 for dir in ambiguous missing-app; do
