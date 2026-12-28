@@ -13,7 +13,7 @@ spec:
     name: kturbine
     visibility: public
     archived: false
-    description: "Experimental kagent runner for comparing coding models and reasoning levels using repository checks and accepted drafts."
+    description: "Experimental: finds the model and reasoning level that give proven work from coding agents on kagent."
     hasIssues: true
     topics: ["kagent", "coding-agents", "model-evaluation"]
   providerConfigRef:
