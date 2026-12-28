@@ -1,10 +1,10 @@
 ---
 # The customer portal packs the finished code of a customer's project when they download it.
-# Its web pods ask for the token themselves (webapp brokerIdentity, devantler-tech/platform).
+# Its web pods ask for the token themselves. The platform runs them as business-site-ses.
 # 1247203767 is ascoachingogvaner. check-github-broker-policies.yaml lists every policy and
 # judges a pull request by the list on main, so a new project goes there first.
 issuer: https://oidc.platform.devantler.tech
-subject: system:serviceaccount:business-site:default
+subject: system:serviceaccount:business-site:business-site-ses
 repository_ids:
   - 1247203767
 permissions:
