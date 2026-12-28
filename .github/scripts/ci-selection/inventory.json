@@ -80,6 +80,9 @@
     "test-template-sync-merge-ignore": {
       "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     },
+    "test-template-sync-preview": {
+      "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
     "test-validate-go-project-interface": {
       "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     },
@@ -267,6 +270,7 @@
     "test-scan-for-todo-comments-ignore": ["actions/create-issues-from-todos/"],
     "test-template-sync": [],
     "test-template-sync-merge-ignore": [],
+    "test-template-sync-preview": [],
     "test-govulncheck-allowlist-honored": ["actions/upload-coverage/"],
     "test-govulncheck-strict-blocks": ["actions/upload-coverage/"],
     "test-govulncheck-action-lockstep": ["actions/upload-coverage/"],
