@@ -180,11 +180,17 @@ runs:
         [[ "$BINARY" == "$RUNNER_TEMP"/workflow-startup.*/inspector && -f "$BINARY" ]]
         scratch="${BINARY%/*}"
         trap 'rm -rf "$scratch"' EXIT
-        status=0
-        "$BINARY" startup --repository "$REPOSITORY" --head-sha "$HEAD_SHA" \
-          --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT" --event "$EVENT_NAME" \
-          > "$scratch/receipt.json" || status=$?
-        cat "$scratch/receipt.json"
+        # Status 2 is "unknown": GitHub's answer was missing, incomplete or changed
+        # in between. Ask again before that fails the job. It never passes as clear.
+        for wait in 0 10 20; do
+          sleep "$wait"
+          status=0
+          "$BINARY" startup --repository "$REPOSITORY" --head-sha "$HEAD_SHA" \
+            --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT" --event "$EVENT_NAME" \
+            > "$scratch/receipt.json" || status=$?
+          cat "$scratch/receipt.json"
+          [[ "$status" == 2 ]] || break
+        done
         if [[ "$status" != 0 ]]; then exit "$status"; fi
         clear="$(jq -ce '.schema == 1 and .scope == "head_workflow_startup_snapshot" and .state == "clear"' "$scratch/receipt.json")"
         [[ "$clear" == true ]]

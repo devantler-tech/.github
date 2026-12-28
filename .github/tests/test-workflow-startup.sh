@@ -101,7 +101,8 @@ case "$7" in
     printf '%s\n' '{"total_count":0,"jobs":[]}' ;;
   *) exit 98 ;;
 esac
-if [[ "$STARTUP_SCENARIO" == read-error ]]; then
+if [[ "$STARTUP_SCENARIO" == read-error ||
+  ("$STARTUP_SCENARIO" == one-read-error && "$(wc -l <"$STARTUP_CALLS")" -eq 1) ]]; then
   echo 'PRIVATE_API_SENTINEL' >&2
   exit 17
 fi
@@ -119,14 +120,19 @@ fi
 exec "$REAL_JQ" "$@"
 SH
 chmod +x "$work/bin/jq"
-export PATH="$work/bin:$PATH" STARTUP_FIXTURE="$work" STARTUP_CALLS="$work/calls"
+cat >"$work/bin/sleep" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$1" >>"$STARTUP_WAITS"
+SH
+chmod +x "$work/bin/sleep"
+export PATH="$work/bin:$PATH" STARTUP_FIXTURE="$work" STARTUP_CALLS="$work/calls" STARTUP_WAITS="$work/waits"
 startup_head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 printf '%s\n' '{"id":42,"workflow_id":1,"run_number":1,"run_attempt":1,"repository":{"full_name":"example/repo"},"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","event":"pull_request","head_branch":"feature","pull_requests":[{"number":7}],"status":"in_progress","conclusion":null}' >"$work/current.json"
 
 # Each case executes the production check step and requires its actual reason,
 # never merely a nonzero exit that a broken fixture could also produce.
-for scenario in clear startup-failure no-jobs read-error serialization-error invalid-head; do
-  expected=0 state=clear reason=no_observed_startup_failure
+for scenario in clear one-read-error startup-failure no-jobs read-error serialization-error invalid-head; do
+  expected=0 state=clear reason=no_observed_startup_failure waits='0'
   conclusion=startup_failure
   case "$scenario" in
   startup-failure)
@@ -144,12 +150,15 @@ for scenario in clear startup-failure no-jobs read-error serialization-error inv
     expected=2
     state=unknown
     reason=current_run_unverified
+    waits='0 10 20'
     ;;
+  one-read-error) waits='0 10' ;;
   serialization-error) expected=17 ;;
   invalid-head)
     expected=2
     state=unknown
     reason=invalid_arguments
+    waits='0 10 20'
     ;;
   esac
   if [[ "$scenario" == startup-failure || "$scenario" == no-jobs ]]; then
@@ -166,6 +175,7 @@ for scenario in clear startup-failure no-jobs read-error serialization-error inv
   scratch="$(mktemp -d "$RUNNER_TEMP/workflow-startup.XXXXXX")"
   cp "$work/inspector" "$scratch/inspector"
   : >"$STARTUP_CALLS"
+  : >"$STARTUP_WAITS"
   rm -f "$work/outputs"
   selected_head="$startup_head"
   if [[ "$scenario" == invalid-head ]]; then selected_head=invalid; fi
@@ -181,14 +191,19 @@ for scenario in clear startup-failure no-jobs read-error serialization-error inv
     cat "$work/result" >&2
     exit 1
   }
-  jq -e --arg state "$state" --arg reason "$reason" '
+  jq -es --arg state "$state" --arg reason "$reason" 'last |
     .scope == "head_workflow_startup_snapshot" and .state == $state and .reason == $reason
   ' "$work/result" >/dev/null
+  # Only an unknown answer is asked for again, and three times at most.
+  [[ "$(paste -sd ' ' "$STARTUP_WAITS")" == "$waits" ]] || {
+    echo "unexpected attempts for $scenario: $(paste -sd ' ' "$STARTUP_WAITS")" >&2
+    exit 1
+  }
   if grep -q 'PRIVATE_.*SENTINEL' "$work/result"; then
     echo 'private producer data escaped into the receipt' >&2
     exit 1
   fi
-  if [[ "$scenario" == clear ]]; then
+  if [[ "$state" == clear && "$expected" == 0 ]]; then
     grep -q '^clear=true$' "$work/outputs"
     grep -q '^receipt={' "$work/outputs"
   else
