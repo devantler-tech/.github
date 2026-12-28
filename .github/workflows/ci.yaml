@@ -3261,8 +3261,9 @@ jobs:
       use-app-token: false
       dry-run: true
 
-  # The ignore-entry merge is a release flag: instantiate its on state as well. Its behaviour is
-  # exercised offline by test-template-sync-ignore-merge.sh in lint-ci-coverage-parity.
+  # The ignore-entry merge and leaving workflow files out are release flags: instantiate their on
+  # state as well. Their behaviour is exercised offline by test-template-sync-ignore-merge.sh and
+  # test-template-sync-pull-verdict.sh in lint-ci-coverage-parity.
   test-template-sync-merge-ignore:
     if: "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Test] Template Sync - Dry Run (Merge Ignore Entries)"
@@ -3275,6 +3276,7 @@ jobs:
       source-repo-path: devantler-tech/application-template
       use-app-token: false
       merge-template-ignore-entries: true
+      leave-out-workflow-files: true
       dry-run: true
 
   # ── Govulncheck allowlist self-test (regression guard for #282/#283) ──────────

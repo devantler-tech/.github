@@ -67,10 +67,19 @@ on:
           When `true`, open the sync PR with a botantler App token from the
           GitHub token broker (every caller job grants `id-token: write`)
           instead of the default `GITHUB_TOKEN`. A PR opened with `GITHUB_TOKEN`
-          does NOT trigger the caller's `on: pull_request`/`push` CI runs, and it
-          leaves out files under `.github/workflows`, which that token can't push;
-          the PR lists them. Only opt in after ensuring CI treats
-          template-sync PR content as untrusted.
+          does NOT trigger the caller's `on: pull_request`/`push` CI runs. Only
+          opt in after ensuring CI treats template-sync PR content as untrusted.
+        required: false
+        default: false
+        type: boolean
+      leave-out-workflow-files:
+        description: >-
+          When `true`, keep the caller's files under `.github/workflows` as they
+          are, and list the ones the template changed in a comment on the sync PR.
+          For callers without the App token: `GITHUB_TOKEN` can never push those
+          files, and one of them stops the whole sync. Has no effect with
+          `use-app-token`, which can push them. Release flag, default `false`
+          (devantler-tech/platform-template#720).
         required: false
         default: false
         type: boolean
@@ -85,8 +94,8 @@ jobs:
     runs-on: ubuntu-26.04
     env:
       # GITHUB_TOKEN can never push a file under .github/workflows, and one such file stops the
-      # whole push. Without the App token the sync therefore keeps the caller's workflow files.
-      KEEP_WORKFLOW_FILES: ${{ !inputs.use-app-token }}
+      # whole push. The precommit hook below reads this.
+      KEEP_WORKFLOW_FILES: ${{ inputs.leave-out-workflow-files && !inputs.use-app-token }}
     permissions:
       contents: write
       pull-requests: write
@@ -108,7 +117,7 @@ jobs:
       #
       # `workflows: write` is what lets the sync push a template change under
       # `.github/workflows/**`. The `use-app-token: false` fallback (`GITHUB_TOKEN`)
-      # can never push workflow files, so it leaves them out and says so.
+      # can never push workflow files; `leave-out-workflow-files` keeps them out of the sync.
       # The template itself is read without this token: templates are public.
       - name: 🔑 Get a sync token from the token broker
         id: app-token
@@ -236,7 +245,7 @@ jobs:
 
       # Say what a sync without the App token could not do, where the owner sees it.
       - name: 📣 Report what the default token can't sync
-        if: ${{ !cancelled() && !inputs.use-app-token }}
+        if: ${{ !cancelled() && inputs.leave-out-workflow-files && !inputs.use-app-token }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

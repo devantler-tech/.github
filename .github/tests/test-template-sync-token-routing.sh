@@ -38,8 +38,10 @@ expected_app_token_guard='${{ inputs.use-app-token }}'
 
 keep_workflow_files="$(yq -r '.jobs.template-sync.env.KEEP_WORKFLOW_FILES // ""' "$workflow")"
 # shellcheck disable=SC2016
-[[ "$keep_workflow_files" == '${{ !inputs.use-app-token }}' ]] ||
-  fail "a sync with GITHUB_TOKEN must leave workflow files out, because it cannot push them"
+[[ "$keep_workflow_files" == '${{ inputs.leave-out-workflow-files && !inputs.use-app-token }}' ]] ||
+  fail "workflow files may be left out only when the caller asks for it and has no App token"
+[[ "$(yq -r '.on.workflow_call.inputs.leave-out-workflow-files.default' "$workflow")" == "false" ]] ||
+  fail "leave-out-workflow-files must default to false, so existing callers see no change"
 
 source_token="$(
   yq -r \
