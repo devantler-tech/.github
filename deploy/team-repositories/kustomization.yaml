@@ -24,6 +24,7 @@ resources:
   - grant-maintainers-on-anthropic.yaml
   - grant-maintainers-on-provider-anthropic.yaml
   - grant-maintainers-on-provider-cloudflare.yaml
+  - grant-maintainers-on-handbook.yaml
   - grant-maintainers-on-healthchecks.yaml
   - grant-maintainers-on-fleetdm.yaml
   - grant-maintainers-on-provider-healthchecks.yaml
@@ -59,6 +60,7 @@ resources:
   - grant-admins-on-anthropic.yaml
   - grant-admins-on-provider-anthropic.yaml
   - grant-admins-on-provider-cloudflare.yaml
+  - grant-admins-on-handbook.yaml
   - grant-admins-on-healthchecks.yaml
   - grant-admins-on-provider-healthchecks.yaml
   - grant-admins-on-provider-kagent.yaml

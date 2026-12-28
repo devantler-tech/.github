@@ -30,6 +30,7 @@ spec:
               - cloudflare
               - fleetdm
               - guard-installed-skill-edits-action
+              - handbook
               - homebrew-tap
               - khoist
               - ksail

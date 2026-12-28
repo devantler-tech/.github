@@ -50,6 +50,7 @@ repositories=(
   anthropic
   provider-anthropic
   provider-cloudflare
+  handbook
   healthchecks
   provider-healthchecks
   provider-kagent
