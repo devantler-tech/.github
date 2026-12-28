@@ -5209,6 +5209,10 @@ jobs:
       - name: 🧪 Test workflow execution policy reconciler
         run: bash tests/apply-workflow-execution-policies.sh
 
+      # Applied by the same workflow, and pinned offline for the same reason.
+      - name: 🧪 Test organization ruleset reconciler
+        run: bash tests/apply-organization-rulesets.sh
+
       # The drift check itself reads live GitHub state and runs on a schedule
       # (repository-drift-check.yaml); this only pins its comparison logic,
       # against fixtures, so it stays offline and PR-safe.
