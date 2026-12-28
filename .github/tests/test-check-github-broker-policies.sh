@@ -288,11 +288,9 @@ readonly claude_grant=$'  contents: read\n  issues: read\n  metadata: read' clau
 readonly not_reviewed='is not exactly the reviewed policy of a platform workload'
 dotgithub_expect() { repository=devantler-tech/.github identity="$1" expect "$2" "$3" "$4" "$5"; }
 dotgithub_expect agentic-engineer 0 '1 broker trust policies' "the agents' reviewed policy" "$(workload "$agents" "$agents_grant")"
-# Until devantler-tech/monorepo#5824 is done, the agents may still ask only to read code scanning alerts.
 readonly agents_reading="${agents_grant/security_events: write/security_events: read}"
 [[ "$agents_reading" != "$agents_grant" ]] || fail 'the agents grant names no code scanning alerts'
-dotgithub_expect agentic-engineer 0 '1 broker trust policies' "the agents' policy that only reads code scanning alerts" "$(workload "$agents" "$agents_reading")"
-dotgithub_expect agentic-engineer 1 "$not_reviewed" 'the reading policy with a permission raised' "$(workload "$agents" "${agents_reading/members: read/members: write}")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'the agents with code scanning alerts only to read' "$(workload "$agents" "$agents_reading")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" 'the agents without code scanning alerts' "$(workload "$agents" "$(grep -v security_events <<<"$agents_grant")")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" 'code scanning alerts as admin' "$(workload "$agents" "${agents_grant/security_events: write/security_events: admin}")"
 dotgithub_expect crossplane-github 0 '1 broker trust policies' "Crossplane's reviewed policy" "$(workload "$crossplane" "$crossplane_grant")"

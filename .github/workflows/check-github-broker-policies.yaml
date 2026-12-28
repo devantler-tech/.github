@@ -109,9 +109,7 @@ jobs:
           # the cluster's public issuer. Each one's policy is listed here in full, by
           # identity, and must live in devantler-tech/.github. A policy for this issuer
           # must equal its listed one exactly: no pattern, claim, audience, App,
-          # repository list or permission more or less. The one exception ends with
-          # devantler-tech/monorepo#5824: until both Apps may write code scanning
-          # alerts, the agents' policy still asks to read them.
+          # repository list or permission more or less.
           readonly platform_issuer=https://oidc.platform.devantler.tech
           readonly platform_policies='{
             "agentic-engineer": {
@@ -198,9 +196,7 @@ jobs:
               identity="${policy##*/}"
               if [[ "${GITHUB_REPOSITORY:-}" != devantler-tech/.github ||
                 "$(jq --arg identity "${identity%.sts.yaml}" --argjson policies "${platform_policies}" \
-                  '. as $policy | $policies[$identity] as $listed | $listed != null and ($listed == $policy or
-                    ($identity == "agentic-engineer" and ($listed | .permissions.security_events = "read") == $policy))' \
-                  <<<"${json}")" != true ]]; then
+                  '. as $policy | $policies[$identity] as $listed | $listed != null and $listed == $policy' <<<"${json}")" != true ]]; then
                 fail "${policy}" "is not exactly the reviewed policy of a platform workload: only devantler-tech/.github's own listed policies may accept ${platform_issuer}"
               fi
               continue
