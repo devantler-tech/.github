@@ -930,6 +930,12 @@ By default the sync PR is opened with `GITHUB_TOKEN`, so GitHub does not trigger
 prevents content copied from a compromised or malicious template from reaching a
 caller's CI trust boundary before review.
 
+`GITHUB_TOKEN` can never change files under `.github/workflows`, and one such change stops the whole sync.
+Set `leave-out-workflow-files: true` to keep those files as they are. The ones the template changed are
+listed in a comment on the pull request and in the run summary. Outside devantler-tech this is the only
+token available. It needs one setting that GitHub turns off by default: _Settings → Actions → General →
+Allow GitHub Actions to create and approve pull requests_.
+
 Set `use-app-token: true` only when CI must run before
 the sync PR is reviewed. This opt-in gets a write-scoped botantler App token from the GitHub token
 broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)),
@@ -979,6 +985,7 @@ list. With `use-app-token: true`, the merge and the sync are signed as one commi
 | `template-sync-ignore-file-path` | Input (string)  | `.templatesyncignore`                            | No       | Path to the file listing consumer-owned (non-synced) files                    |
 | `merge-template-ignore-entries`  | Input (boolean) | `false`                                          | No       | Add the template's ignore entries this repository's list lacks before syncing |
 | `use-app-token`                  | Input (boolean) | `false`                                          | No       | Opt in to a signed App-authored sync PR that triggers the caller's CI         |
+| `leave-out-workflow-files`       | Input (boolean) | `false`                                          | No       | Keep this repository's workflow files and list the changed ones on the PR     |
 | `dry-run`                        | Input (boolean) | `false`                                          | No       | Skip the sync and PR creation (validate workflow interface only)              |
 
 > **Note:** The calling workflow runs the sync job with `contents: write` and `pull-requests: write` (declared by the reusable workflow).
