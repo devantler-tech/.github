@@ -608,9 +608,10 @@ repeat the burst after a failure.
 **Which botantler pull requests qualify.** Both botantler Apps open programmed updates and agents'
 work, because the GitHub token broker mints from either App for every caller. So for those two
 authors the workflow also checks the branch, on live state, before it approves or arms anything. It
-accepts template syncs (`chore/template-sync_*`), Cask bumps in homebrew-tap (`bump-*`) and
-agent-plugins' release pull request (`release-please--branches--main`), from the repository itself
-and never from a fork. Any other branch, agents' namespaces included, merges through the green-review
+accepts template syncs (`chore/template-sync_*`), the news of a website (`chore/website-news`), Cask
+bumps in homebrew-tap (`bump-*`) and agent-plugins' release pull request
+(`release-please--branches--main`), from the repository itself and never from a fork. Any other
+branch, agents' namespaces included, merges through the green-review
 gate instead. So do skill updates (`deps/agent-skills-update*`): they change what our agents are told
 to do, so each one is read first. A new updater adds its branch to
 `.scripts/is-armable-bot-branch.sh`. Other trusted authors are unaffected.
