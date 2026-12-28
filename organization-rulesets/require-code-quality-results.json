@@ -1,0 +1,24 @@
+{
+  "id": 16885082,
+  "name": "Require code quality results",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["~DEFAULT_BRANCH"],
+      "exclude": []
+    },
+    "repository_name": {
+      "include": ["~ALL"],
+      "exclude": ["ksail"]
+    }
+  },
+  "rules": [
+    {
+      "type": "code_quality",
+      "parameters": {
+        "severity": "all"
+      }
+    }
+  ]
+}

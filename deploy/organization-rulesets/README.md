@@ -64,6 +64,9 @@ Require signed commits · Require status checks to pass · Restrict deletions ·
 branch names · Restrict commit metadata · Require workflows (DependencyReview) · Require workflows (Go) ·
 Require workflows (EnableAutoMerge) · Require workflows (ScanGitHubActions) · Require workflows (.NET).
 
+The **Require code quality results** ruleset uses a rule the provider does not know, so it is declared in
+[`organization-rulesets/`](../../organization-rulesets/README.md) and applied by a workflow.
+
 ### Current-base CI
 
 The rule requires the existing GitHub Actions `CI - Required Checks` context on a
