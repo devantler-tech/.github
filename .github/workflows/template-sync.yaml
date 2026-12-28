@@ -67,8 +67,10 @@ on:
           When `true`, open the sync PR with a botantler App token from the
           GitHub token broker (every caller job grants `id-token: write`)
           instead of the default `GITHUB_TOKEN`. A PR opened with `GITHUB_TOKEN`
-          does NOT trigger the caller's `on: pull_request`/`push` CI runs. Only
-          opt in after ensuring CI treats template-sync PR content as untrusted.
+          does NOT trigger the caller's `on: pull_request`/`push` CI runs, and it
+          leaves out files under `.github/workflows`, which that token can't push;
+          the PR lists them. Only opt in after ensuring CI treats
+          template-sync PR content as untrusted.
         required: false
         default: false
         type: boolean
@@ -81,6 +83,10 @@ jobs:
     if: ${{ !inputs.dry-run }}
     timeout-minutes: 60
     runs-on: ubuntu-26.04
+    env:
+      # GITHUB_TOKEN can never push a file under .github/workflows, and one such file stops the
+      # whole push. Without the App token the sync therefore keeps the caller's workflow files.
+      KEEP_WORKFLOW_FILES: ${{ !inputs.use-app-token }}
     permissions:
       contents: write
       pull-requests: write
@@ -101,10 +107,9 @@ jobs:
       # action's post step revokes the token.
       #
       # `workflows: write` is what lets the sync push a template change under
-      # `.github/workflows/**`: the `use-app-token: false` fallback (`GITHUB_TOKEN`)
-      # can never push workflow files, so a template carrying workflow changes
-      # needs `use-app-token: true`. The template itself is read without this
-      # token: templates are public.
+      # `.github/workflows/**`. The `use-app-token: false` fallback (`GITHUB_TOKEN`)
+      # can never push workflow files, so it leaves them out and says so.
+      # The template itself is read without this token: templates are public.
       - name: 🔑 Get a sync token from the token broker
         id: app-token
         if: ${{ inputs.use-app-token }}
@@ -162,6 +167,7 @@ jobs:
         run: rm -rf -- .devantler-tech-actions
 
       - name: 🔄 Sync from template
+        id: sync
         uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
         with:
           source_repo_path: ${{ inputs.source-repo-path }}
@@ -194,6 +200,23 @@ jobs:
             precommit:
               commands:
                 - 'if [ ! -f "$(git rev-parse --git-path SQUASH_MSG)" ]; then echo "::error title=Template pull failed::The pull from the template did not complete (unreachable source, refused sign-in, missing branch or refused merge), so nothing was synced."; exit 1; fi'
+                # Leave the workflow files out, and note which ones the template would have changed. The
+                # caller's ignore list is applied first, the way the action does it later, so a file
+                # the caller owns is not noted.
+                - >-
+                  set -euo pipefail;
+                  if [[ "${KEEP_WORKFLOW_FILES-}" == true ]]; then
+                  ignore="${TEMPLATE_SYNC_IGNORE_FILE_PATH:-.templatesyncignore}";
+                  if [[ -s "$ignore" ]]; then
+                  tr -d '\r' < "$ignore" | sed '/^[[:blank:]]*#/d;s/#.*//' | awk NF | xargs -r git reset -q --;
+                  fi;
+                  git diff --cached --name-only HEAD -- .github/workflows > "$RUNNER_TEMP/template-sync-left-out";
+                  git reset -q HEAD -- .github/workflows;
+                  git clean -fdq -- .github/workflows;
+                  if [[ -n "$(git ls-tree HEAD -- .github/workflows)" ]]; then
+                  git checkout -q HEAD -- .github/workflows;
+                  fi;
+                  fi
                 - >-
                   set -euo pipefail;
                   git ls-files --unmerged -z | while IFS= read -r -d '' entry; do
@@ -210,6 +233,32 @@ jobs:
                   fi;
                   done
                 - 'if [ -n "$(git ls-files --unmerged)" ]; then echo "::error title=Template merge conflict::The pull from the template left unmerged paths:"; git ls-files --unmerged | cut -f2 | sort -u; exit 1; fi'
+
+      # Say what a sync without the App token could not do, where the owner sees it.
+      - name: 📣 Report what the default token can't sync
+        if: ${{ !cancelled() && !inputs.use-app-token }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.sync.outputs.pr_number }}
+          SOURCE_REPO_PATH: ${{ inputs.source-repo-path }}
+          SYNC_OUTCOME: ${{ steps.sync.outcome }}
+        run: |
+          if [[ "$SYNC_OUTCOME" == failure ]]; then
+            echo "::error title=Template sync failed::If GitHub refused to create the pull request, turn on Settings > Actions > General > Allow GitHub Actions to create and approve pull requests. Then delete the chore/template-sync branch and run this again."
+          fi
+          left_out="$RUNNER_TEMP/template-sync-left-out"
+          [[ -s "$left_out" ]] || exit 0
+          {
+            echo "**These workflow files changed in $SOURCE_REPO_PATH but are not part of this sync.** GitHub doesn't let its default token change workflow files. Copy them by hand:"
+            echo
+            sed 's/^/- /' "$left_out"
+          } > "$RUNNER_TEMP/template-sync-note.md"
+          cat "$RUNNER_TEMP/template-sync-note.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Workflow files left out::The template changed workflow files that the default token can't sync. The run summary lists them."
+          if [[ -n "$PR_NUMBER" ]]; then
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/template-sync-note.md"
+          fi
 
       - name: 📑 Checkout shared signing helper
         if: ${{ inputs.use-app-token }}

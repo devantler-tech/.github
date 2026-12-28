@@ -36,6 +36,11 @@ expected_app_token_guard='${{ inputs.use-app-token }}'
 [[ "$app_token_guard" == "$expected_app_token_guard" ]] ||
   fail "the App-token path must run only when use-app-token is explicitly enabled"
 
+keep_workflow_files="$(yq -r '.jobs.template-sync.env.KEEP_WORKFLOW_FILES // ""' "$workflow")"
+# shellcheck disable=SC2016
+[[ "$keep_workflow_files" == '${{ !inputs.use-app-token }}' ]] ||
+  fail "a sync with GITHUB_TOKEN must leave workflow files out, because it cannot push them"
+
 source_token="$(
   yq -r \
     '.jobs.template-sync.steps[]

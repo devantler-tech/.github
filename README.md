@@ -930,6 +930,11 @@ By default the sync PR is opened with `GITHUB_TOKEN`, so GitHub does not trigger
 prevents content copied from a compromised or malicious template from reaching a
 caller's CI trust boundary before review.
 
+`GITHUB_TOKEN` can never change files under `.github/workflows`. Such a sync leaves those files as they
+are, and lists the ones the template changed in a comment on the pull request and in the run summary.
+Outside devantler-tech this is the only token available. It needs one setting: *Settings → Actions →
+General → Allow GitHub Actions to create and approve pull requests*. GitHub turns it off by default.
+
 Set `use-app-token: true` only when CI must run before
 the sync PR is reviewed. This opt-in gets a write-scoped botantler App token from the GitHub token
 broker ([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)),
