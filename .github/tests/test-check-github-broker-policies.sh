@@ -289,6 +289,23 @@ readonly not_reviewed='is not exactly the reviewed policy of a platform workload
 dotgithub_expect() { repository=devantler-tech/.github identity="$1" expect "$2" "$3" "$4" "$5"; }
 dotgithub_expect agentic-engineer 0 '1 broker trust policies' "the agents' reviewed policy" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect crossplane-github 0 '1 broker trust policies' "Crossplane's reviewed policy" "$(workload "$crossplane" "$crossplane_grant")"
+# KTurbine opens drafts in its test repository, provider-umami, and may do nothing anywhere else.
+readonly kturbine=system:serviceaccount:kturbine:github-token-refresher
+readonly kturbine_grant=$'  contents: write\n  issues: read\n  metadata: read\n  pull_requests: write' kturbine_repository=$'repository_ids:\n  - 1486045217'
+dotgithub_expect kturbine 0 '1 broker trust policies' "KTurbine's reviewed policy" "$(workload "$kturbine" "$kturbine_grant" "$kturbine_repository")"
+dotgithub_expect kturbine 1 "$not_reviewed" 'KTurbine without its repository' "$(workload "$kturbine" "$kturbine_grant")"
+dotgithub_expect kturbine 1 "$not_reviewed" 'KTurbine with a second repository' "$(workload "$kturbine" "$kturbine_grant" "$kturbine_repository"$'\n  - 494599576')"
+dotgithub_expect kturbine 1 "$not_reviewed" 'KTurbine with workflow files' "$(workload "$kturbine" "$kturbine_grant"$'\n  workflows: write' "$kturbine_repository")"
+dotgithub_expect kturbine 1 "$not_reviewed" "the engine's own account" "$(workload "${kturbine%:*}:kturbine" "$kturbine_grant" "$kturbine_repository")"
+dotgithub_expect kturbine 1 "$not_reviewed" "the agents' policy under KTurbine's identity" "$(workload "$agents" "$agents_grant")"
+# The customer portal packs finished code for its customers. It may only read, and only the listed project: 1247203767 is ascoachingogvaner.
+readonly portal=system:serviceaccount:business-site:business-site-ses
+readonly portal_grant=$'  contents: read\n  metadata: read' portal_repositories=$'repository_ids:\n  - 1247203767'
+dotgithub_expect portal-project-code 0 '1 broker trust policies' "the portal's reviewed policy" "$(workload "$portal" "$portal_grant" "$portal_repositories")"
+dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal for every repository' "$(workload "$portal" "$portal_grant")"
+dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal with another repository' "$(workload "$portal" "$portal_grant" "$portal_repositories"$'\n  - 494599576')"
+dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal with write access' "$(workload "$portal" "${portal_grant/contents: read/contents: write}" "$portal_repositories")"
+dotgithub_expect portal-project-code 1 "$not_reviewed" "the account that releases the portal" "$(workload system:serviceaccount:business-site:business-site "$portal_grant" "$portal_repositories")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the retired Claude lane's policy" "$(workload "$claude" "$claude_grant" "$claude_repository")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the agents' policy under the retired Claude lane's identity" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" "the Claude lane's refresher for the agents' token" "$(workload "$claude" "$agents_grant")"

@@ -228,5 +228,56 @@ grep -Eq '^tree' "$test_root/out" || fail "conflicting merge: offending path not
 [[ -z "$(g -C "$c" --literal-pathspecs ls-files --unmerged -- "$plus_mode" "$minus_mode")" ]] ||
   fail "conflicting merge: independent mode-only conflicts were not resolved"
 
+# Without the App token (KEEP_WORKFLOW_FILES=true) the caller's workflow files stay as they are, because
+# GITHUB_TOKEN cannot push them. Those the template would change are noted, except the caller's own.
+export RUNNER_TEMP="$test_root/runner"
+mkdir "$RUNNER_TEMP"
+left_out="$RUNNER_TEMP/template-sync-left-out"
+workflow_template="$test_root/workflow-template"
+g clone -q "$template" "$workflow_template"
+mkdir -p "$workflow_template/.github/workflows"
+for name in changed new owned; do
+  printf 'template\n' >"$workflow_template/.github/workflows/$name.yaml"
+done
+g -C "$workflow_template" add .
+g -C "$workflow_template" commit -qm "template workflows"
+
+workflow_consumer() {
+  local dir name
+  dir="$(new_consumer "$1")"
+  mkdir -p "$dir/.github/workflows"
+  for name in changed owned; do
+    printf 'mine\n' >"$dir/.github/workflows/$name.yaml"
+  done
+  printf '# mine\n.github/workflows/owned.yaml\n' >>"$dir/.templatesyncignore"
+  g -C "$dir" add .
+  g -C "$dir" commit -qm "consumer workflows"
+  printf '%s\n' "$dir"
+}
+
+c="$(workflow_consumer left-out)"
+KEEP_WORKFLOW_FILES=true expect "workflow files are left out" pass - "$c" "$workflow_template" main
+g -C "$c" add .
+staged="$(g -C "$c" diff --cached --name-only)"
+grep -qx shared.txt <<<"$staged" || fail "workflow files left out: another template file was lost: $staged"
+! grep -q '^\.github/workflows/' <<<"$staged" || fail "workflow files left out: one is still staged: $staged"
+[[ "$(cat "$c/.github/workflows/changed.yaml")" == mine ]] || fail "workflow files left out: the caller's file changed"
+[[ "$(cat "$left_out")" == $'.github/workflows/changed.yaml\n.github/workflows/new.yaml' ]] ||
+  fail "workflow files left out: wrong note: $(cat "$left_out")"
+
+# A caller without any workflow file, and a template that has none.
+c="$(new_consumer no-workflows)"
+KEEP_WORKFLOW_FILES=true expect "a caller without workflow files passes" pass - "$c" "$workflow_template" main
+[[ ! -e "$c/.github/workflows" ]] || fail "caller without workflow files: one was added"
+c="$(new_consumer template-without-workflows)"
+KEEP_WORKFLOW_FILES=true expect "a template without workflow files passes" pass - "$c" "$template" main
+[[ ! -s "$left_out" ]] || fail "template without workflow files: noted $(cat "$left_out")"
+
+rm -f "$left_out"
+c="$(workflow_consumer app-token)"
+KEEP_WORKFLOW_FILES=false expect "the App token syncs workflow files" pass - "$c" "$workflow_template" main
+[[ "$(cat "$c/.github/workflows/changed.yaml")" == template && ! -e "$left_out" ]] ||
+  fail "App token: the template's workflow file was not kept"
+
 pull_verdict_finished=1
 echo "Template Sync pull verdict: all cases held"
