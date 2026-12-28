@@ -1355,7 +1355,7 @@ must_catch 'the requested platforms dropped from the build' action.yaml '/^     
 must_catch 'the Buildx builder removed' action.yaml '/Setup Buildx for the requested platforms$/,/setup-buildx-action/d' \
   case_deployment linux/amd64,linux/arm64
 must_catch 'the digest pin removed' publish.sh 's/|| pin_image$/|| :/' case_deployment
-must_catch 'the CronJob pod template ignored' app-container.sh 's/== CronJob/== Deployment/' case_cronjob
+must_catch 'the CronJob pod template ignored' app-container.shlib 's/== CronJob/== Deployment/' case_cronjob
 must_catch 'prereleases moving latest' publish.sh 's/ || "\$VERSION" != \*-\* \]\]/ || true ]]/' case_prerelease
 must_catch 'manifests mode exposing an unverified artifact' publish.sh 's/^verify$/:/' \
   case_fault verify-artifact 'does not verify' manifests

@@ -17,8 +17,8 @@ fail() {
 }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=actions/publish-app/app-container.sh
-source "$here/app-container.sh"
+# shellcheck source=actions/publish-app/app-container.shlib
+source "$here/app-container.shlib"
 issuer=https://token.actions.githubusercontent.com
 identity="https://github.com/${GITHUB_WORKFLOW_REF:-}"
 tag="${GITHUB_REF#refs/tags/}"

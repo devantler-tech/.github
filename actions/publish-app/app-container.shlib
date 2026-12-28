@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+# shellcheck shell=bash
 # Return a fixed yq selector for the named container in a workload manifest.
 app_container_selector() {
   local kind

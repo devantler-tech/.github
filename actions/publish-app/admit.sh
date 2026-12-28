@@ -16,8 +16,8 @@ fail() {
 }
 
 catalogue="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# shellcheck source=actions/publish-app/app-container.sh
-source "$catalogue/actions/publish-app/app-container.sh"
+# shellcheck source=actions/publish-app/app-container.shlib
+source "$catalogue/actions/publish-app/app-container.shlib"
 name='[A-Za-z0-9_-][A-Za-z0-9_.-]*'
 
 check_inputs() {
