@@ -1,0 +1,91 @@
+---
+name: Prepare or report a template sync preview
+description: Run the defining workflow's reviewed template sync helpers in the consumer checkout.
+inputs:
+  phase:
+    description: Use prepare to merge ignores or report to show the proposed change.
+    required: true
+  base-sha:
+    description: Exact consumer commit at which the preview started.
+    required: true
+  token:
+    description: Read-only consumer token.
+    required: true
+  ignore-file:
+    description: Path to the consumer's template ignore file.
+    required: true
+  source-repo:
+    description: Template repository for the prepare phase.
+    required: false
+  upstream-branch:
+    description: Template branch for the prepare phase.
+    required: false
+  pre-sync-sha:
+    description: Local ignore-merge commit to include in the report, when one was made.
+    required: false
+  branch-prefix:
+    description: Expected local sync branch prefix for the report phase.
+    required: false
+  apply-pin-policy:
+    description: Apply the App publishing job's rules to the proposed tree.
+    required: false
+    default: "false"
+outputs:
+  commit:
+    description: Local ignore-merge commit from the prepare phase.
+    value: ${{ steps.prepare.outputs.commit }}
+runs:
+  using: composite
+  steps:
+    - name: Validate the preview phase
+      shell: bash
+      env:
+        PHASE: ${{ inputs.phase }}
+      run: |
+        case "$PHASE" in
+          prepare|report) ;;
+          *) echo '::error::Unknown template sync preview phase.'; exit 1 ;;
+        esac
+    - name: Merge the template's ignore entries
+      id: prepare
+      if: inputs.phase == 'prepare'
+      shell: bash
+      env:
+        SCRIPT_DIR: ${{ github.action_path }}/../../scripts
+        BASE_SHA: ${{ inputs.base-sha }}
+        GH_TOKEN: ${{ inputs.token }}
+        IGNORE_FILE: ${{ inputs.ignore-file }}
+        SOURCE_REPO_PATH: ${{ inputs.source-repo }}
+        UPSTREAM_BRANCH: ${{ inputs.upstream-branch }}
+      run: |
+        commit="$(bash "$SCRIPT_DIR/merge-template-sync-ignore.sh" \
+          --base-sha "$BASE_SHA" \
+          --source-repo "$SOURCE_REPO_PATH" \
+          --ref "$UPSTREAM_BRANCH" \
+          --ignore-file "$IGNORE_FILE")"
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+    - name: Report the proposed template changes
+      if: inputs.phase == 'report'
+      shell: bash
+      env:
+        SCRIPT_DIR: ${{ github.action_path }}/../../scripts
+        BASE_SHA: ${{ inputs.base-sha }}
+        GH_TOKEN: ${{ inputs.token }}
+        PIN_POLICY: ${{ inputs.apply-pin-policy }}
+        PRE_SYNC_SHA: ${{ inputs.pre-sync-sha }}
+        IGNORE_FILE: ${{ inputs.ignore-file }}
+        BRANCH_PREFIX: ${{ inputs.branch-prefix }}
+      run: |
+        git cat-file -e "$BASE_SHA^{commit}"
+        if [[ "$PIN_POLICY" == true ]]; then
+          pre_sync=()
+          if [[ -n "$PRE_SYNC_SHA" ]]; then
+            pre_sync=(--pre-sync-sha "$PRE_SYNC_SHA" --pre-sync-path "$IGNORE_FILE")
+          fi
+          bash "$SCRIPT_DIR/replace-template-sync-commit.sh" \
+            --base-sha "$BASE_SHA" --branch-prefix "$BRANCH_PREFIX" "${pre_sync[@]}" --preview
+        elif git diff --quiet "$BASE_SHA" HEAD; then
+          echo "Template sync preview found no changes."
+        else
+          git diff --stat "$BASE_SHA" HEAD
+        fi

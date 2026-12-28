@@ -316,22 +316,9 @@ jobs:
         shell: bash
         run: rm -rf -- .devantler-tech-actions
 
-  reject-non-manual-preview:
-    name: Reject non-manual template sync preview
-    if: ${{ !inputs.dry-run && inputs.preview && github.event_name != 'workflow_dispatch' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 1
-    permissions: {}
-    steps:
-      - name: Require a manual preview
-        shell: bash
-        run: |
-          echo '::error::Template sync preview requires workflow_dispatch.'
-          exit 1
-
   preview:
     name: Template sync preview
-    if: ${{ !inputs.dry-run && inputs.preview && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !inputs.dry-run && inputs.preview }}
     timeout-minutes: 60
     runs-on: ubuntu-26.04
     env:
@@ -354,35 +341,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           token: ${{ github.token }}
-      - name: 📑 Checkout shared ignore-merge helper
-        if: ${{ inputs.merge-template-ignore-entries }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .devantler-tech-actions
-          persist-credentials: false
       - name: 🧩 Merge the template's ignore entries
         id: merge-ignore
         if: ${{ inputs.merge-template-ignore-entries }}
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.sha }}
-          GH_TOKEN: ${{ github.token }}
-          IGNORE_FILE: ${{ inputs.template-sync-ignore-file-path }}
-          SOURCE_REPO_PATH: ${{ inputs.source-repo-path }}
-          UPSTREAM_BRANCH: ${{ inputs.upstream-branch }}
-        run: |
-          commit="$(bash .devantler-tech-actions/.github/scripts/merge-template-sync-ignore.sh \
-            --base-sha "$BASE_SHA" \
-            --source-repo "$SOURCE_REPO_PATH" \
-            --ref "$UPSTREAM_BRANCH" \
-            --ignore-file "$IGNORE_FILE")"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-      - name: 🧹 Remove shared ignore-merge helper
-        if: ${{ always() && inputs.merge-template-ignore-entries }}
-        shell: bash
-        run: rm -rf -- .devantler-tech-actions
+        uses: $/.github/actions/template-sync-preview
+        with:
+          phase: prepare
+          base-sha: ${{ github.sha }}
+          token: ${{ github.token }}
+          ignore-file: ${{ inputs.template-sync-ignore-file-path }}
+          source-repo: ${{ inputs.source-repo-path }}
+          upstream-branch: ${{ inputs.upstream-branch }}
       - name: 🔄 Sync from template
         id: sync
         uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
@@ -452,38 +421,13 @@ jobs:
                   fi;
                   done
                 - 'if [ -n "$(git ls-files --unmerged)" ]; then echo "::error title=Template merge conflict::The pull from the template left unmerged paths:"; git ls-files --unmerged | cut -f2 | sort -u; exit 1; fi'
-      - name: 📑 Checkout shared pin validation helper
-        if: ${{ inputs.use-app-token }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .devantler-tech-actions
-          persist-credentials: false
       - name: Report the proposed template changes
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.sha }}
-          GH_TOKEN: ${{ github.token }}
-          PIN_POLICY: ${{ inputs.use-app-token }}
-          PRE_SYNC_SHA: ${{ steps.merge-ignore.outputs.commit }}
-          IGNORE_FILE: ${{ inputs.template-sync-ignore-file-path }}
-          BRANCH_PREFIX: ${{ format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) }}
-        run: |
-          git cat-file -e "$BASE_SHA^{commit}"
-          if [[ "$PIN_POLICY" == true ]]; then
-            pre_sync=()
-            if [[ -n "$PRE_SYNC_SHA" ]]; then
-              pre_sync=(--pre-sync-sha "$PRE_SYNC_SHA" --pre-sync-path "$IGNORE_FILE")
-            fi
-            bash .devantler-tech-actions/.github/scripts/replace-template-sync-commit.sh \
-              --base-sha "$BASE_SHA" --branch-prefix "$BRANCH_PREFIX" "${pre_sync[@]}" --preview
-          elif git diff --quiet "$BASE_SHA" HEAD; then
-            echo "Template sync preview found no changes."
-          else
-            git diff --stat "$BASE_SHA" HEAD
-          fi
-      - name: 🧹 Remove shared pin validation helper
-        if: ${{ always() && inputs.use-app-token }}
-        shell: bash
-        run: rm -rf -- .devantler-tech-actions
+        uses: $/.github/actions/template-sync-preview
+        with:
+          phase: report
+          base-sha: ${{ github.sha }}
+          token: ${{ github.token }}
+          ignore-file: ${{ inputs.template-sync-ignore-file-path }}
+          apply-pin-policy: ${{ inputs.use-app-token }}
+          pre-sync-sha: ${{ steps.merge-ignore.outputs.commit }}
+          branch-prefix: ${{ format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) }}

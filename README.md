@@ -972,7 +972,7 @@ marked comment, and the sync PR carries the merged list. The caller's own entrie
 are kept. To keep a single template entry out, add a `!<entry>` line to the caller's
 list. With `use-app-token: true`, the merge and the sync are signed as one commit.
 
-Set `preview: true` on a call triggered by `workflow_dispatch` to inspect the proposed template
+Set `preview: true` on a workflow call to inspect the proposed template
 changes. The preview runs the shared pull, ignore handling and conflict checks with a
 contents-read token. When `use-app-token: true` is selected, it also applies the publishing
 job's pin-preservation rules before reporting the diff. The caller still declares the permissions shown above because

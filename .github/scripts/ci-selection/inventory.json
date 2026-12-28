@@ -270,7 +270,7 @@
     "test-scan-for-todo-comments-ignore": ["actions/create-issues-from-todos/"],
     "test-template-sync": [],
     "test-template-sync-merge-ignore": [],
-    "test-template-sync-preview": [],
+    "test-template-sync-preview": [".github/actions/template-sync-preview/action.yaml"],
     "test-govulncheck-allowlist-honored": ["actions/upload-coverage/"],
     "test-govulncheck-strict-blocks": ["actions/upload-coverage/"],
     "test-govulncheck-action-lockstep": ["actions/upload-coverage/"],
