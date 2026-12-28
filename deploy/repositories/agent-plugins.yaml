@@ -19,7 +19,7 @@ spec:
     - Update
   forProvider:
     name: agent-plugins
-    description: "Tool-neutral agent-plugin marketplace — maintained and curated skills, MCP servers and agents in category plugins for VS Code, GitHub Copilot CLI, and Claude Code"
+    description: "Tool-neutral agent-plugin marketplace — maintained and curated skills, MCP servers and agents in category plugins for VS Code, GitHub Copilot CLI, Claude Code, and Codex"
     # Discovery surface — the repo carried no topics at all, so it was invisible
     # to every topic-based browse and directory crawl.
     topics:
@@ -32,6 +32,7 @@ spec:
         "claude-code-plugin",
         "claude-plugin",
         "github-copilot",
+        "openai-codex",
         "plugin-marketplace",
         "vscode",
       ]
