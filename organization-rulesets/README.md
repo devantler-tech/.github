@@ -10,8 +10,9 @@ provider knows the rule.
 [`apply-workflow-execution-policies.yaml`](../.github/workflows/apply-workflow-execution-policies.yaml) runs
 [`scripts/apply-organization-rulesets.sh`](../scripts/apply-organization-rulesets.sh) when a file here
 changes on `main`, every day, and on demand. It finds the ruleset by its `id`, makes it match the file and
-reads it back. It never creates or deletes a ruleset. Who may bypass a ruleset is not declared here: the
-script keeps the live list and prints how long it is. Before it changes anything it prints the live ruleset,
+reads it back. It writes through GraphQL, because GitHub's REST API refuses this rule. It never creates or
+deletes a ruleset. Who may bypass a ruleset is not declared here: the live list stays as it is, and the script
+prints how long it is and fails when it changed. Before it changes anything it prints the live ruleset,
 so the log holds what to go back to.
 
 | File                                | Policy                                                                                          |
