@@ -299,7 +299,7 @@ dotgithub_expect kturbine 1 "$not_reviewed" 'KTurbine with workflow files' "$(wo
 dotgithub_expect kturbine 1 "$not_reviewed" "the engine's own account" "$(workload "${kturbine%:*}:kturbine" "$kturbine_grant" "$kturbine_repository")"
 dotgithub_expect kturbine 1 "$not_reviewed" "the agents' policy under KTurbine's identity" "$(workload "$agents" "$agents_grant")"
 # The customer portal packs finished code for its customers. It may only read, and only the listed project: 1247203767 is ascoachingogvaner.
-readonly portal=system:serviceaccount:business-site:default
+readonly portal=system:serviceaccount:business-site:business-site-ses
 readonly portal_grant=$'  contents: read\n  metadata: read' portal_repositories=$'repository_ids:\n  - 1247203767'
 dotgithub_expect portal-project-code 0 '1 broker trust policies' "the portal's reviewed policy" "$(workload "$portal" "$portal_grant" "$portal_repositories")"
 dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal for every repository' "$(workload "$portal" "$portal_grant")"
