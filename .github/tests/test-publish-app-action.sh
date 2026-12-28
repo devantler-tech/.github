@@ -244,6 +244,13 @@ deployment() { # <container name> <second container name> — a Deployment manif
     '    spec:' '      containers:' "        - name: $1" '          image: ghcr.io/devantler-tech/app:placeholder' \
     "        - name: $2" '          image: ghcr.io/devantler-tech/sidecar:1.0.0'
 }
+cronjob() { # <container name> <second container name> — a CronJob manifest
+  deployment "$1" "$2" | yq '
+    .apiVersion = "batch/v1" |
+    .kind = "CronJob" |
+    .spec = {"schedule": "0 6 * * *", "jobTemplate": {"spec": .spec}}
+  '
+}
 src="$scratch/src"
 git init --quiet --initial-branch=main "$src"
 mkdir -p "$src/deploy" "$src/flat-beside-base/base" "$src/split/base" "$src/nested/overlays/base" "$src/renamed" \
@@ -276,6 +283,9 @@ deployment app sidecar >"$src/renamed/app.yaml"
 printf 'resources: [base]\n' | tee "$src/split/kustomization.yaml" "$src/k8s/kustomization.yaml" >/dev/null
 deployment app app >"$src/ambiguous/deployment.yaml"
 deployment web sidecar >"$src/missing-app/deployment.yaml"
+cronjob app sidecar >"$src/deploy/cronjob.yaml"
+cronjob app app >"$src/ambiguous/cronjob.yaml"
+cronjob web sidecar >"$src/missing-app/cronjob.yaml"
 printf 'spec: [\n' >"$src/unparsable/deployment.yaml"
 ln -s ../deploy/kustomization.yaml "$src/linked/kustomization.yaml"
 printf '*.local\n' >"$src/.gitignore"
@@ -925,15 +935,16 @@ for mode in deployment prebuilt-webapp; do
   done
 done
 
-case_containers() { # <action-dir> <committed deploy-path> <reason>
+case_containers() { # <action-dir> <committed deploy-path> <reason> [app-manifest]
   setup_case "$released"
   set_input deploy-path "./$2"
+  [[ -z "${4:-}" ]] || set_input app-manifest "$4"
   admission_refusal "$1" "$3"
 }
 case_containers "$action_dir" ambiguous "expected exactly one container named 'app'" || fail "accepted two app containers: $(cat "$log")"
 case_containers "$action_dir" missing-app "expected exactly one container named 'app'" ||
   fail "accepted a Deployment without the app container: $(cat "$log")"
-case_containers "$action_dir" unparsable 'cannot read ./unparsable/deployment.yaml as a Deployment' ||
+case_containers "$action_dir" unparsable 'cannot read app containers in ./unparsable/deployment.yaml' ||
   fail "accepted an unparsable manifest: $(cat "$log")"
 
 # Everything under deploy-path is published: a committed link, or a special file, is refused in
@@ -1088,6 +1099,26 @@ for entry in "flat-beside-base||deployment.yaml" "split|base/deployment.yaml|bas
 done
 echo 'ok   app-manifest names the pinned manifest inside deploy-path; the whole deploy-path is published'
 
+case_cronjob() {
+  setup_case "$released"
+  set_input app-manifest cronjob.yaml
+  published "$1" 1.2.3 latest || return 1
+  verified_before_exposed 2 || return 1
+  yq -o=json "$ws/deploy/cronjob.yaml" | jq -e --arg pin "ghcr.io/devantler-tech/app@$image_digest" '
+    .spec.schedule == "0 6 * * *" and
+    (.spec.jobTemplate.spec.template.spec.containers | length == 2 and
+      .[0].image == $pin and .[1].image == "ghcr.io/devantler-tech/sidecar:1.0.0") and
+    (.spec | has("template") | not)
+  ' >/dev/null || return 1
+  yq eval -e '.spec.template.spec.containers[0].image == "ghcr.io/devantler-tech/app:placeholder"' +    "$ws/deploy/deployment.yaml" >/dev/null
+}
+case_cronjob "$action_dir" || fail "did not publish and pin the CronJob: $(cat "$log")"
+for dir in ambiguous missing-app; do
+  case_containers "$action_dir" "$dir" "expected exactly one container named 'app'" cronjob.yaml ||
+    fail "accepted an invalid CronJob in $dir: $(cat "$log")"
+done
+echo 'ok   CronJob publication pins the single named job container and refuses zero or multiple matches'
+
 setup_case "$released"
 sim_repository=Devantler-Tech/App
 published "$action_dir" 1.2.3 latest || fail "refused a mixed-case repository: $(cat "$log")"
@@ -1234,7 +1265,7 @@ for edit in 'admit.sh|s/^set -euo pipefail$/set -euo pipefail # control/' \
     case_fault "$copy_dir" registry-raced 'already exists' && case_fault "$copy_dir" verify-image 'does not verify' &&
     case_fault "$copy_dir" verify-artifact 'does not verify' && case_fault "$copy_dir" copy-mismatch 'changed the verified digest' &&
     case_fault "$copy_dir" verify-artifact 'does not verify' manifests &&
-    case_deployment "$copy_dir" && case_manifests "$copy_dir" '' ghcr.io/devantler-tech/app/manifests &&
+    case_deployment "$copy_dir" && case_cronjob "$copy_dir" && case_manifests "$copy_dir" '' ghcr.io/devantler-tech/app/manifests &&
     case_prerelease "$copy_dir"; }; then
     fail "an unmutated copy (${edit%%|*}) no longer holds: $(cat "$log")"
   fi
@@ -1323,6 +1354,7 @@ must_catch 'the requested platforms dropped from the build' action.yaml '/^     
 must_catch 'the Buildx builder removed' action.yaml '/Setup Buildx for the requested platforms$/,/setup-buildx-action/d' \
   case_deployment linux/amd64,linux/arm64
 must_catch 'the digest pin removed' publish.sh 's/|| pin_image$/|| :/' case_deployment
+must_catch 'the CronJob pod template ignored' app-container.sh 's/== CronJob/== Deployment/' case_cronjob
 must_catch 'prereleases moving latest' publish.sh 's/ || "\$VERSION" != \*-\* \]\]/ || true ]]/' case_prerelease
 must_catch 'manifests mode exposing an unverified artifact' publish.sh 's/^verify$/:/' \
   case_fault verify-artifact 'does not verify' manifests
