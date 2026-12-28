@@ -87,8 +87,8 @@ printf 'defaced\n' >"$site/page.txt"
 printf 'new\n' >"$site/extra.txt"
 propose 0 'branch commit pr' 'the first post'
 cmp -s "$news" "$FAKE/proposed" || fail 'the proposed news differs from the fetched news'
-[[ "$(jq -c '.variables.input | [.branch.repositoryNameWithOwner, .branch.branchName, (.fileChanges | keys), [.fileChanges.additions[].path]]' "$FAKE/commit.json")" == \
-  '["example/site","chore/website-news",["additions"],["src/lib/news.json"]]' ]] || fail 'the commit holds more than the news'
+committed="$(jq -c '.variables.input | [.branch.repositoryNameWithOwner, .branch.branchName, (.fileChanges | keys), [.fileChanges.additions[].path]]' "$FAKE/commit.json")"
+[[ "$committed" == '["example/site","chore/website-news",["additions"],["src/lib/news.json"]]' ]] || fail 'the commit holds more than the news'
 in_site checkout -q -- page.txt
 rm "$site/extra.txt"
 
