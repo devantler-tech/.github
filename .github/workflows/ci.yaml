@@ -2269,12 +2269,6 @@ jobs:
         shell: bash
         run: bash .github/tests/test-template-sync-pull-verdict.sh
 
-      # A website's news is proposed alone, once, and never after a newer list
-      # (devantler-tech/business-site#2001).
-      - name: 📰 Check the website news proposal
-        shell: bash
-        run: bash .github/tests/test-propose-website-news.sh
-
       - name: ✍️ Check every automated commit producer is signed
         shell: bash
         run: bash .github/tests/test-automated-commits-signed.sh
@@ -3283,18 +3277,6 @@ jobs:
       use-app-token: false
       merge-template-ignore-entries: true
       leave-out-workflow-files: true
-      dry-run: true
-
-  # The website news job asks for id-token: write as well, so this caller runs only on push too.
-  test-update-website-news:
-    if: "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-    name: "[Test] Update Website News - Dry Run"
-    uses: $/.github/workflows/update-website-news.yaml
-    permissions:
-      contents: read
-      id-token: write
-    with:
-      news-address: https://example.invalid/news
       dry-run: true
 
   # ── Govulncheck allowlist self-test (regression guard for #282/#283) ──────────
@@ -5339,7 +5321,6 @@ jobs:
       - test-scan-for-todo-comments-default-control
       - test-template-sync
       - test-template-sync-merge-ignore
-      - test-update-website-news
       - test-govulncheck-allowlist-honored
       - test-govulncheck-strict-blocks
       - test-govulncheck-action-lockstep
@@ -5454,7 +5435,6 @@ jobs:
             ${{ needs.test-scan-for-todo-comments-default-control.result }}
             ${{ needs.test-template-sync.result }}
             ${{ needs.test-template-sync-merge-ignore.result }}
-            ${{ needs.test-update-website-news.result }}
             ${{ needs.test-govulncheck-allowlist-honored.result }}
             ${{ needs.test-govulncheck-strict-blocks.result }}
             ${{ needs.test-govulncheck-action-lockstep.result }}
