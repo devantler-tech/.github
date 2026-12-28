@@ -17,6 +17,8 @@ fail() {
 }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=actions/publish-app/app-container.shlib
+source "$here/app-container.shlib"
 issuer=https://token.actions.githubusercontent.com
 identity="https://github.com/${GITHUB_WORKFLOW_REF:-}"
 tag="${GITHUB_REF#refs/tags/}"
@@ -42,12 +44,14 @@ require_unpublished() { # <stage>
   bash "$here/require-unpublished.sh"
 }
 
-# Deployment mode: inject the digest the build produced into the manifest admission resolved.
+# Image build mode: inject the built digest into the named container admission resolved.
 pin_image() {
   [[ -n "${MANIFEST:-}" && -f "$MANIFEST" && ! -L "$MANIFEST" ]] || fail 'admission did not resolve the app manifest'
-  PIN="$IMAGE@$digest" yq -i \
-    '(.spec.template.spec.containers[] | select(.name == strenv(APP_NAME)).image) = strenv(PIN)' "$MANIFEST"
-  grep -qF "$IMAGE@$digest" "$MANIFEST" || fail "image pin did not apply to $MANIFEST"
+  local selector
+  selector="$(app_container_selector "$MANIFEST")" || fail "cannot read app containers in $MANIFEST"
+  PIN="$IMAGE@$digest" yq -i "(($selector) | .image) = strenv(PIN)" "$MANIFEST"
+  PIN="$IMAGE@$digest" yq -e "[($selector) | .image] | select(length == 1) | .[0] == strenv(PIN)" "$MANIFEST" >/dev/null ||
+    fail "image pin did not apply to the named container in $MANIFEST"
 }
 
 # Push the WHOLE deploy path to an unselectable staging tag and report the digest it produced.

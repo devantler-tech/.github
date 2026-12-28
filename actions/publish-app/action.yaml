@@ -4,11 +4,11 @@ author: devantler-tech
 
 inputs:
   mode:
-    description: "What to publish: `deployment` builds the image and pins it into a Deployment, `prebuilt-webapp` verifies the caller's main-CI image and pins it into a WebApp, `manifests` publishes only the manifests."
+    description: "What to publish: `deployment` builds the image and pins it into a Deployment or CronJob, `prebuilt-webapp` verifies the caller's main-CI image and pins it into a WebApp, `manifests` publishes only the manifests."
     required: false
     default: deployment
   app-name:
-    description: "Container name in the Deployment, or the WebApp metadata name, namespace and spec name in prebuilt-webapp mode. Must be empty in manifests mode."
+    description: "Container name in the Deployment or CronJob, or the WebApp metadata name, namespace and spec name in prebuilt-webapp mode. Must be empty in manifests mode."
     required: false
     default: ""
   deploy-path:
