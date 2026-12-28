@@ -13,8 +13,9 @@ spec:
     name: kturbine
     visibility: public
     archived: false
-    description: "Source code of KTurbine."
+    description: "Experimental kagent runner for comparing coding models and reasoning levels against repository checks."
     hasIssues: true
+    topics: ["kagent", "coding-agents", "model-evaluation"]
   providerConfigRef:
     kind: ProviderConfig
     name: default
