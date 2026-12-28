@@ -141,6 +141,7 @@ interface is not a reason to centralize a single-product pipeline.
 | [Scan TODO comments](#workflow-scan-todos)                                 | Turn actionable TODOs into tracked work                                 | [scan-for-todo-comments.yaml](.github/workflows/scan-for-todo-comments.yaml)           |
 | [Template sync](#workflow-template-sync)                                   | Open updates from an upstream template                                  | [template-sync.yaml](.github/workflows/template-sync.yaml)                             |
 | [Triage stale issues](#workflow-triage-stale-issues)                       | Apply the shared 90-day reminder and 30-day closure policy              | [triage-stale-issues.yaml](.github/workflows/triage-stale-issues.yaml)                 |
+| [Update website news](#workflow-update-website-news)                       | Publish the posts a customer wrote for their website                    | [update-website-news.yaml](.github/workflows/update-website-news.yaml)                 |
 | [Validate Go project](#workflow-validate-go)                               | Validate Go modules; also an organization PR gate                       | [validate-go-project.yaml](.github/workflows/validate-go-project.yaml)                 |
 | [Validate with MegaLinter](#workflow-validate-megalinter)                  | Require a complete scan with zero findings                              | [validate-megalinter.yaml](.github/workflows/validate-megalinter.yaml)                 |
 | [Validate retired repository links](#workflow-validate-retired-repo-links) | Check consumer documentation and exercise the validator's refusal cases | [validate-retired-repo-links.yaml](.github/workflows/validate-retired-repo-links.yaml) |
@@ -608,9 +609,10 @@ repeat the burst after a failure.
 **Which botantler pull requests qualify.** Both botantler Apps open programmed updates and agents'
 work, because the GitHub token broker mints from either App for every caller. So for those two
 authors the workflow also checks the branch, on live state, before it approves or arms anything. It
-accepts template syncs (`chore/template-sync_*`), Cask bumps in homebrew-tap (`bump-*`) and
-agent-plugins' release pull request (`release-please--branches--main`), from the repository itself
-and never from a fork. Any other branch, agents' namespaces included, merges through the green-review
+accepts template syncs (`chore/template-sync_*`), the news of a website (`chore/website-news`), Cask
+bumps in homebrew-tap (`bump-*`) and agent-plugins' release pull request
+(`release-please--branches--main`), from the repository itself and never from a fork. Any other
+branch, agents' namespaces included, merges through the green-review
 gate instead. So do skill updates (`deps/agent-skills-update*`): they change what our agents are told
 to do, so each one is read first. A new updater adds its branch to
 `.scripts/is-armable-bot-branch.sh`. Other trusted authors are unaffected.
@@ -989,6 +991,59 @@ list. With `use-app-token: true`, the merge and the sync are signed as one commi
 | `dry-run`                        | Input (boolean) | `false`                                          | No       | Skip the sync and PR creation (validate workflow interface only)              |
 
 > **Note:** The calling workflow runs the sync job with `contents: write` and `pull-requests: write` (declared by the reusable workflow).
+
+</details>
+
+<a name="workflow-update-website-news"></a>
+
+### 📰 Update Website News
+
+<details>
+<summary>Purpose, interface and usage</summary>
+
+[.github/workflows/update-website-news.yaml](.github/workflows/update-website-news.yaml) publishes the posts a customer
+wrote for their website. It is for a website made from the application template's website starter, which has the
+command that fetches the posts.
+
+- **It fetches the list** with the website's own command. If one post can't be shown, or the address doesn't answer,
+  the run fails and the website stays as it was.
+- **It proposes only `src/lib/news.json`,** in one signed commit and one pull request from the branch
+  `chore/website-news`. When the list hasn't changed, it does nothing.
+- **The pull request merges by itself** when the website's required checks pass
+  ([Enable Auto-Merge](#workflow-enable-auto-merge)), and the website then releases as usual.
+- **Only the newest list is published.** An older pull request that is still open is closed first.
+
+#### Usage
+
+```yaml
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  news:
+    uses: devantler-tech/.github/.github/workflows/update-website-news.yaml@<full-commit-sha> # vX.Y.Z
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      news-address: https://example.com/news
+```
+
+The token comes from the GitHub token broker
+([ADR 0020](https://github.com/devantler-tech/monorepo/blob/main/docs/adr/0020-one-github-token-broker.md)). It reaches
+only the calling repository, can't change workflow files, and is given only to a run on `main` of a devantler-tech
+repository. Let one run finish before the next one starts.
+
+#### Inputs
+
+| Key            | Type            | Default | Required | Description                                            |
+|----------------|-----------------|---------|----------|--------------------------------------------------------|
+| `news-address` | Input (string)  | -       | Yes      | The https address that gives the website's posts       |
+| `dry-run`      | Input (boolean) | `false` | No       | Skip the update (validate the workflow interface only) |
 
 </details>
 

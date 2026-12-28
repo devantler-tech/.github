@@ -1,0 +1,80 @@
+name: 📰 Update Website News
+
+on:
+  workflow_call:
+    inputs:
+      news-address:
+        description: >-
+          The https address that gives the website's posts, such as the one the
+          customer portal shows for a project
+        required: true
+        type: string
+      dry-run:
+        description: "Skip the update (validate the workflow interface only)"
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+jobs:
+  update-website-news:
+    name: Update website news
+    if: ${{ !inputs.dry-run }}
+    timeout-minutes: 10
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      # Proves the caller's identity to the GitHub token broker. Callers must grant
+      # it too: a reusable job that asks for more than its caller grants fails at
+      # startup.
+      id-token: write
+    steps:
+      - name: 🛡️ Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: 📑 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ⚙️ Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # The website's own command. It refuses the whole list when one post can't be
+      # shown, and leaves the file as it was. It needs no installed packages.
+      - name: 📥 Fetch the posts
+        shell: bash
+        env:
+          NEWS_ADDRESS: ${{ inputs.news-address }}
+        run: node src/lib/fetch-news.ts "$NEWS_ADDRESS"
+
+      - name: 📑 Checkout shared helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .devantler-tech-actions
+          persist-credentials: false
+
+      # The broker grants this token through the organization policy
+      # .github/chainguard/update-website-news.sts.yaml: contents and pull request
+      # write, scoped to the calling repository only. The action's post step revokes it.
+      - name: 🔑 Get a token from the token broker
+        id: app-token
+        uses: octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05 # v1.1.1
+        with:
+          domain: sts.platform.devantler.tech
+          scope: devantler-tech
+          identity: update-website-news
+
+      - name: 📰 Propose the newest posts
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: bash .devantler-tech-actions/.github/scripts/propose-website-news.sh "$BASE_SHA"
