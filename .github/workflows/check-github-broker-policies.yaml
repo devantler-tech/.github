@@ -146,7 +146,7 @@ jobs:
             },
             "portal-project-code": {
               "issuer": "https://oidc.platform.devantler.tech",
-              "subject": "system:serviceaccount:business-site:business-site-web",
+              "subject": "system:serviceaccount:business-site:default",
               "repository_ids": [1247203767],
               "permissions": {"contents": "read", "metadata": "read"}
             }
