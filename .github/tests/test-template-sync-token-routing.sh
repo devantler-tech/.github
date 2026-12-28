@@ -90,13 +90,16 @@ yq -o=json '.' "$workflow" |
     --arg publish_token "$expected_token" --arg read_token "$read_token" '
       .jobs["template-sync"] as $publish |
       .jobs.preview as $preview |
+      $preview.steps[2].with.ref as $helper_ref |
       ($publish.steps[0:7] | map(select(.id != "app-token")) |
-        walk(if type == "string" and . == $publish_token then $read_token else . end)) as $read_steps |
+        walk(if type == "string" and . == $publish_token then $read_token else . end) |
+        .[2].with.repository = "devantler-tech/.github" | .[2].with.ref = $helper_ref) as $read_steps |
       .on.workflow_call.inputs.preview.default == false and
       $publish.if == $publish_guard and
       $preview.if == $preview_guard and
       $preview.permissions == {"contents":"read"} and
       $preview.env == $publish.env and
+      ($helper_ref | test("^[a-f0-9]{40}$")) and
       ($preview.steps | length) == 7 and
       $preview.steps[0:6] == $read_steps and
       ($preview.steps[5] | (.uses | startswith("AndreasAugustin/actions-template-sync@"))

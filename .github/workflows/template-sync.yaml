@@ -345,8 +345,10 @@ jobs:
         if: ${{ inputs.merge-template-ignore-entries }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
+          # Preview runs against caller-selected commits. Keep its executable
+          # helper pinned to reviewed shared-repository code.
+          repository: devantler-tech/.github
+          ref: dfc363df65f29049751a3f9327cc146c78f34943
           path: .devantler-tech-actions
           persist-credentials: false
       - name: 🧩 Merge the template's ignore entries
