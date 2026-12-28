@@ -933,8 +933,8 @@ caller's CI trust boundary before review.
 `GITHUB_TOKEN` can never change files under `.github/workflows`, and one such change stops the whole sync.
 Set `leave-out-workflow-files: true` to keep those files as they are. The ones the template changed are
 listed in a comment on the pull request and in the run summary. Outside devantler-tech this is the only
-token available. It needs one setting that GitHub turns off by default: *Settings → Actions → General →
-Allow GitHub Actions to create and approve pull requests*.
+token available. It needs one setting that GitHub turns off by default: _Settings → Actions → General →
+Allow GitHub Actions to create and approve pull requests_.
 
 Set `use-app-token: true` only when CI must run before
 the sync PR is reviewed. This opt-in gets a write-scoped botantler App token from the GitHub token
