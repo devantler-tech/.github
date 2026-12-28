@@ -180,8 +180,9 @@ for COMPARE_REPO in devantler-tech/actions devantler-tech/.github; do
   [[ "$rc" -eq 0 ]] || fail "preview — the pin checks failed: $(cat "$dir/error")"
   expected_diff="$(git -C "$r" diff --stat "$base" "$expected")"
   [[ "$(cat "$dir/output")" == "$expected_diff" ]] || fail "preview — diff does not match the corrected tree"
-  [[ -s "$dir/gh.log" ]] && ! grep -vE '^GET repos/[^/]+/[^/]+/compare/' "$dir/gh.log" ||
+  if [[ ! -s "$dir/gh.log" ]] || grep -qvE '^GET repos/[^/]+/[^/]+/compare/' "$dir/gh.log"; then
     fail "preview — API access was not limited to read-only catalogue comparisons"
+  fi
   : >"$dir/gh.log"
   run_case "$dir" "$expected"
   [[ "$rc" -eq 0 ]] || fail "downgrade — the helper failed instead of signing the corrected tree (signed '$(cat "$dir/wrong-tree" 2>/dev/null)'): $(cat "$dir/error")"

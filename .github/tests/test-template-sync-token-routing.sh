@@ -84,7 +84,7 @@ preview_mode='${{ inputs.preview }}'
 preview_branch="\${{ format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) }}"
 # shellcheck disable=SC2016
 read_token='${{ github.token }}'
-app_enabled='${{ inputs.use-app-token }}'
+app_enabled="\${{ inputs.use-app-token }}"
 preview_action='$/.github/actions/template-sync-preview'
 action_file="$(dirname "${BASH_SOURCE[0]}")/../actions/template-sync-preview/action.yaml"
 action_json="$(yq -o=json '.' "$action_file")"
