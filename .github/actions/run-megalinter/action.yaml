@@ -5,6 +5,9 @@ inputs:
   flavor:
     description: MegaLinter flavor to run (cupcake or go).
     required: true
+  defer-lint-verdict:
+    description: Let the caller's required native-report check decide whether reported findings are allowed.
+    default: "false"
 runs:
   using: composite
   steps:
@@ -13,6 +16,7 @@ runs:
       env:
         ACTION_PATH: ${{ github.action_path }}
         FLAVOR: ${{ inputs.flavor }}
+        DEFER_LINT_VERDICT: ${{ inputs.defer-lint-verdict }}
         # The settings that GitHub would give a Docker action: those of the workflow, job and step.
         SETTINGS: ${{ toJSON(env) }}
       run: bash "$ACTION_PATH/run.sh"

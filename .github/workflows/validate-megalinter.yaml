@@ -381,11 +381,10 @@ jobs:
         uses: $/.github/actions/tolerate-unavailable-sites
       - name: Run MegaLinter
         id: scan
-        # The verdict below decides, because only it knows which linters may have findings.
-        continue-on-error: ${{ inputs.linters-with-open-findings != '' }}
         uses: $/.github/actions/run-megalinter
         with:
           flavor: ${{ inputs.flavor }}
+          defer-lint-verdict: ${{ inputs.linters-with-open-findings != '' }}
         env:
           DEFAULT_WORKSPACE: ${{ steps.scope.outputs.workspace }}
           MEGALINTER_CONFIG: ${{ steps.scope.outputs.workspace }}/.mega-linter.yml
