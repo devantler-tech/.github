@@ -269,6 +269,29 @@ func TestSecondTryDecides(t *testing.T) {
 	}
 }
 
+// Lychee asks an address once and calls every repeated link to it "cached", without the reason.
+func TestRepeatedLinkIsJudgedLikeTheFirst(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct{ live, cached, failures int }{
+		"site is back":               {live: http.StatusOK},
+		"page is gone":               {live: http.StatusNotFound, failures: 2},
+		"site refused the first try": {live: http.StatusOK, cached: http.StatusForbidden},
+		"page was gone at first":     {live: http.StatusOK, cached: http.StatusNotFound, failures: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			address := answering(t, test.live)
+			repeated := entry(address, "Error (cached)")
+			repeated.Status.Code = test.cached
+			rows := map[string][]link{"a.md": {entry(address, "Network error: x"), repeated}}
+			var out bytes.Buffer
+			if failures, _ := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, askBudget); failures != test.failures {
+				t.Fatalf("%d failures, want %d:\n%s", failures, test.failures, out.String())
+			}
+		})
+	}
+}
+
 // A page that answers on the second try can still lack the heading.
 func TestSecondTryDoesNotReadHeadings(t *testing.T) {
 	t.Parallel()
