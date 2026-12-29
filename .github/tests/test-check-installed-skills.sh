@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exercise the catalogue entrypoint with local Git history and recorded queue responses.
+# Exercise the catalogue entrypoint with local Git history and recorded pull request responses.
 set -euo pipefail
 root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 guard="$root/actions/check-installed-skills/check-installed-skills.sh"
@@ -10,10 +10,12 @@ skills=.agents/skills
 imported="$skills/imported"
 reference="$imported/references/topics/overview.md"
 upstream=example-org/skills-source
-queue_updater=botantler-1
-updater="${queue_updater}[bot]"
+updater="botantler-1[bot]"
 update_branch=deps/agent-skills-update
 cases=0
+number=101
+# Whether a merge group case has to read its pull request.
+lookup=yes
 
 fixture_git() {
   env -i PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file \
@@ -25,28 +27,12 @@ cat >"$work/bin/gh" <<'GH'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' called >>"$GH_FIXTURE_CALLS"
-[[ "$#" -ge 2 && "$1" == api && "$2" == graphql ]] || {
-  echo 'unexpected gh invocation' >&2
-  exit 99
-}
-query=''
-owner=''
-repo=''
-branch=''
-for argument in "${@:3}"; do
-  case "$argument" in
-    query=*) query="${argument#query=}" ;;
-    owner=*) owner="${argument#owner=}" ;;
-    repo=*) repo="${argument#repo=}" ;;
-    base=*) branch="${argument#base=}" ;;
-  esac
-done
-[[ "$query" == query*mergeQueue* && "$owner" == devantler-tech && "$repo" == fixture && "$branch" == main ]] || {
-  echo 'unexpected GraphQL query or repository and branch arguments' >&2
+[[ "$#" == 2 && "$1" == api && "$2" == "repos/devantler-tech/fixture/pulls/$GH_FIXTURE_NUMBER" ]] || {
+  echo "unexpected gh invocation: $*" >&2
   exit 99
 }
 if [[ "$GH_FIXTURE_STATUS" != 0 ]]; then
-  echo 'fixture GraphQL request failed' >&2
+  echo 'fixture pull request read failed' >&2
   exit "$GH_FIXTURE_STATUS"
 fi
 cat "$GH_FIXTURE_RESPONSE"
@@ -84,7 +70,7 @@ commit_case() {
 }
 
 expect_guard() {
-  local label="$1" expected="$2" diagnostic="$3" event="$4" head actual=0
+  local label="$1" expected="$2" diagnostic="$3" event="$4" head called actual=0
   shift 4
   head="$(fixture_git -C "$checkout" rev-parse HEAD)"
   : >"$work/gh-calls"
@@ -92,16 +78,19 @@ expect_guard() {
     GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=file \
     GITHUB_EVENT_NAME="$event" GITHUB_REPOSITORY=devantler-tech/fixture \
     BASE_REF=main BASE_SHA="$base" HEAD_SHA="$head" \
+    HEAD_REF="refs/heads/gh-readonly-queue/main/pr-$number-$base" GH_FIXTURE_NUMBER="$number" \
     PR_ACTOR=developer PR_HEAD_BRANCH=manual-edit PR_SAME_REPOSITORY=true \
-    GH_FIXTURE_CALLS="$work/gh-calls" GH_FIXTURE_RESPONSE="$work/queue.json" GH_FIXTURE_STATUS=0 \
+    GH_FIXTURE_CALLS="$work/gh-calls" GH_FIXTURE_RESPONSE="$work/pull.json" GH_FIXTURE_STATUS=0 \
     "$@" bash "$guard") >"$work/output" 2>&1 || actual=$?
   if [[ "$actual" != "$expected" ]] || { [[ -n "$diagnostic" ]] && ! grep -qiF "$diagnostic" "$work/output"; }; then
     printf 'FAIL: %s expected exit %s and diagnostic %q, got exit %s\n' "$label" "$expected" "$diagnostic" "$actual" >&2
     cat "$work/output" >&2
     exit 1
   fi
-  if [[ "$event" == merge_group && ! -s "$work/gh-calls" || "$event" == pull_request && -s "$work/gh-calls" ]]; then
-    printf 'FAIL: %s made an unexpected GraphQL lookup or omitted a required lookup\n' "$label" >&2
+  called=no
+  [[ ! -s "$work/gh-calls" ]] || called=yes
+  if [[ "$event" == merge_group && "$called" != "$lookup" || "$event" == pull_request && "$called" == yes ]]; then
+    printf 'FAIL: %s made an unexpected pull request read or left out a required one\n' "$label" >&2
     exit 1
   fi
   if [[ "$(fixture_git -C "$checkout" rev-parse HEAD)" != "$head" || -n "$(fixture_git -C "$checkout" status --porcelain)" ]]; then
@@ -160,57 +149,79 @@ printf '%s\n' 'Changed repository documentation.' >>"$checkout/README.md"
 commit_case 'Edit repository documentation' >/dev/null
 expect_guard 'unrelated edit is allowed' 0 '' pull_request
 
-queue_node() {
-  jq -cn --arg base "$1" --arg head "$2" --arg actor "$3" --arg branch "$4" --argjson number "$5" --arg actor_type "${6:-User}" '
-    {baseCommit:{oid:$base},headCommit:{oid:$head},pullRequest:{author:{login:$actor,__typename:$actor_type},
-      headRefName:$branch,baseRefName:"main",isCrossRepository:false,number:$number}}'
+# queued_pull <number> <login> <type> <branch>: the pull request GitHub returns for the merge group.
+queued_pull() {
+  number="$1"
+  jq -n --argjson number "$1" --arg actor "$2" --arg type "$3" --arg branch "$4" '
+    {number:$number,user:{login:$actor,type:$type},base:{ref:"main"},
+      head:{ref:$branch,repo:{full_name:"devantler-tech/fixture"}}}' >"$work/pull.json"
 }
 
-queue_response() {
-  printf '%s\n' "$@" | jq -s --arg base "$base" '
-    {data:{repository:{ref:{target:{oid:$base}},mergeQueue:{configuration:{mergeMethod:"SQUASH"},
-      entries:{totalCount:length,nodes:.}}}}}' >"$work/queue.json"
+change_pull() {
+  jq "$1" "$work/pull.json" >"$work/changed.json"
+  mv "$work/changed.json" "$work/pull.json"
 }
 
 new_case queue
 printf '%s\n' 'Scheduled refresh.' >>"$checkout/$reference"
 refresh="$(commit_case 'Squash queued skill refresh')"
-refresh_node="$(queue_node "$base" "$refresh" "$queue_updater" "$update_branch" 101 Bot)"
-queue_response "$refresh_node"
+queued_pull 101 "$updater" Bot "$update_branch"
 expect_guard 'queued updater refresh is allowed without PR event identity' 0 '' merge_group \
   PR_ACTOR='' PR_HEAD_BRANCH='' PR_SAME_REPOSITORY=''
 
-queue_response "$(jq -c '.pullRequest.author.login += "-lookalike"' <<<"$refresh_node")"
+change_pull '.user.login = "botantler-1-lookalike[bot]"'
 expect_guard 'queued refresh with the wrong actor is refused' 1 "$upstream" merge_group
-queue_response "$(jq -c '.pullRequest.author.__typename = "User"' <<<"$refresh_node")"
+queued_pull 101 "$updater" User "$update_branch"
 expect_guard 'queued User with the updater login is refused' 1 "$upstream" merge_group
-queue_response "$(jq -c '.pullRequest.headRefName += "-extra"' <<<"$refresh_node")"
+queued_pull 101 "$updater" Bot "${update_branch}-extra"
 expect_guard 'queued refresh with the wrong branch is refused' 1 "$upstream" merge_group
-queue_response "$(jq -c '.pullRequest.isCrossRepository = true' <<<"$refresh_node")"
+queued_pull 101 "$updater" Bot "$update_branch"
+change_pull '.head.repo.full_name = "someone/fixture"'
 expect_guard 'queued refresh from a fork is refused' 1 "$upstream" merge_group
+change_pull '.head.repo = null'
+expect_guard 'queued refresh from a deleted fork is refused' 1 "$upstream" merge_group
 
+queued_pull 101 "$updater" Bot "$update_branch"
+expect_guard 'a failed pull request read fails closed' 2 'UNKNOWN' merge_group GH_FIXTURE_STATUS=1
+change_pull '.number = 102'
+expect_guard 'another pull request in the answer fails closed' 2 'UNKNOWN' merge_group GH_FIXTURE_NUMBER=101
+queued_pull 101 "$updater" Bot "$update_branch"
+change_pull '.base.ref = "release"'
+expect_guard 'a pull request for another base branch fails closed' 2 'UNKNOWN' merge_group
+queued_pull 101 "$updater" Bot "$update_branch"
+change_pull 'del(.user)'
+expect_guard 'an answer without an author fails closed' 2 'UNKNOWN' merge_group
+
+lookup=no
+expect_guard 'a merge group branch for another base commit fails closed' 2 'UNKNOWN' merge_group \
+  HEAD_REF="refs/heads/gh-readonly-queue/main/pr-101-$refresh"
+expect_guard 'a branch outside the merge queue fails closed' 2 'UNKNOWN' merge_group HEAD_REF=refs/heads/main
+expect_guard 'a missing merge group branch fails closed' 2 'UNKNOWN' merge_group HEAD_REF=
+expect_guard 'a merge group branch without a number fails closed' 2 'UNKNOWN' merge_group \
+  HEAD_REF="refs/heads/gh-readonly-queue/main/pr--$base"
+
+queued_pull 101 "$updater" Bot "$update_branch"
+# The branch names only the pull request that GitHub added last.
 printf '%s\n' 'Unrelated queued edit.' >>"$checkout/README.md"
-documentation="$(commit_case 'Squash queued documentation change')"
-documentation_node="$(queue_node "$refresh" "$documentation" developer documentation 102)"
-queue_response "$refresh_node" "$documentation_node"
-expect_guard 'queued updater with an unrelated manual PR is allowed' 0 '' merge_group
+commit_case 'Squash queued documentation change' >/dev/null
+expect_guard 'an earlier refresh in the group cannot borrow the last identity' 1 "$upstream" merge_group
+lookup=yes
 
-printf '%s\n' 'Manual edit queued alongside a refresh.' >>"$checkout/$imported/SKILL.md"
-manual="$(commit_case 'Squash queued manual skill edit')"
-manual_node="$(queue_node "$documentation" "$manual" developer manual-edit 103)"
-queue_response "$refresh_node" "$documentation_node" "$manual_node"
-expect_guard 'queued updater cannot exempt a manual skill edit' 1 "$upstream" merge_group \
+new_case queued-documentation
+printf '%s\n' 'Unrelated queued edit.' >>"$checkout/README.md"
+commit_case 'Squash queued documentation change' >/dev/null
+lookup=no
+expect_guard 'a queued change outside the skills needs no pull request read' 0 '' merge_group GH_FIXTURE_STATUS=1
+lookup=yes
+printf '%s\n' 'Scheduled refresh.' >>"$checkout/$reference"
+commit_case 'Squash queued skill refresh' >/dev/null
+expect_guard 'a queued refresh behind an unrelated change is allowed' 0 '' merge_group
+
+printf '%s\n' 'Manual edit queued behind a refresh.' >>"$checkout/$imported/SKILL.md"
+commit_case 'Squash queued manual skill edit' >/dev/null
+base="$(fixture_git -C "$checkout" rev-parse HEAD^)"
+queued_pull 103 developer User manual-edit
+expect_guard 'a queued manual skill edit is refused' 1 "$upstream" merge_group \
   PR_ACTOR="$updater" PR_HEAD_BRANCH="$update_branch"
-
-queue_response "$refresh_node" "$documentation_node"
-expect_guard 'missing queue entry for the event head fails closed' 2 'UNKNOWN' merge_group
-
-queue_response "$refresh_node" "$documentation_node" "$manual_node"
-jq '.data.repository.mergeQueue.entries.totalCount += 1' "$work/queue.json" >"$work/truncated.json"
-mv "$work/truncated.json" "$work/queue.json"
-expect_guard 'truncated queue results fail closed' 2 'UNKNOWN' merge_group
-
-queue_response "$refresh_node" "$documentation_node" "$manual_node"
-expect_guard 'GraphQL failure fails closed' 2 'UNKNOWN' merge_group GH_FIXTURE_STATUS=1
 
 printf 'PASS: %d installed-skill guard scenarios\n' "$cases"
