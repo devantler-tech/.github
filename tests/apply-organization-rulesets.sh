@@ -68,13 +68,13 @@ expect() {
 }
 unwritten() { [ ! -s "$WRITES" ] || fail "$1, but something was written"; }
 
-# The write leaves out KSail and keeps everything the file does not declare.
+# The write leaves out the repositories with their own scan and keeps everything the file does not declare.
 reset
 expect 0 "UPDATED  ruleset.json (1 bypass actors, not declared)"
 grep -qF 'was: {"conditions"' "$tmp/out" || fail "the previous ruleset is not in the log"
 jq -e '. == {repositoryRulesetId: "RRS_x", name: "Require code quality results", target: "BRANCH",
   enforcement: "ACTIVE", conditions: {refName: {include: ["~DEFAULT_BRANCH"], exclude: []},
-    repositoryName: {include: ["~ALL"], exclude: ["ksail"], protected: true}},
+    repositoryName: {include: ["~ALL"], exclude: ["khoist", "ksail", "provider-cloudflare"], protected: true}},
   rules: [{type: "CODE_QUALITY", parameters: {codeQuality: {severity: "ALL"}}}]}' "$WRITES" >/dev/null ||
   fail "the write is not the declared ruleset"
 
