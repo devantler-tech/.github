@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Pins the reconciler for repositories with their own CodeQL scan against an offline stand-in for GitHub.
+# Pins the security configuration reconciler against an offline stand-in for GitHub.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-apply="$repo_root/scripts/apply-own-codeql-scan.sh"
+apply="$repo_root/scripts/apply-security-configurations.sh"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 fail() {
-  echo "apply-own-codeql-scan test: $*" >&2
+  echo "apply-security-configurations test: $*" >&2
   [ ! -f "$tmp/out" ] || cat "$tmp/out" >&2
   exit 1
 }
@@ -17,7 +17,7 @@ fail() {
 # GitHub, it fills a feature that a new configuration doesn't name with `disabled`, and a repository moves
 # away from the configuration it had. FAIL names a call that fails, SLOW leaves an attachment unfinished, and
 # EXTRA_FEATURE stands for a feature GitHub adds later.
-mkdir "$tmp/bin"
+mkdir "$tmp/bin" "$tmp/dir"
 cat >"$tmp/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -28,7 +28,7 @@ case "${FAIL-}" in ?*) [[ "$*" != *"$FAIL"* ]] || { echo "HTTP 403: refused" >&2
 change() { jq "$@" "$STATE" >"$STATE.next" && mv "$STATE.next" "$STATE"; }
 case "$*" in
 "--paginate $base?per_page=100") jq '.configurations' "$STATE" ;;
-"--paginate $base/"*"/repositories?per_page=100")
+"--paginate $base/"*"/repositories?per_page=100"*)
   id="${2#"$base/"}"
   jq --argjson id "${id%%/*}" '[.attached[] | select(.id == $id) | {status, repository: {name}}]' "$STATE"
   ;;
@@ -37,7 +37,7 @@ case "$*" in
 "-X POST $base --input "*)
   jq -c '{create: .}' "$5" >>"$WRITES"
   # shellcheck disable=SC2016
-  change --slurpfile body "$5" '.configurations += [{id: 9, target_type: "organization", advanced_security: "disabled",
+  change --slurpfile body "$5" '.configurations += [{id: ((env.NEW_ID // "9") | tonumber), target_type: "organization", advanced_security: "disabled",
     dependency_graph: "enabled", dependabot_alerts: "disabled", secret_scanning: "disabled"} + $body[0]
     + (if env.EXTRA_FEATURE == "1" then {new_feature: "disabled"} else {} end)]'
   jq '.configurations[-1]' "$STATE"
@@ -71,12 +71,18 @@ reset() {
     repositories: (["one", "two", "three"] | to_entries
       | map({id: (.key + 101), name: .value, private: false, archived: false}))} | '"${1:-.}" >"$STATE"
   : >"$WRITES"
-  echo '{"name": "Own", "description": "d", "repositories": ["one", "two"]}' >"$tmp/file.json"
+  rm -f "$tmp/dir/other.json"
+  declare_own '"one", "two"'
+}
+# declare_own <repositories>
+declare_own() {
+  echo '{"name": "Own", "description": "d", "code_scanning_default_setup": "disabled", "repositories": ['"$1"']}' \
+    >"$tmp/dir/own.json"
 }
 # expect <exit code> <text in the output>
 expect() {
   local code=0
-  bash "$apply" --org fix --file "$tmp/file.json" >"$tmp/out" 2>&1 || code=$?
+  bash "$apply" --org fix --dir "$tmp/dir" >"$tmp/out" 2>&1 || code=$?
   [ "$code" = "$1" ] || fail "expected exit $1, got $code"
   grep -qF -- "$2" "$tmp/out" || fail "the output does not contain: $2"
 }
@@ -85,7 +91,7 @@ unattached() { ! grep -q '"attach"' "$WRITES" || fail "$1, but a repository was 
 
 # A new configuration turns off the default scan only, and exactly the named repositories get it.
 reset
-expect 0 "CREATED  configuration 9"
+expect 0 "CREATED  own.json (configuration 9)"
 grep -qF "one was: Recommended" "$tmp/out" || fail "the configuration it had before is not in the log"
 grep -qF "two was: no configuration" "$tmp/out" || fail "a repository without a configuration is not in the log"
 grep -qxF "ATTACHED two" "$tmp/out" || fail "two was not attached"
@@ -97,36 +103,53 @@ jq -se '.[1].attach == {scope: "selected", selected_repository_ids: [101, 102]}'
 
 # A second run changes nothing, and a new name is the only one attached.
 : >"$WRITES"
-expect 0 "IN-SYNC  two"
+expect 0 "IN-SYNC  own.json (configuration 9)"
 unwritten "everything already matched"
-echo '{"name": "Own", "description": "d", "repositories": ["one", "three", "two"]}' >"$tmp/file.json"
+declare_own '"one", "three", "two"'
 expect 0 "ATTACHED three"
 jq -se '. == [{attach: {scope: "selected", selected_repository_ids: [103]}}]' "$WRITES" >/dev/null ||
   fail "more than the new repository was written"
 
-# A repository that is not in the file any more is reported and left alone.
+# A repository that no file names any more stops the run, also when the configuration needs a correction,
+# because that would reach the repository.
 : >"$WRITES"
-echo '{"name": "Own", "description": "d", "repositories": ["one", "two"]}' >"$tmp/file.json"
-expect 1 "EXTRA    three"
-unwritten "a repository was extra"
+declare_own '"one", "two"'
+expect 2 "Own is attached to a repository that is in no file: three"
+jq '.configurations[1].secret_scanning = "disabled"' "$STATE" >"$tmp/s"
+cp "$tmp/s" "$STATE"
+expect 2 "Own is attached to a repository that is in no file: three"
+unwritten "a repository was in no file"
+
+# Moving its name to another file moves the repository.
+echo '{"name": "Default", "description": "d", "code_scanning_default_setup": "enabled", "repositories": ["three"]}' \
+  >"$tmp/dir/other.json"
+NEW_ID=10 expect 0 "three was: Own"
+grep -qxF "ATTACHED three" "$tmp/out" || fail "three was not moved"
+jq -e '[.attached[] | select(.name == "three") | .id] == [10]
+  and (.configurations[] | select(.id == 10) | .code_scanning_default_setup == "enabled")' "$STATE" >/dev/null ||
+  fail "three doesn't have the default scan again"
+rm "$tmp/dir/other.json"
 
 # A configuration that someone changed by hand is set back.
-jq '.configurations[1].secret_scanning = "disabled" | .attached |= map(select(.name != "three"))' "$STATE" >"$tmp/s"
+jq '(.configurations[] | select(.id == 9)).secret_scanning = "disabled"' "$STATE" >"$tmp/s"
 cp "$tmp/s" "$STATE"
-IGNORE_WRITE=1 expect 1 "MISMATCH configuration 9"
+jq '.attached |= map(select(.name != "two"))' "$STATE" >"$tmp/s"
+cp "$tmp/s" "$STATE"
+: >"$WRITES"
+IGNORE_WRITE=1 expect 1 "MISMATCH own.json: configuration 9 did not read back as sent"
 unattached "the change was not stored"
-expect 0 "UPDATED  configuration 9"
+expect 0 "UPDATED  own.json (configuration 9)"
 
 # Nothing is attached when the configuration would change something else, or a write is refused.
 reset
-EXTRA_FEATURE=1 expect 1 "MISMATCH configuration 9 did not read back as sent"
+EXTRA_FEATURE=1 expect 1 "MISMATCH own.json: configuration 9 did not read back as sent"
 unattached "a new feature was switched off"
 reset
-FAIL="-X POST" expect 1 "FAILED   configuration: HTTP 403"
+FAIL="-X POST" expect 1 "FAILED   own.json: HTTP 403"
 reset
-FAIL=/attach expect 1 "FAILED   attach: HTTP 403"
+FAIL=/attach expect 1 "FAILED   own.json: attach: HTTP 403"
 reset
-SLOW=1 expect 1 "MISMATCH not attached after the wait: one two"
+SLOW=1 expect 1 "MISMATCH own.json: not attached after the wait: one two"
 
 # Nothing is written when something can't be read, a repository doesn't qualify or the file is wrong.
 for call in "configurations?per_page" "/repositories?" repos/fix/two; do
@@ -142,16 +165,26 @@ done
 reset '.configurations += [{id: 2, name: "Own"}, {id: 3, name: "Own"}]'
 expect 2 "more than one configuration"
 unwritten "two configurations had the name"
-for change in 'del(.name)' '.repositories = []' '.repositories = ["two", "one"]' '.repositories = ["../x"]' '.repos = []'; do
+for change in 'del(.name)' '.repositories = []' '.repositories = ["two", "one"]' '.repositories = ["../x"]' '.repos = []' \
+  '.code_scanning_default_setup = "not_set"'; do
   reset
-  jq "$change" "$tmp/file.json" >"$tmp/next"
-  mv "$tmp/next" "$tmp/file.json"
+  jq "$change" "$tmp/dir/own.json" >"$tmp/next"
+  mv "$tmp/next" "$tmp/dir/own.json"
   expect 2 "is not a complete declaration"
   unwritten "the file was changed with $change"
 done
 
-# The file in this repository is complete.
-FAIL="configurations?per_page" bash "$apply" --org fix >"$tmp/out" 2>&1 || true
-grep -qF "configurations could not be read" "$tmp/out" || fail "the committed declaration is refused"
+for change in '.name = "Another"' '.repositories = ["three"]'; do
+  reset
+  jq "$change" "$tmp/dir/own.json" >"$tmp/dir/other.json"
+  expect 2 "two files declare the same configuration or the same repository"
+  unwritten "two files overlapped after $change"
+done
+rm "$tmp/dir/"*.json
+expect 2 "no configuration files"
 
-echo "apply-own-codeql-scan test: ok"
+# The files in this repository are complete.
+FAIL=repos/fix/ bash "$apply" --org fix >"$tmp/out" 2>&1 || true
+grep -qF "could not be read: HTTP 403" "$tmp/out" || fail "the committed declaration is refused"
+
+echo "apply-security-configurations test: ok"

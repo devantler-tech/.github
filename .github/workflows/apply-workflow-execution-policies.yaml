@@ -25,7 +25,7 @@ on:
       - organization-rulesets/**
       - organization-security-configurations/**
       - scripts/apply-organization-rulesets.sh
-      - scripts/apply-own-codeql-scan.sh
+      - scripts/apply-security-configurations.sh
       - scripts/apply-workflow-execution-policies.sh
       - scripts/validate-workflow-execution-policies.sh
       - scripts/workflow-policy-selectors.jq
@@ -85,9 +85,9 @@ jobs:
           ORG: ${{ github.repository_owner }}
         run: bash scripts/apply-organization-rulesets.sh --org "$ORG"
 
-      - name: 🛡️ Turn off the default CodeQL scan where a repository runs its own
+      - name: 🛡️ Apply the organization security configurations
         if: ${{ !cancelled() && steps.app-token.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           ORG: ${{ github.repository_owner }}
-        run: bash scripts/apply-own-codeql-scan.sh --org "$ORG"
+        run: bash scripts/apply-security-configurations.sh --org "$ORG"

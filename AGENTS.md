@@ -167,7 +167,7 @@ bash tests/workflow-execution-actors.sh  # live actor IDs/types observed per wor
 bash tests/workflow-execution-policies.sh # reviewed execution policies are valid desired state
 bash tests/apply-workflow-execution-policies.sh # the policy reconciler, against an offline API stand-in
 bash tests/apply-organization-rulesets.sh # the ruleset reconciler, against an offline API stand-in
-bash tests/apply-own-codeql-scan.sh # the reconciler for repositories with their own CodeQL scan, the same way
+bash tests/apply-security-configurations.sh # the security configuration reconciler, the same way
 ```
 
 Those nineteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and

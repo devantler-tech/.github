@@ -5229,8 +5229,8 @@ jobs:
       - name: 🧪 Test organization ruleset reconciler
         run: bash tests/apply-organization-rulesets.sh
 
-      - name: 🧪 Test the reconciler for repositories with their own CodeQL scan
-        run: bash tests/apply-own-codeql-scan.sh
+      - name: 🧪 Test security configuration reconciler
+        run: bash tests/apply-security-configurations.sh
 
       # The drift check itself reads live GitHub state and runs on a schedule
       # (repository-drift-check.yaml); this only pins its comparison logic,
