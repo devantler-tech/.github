@@ -32,56 +32,58 @@ merge_group) ;;
 esac
 
 [[ "${GITHUB_REPOSITORY:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && -n "${BASE_REF:-}" ]] ||
-  unknown 'merge queue lookup requires the repository and base branch'
+  unknown 'a merge group check requires the repository and base branch'
 BASE_REF="${BASE_REF#refs/heads/}"
+
+# GitHub names the branch of a merge group after the pull request it adds and the commit it adds it to.
+queue_ref="${HEAD_REF:-}"
+queue_ref="${queue_ref#refs/heads/}"
+queued="${queue_ref#"gh-readonly-queue/$BASE_REF/pr-"}"
+number="${queued%"-$BASE_SHA"}"
+[[ "$queue_ref" == "gh-readonly-queue/$BASE_REF/pr-$number-$BASE_SHA" && "$number" =~ ^[1-9][0-9]*$ ]] ||
+  unknown 'the merge group branch does not name its pull request and base commit'
+
 if ! commits="$(git --no-replace-objects rev-list --first-parent --reverse "$BASE_SHA..$HEAD_SHA")"; then
   unknown 'the merge group commits are not available in the checkout'
 fi
 [[ -n "$commits" ]] || unknown 'the merge group has no candidate commits'
 
-queue_query="$(
-  cat <<'GRAPHQL'
-query($owner:String!,$repo:String!,$base:String!){
-  repository(owner:$owner,name:$repo){mergeQueue(branch:$base){
-    configuration{mergeMethod}
-    entries(first:100){totalCount nodes{baseCommit{oid} headCommit{oid}
-      pullRequest{number author{__typename login} headRefName baseRefName isCrossRepository}}}
-  }}
+# Sets actor and branch when the queued pull request comes from an App's branch in this repository.
+# A workflow token cannot read the merge queue itself, so this reads the pull request.
+identify_queued_pull() {
+  local pull
+  if ! pull="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")"; then
+    unknown "could not read queued pull request #$number from GitHub"
+  fi
+  jq -e --argjson number "$number" --arg base "$BASE_REF" '
+    .number == $number and .base.ref == $base and
+    (.user.login | type) == "string" and (.head.ref | type) == "string"
+  ' <<<"$pull" >/dev/null || unknown "the details of queued pull request #$number are incomplete"
+  if jq -e --arg repository "$GITHUB_REPOSITORY" '
+    .user.type == "Bot" and .head.repo.full_name == $repository
+  ' <<<"$pull" >/dev/null; then
+    actor="$(jq -r '.user.login' <<<"$pull")"
+    branch="$(jq -r '.head.ref' <<<"$pull")"
+  fi
 }
-GRAPHQL
-)"
-if ! queue="$(gh api graphql -f query="$queue_query" \
-  -f owner="${GITHUB_REPOSITORY%%/*}" -f repo="${GITHUB_REPOSITORY#*/}" -f base="$BASE_REF")"; then
-  unknown 'could not read merge queue entries from GitHub'
-fi
-if ! entries="$(jq -ce '
-  .data.repository.mergeQueue | select(.configuration.mergeMethod == "SQUASH") |
-  .entries | select((.totalCount | type) == "number" and (.nodes | type) == "array") |
-  select(.totalCount == (.nodes | length)) | .nodes
-' <<<"$queue")"; then
-  unknown 'merge queue evidence is incomplete or the queue does not squash'
-fi
 
 previous="$BASE_SHA"
 while IFS= read -r candidate; do
   if ! parent="$(git --no-replace-objects rev-parse --verify "$candidate^1")" || [[ "$parent" != "$previous" ]]; then
     unknown 'merge group commits do not form a first-parent chain from the event base'
   fi
-  if ! pull="$(jq -ce --arg candidate "$candidate" --arg previous "$previous" \
-    --arg base "$BASE_SHA" --arg branch "$BASE_REF" '
-      map(select(.headCommit.oid == $candidate)) | select(length == 1) | .[0] |
-      select(.baseCommit.oid == $previous or .baseCommit.oid == $base) | .pullRequest |
-      select((.number | type) == "number" and .baseRefName == $branch and
-        (.headRefName | type) == "string" and (.isCrossRepository | type) == "boolean")
-    ' <<<"$entries")"; then
-    unknown 'a merge group commit has no unique pull request in the queue evidence'
-  fi
   actor=''
   branch=''
-  if jq -e '.isCrossRepository == false and .author.__typename == "Bot"' <<<"$pull" >/dev/null; then
-    # GraphQL returns an App login without the suffix present in pull_request events.
-    actor="$(jq -r '.author.login | sub("\\[bot\\]$"; "") + "[bot]"' <<<"$pull")"
-    branch="$(jq -r '.headRefName' <<<"$pull")"
+  # Only the last commit belongs to the named pull request, so only that one can be an authorized
+  # update. A group that leaves the skills alone needs no answer from GitHub.
+  if [[ "$candidate" == "$HEAD_SHA" ]]; then
+    changed=0
+    git --no-replace-objects diff --quiet --no-ext-diff "$previous" "$candidate" -- .agents/skills || changed=$?
+    case "$changed" in
+    0) ;;
+    1) identify_queued_pull ;;
+    *) unknown 'could not compare the skills in the merge group' ;;
+    esac
   fi
   check_change "$previous" "$candidate" "$actor" "$branch"
   previous="$candidate"

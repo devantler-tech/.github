@@ -356,9 +356,9 @@ Call [check-installed-skills.yaml](.github/workflows/check-installed-skills.yaml
 when a pull request edits an imported skill. Local skills, new installations and complete removals work
 through the same check.
 
-The workflow reads repository history and the merge queue. It identifies each change in a squash merge
-group before allowing updates from the registered updater branch in the same repository. It fails when
-it cannot identify a queue entry. Verify the shared check on real updater pull requests in KSail and
+In a squash merge group, the workflow reads the pull request that GitHub names in the queue branch. It
+allows updates from the registered updater branch in the same repository. It fails when the skills
+changed and it cannot identify that pull request. Verify the shared check on real updater pull requests in KSail and
 Platform before switching either repository's required check.
 
 <a name="workflow-create-release"></a>
