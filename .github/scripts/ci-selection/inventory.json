@@ -66,10 +66,10 @@
       "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     },
     "test-check-installed-skills-action": {
-      "if": "${{ github.event_name == 'pull_request' }}"
+      "if": "${{ github.event_name != 'merge_group' && github.event_name == 'pull_request' }}"
     },
     "test-check-installed-skills-workflow": {
-      "if": "${{ github.event_name == 'pull_request' }}"
+      "if": "${{ github.event_name != 'merge_group' && github.event_name == 'pull_request' }}"
     },
     "test-apply-signed-fixes-verifies-without-a-patch": {
       "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
