@@ -195,7 +195,8 @@ account for both active bindings, not the retired singleton rule. Agents never a
 emergency bypass or fall back to a candidate-controlled validator.
 
 Organization-required workflows ignore pull request title/body edits even when their trigger lists
-`edited`. `pr-metadata-guards.yaml` provides manually dispatched read-only feedback from reviewed main.
+`edited`. The deletion check reads the body when it runs, so re-run the failed admission check after
+adding a `Deletion-Acknowledged:` line. `pr-metadata-guards.yaml` provides manually dispatched read-only feedback from reviewed main.
 It reads the current open catalogue PR through GitHub's API, binds validators to the workflow's
 immutable source revision, and treats the candidate as data only. It refuses fork PRs and other
 bases. It has no required-status binding; the existing full CI protection still applies.

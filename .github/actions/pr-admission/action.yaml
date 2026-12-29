@@ -50,7 +50,8 @@ runs:
       shell: bash
       env:
         TRUSTED_ROOT: ${{ github.action_path }}/../../..
-        PR_BODY: ${{ github.event.pull_request.body }}
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
         BASE_DEPLOY: ${{ steps.data.outputs.base-deploy }}
         CANDIDATE_DEPLOY: ${{ steps.data.outputs.candidate-deploy }}
       run: |
@@ -58,6 +59,8 @@ runs:
           { echo 'deploy-deletions: UNKNOWN — base manifests do not render' >&2; exit 2; }
         kubectl kustomize "$CANDIDATE_DEPLOY" > "$RUNNER_TEMP/head-render.yaml" ||
           { echo 'deploy-deletions: UNKNOWN — candidate manifests do not render' >&2; exit 2; }
-        printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
+        # The event keeps the body from before an edit, so a re-run would read the old one.
+        gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.txt" ||
+          { echo 'deploy-deletions: UNKNOWN — cannot read the pull-request body' >&2; exit 2; }
         bash "$TRUSTED_ROOT/scripts/validate-deploy-deletions.sh" \
           "$RUNNER_TEMP/base-render.yaml" "$RUNNER_TEMP/head-render.yaml" "$RUNNER_TEMP/pr-body.txt"
