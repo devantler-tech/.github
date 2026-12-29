@@ -1,6 +1,6 @@
 # Switches on bookkeeper's own CodeQL scan (.github/workflows/codeql.yaml), which also runs
-# for a contributor's fork. GitHub's default scan must be off there first:
-# organization-security-configurations/README.md.
+# for a contributor's fork. Before merging, verify that the organization security configuration
+# workflow reports ATTACHED for bookkeeper. See organization-security-configurations/README.md.
 apiVersion: actions.github.m.upbound.io/v1alpha1
 kind: ActionsVariable
 metadata:
