@@ -675,15 +675,15 @@ jobs:
       - name: ✅ Verify the review ran and produced outputs
         shell: bash
         env:
-          CHANGES: ${{ steps.review.outputs.dependency-changes }}
+          HAS_DEPENDENCY_CHANGES: ${{ steps.review.outputs.dependency-changes != '' }}
         run: |
-          # dependency-changes is always emitted (JSON, "[]" when nothing changed);
-          # an empty value means the action never ran / its wiring is broken.
-          if [[ -z "$CHANGES" ]]; then
+          # A review with no changes emits "[]". Compare on the runner before launching Bash,
+          # since a large diff can exceed the process environment's per-variable size limit.
+          if [[ "$HAS_DEPENDENCY_CHANGES" != true ]]; then
             echo "::error::dependency-changes output is empty — the action did not run"
             exit 1
           fi
-          echo "Dependency review ran; dependency-changes=${CHANGES}"
+          echo 'Dependency review ran and emitted its changes output.'
 
   # Replay the pinned dependency-review action against an offline API stand-in.
   # The job token stays read-only and the action receives only a fixture token, so

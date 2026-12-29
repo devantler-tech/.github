@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # version-pin-census.sh [ROOT] — list every version pin the catalogue runs (#627).
 #
-# Scope: workflows, workflow templates, action metadata and Go modules. Each pin is one of:
+# Scope: workflows, workflow templates, action metadata, Go modules and npm toolchains.
+# Each pin is one of:
 #   tracked   Dependabot updates it: a full-SHA action reference with a version
-#             comment in a directory Dependabot's github-actions entry covers, or
-#             a module with dependencies in a gomod entry that does not ignore "*".
+#             comment in a directory Dependabot's github-actions entry covers,
+#             a module in an updating gomod entry, or a locked toolchain dependency
+#             in an npm entry that updates all dependencies in its directory.
 #   manifest  .github/version-pins.json lists it with its refresh path.
 #   violation neither, or mutable: an action ref that is not a full SHA, or an
 #             image without a digest (any branch of an image expression).
@@ -43,6 +45,9 @@ jq -r "[.[] | select(.\"package-ecosystem\" == \"github-actions\") | $updating |
   "$scratch/updates.json" >"$scratch/action-dirs" || unreadable 'github-actions directories are unreadable'
 jq -r "[.[] | select(.\"package-ecosystem\" == \"gomod\") | $updating | (.directories // [.directory])[]] | .[]" \
   "$scratch/updates.json" >"$scratch/gomod-dirs" || unreadable 'gomod directories are unreadable'
+jq -r "[.[] | select(.\"package-ecosystem\" == \"npm\") | $updating |
+  select(((.allow // []) | length) == 0 and ((.ignore // []) | length) == 0) | (.directories // [.directory])[]] | .[]" \
+  "$scratch/updates.json" >"$scratch/npm-dirs" || unreadable 'npm directories are unreadable'
 jq -r '.pins[] | .kind as $k | .pin as $p | .files[] | [$k, ., $p] | @tsv' "$manifest" >"$scratch/listed"
 
 # Dependabot's github-actions updater reads .github/workflows for "/" and action
@@ -234,6 +239,36 @@ while IFS= read -r gomod; do
     classify module "$gomod" 1 "$module"
   fi
 done <"$scratch/gomods"
+
+# A toolchain installs its committed lock. Check the paired manifest and root
+# lock records, then census the locked versions of its direct dependencies.
+if [[ -d .github/toolchains ]]; then
+  find .github/toolchains -name node_modules -prune -o \( -name package.json -o -name package-lock.json \) -print >"$scratch/npm-files"
+  sed 's@/[^/]*$@@' "$scratch/npm-files" | LC_ALL=C sort -u >"$scratch/npm-toolchains"
+  while IFS= read -r dir; do
+    package="$dir/package.json"
+    lock="$dir/package-lock.json"
+    [[ -f "$package" && ! -L "$package" && -f "$lock" && ! -L "$lock" ]] ||
+      unreadable "$dir requires a regular package.json and package-lock.json"
+    pins="$(jq -rs --slurpfile package "$package" '
+      def requirements: [.dependencies, .devDependencies, .optionalDependencies, .peerDependencies] | map(. // {});
+      .[0] as $lock | ($package[0] | requirements) as $declared |
+      if length != 1 or ($package | length) != 1 or ($lock.lockfileVersion | IN(2, 3) | not) or
+        ($lock.packages[""] | type) != "object" or ($lock.packages[""] | requirements) != $declared
+      then error("package manifest and lockfile do not match")
+      else
+        ($declared | add | keys[]) as $name | $lock.packages["node_modules/" + $name].version as $version |
+        if ($version | type) != "string" or ($version | length) == 0 then error("missing locked version for " + $name)
+        else $name + "@" + $version end
+      end
+    ' "$lock")" || unreadable "$lock does not lock the requirements in $package"
+    tracked=''
+    if grep -qxF "/$dir" "$scratch/npm-dirs"; then tracked=tracked; fi
+    while IFS= read -r pin; do
+      [[ -z "$pin" ]] || classify tool "$lock" 1 "$pin" "$tracked"
+    done <<<"$pins"
+  done <"$scratch/npm-toolchains"
+fi
 
 cat "$scratch/found"
 status=0

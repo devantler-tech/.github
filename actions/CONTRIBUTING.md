@@ -115,10 +115,10 @@ comments and helpers do not count as execution.
     branch and *why* there is no version, so a future re-pin to a newer branch
     commit is not mistaken for a floating branch ref.
 - **Every version pin is tracked or listed.** `.github/scripts/version-pin-census.sh`
-  lists every pin in workflows, workflow templates, action metadata and Go modules. A pin passes when
-  Dependabot updates it: a full-SHA action with a `# v<version>` comment in a
-  directory that `dependabot.yml` covers, or a module in a `gomod` entry that does not
-  ignore `*`. Any other pin needs an entry with its refresh path in
+  lists every pin in workflows, workflow templates, action metadata, Go modules and npm toolchains.
+  Dependabot tracks versioned full-SHA actions in covered directories, Go modules in `gomod` entries
+  that do not ignore `*`, and locked npm toolchain dependencies in `npm` entries that update the
+  whole toolchain directory. Any other pin needs an entry with its refresh path in
   `.github/version-pins.json`. That covers images, which must always carry a digest,
   tool versions in `run:`, `with:` and `env:`, branch-tracked actions and frozen
   fixtures. A Docker action whose metadata runs a floating image tag is called by
