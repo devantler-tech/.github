@@ -10,8 +10,8 @@ metadata:
     crossplane.io/external-name: agent-plugins
 spec:
   # The squash-only merge policy and the org-enforced commit signoff come from
-  # the shared patch. Description and topics are declared here so the config is
-  # AUTHORITATIVE for them. Settings declared nowhere here keep the value
+  # the shared patch. Description, homepage and topics are declared here so the
+  # config is authoritative for them. Settings declared nowhere here keep the value
   # adopted from the live repo when it was first observed.
   managementPolicies:
     - Observe
@@ -20,6 +20,7 @@ spec:
   forProvider:
     name: agent-plugins
     description: "Tool-neutral agent-plugin marketplace — maintained and curated skills, MCP servers and agents in category plugins for VS Code, GitHub Copilot CLI, Claude Code, and Codex"
+    homepageUrl: "https://github.com/devantler-tech/agent-plugins/blob/main/docs/installation.md"
     # Discovery surface — the repo carried no topics at all, so it was invisible
     # to every topic-based browse and directory crawl.
     topics:
