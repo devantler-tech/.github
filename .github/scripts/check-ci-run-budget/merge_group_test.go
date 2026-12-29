@@ -229,6 +229,28 @@ func TestMergeGroupRefusesStaleOrIncompleteEvidence(t *testing.T) {
 	}
 }
 
+// TestMergeGroupRefusesAGroupHeadThatIsNoIntegration stops before any API read when the group head is not a new commit.
+func TestMergeGroupRefusesAGroupHeadThatIsNoIntegration(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		mutate func(*mergeGroupOptions)
+	}{
+		{"group head is the base", func(o *mergeGroupOptions) { o.baseSHA = o.head }},
+		{"group head is the pull request head", func(o *mergeGroupOptions) { o.prHead = o.head }},
+		{"pull request head is no commit", func(o *mergeGroupOptions) { o.prHead = "main" }},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			o := groupOptions()
+			test.mutate(&o)
+			f := groupFixture(t, o)
+			got, code := inspectMergeGroupFeedback(context.Background(), &f, o, groupFixtureTime())
+			if code != 2 || got.State != "unknown" || len(f.calls) != 0 || f.queueCalls != 0 {
+				t.Fatalf("group without an integration commit was read: %+v code=%d calls=%v queue=%d", got, code, f.calls, f.queueCalls)
+			}
+		})
+	}
+}
+
 func TestMergeGroupRevalidatesFailedWorkflows(t *testing.T) {
 	for _, tc := range []struct {
 		name, state, reason string
