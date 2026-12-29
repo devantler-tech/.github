@@ -149,6 +149,10 @@ reset
 FAIL=/attach expect 1 "FAILED   own.json: attach: HTTP 403"
 reset
 SLOW=1 expect 1 "MISMATCH own.json: not attached after the wait: one two"
+# The next run waits for them too, and doesn't attach them again.
+: >"$WRITES"
+expect 1 "MISMATCH own.json: not attached after the wait: one two"
+unwritten "the repositories were already being attached"
 
 # Nothing is written when something can't be read, a repository doesn't qualify or the file is wrong.
 for call in "configurations?per_page" "/repositories?" repos/fix/two; do

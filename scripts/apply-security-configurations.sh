@@ -149,21 +149,23 @@ for file in "${files[@]}"; do
   fi
 
   attached "$id" >"$tmp/names"
-  jq -r '.repositories[]' "$file" | sort | comm -23 - "$tmp/names" >"$tmp/missing"
-  [ -s "$tmp/missing" ] || continue
+  jq -r '.repositories[]' "$file" | sort >"$tmp/wanted"
+  comm -23 "$tmp/wanted" "$tmp/names" >"$tmp/missing"
   while read -r repository; do
     was="$(awk -F '\t' -v r="$repository" '$1 == r {print $3}' "$tmp/before")"
     echo "         $repository was: ${was:-no configuration}"
   done <"$tmp/missing"
-  awk -F '\t' 'NR == FNR {missing[$1]; next} $1 in missing {print $2}' "$tmp/missing" "$tmp/ids" |
-    jq -s '{scope: "selected", selected_repository_ids: .}' >"$tmp/request"
-  api -X POST "$configurations/$id/attach" --input "$tmp/request" >/dev/null || failed "FAILED   $base: attach: $(why)"
-  # GitHub attaches in the background.
+  if [ -s "$tmp/missing" ]; then
+    awk -F '\t' 'NR == FNR {missing[$1]; next} $1 in missing {print $2}' "$tmp/missing" "$tmp/ids" |
+      jq -s '{scope: "selected", selected_repository_ids: .}' >"$tmp/request"
+    api -X POST "$configurations/$id/attach" --input "$tmp/request" >/dev/null || failed "FAILED   $base: attach: $(why)"
+  fi
+  # GitHub attaches and updates in the background, also what an earlier run stopped waiting for.
   for attempt in $(seq "${ATTEMPTS:-24}"); do
     api --paginate "$configurations/$id/repositories?per_page=100&status=attached,enforced" >"$tmp/pages" ||
       failed "MISMATCH $base: the attached repositories could not be read back: $(why)"
     jq -r '.[] | select(.status | IN("attached", "enforced")) | .repository.name' "$tmp/pages" | sort |
-      comm -23 "$tmp/missing" - >"$tmp/waiting"
+      comm -23 "$tmp/wanted" - >"$tmp/waiting"
     [ -s "$tmp/waiting" ] || break
     [ "$attempt" = "${ATTEMPTS:-24}" ] || sleep "${INTERVAL:-5}"
   done
