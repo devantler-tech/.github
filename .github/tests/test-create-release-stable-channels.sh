@@ -82,6 +82,7 @@ untracked-file	changed consumer files
 CASES
 [[ "$controls" == 8 ]]
 mkdir -p "$work/mutated/.github/tests"
+cp "$root/.github/tests/offline-release-command.sh" "$work/mutated/.github/tests/"
 # Reproduce the annotated-tag setup error: the tag object has a note, but the
 # commit projection used by semantic-release cannot see it.
 original="$(cat "$fixture")"

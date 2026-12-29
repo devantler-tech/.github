@@ -2,6 +2,8 @@
 # Execute shipped release decisions against local Git remotes, without auth.
 set -euo pipefail
 root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+# shellcheck source=.github/tests/offline-release-command.sh
+. "$root/.github/tests/offline-release-command.sh"
 workflow="${1:-$root/.github/workflows/create-release.yaml}"
 config="${2:-$root/.releaserc}"
 release_tool_dir="${RELEASE_TOOL_DIR:-$root/.github/toolchains/semantic-release}"
@@ -33,22 +35,7 @@ jq -e '
 }
 jq '.plugins |= map(select((if type == "array" then .[0] else . end) != "@semantic-release/github"))' \
   "$config" >"$work/decisions.json"
-run="$(yq -r '.jobs.release.steps[] | select(.name == "🎉 Release") | .run' "$workflow")"
-expected_run="$(cat <<'EOF_RELEASE'
-release_args=()
-if [[ "$DISABLE_ISSUE_SIDE_EFFECTS" == true ]]; then
-  release_args+=(--success false --fail false)
-fi
-if [[ "$RELEASE_DRY_RUN" == true ]]; then
-  release_args+=(--dry-run)
-fi
-"${RELEASE_TOOL_DIR:?}/node_modules/.bin/semantic-release" "${release_args[@]}"
-EOF_RELEASE
-)"
-[[ "$run" == "$expected_run" ]] || {
-  echo 'FAIL: unsupported shipped release command' >&2
-  exit 1
-}
+run="$(offline_release_command "$workflow")"
 yq -r '.jobs.release.steps[] | select(.id == "breaking-bang-guard") | .run' "$workflow" >"$work/guard.sh"
 [[ -s "$work/guard.sh" ]] || {
   echo 'FAIL: missing shipped warning guard' >&2
@@ -123,10 +110,7 @@ while IFS=$'\t' read -r name message expected; do
     echo "FAIL: $name warning guard changed unsupported configuration" >&2
     exit 1
   }
-  if ! (cd "$repo" && env -i PATH="$PATH" RELEASE_TOOL_DIR="$release_tool_dir" \
-    DISABLE_ISSUE_SIDE_EFFECTS="$disabled" RELEASE_DRY_RUN=true \
-    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 GIT_ALLOW_PROTOCOL=file \
-    bash -eo pipefail -c "$run \"\$@\"" release-fixture --no-ci --repository-url "file://$remote") >"$work/output" 2>&1; then
+  if ! run_offline_release "$repo" "$release_tool_dir" "$disabled" "$remote" "$run" >"$work/output" 2>&1; then
     cat "$work/output" >&2
     echo "FAIL: $name release command failed" >&2
     exit 1

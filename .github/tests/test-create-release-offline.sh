@@ -154,6 +154,7 @@ mkdir -p "$work/source/catalogue/.github/workflows" "$work/source/catalogue/.git
 cp "$root/.github/workflows/create-release.yaml" "$work/source/catalogue/.github/workflows/"
 cp "$root/.github/tests/create-release-fixture.sh" "$work/source/catalogue/.github/tests/"
 cp "$root/.github/tests/create-release-stable-channel-fixture.sh" "$work/source/catalogue/.github/tests/"
+cp "$root/.github/tests/offline-release-command.sh" "$work/source/catalogue/.github/tests/"
 cp "$root/.releaserc" "$work/source/catalogue/"
 cp "$root/$toolchain_dir"/{package.json,package-lock.json} "$work/source/catalogue/$toolchain_dir/"
 tar -czf "$work/valid.tar.gz" -C "$work/source" catalogue
@@ -203,7 +204,7 @@ for invalid in repository short-sha mutable-ref path-sha uppercase-sha; do
 done
 echo 'PASS: five invalid source inputs fail before download or extraction'
 
-for transport in failure truncated missing-fixture missing-channel-fixture missing-manifest missing-lock valid; do
+for transport in failure truncated missing-fixture missing-channel-fixture missing-command missing-manifest missing-lock valid; do
   rm -rf "$work/download/.devantler-tech-actions"
   rm -f "$work/catalogue.tar.gz" "$work/request"
   printf '%s\n' "$transport" >"$work/mode"
@@ -215,6 +216,9 @@ for transport in failure truncated missing-fixture missing-channel-fixture missi
     ;;
   missing-channel-fixture)
     tar --exclude=catalogue/.github/tests/create-release-stable-channel-fixture.sh -czf "$work/payload" -C "$work/source" catalogue
+    ;;
+  missing-command)
+    tar --exclude=catalogue/.github/tests/offline-release-command.sh -czf "$work/payload" -C "$work/source" catalogue
     ;;
   missing-manifest)
     tar --exclude="catalogue/$toolchain_dir/package.json" -czf "$work/payload" -C "$work/source" catalogue
@@ -239,6 +243,7 @@ for transport in failure truncated missing-fixture missing-channel-fixture missi
     cmp "$root/.releaserc" "$work/download/.devantler-tech-actions/.releaserc"
     cmp "$root/.github/tests/create-release-fixture.sh" "$work/download/.devantler-tech-actions/.github/tests/create-release-fixture.sh"
     cmp "$root/.github/tests/create-release-stable-channel-fixture.sh" "$work/download/.devantler-tech-actions/.github/tests/create-release-stable-channel-fixture.sh"
+    cmp "$root/.github/tests/offline-release-command.sh" "$work/download/.devantler-tech-actions/.github/tests/offline-release-command.sh"
     cmp "$root/$toolchain_dir/package.json" "$work/download/.devantler-tech-actions/$toolchain_dir/package.json"
     cmp "$root/$toolchain_dir/package-lock.json" "$work/download/.devantler-tech-actions/$toolchain_dir/package-lock.json"
   else
