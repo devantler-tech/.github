@@ -79,15 +79,14 @@ declare_own() {
   echo '{"name": "Own", "description": "d", "code_scanning_default_setup": "disabled", "repositories": ['"$1"']}' \
     >"$tmp/dir/own.json"
 }
-# expect <exit code> <text in the output>
+# expect <exit code> <text>: one run. Its exit code is the last line of the output.
 expect() {
-  local code=0
-  bash "$apply" --org fix --dir "$tmp/dir" >"$tmp/out" 2>&1 || code=$?
-  [ "$code" = "$1" ] || fail "expected exit $1, got $code"
+  { bash "$apply" --org fix --dir "$tmp/dir" 2>&1 && echo "exit 0" || echo "exit $?"; } >"$tmp/out"
+  [ "$(tail -n 1 "$tmp/out")" = "exit $1" ] || fail "the last line should be: exit $1"
   grep -qF -- "$2" "$tmp/out" || fail "the output does not contain: $2"
 }
-unwritten() { [ ! -s "$WRITES" ] || fail "$1, but something was written"; }
 unattached() { ! grep -q '"attach"' "$WRITES" || fail "$1, but a repository was attached"; }
+unwritten() { [ ! -s "$WRITES" ] || fail "$1, but something was written"; }
 
 # A new configuration turns off the default scan only, and exactly the named repositories get it.
 reset
