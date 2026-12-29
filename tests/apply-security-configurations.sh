@@ -14,8 +14,9 @@ fail() {
 }
 
 # The stand-in keeps the configurations and their repositories in $STATE and every write in $WRITES. Like
-# GitHub, it fills a feature that a new configuration doesn't name with `disabled`, and a repository moves
-# away from the configuration it had. FAIL names a call that fails, SLOW leaves an attachment unfinished, and
+# GitHub, it fills a feature that a new configuration doesn't name with `disabled`, leaves two features out of
+# its answers, and moves a repository away from the configuration it had. ADVANCED is what it says about the
+# features for private repositories. FAIL names a call that fails, SLOW leaves an attachment unfinished, and
 # EXTRA_FEATURE stands for a feature GitHub adds later.
 mkdir "$tmp/bin" "$tmp/dir"
 cat >"$tmp/bin/gh" <<'STUB'
@@ -27,17 +28,18 @@ shift
 case "${FAIL-}" in ?*) [[ "$*" != *"$FAIL"* ]] || { echo "HTTP 403: refused" >&2; exit 1; } ;; esac
 change() { jq "$@" "$STATE" >"$STATE.next" && mv "$STATE.next" "$STATE"; }
 case "$*" in
-"--paginate $base?per_page=100") jq '.configurations' "$STATE" ;;
+"--paginate $base?per_page=100") jq '.configurations | map(del(.code_security, .secret_protection))' "$STATE" ;;
 "--paginate $base/"*"/repositories?per_page=100"*)
   id="${2#"$base/"}"
   jq --argjson id "${id%%/*}" '[.attached[] | select(.id == $id) | {status, repository: {name}}]' "$STATE"
   ;;
 "repos/fix/"*) jq -e --arg name "${1##*/}" '.repositories[] | select(.name == $name)' "$STATE" ;;
-"$base/"[0-9]*) jq -e --argjson id "${1##*/}" '.configurations[] | select(.id == $id)' "$STATE" ;;
+"$base/"[0-9]*) jq -e --argjson id "${1##*/}" '.configurations[] | select(.id == $id)
+  | del(.code_security, .secret_protection)' "$STATE" ;;
 "-X POST $base --input "*)
   jq -c '{create: .}' "$5" >>"$WRITES"
   # shellcheck disable=SC2016
-  change --slurpfile body "$5" '.configurations += [{id: ((env.NEW_ID // "9") | tonumber), target_type: "organization", advanced_security: "disabled",
+  change --slurpfile body "$5" '.configurations += [{id: ((env.NEW_ID // "9") | tonumber), target_type: "organization", advanced_security: (env.ADVANCED // "disabled"),
     dependency_graph: "enabled", dependabot_alerts: "disabled", secret_scanning: "disabled"} + $body[0]
     + (if env.EXTRA_FEATURE == "1" then {new_feature: "disabled"} else {} end)]'
   jq '.configurations[-1]' "$STATE"
@@ -143,6 +145,9 @@ expect 0 "UPDATED  own.json (configuration 9)"
 reset
 EXTRA_FEATURE=1 expect 1 "MISMATCH own.json: configuration 9 did not read back as sent"
 unattached "a new feature was switched off"
+reset
+ADVANCED=code_security expect 1 "MISMATCH own.json: configuration 9 did not read back as sent"
+unattached "a paid feature was switched on"
 reset
 FAIL="-X POST" expect 1 "FAILED   own.json: HTTP 403"
 reset
