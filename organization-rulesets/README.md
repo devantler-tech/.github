@@ -15,17 +15,17 @@ deletes a ruleset. Who may bypass a ruleset is not declared here: the live list 
 prints how long it is and fails when it changed. Before it changes anything it prints the live ruleset,
 so the log holds what to go back to.
 
-| File                                | Policy                                                                                          |
-|-------------------------------------|-------------------------------------------------------------------------------------------------|
-| `require-code-quality-results.json` | GitHub's Code Quality check must pass on the default branch of every repository, except `ksail` |
+| File                                | Policy                                                                                                               |
+|-------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| `require-code-quality-results.json` | GitHub's Code Quality check must pass on the default branch of every repository, except the ones with their own scan |
 
-## Why `ksail` is left out
+## Which repositories are left out, and why
 
-GitHub never starts its Code Quality check for a pull request from a fork, so a contributor's pull request
-could never merge. KSail runs the same rules in
-[its own CodeQL scan](https://github.com/devantler-tech/ksail/blob/main/.github/workflows/codeql.yaml), which
-does run for forks, and the ruleset *Require code scanning results* blocks on every new finding from it. Code
-quality is therefore still required there.
+`khoist`, `ksail` and `provider-cloudflare` are left out. GitHub never starts its Code Quality check for a
+pull request from a fork, so a contributor's pull request could never merge there. All three run the same rules
+in their own CodeQL scan, `.github/workflows/codeql.yaml`, which does run for forks, and the ruleset
+*Require code scanning results* blocks on every new finding from it. Code quality is therefore still required
+there.
 
 Only leave out another repository when its own CodeQL scan runs `code-quality` for every language it has, and
 that scan has passed on `main`. The background is in
