@@ -3,14 +3,15 @@
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 fixture="$root/.github/tests/create-release-stable-channel-fixture.sh"
+release_tool_dir="${RELEASE_TOOL_DIR:-$root/.github/toolchains/semantic-release}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+control_tool_dir="$work/control toolchain"
 [[ -f "$fixture" ]] || {
   echo 'FAIL: maintained stable-channel fixture is missing' >&2
   exit 1
 }
-real_npx="$(command -v npx)"
-mkdir -p "$work/bin" "$work/template/hooks"
+mkdir -p "$control_tool_dir/node_modules/.bin" "$work/template/hooks"
 printf '#!/bin/sh\nexit 99\n' >"$work/template/hooks/pre-commit"
 chmod +x "$work/template/hooks/pre-commit"
 if ! env GIT_DIR="$work/foreign-git" GIT_WORK_TREE="$work/foreign-tree" GIT_INDEX_FILE="$work/foreign-index" \
@@ -28,12 +29,12 @@ for kind in lightweight annotated; do
   done
 done
 cat "$work/output"
-printf '%s\n' "$real_npx" >"$work/real-npx"
-cat >"$work/bin/npx" <<'WRAPPER'
+printf '%s\n' "$release_tool_dir/node_modules/.bin/semantic-release" >"$control_tool_dir/real-semantic-release"
+cat >"$control_tool_dir/node_modules/.bin/semantic-release" <<'WRAPPER'
 #!/usr/bin/env bash
 set -euo pipefail
-work="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)"
-"$(cat "$work/real-npx")" "$@" > "$work/native-output" 2>&1
+work="$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd -P)"
+"$(cat "$work/real-semantic-release")" "$@" > "$work/native-output" 2>&1
 # Each mutation follows a real pinned dry-run, inside its disposable local repository.
 case "$(cat "$work/fault")" in
   initial-decision) sed 's/no new version is released/fixture removed the no-release observation/g' "$work/native-output"; exit 0 ;;
@@ -55,11 +56,11 @@ case "$(cat "$work/fault")" in
 esac
 cat "$work/native-output"
 WRAPPER
-chmod +x "$work/bin/npx"
+chmod +x "$control_tool_dir/node_modules/.bin/semantic-release"
 controls=0
 while IFS=$'\t' read -r fault diagnostic; do
-  printf '%s\n' "$fault" >"$work/fault"
-  if PATH="$work/bin:$PATH" bash "$fixture" >"$work/output" 2>&1; then
+  printf '%s\n' "$fault" >"$control_tool_dir/fault"
+  if RELEASE_TOOL_DIR="$control_tool_dir" bash "$fixture" >"$work/output" 2>&1; then
     echo "FAIL: $fault was accepted" >&2
     exit 1
   fi
@@ -91,7 +92,8 @@ replacement="notes add -m '{\"channels\":[null]}' v1.2.4"
   exit 1
 }
 printf '%s\n' "${original/"$needle"/"$replacement"}" >"$work/mutated/.github/tests/fixture.sh"
-if bash "$work/mutated/.github/tests/fixture.sh" "$root/.github/workflows/create-release.yaml" "$root/.releaserc" >"$work/output" 2>&1; then
+if RELEASE_TOOL_DIR="$release_tool_dir" bash "$work/mutated/.github/tests/fixture.sh" \
+  "$root/.github/workflows/create-release.yaml" "$root/.releaserc" >"$work/output" 2>&1; then
   echo 'FAIL: annotated tag-object note was accepted as a matching commit note' >&2
   exit 1
 fi

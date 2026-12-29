@@ -3164,7 +3164,7 @@ jobs:
           node-version: 22
 
       - name: 📦 Acquire pinned release dependency for controls
-        run: npx --yes semantic-release@25.0.9 --version
+        run: npm ci --prefix .github/toolchains/semantic-release --ignore-scripts --no-audit --no-fund
 
       - name: 🧪 Verify release-decision regressions fail
         run: bash .github/tests/test-create-release-fixture-controls.sh

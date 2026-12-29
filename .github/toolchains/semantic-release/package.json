@@ -1,0 +1,7 @@
+{
+  "name": "devantler-tech-semantic-release-toolchain",
+  "private": true,
+  "dependencies": {
+    "semantic-release": "25.0.9"
+  }
+}

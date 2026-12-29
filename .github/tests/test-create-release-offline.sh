@@ -23,6 +23,14 @@ guard() {
     include "required-ci-call";
     def runnable: .if == null and (.["continue-on-error"] // false) == false and
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
+    def locked_dependency($name; $decisions):
+      .steps as $steps |
+      [$steps | to_entries[] | select(.value.name == $name)] as $installs |
+      ($installs | length) == 1 and ($installs[0] | . as $install |
+        (.value | runnable and .run == "npm ci --prefix .github/toolchains/semantic-release --ignore-scripts --no-audit --no-fund") and
+        all($decisions[]; . as $script |
+          ([$steps[].run] | index("bash .github/tests/" + $script)) as $consumer |
+          $consumer != null and $install.key < $consumer));
     .workflow as $w | .ci as $c | $w.jobs["offline-test"] as $j |
     if $w.on.workflow_call.inputs["offline-test"].type != "boolean" or
       $w.on.workflow_call.inputs["offline-test"].default != false or
@@ -75,6 +83,10 @@ guard() {
       [$c.jobs["test-create-release-config"].steps[] | select(.run == "bash .github/tests/"+$script)] |
         length == 1 and all(runnable))) | not
     then error("offline boundary regressions must execute in CI")
+    elif (($j | locked_dependency("📦 Acquire pinned release dependency"; ["create-release-fixture.sh"])) and
+      ($c.jobs["test-create-release-config"] | locked_dependency("📦 Acquire pinned release dependency for controls";
+        ["test-create-release-fixture-controls.sh","test-create-release-stable-channels.sh"]))) | not
+    then error("offline decisions and controls must install the locked release dependency before running")
     else true end' "$1"
 }
 guard "$work/bundle.json" >/dev/null
@@ -126,6 +138,10 @@ boundary skipped	.ci.jobs["test-create-release-config"].steps |= map(if .run == 
 invalid offline mode	.workflow.jobs["offline-test"].steps |= map(select(.name != "🔎 Validate offline mode"))	require dry-run
 behavior controls skipped	.ci.jobs["test-create-release-config"].steps |= map(select(.run != "bash .github/tests/test-create-release-fixture-controls.sh"))	regressions must execute
 channel controls skipped	.ci.jobs["test-create-release-config"].steps |= map(select(.run != "bash .github/tests/test-create-release-stable-channels.sh"))	regressions must execute
+offline install allows lifecycle scripts	(.workflow.jobs["offline-test"].steps[] | select(.name == "📦 Acquire pinned release dependency").run) |= sub(" --ignore-scripts"; "")	must install the locked release dependency
+offline install skipped	(.workflow.jobs["offline-test"].steps[] | select(.name == "📦 Acquire pinned release dependency").if) = "false"	must install the locked release dependency
+control install bypasses lock	(.ci.jobs["test-create-release-config"].steps[] | select(.name == "📦 Acquire pinned release dependency for controls").run) = "npx --yes semantic-release@25.0.9 --version"	must install the locked release dependency
+control install runs too late	.ci.jobs["test-create-release-config"].steps |= (map(select(.name != "📦 Acquire pinned release dependency for controls")) + map(select(.name == "📦 Acquire pinned release dependency for controls")))	must install the locked release dependency
 CASES
 echo "PASS: release offline boundary rejects $count independent regressions"
 
@@ -133,11 +149,13 @@ echo "PASS: release offline boundary rejects $count independent regressions"
 yq -r '.jobs.offline-test.steps[] | select(.name == "📑 Download catalogue fixtures") | .run' "$workflow" >"$work/download.sh"
 mkdir "$work/download"
 mkdir "$work/bin" "$work/source"
-mkdir -p "$work/source/catalogue/.github/workflows" "$work/source/catalogue/.github/tests"
+toolchain_dir=.github/toolchains/semantic-release
+mkdir -p "$work/source/catalogue/.github/workflows" "$work/source/catalogue/.github/tests" "$work/source/catalogue/$toolchain_dir"
 cp "$root/.github/workflows/create-release.yaml" "$work/source/catalogue/.github/workflows/"
 cp "$root/.github/tests/create-release-fixture.sh" "$work/source/catalogue/.github/tests/"
 cp "$root/.github/tests/create-release-stable-channel-fixture.sh" "$work/source/catalogue/.github/tests/"
 cp "$root/.releaserc" "$work/source/catalogue/"
+cp "$root/$toolchain_dir"/{package.json,package-lock.json} "$work/source/catalogue/$toolchain_dir/"
 tar -czf "$work/valid.tar.gz" -C "$work/source" catalogue
 cat >"$work/bin/curl" <<'CURL'
 #!/usr/bin/env bash
@@ -185,7 +203,7 @@ for invalid in repository short-sha mutable-ref path-sha uppercase-sha; do
 done
 echo 'PASS: five invalid source inputs fail before download or extraction'
 
-for transport in failure truncated missing-fixture missing-channel-fixture valid; do
+for transport in failure truncated missing-fixture missing-channel-fixture missing-manifest missing-lock valid; do
   rm -rf "$work/download/.devantler-tech-actions"
   rm -f "$work/catalogue.tar.gz" "$work/request"
   printf '%s\n' "$transport" >"$work/mode"
@@ -193,10 +211,16 @@ for transport in failure truncated missing-fixture missing-channel-fixture valid
   failure) ;;
   truncated) printf '%s\n' 'not a gzip archive' >"$work/payload" ;;
   missing-fixture)
-    tar -czf "$work/payload" -C "$work/source" catalogue/.releaserc catalogue/.github/workflows
+    tar --exclude=catalogue/.github/tests/create-release-fixture.sh -czf "$work/payload" -C "$work/source" catalogue
     ;;
   missing-channel-fixture)
-    tar -czf "$work/payload" -C "$work/source" catalogue/.releaserc catalogue/.github/workflows catalogue/.github/tests/create-release-fixture.sh
+    tar --exclude=catalogue/.github/tests/create-release-stable-channel-fixture.sh -czf "$work/payload" -C "$work/source" catalogue
+    ;;
+  missing-manifest)
+    tar --exclude="catalogue/$toolchain_dir/package.json" -czf "$work/payload" -C "$work/source" catalogue
+    ;;
+  missing-lock)
+    tar --exclude="catalogue/$toolchain_dir/package-lock.json" -czf "$work/payload" -C "$work/source" catalogue
     ;;
   valid) cp "$work/valid.tar.gz" "$work/payload" ;;
   esac
@@ -215,12 +239,17 @@ for transport in failure truncated missing-fixture missing-channel-fixture valid
     cmp "$root/.releaserc" "$work/download/.devantler-tech-actions/.releaserc"
     cmp "$root/.github/tests/create-release-fixture.sh" "$work/download/.devantler-tech-actions/.github/tests/create-release-fixture.sh"
     cmp "$root/.github/tests/create-release-stable-channel-fixture.sh" "$work/download/.devantler-tech-actions/.github/tests/create-release-stable-channel-fixture.sh"
+    cmp "$root/$toolchain_dir/package.json" "$work/download/.devantler-tech-actions/$toolchain_dir/package.json"
+    cmp "$root/$toolchain_dir/package-lock.json" "$work/download/.devantler-tech-actions/$toolchain_dir/package-lock.json"
   else
     [[ "$result" != 0 ]] || {
       echo "FAIL: $transport source retrieval was accepted" >&2
       exit 1
     }
     [[ "$transport" != failure || ! -e "$work/download/.devantler-tech-actions" ]]
+    if [[ "$transport" == missing-* ]]; then
+      grep -qxF '::error::incomplete catalogue source' "$work/result"
+    fi
   fi
 done
 echo 'PASS: actual retrieval rejects failed, truncated and incomplete sources; valid files extract unchanged'

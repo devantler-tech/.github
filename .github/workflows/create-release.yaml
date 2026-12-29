@@ -352,12 +352,46 @@ jobs:
           }
           check_breaking_bang
 
+      - name: 📦 Install locked semantic-release
+        shell: bash
+        env:
+          CATALOGUE_REPOSITORY: ${{ job.workflow_repository }}
+          CATALOGUE_SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$CATALOGUE_REPOSITORY" != devantler-tech/.github || ! "$CATALOGUE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::Invalid catalogue source for the release toolchain.'
+            exit 1
+          fi
+
+          # Install from the workflow's immutable source, outside the caller's checkout.
+          release_tool_dir="$(mktemp -d "$RUNNER_TEMP/semantic-release.XXXXXX")"
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+          git -C "$release_tool_dir" init --quiet
+          git -C "$release_tool_dir" -c credential.helper= -c http.followRedirects=false fetch \
+            --no-tags --depth=1 --no-recurse-submodules "https://github.com/$CATALOGUE_REPOSITORY.git" "$CATALOGUE_SHA"
+          [[ "$(git -C "$release_tool_dir" rev-parse FETCH_HEAD)" == "$CATALOGUE_SHA" ]]
+
+          for file in package.json package-lock.json; do
+            source_path=".github/toolchains/semantic-release/$file"
+            entry="$(git -C "$release_tool_dir" ls-tree "$CATALOGUE_SHA" -- "$source_path")"
+            if [[ "$entry" != "100644 blob "* ]]; then
+              echo '::error::The reviewed release toolchain package or lockfile is missing.'
+              exit 1
+            fi
+            git -C "$release_tool_dir" show "$CATALOGUE_SHA:$source_path" > "$release_tool_dir/$file"
+          done
+
+          cd "$release_tool_dir"
+          npm ci --ignore-scripts --no-audit --no-fund
+          printf 'RELEASE_TOOL_DIR=%s\n' "$release_tool_dir" >> "$GITHUB_ENV"
+
       - name: 🎉 Release
         # GitHub already closes local issues from merge keywords. Disable the
         # nonessential notification hooks so a bare issue reference intended for
         # another repository cannot turn an otherwise-published release red.
         run: >-
-          npx semantic-release@25.0.9
+          "${RELEASE_TOOL_DIR:?}/node_modules/.bin/semantic-release"
           ${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }}
           ${{ inputs.dry-run && '--dry-run' || '' }}
         env:
@@ -398,7 +432,7 @@ jobs:
           mkdir .devantler-tech-actions
           tar --extract --gzip --file="$RUNNER_TEMP/catalogue.tar.gz" \
             --strip-components=1 --directory=.devantler-tech-actions
-          for source_file in .releaserc .github/workflows/create-release.yaml .github/tests/create-release-fixture.sh .github/tests/create-release-stable-channel-fixture.sh; do
+          for source_file in .releaserc .github/workflows/create-release.yaml .github/tests/create-release-fixture.sh .github/tests/create-release-stable-channel-fixture.sh .github/toolchains/semantic-release/package.json .github/toolchains/semantic-release/package-lock.json; do
             [[ -f ".devantler-tech-actions/$source_file" && ! -L ".devantler-tech-actions/$source_file" ]] || {
               echo '::error::incomplete catalogue source' >&2
               exit 1
@@ -420,7 +454,7 @@ jobs:
           }
 
       - name: 📦 Acquire pinned release dependency
-        run: npx --yes semantic-release@25.0.9 --version
+        run: npm ci --prefix .github/toolchains/semantic-release --ignore-scripts --no-audit --no-fund
 
       - name: 🧪 Evaluate release decisions without credentials
         env:
