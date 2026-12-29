@@ -137,6 +137,7 @@ interface is not a reason to centralize a single-product pipeline.
 
 | Reference                                                                  | Purpose                                                                 | Source                                                                                 |
 |----------------------------------------------------------------------------|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [Check installed skills](#workflow-check-installed-skills)                 | Protect imported skills during pull request and merge queue checks      | [check-installed-skills.yaml](.github/workflows/check-installed-skills.yaml)           |
 | [Create release](#workflow-create-release)                                 | Calculate a version and publish a GitHub release                        | [create-release.yaml](.github/workflows/create-release.yaml)                           |
 | [Scan TODO comments](#workflow-scan-todos)                                 | Turn actionable TODOs into tracked work                                 | [scan-for-todo-comments.yaml](.github/workflows/scan-for-todo-comments.yaml)           |
 | [Template sync](#workflow-template-sync)                                   | Open updates from an upstream template                                  | [template-sync.yaml](.github/workflows/template-sync.yaml)                             |
@@ -345,6 +346,20 @@ production independently. Consumers use `apply-signed-fixes.yaml`.
 | `fixes-created`  | Input (boolean) | `true`                          | No       | Preserved production input; one CI caller sets it false           |
 
 </details>
+
+<a name="workflow-check-installed-skills"></a>
+
+### Check installed skills
+
+Call [check-installed-skills.yaml](.github/workflows/check-installed-skills.yaml) from the consumer's
+`pull_request` and `merge_group` checks. It inspects `.agents/skills` and names the source repository
+when a pull request edits an imported skill. Local skills, new installations and complete removals work
+through the same check.
+
+The workflow reads repository history and the merge queue. It identifies each change in a squash merge
+group before allowing updates from the registered updater branch in the same repository. It fails when
+it cannot identify a queue entry. Verify the shared check on real updater pull requests in KSail and
+Platform before switching either repository's required check.
 
 <a name="workflow-create-release"></a>
 

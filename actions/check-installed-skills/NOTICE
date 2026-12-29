@@ -1,0 +1,7 @@
+The installed-skill guard was copied from devantler-tech/guard-installed-skill-edits-action
+at a08e619177b4cb40746f1a4e4199cc8880a42ade. It retains its Apache-2.0 license.
+
+Extracted from devantler-tech/.github at f5d078cc4b04ecb15432ed4e34cba1142a6279d4.
+Original component: actions/guard-installed-skill-edits.
+Shared runtime helpers and their existing tests retain their Apache-2.0 license.
+The extraction relocates action metadata and bundled paths to this repository root.
