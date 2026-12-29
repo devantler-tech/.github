@@ -35,8 +35,9 @@ const (
 
 var errRedirects = errors.New("too many redirects")
 
-// Lychee starts the text of a result with one of these when a site gave no complete answer.
-var noAnswer = []string{"Network error", "Failed to read response body", "Timeout"}
+// Lychee starts the text of a result with one of these when a site gave no complete answer. The last
+// one repeats the result of an address that was asked before, so without a code nobody answered then.
+var noAnswer = []string{"Network error", "Failed to read response body", "Timeout", "Error (cached)"}
 
 type link struct {
 	URL    string `json:"url"`
