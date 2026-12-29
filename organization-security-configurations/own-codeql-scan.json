@@ -1,0 +1,5 @@
+{
+  "name": "Own CodeQL scan",
+  "description": "Turns GitHub's default CodeQL scan off where the repository runs its own codeql.yaml, which also runs for forks. Changes nothing else.",
+  "repositories": ["khoist", "provider-cloudflare"]
+}

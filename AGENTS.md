@@ -167,9 +167,10 @@ bash tests/workflow-execution-actors.sh  # live actor IDs/types observed per wor
 bash tests/workflow-execution-policies.sh # reviewed execution policies are valid desired state
 bash tests/apply-workflow-execution-policies.sh # the policy reconciler, against an offline API stand-in
 bash tests/apply-organization-rulesets.sh # the ruleset reconciler, against an offline API stand-in
+bash tests/apply-own-codeql-scan.sh # the reconciler for repositories with their own CodeQL scan, the same way
 ```
 
-Those eighteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
+Those nineteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
 `test-declared-names` jobs run; the same workflow also runs the catalogue's tests (see [Actions catalogue](#actions-catalogue)). Pull requests additionally pass
 their changed paths and title through `scripts/validate-release-contract.sh` and their base/head
 renders plus the pull-request body through `scripts/validate-deploy-deletions.sh` (every managed
@@ -257,7 +258,8 @@ Repo-specific watch-list for the daily engineer:
   live policy. Moving these into `deploy/` once the provider supports them is
   [#226](https://github.com/devantler-tech/.github/issues/226). The same workflow applies the
   rulesets in [`organization-rulesets/`](organization-rulesets/README.md), which use a rule the provider
-  does not know.
+  does not know, and turns GitHub's default CodeQL scan off for the repositories in
+  [`organization-security-configurations/`](organization-security-configurations/README.md).
 - **`cd.yaml` is the publish path**, triggered on `v*` tags only; `ci.yaml` produces the PR-time
   required check. A red `cd.yaml` means the org-config OCI artifact didn't republish — investigate
   before assuming the live org is in sync.
