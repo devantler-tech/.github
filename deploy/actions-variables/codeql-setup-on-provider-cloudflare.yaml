@@ -1,0 +1,21 @@
+# Switches on provider-cloudflare's own CodeQL scan (.github/workflows/codeql.yaml), which also runs
+# for a contributor's fork. GitHub's default scan must be off there first:
+# organization-security-configurations/README.md.
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: ActionsVariable
+metadata:
+  name: codeql-setup-on-provider-cloudflare
+  annotations:
+    crossplane.io/external-name: provider-cloudflare:CODEQL_SETUP
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repository: provider-cloudflare
+    variableName: CODEQL_SETUP
+    value: advanced
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
