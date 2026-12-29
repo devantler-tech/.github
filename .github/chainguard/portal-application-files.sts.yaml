@@ -1,0 +1,12 @@
+---
+# The customer portal registers our own applications from a file in each one's repository.
+# Its web pods ask for the token themselves. The platform runs them as business-site-ses.
+# 1350892700 is khoist. A customer's repository never belongs here. check-github-broker-policies.yaml
+# lists every policy and judges a pull request by the list on main, so a new one goes there first.
+issuer: https://oidc.platform.devantler.tech
+subject: system:serviceaccount:business-site:business-site-ses
+repository_ids:
+  - 1350892700
+permissions:
+  contents: read
+  metadata: read
