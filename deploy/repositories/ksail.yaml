@@ -12,7 +12,7 @@ spec:
     name: ksail
     visibility: public
     archived: false
-    description: "All-in-one Kubernetes SDK: create, manage, and operate clusters across distributions (Kind, K3d, Talos, VCluster) with built-in GitOps, secrets, AI assistant, and MCP server. Only requires Docker or a Cloud Provider."
+    description: "One CLI to create Kubernetes clusters on your laptop or in the cloud and deploy to them with GitOps. kubectl, Helm, Flux, ArgoCD and SOPS are built in. Use it from the terminal, a desktop app, a web UI, VS Code or an AI assistant. Local clusters only need Docker."
     homepageUrl: "https://ksail.devantler.tech/"
     # Declared exactly as GitHub reports this workflow-built site, with no
     # `source` (GitHub reports none for workflow builds). The GitHub App cannot

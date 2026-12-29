@@ -78,7 +78,7 @@ jobs:
       contents: read # read the dependency graph / diff base..head
     steps:
       - name: 🛡️ Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -158,9 +158,18 @@ jobs:
               ;;
           esac
 
+      # GitHub offers dependency review for a private repository only with Code Security, a paid
+      # product this organization does not use, and without it the action fails. The step is
+      # skipped, not the job: a required workflow whose only job is skipped can stay unsatisfied.
+      # A payload without the field still runs the review.
+      - name: ⏭️ Say that a private repository is not reviewed
+        if: github.event.repository.private == true
+        run: echo "::notice::Dependency review does not run in a private repository without Code Security."
+
       # Resolve this sibling action from the defining workflow's exact source,
       # independently of the consumer workspace; no helper checkout is needed.
       - name: 🛡️ Dependency Review
+        if: github.event.repository.private != true
         uses: $/actions/dependency-review
         with:
           fail-on-severity: ${{ steps.cfg.outputs.fail-on-severity }}

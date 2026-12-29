@@ -438,7 +438,7 @@ mode and tests reachability in audit mode. Consumers use `create-release.yaml`.
 <details>
 <summary>Purpose, interface and usage</summary>
 
-[.github/workflows/dependency-review.yaml](.github/workflows/dependency-review.yaml) scans a pull request's dependency changes for known-vulnerable packages and disallowed licenses using [GitHub Dependency Review](https://github.com/actions/dependency-review-action). It is designed to run as an organization **Required Workflow** as well as via `workflow_call`.
+[.github/workflows/dependency-review.yaml](.github/workflows/dependency-review.yaml) scans a pull request's dependency changes for known-vulnerable packages and disallowed licenses using [GitHub Dependency Review](https://github.com/actions/dependency-review-action). It is designed to run as an organization **Required Workflow** as well as via `workflow_call`. In a private repository it skips the review and says so, because GitHub offers it there only with Code Security.
 
 It is **non-blocking by default** (`warn-only: true`, `fail-on-severity: critical`) so it can be required org-wide without blocking existing PRs; set `warn-only: false` to enforce. With `comment-summary-in-pr: never` (the default) the job needs only `contents: read`.
 
@@ -608,9 +608,10 @@ repeat the burst after a failure.
 **Which botantler pull requests qualify.** Both botantler Apps open programmed updates and agents'
 work, because the GitHub token broker mints from either App for every caller. So for those two
 authors the workflow also checks the branch, on live state, before it approves or arms anything. It
-accepts template syncs (`chore/template-sync_*`), Cask bumps in homebrew-tap (`bump-*`) and
-agent-plugins' release pull request (`release-please--branches--main`), from the repository itself
-and never from a fork. Any other branch, agents' namespaces included, merges through the green-review
+accepts template syncs (`chore/template-sync_*`), the news of a website (`chore/website-news`), Cask
+bumps in homebrew-tap (`bump-*`) and agent-plugins' release pull request
+(`release-please--branches--main`), from the repository itself and never from a fork. Any other
+branch, agents' namespaces included, merges through the green-review
 gate instead. So do skill updates (`deps/agent-skills-update*`): they change what our agents are told
 to do, so each one is read first. A new updater adds its branch to
 `.scripts/is-armable-bot-branch.sh`. Other trusted authors are unaffected.
@@ -857,7 +858,7 @@ This is wrapper coverage, not live token generation or project-adoption proof.
 <details>
 <summary>Purpose, interface and usage</summary>
 
-[.github/workflows/scan-for-workflow-vulnerabilities.yaml](.github/workflows/scan-for-workflow-vulnerabilities.yaml) is a workflow used to perform static analysis on GitHub Actions workflows using [Zizmor](https://github.com/zizmorcore/zizmor).
+[.github/workflows/scan-for-workflow-vulnerabilities.yaml](.github/workflows/scan-for-workflow-vulnerabilities.yaml) is a workflow used to perform static analysis on GitHub Actions workflows using [Zizmor](https://github.com/zizmorcore/zizmor). In a private repository the findings go to the log and fail the check, because code scanning there needs Code Security.
 
 #### Usage
 
@@ -972,6 +973,13 @@ marked comment, and the sync PR carries the merged list. The caller's own entrie
 are kept. To keep a single template entry out, add a `!<entry>` line to the caller's
 list. With `use-app-token: true`, the merge and the sync are signed as one commit.
 
+Set `preview: true` on a workflow call to inspect the proposed template
+changes. The preview runs the shared pull, ignore handling and conflict checks with a
+contents-read token. When `use-app-token: true` is selected, it also applies the publishing
+job's pin-preservation rules before reporting the diff. The caller still declares the permissions shown above because
+GitHub validates every job in the reusable workflow when it loads the run. Use the
+separate `dry-run` input for interface checks.
+
 #### Inputs
 
 | Key                              | Type            | Default                                          | Required | Description                                                                   |
@@ -987,6 +995,7 @@ list. With `use-app-token: true`, the merge and the sync are signed as one commi
 | `use-app-token`                  | Input (boolean) | `false`                                          | No       | Opt in to a signed App-authored sync PR that triggers the caller's CI         |
 | `leave-out-workflow-files`       | Input (boolean) | `false`                                          | No       | Keep this repository's workflow files and list the changed ones on the PR     |
 | `dry-run`                        | Input (boolean) | `false`                                          | No       | Skip the sync and PR creation (validate workflow interface only)              |
+| `preview`                        | Input (boolean) | `false`                                          | No       | Run the template pull and show its local diff with a contents-read token      |
 
 > **Note:** The calling workflow runs the sync job with `contents: write` and `pull-requests: write` (declared by the reusable workflow).
 

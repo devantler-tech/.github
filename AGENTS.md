@@ -166,9 +166,10 @@ bash tests/workflow-execution-inventory.sh # who and what can start each workflo
 bash tests/workflow-execution-actors.sh  # live actor IDs/types observed per workflow and event
 bash tests/workflow-execution-policies.sh # reviewed execution policies are valid desired state
 bash tests/apply-workflow-execution-policies.sh # the policy reconciler, against an offline API stand-in
+bash tests/apply-organization-rulesets.sh # the ruleset reconciler, against an offline API stand-in
 ```
 
-Those seventeen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
+Those eighteen commands are the baseline checks that `ci.yaml`'s `validate-manifests` and
 `test-declared-names` jobs run; the same workflow also runs the catalogue's tests (see [Actions catalogue](#actions-catalogue)). Pull requests additionally pass
 their changed paths and title through `scripts/validate-release-contract.sh` and their base/head
 renders plus the pull-request body through `scripts/validate-deploy-deletions.sh` (every managed
@@ -254,7 +255,9 @@ Repo-specific watch-list for the daily engineer:
   files by name, reads each back, and never deletes one. A red run names the
   policy and prints `FAILED`, `MISMATCH` or `UNKNOWN`; fix the file or the credential, never the
   live policy. Moving these into `deploy/` once the provider supports them is
-  [#226](https://github.com/devantler-tech/.github/issues/226).
+  [#226](https://github.com/devantler-tech/.github/issues/226). The same workflow applies the
+  rulesets in [`organization-rulesets/`](organization-rulesets/README.md), which use a rule the provider
+  does not know.
 - **`cd.yaml` is the publish path**, triggered on `v*` tags only; `ci.yaml` produces the PR-time
   required check. A red `cd.yaml` means the org-config OCI artifact didn't republish — investigate
   before assuming the live org is in sync.
