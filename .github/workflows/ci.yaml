@@ -4468,10 +4468,56 @@ jobs:
           ' "$report/mega-linter-report.json" >/dev/null
           grep -F 'MD040/fenced-code-language' "$report/linters_logs/MARKDOWN_MARKDOWNLINT-WARNING.log"
 
-      - name: Prepare an unformatted JSON fixture
+      - name: Make the Markdown finding fail the scanner
         shell: bash
         run: |
           mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-advisory-report"
+          printf 'ENABLE_LINTERS: [MARKDOWN_MARKDOWNLINT]\n' > "$RUNNER_TEMP/megalinter-advisory/.mega-linter.yml"
+
+      - name: Run MegaLinter in parallel on a fixture with known findings
+        uses: $/.github/actions/run-megalinter
+        with:
+          flavor: cupcake
+          defer-lint-verdict: true
+        env:
+          DEFAULT_WORKSPACE: /github/runner_temp/megalinter-advisory
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-advisory/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Read the parallel verdict with the Markdown finding allowed
+        id: parallel-allowed
+        uses: $/.github/actions/read-megalinter-verdict
+        with:
+          linters-with-open-findings: MARKDOWN_MARKDOWNLINT
+
+      - name: Read the same parallel verdict without an exception
+        id: parallel-strict
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Check that the native report controls the finding
+        shell: bash
+        env:
+          ALLOWED_CLEAN: ${{ steps.parallel-allowed.outputs.clean }}
+          STRICT_CLEAN: ${{ steps.parallel-strict.outputs.clean }}
+        run: |
+          test "$ALLOWED_CLEAN" = true
+          test "$STRICT_CLEAN" = false
+          jq -e '
+            .return_code == 1 and (.linters | length == 1 and (.[0] |
+              .name == "MARKDOWN_MARKDOWNLINT" and .files_number == 1 and .total_number_errors == 1))
+          ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
+          mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-parallel-report"
+
+      - name: Prepare an unformatted JSON fixture
+        shell: bash
+        run: |
           # MegaLinter detects fixes in the GitHub checkout. Commit the input
           # locally so the formatter's patch is measured against a clean index.
           fixture=megalinter-fixable-fixture.json
