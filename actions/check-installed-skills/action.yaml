@@ -11,6 +11,7 @@ runs:
         BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         BASE_REF: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref }}
+        HEAD_REF: ${{ github.event.merge_group.head_ref }}
         PR_ACTOR: ${{ github.event.pull_request.user.login }}
         PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
         PR_SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
