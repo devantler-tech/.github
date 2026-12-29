@@ -65,11 +65,14 @@ yq -o=json . "$workflow" | jq -e '
     description: .on.workflow_call.inputs["download-in-parallel"].description, type: "boolean", default: false} and
   .jobs["scan-parallel"].if == "inputs.download-in-parallel" and
   (.jobs["scan-go"] | del(.name, .if, .steps)) == (.jobs["scan-parallel"] | del(.name, .if, .steps)) and
-  ([.jobs["scan-go"], .jobs["scan-parallel"]] | map(.steps | map(select(.id == "scan") |= del(.name, .uses, .with) |
+  ([.jobs["scan-go"], .jobs["scan-parallel"]] | map(.steps | map(select(.id == "scan") |=
+    del(.name, .uses, .with, ."continue-on-error") |
     if .id == "current-actionlint-fixture" or .id == "current-zizmor-fixture" then
       .if |= ltrimstr("inputs.flavor == '\''go'\'' && ") else . end)) | .[0] == .[1]) and
   ([.jobs["scan-parallel"].steps[] | select(.id == "scan")] | length == 1 and
-    .[0].uses == "$/.github/actions/run-megalinter" and .[0].with == {flavor: "${{ inputs.flavor }}"}) and
+    .[0].uses == "$/.github/actions/run-megalinter" and (.[0] | has("continue-on-error") | not) and
+    .[0].with == {flavor: "${{ inputs.flavor }}",
+      "defer-lint-verdict": "${{ inputs.linters-with-open-findings != '\'''\'' }}"}) and
   (.jobs["scan-parallel"].steps[-2:] | all(.if | startswith("inputs.flavor == '\''go'\'' && "))) and
   .jobs["scan-cupcake"].env == .jobs["scan-go"].env and
   .jobs["scan-cupcake"].permissions == .jobs["scan-go"].permissions and

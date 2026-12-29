@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The scan must get every setting and end with MegaLinter's own result. A lost database download
-# may only make it slower.
+# The scan must get its settings and keep failures unless the workflow will judge a fresh native
+# report. A lost database download may only make it slower.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -26,6 +26,11 @@ stub() {
     printf "%s\n" "$@" >>"$CALLS"
     [[ "$1" != pull ]] || exit "${PULL_STATUS:-0}"
     until [[ -e "$RUNNER_TEMP/run-megalinter/finished" ]]; do /bin/sleep 0.1; done
+    if [[ -v SCAN_REPORT ]]; then
+      report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+      mkdir -p "${report%/*}"
+      printf "%s" "$SCAN_REPORT" >"$report"
+    fi
     exit "${SCAN_STATUS:-0}"'
   stub timeout 'shift 2; exec "$@"'
   stub tar 'cp "$(dirname "$0")/fake-grype" "$4/grype"'
@@ -45,8 +50,14 @@ run() {
   local flavor=$1
   shift
   runner="$scratch/runner-$((++runs))"
+  report="$runner/_temp/megalinter-report/mega-linter-report.json"
   mkdir -p "$runner/_temp" "$runner/repository"
-  env PATH="$scratch/bin:$PATH" CALLS="$runner/calls" RUNNER_TEMP="$runner/_temp" \
+  : >"$runner/calls"
+  if [[ -v PRIOR_REPORT ]]; then
+    mkdir -p "${report%/*}"
+    printf '%s' "$PRIOR_REPORT" >"$report"
+  fi
+  env -u DEFER_LINT_VERDICT -u SCAN_REPORT PATH="$scratch/bin:$PATH" CALLS="$runner/calls" RUNNER_TEMP="$runner/_temp" \
     GITHUB_WORKSPACE="$runner/repository" GITHUB_OUTPUT="$runner/_temp/commands/output" \
     ACTIONS_RUNTIME_TOKEN=placeholder APPLY_FIXES=none \
     SETTINGS='{"APPLY_FIXES": "none", "FLAVOR": "x", "SETTINGS": ""}' \
@@ -84,6 +95,40 @@ for flavor in cupcake go; do
 done
 
 if run cupcake SCAN_STATUS=1; then fail 'a scan with findings must fail'; fi
+
+finding_report='{
+  "status":"error", "return_code":1, "has_updated_sources":0,
+  "linters":[{"name":"JSON_JSONLINT", "status":"error", "return_code":1, "files_number":1,
+    "total_number_errors":1, "total_number_warnings":0, "number_fixed":0}]
+}'
+if run cupcake SCAN_STATUS=1 SCAN_REPORT="$finding_report"; then
+  fail 'a strict scan must fail even with a native report'
+fi
+[[ -s "$report" ]] || fail 'the strict fixture must have written a native report'
+
+run cupcake SCAN_STATUS=1 SCAN_REPORT="$finding_report" DEFER_LINT_VERDICT=true \
+  SETTINGS='{"APPLY_FIXES":"none","DEFER_LINT_VERDICT":"true"}' ||
+  fail 'a scan with a fresh native report must let the workflow judge exit 1'
+[[ -s "$report" && "$(<"$report")" == "$finding_report" ]] ||
+  fail 'the deferred scan must leave the native report from the container for the workflow'
+if grep -Eq '^DEFER_LINT_VERDICT(=|$)' "$runner/calls"; then
+  fail 'the scan container must not get the workflow verdict setting'
+fi
+
+if run cupcake SCAN_STATUS=1 DEFER_LINT_VERDICT=true; then fail 'a missing native report must fail'; fi
+has run || fail 'the missing-report fixture must start the scan'
+if run cupcake SCAN_STATUS=1 SCAN_REPORT= DEFER_LINT_VERDICT=true; then fail 'an empty native report must fail'; fi
+[[ -f "$report" && ! -s "$report" ]] || fail 'the empty-report fixture must write an empty file'
+
+if PRIOR_REPORT="$finding_report" run cupcake SCAN_STATUS=1 DEFER_LINT_VERDICT=true; then
+  fail 'a stale native report must fail'
+fi
+if has run; then fail 'a stale native report must be refused before the container starts'; fi
+
+status=0
+run cupcake SCAN_STATUS=125 SCAN_REPORT="$finding_report" DEFER_LINT_VERDICT=true || status=$?
+[[ "$status" == 125 ]] || fail 'non-lint Docker failures must keep their exit status even with a fresh native report'
+[[ -s "$report" ]] || fail 'the Docker failure fixture must have written a native report'
 
 for fault in CURL_STATUS=22 CHECKSUM_STATUS=1 GRYPE_FAILS_ON=update GRYPE_FAILS_ON=status; do
   run cupcake "$fault" || fail "$fault: the scan must still run"
