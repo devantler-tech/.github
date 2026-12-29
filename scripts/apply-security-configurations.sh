@@ -105,10 +105,12 @@ for file in "${files[@]}"; do
 done
 
 # matches <file>: the configuration has every declared value, and no other feature is switched on or off.
-# GitHub answers `advanced_security: disabled` for one that doesn't set it. That is about private repositories.
+# GitHub answers `advanced_security: disabled` for one that doesn't set it. That is about private repositories,
+# and it covers the two features that GitHub accepts but doesn't answer with.
 matches() {
   jq -e --slurpfile want "$tmp/want" '. as $live
-    | all($want[0] | to_entries[]; .value == $live[.key])
+    | all($want[0] | to_entries[]; .value == $live[.key]
+        or (.key | IN("code_security", "secret_protection") and (in($live) | not)) and $live.advanced_security == "disabled")
     and all(to_entries[] | select(.key | in($want[0]) | not)
         | select(. != {key: "advanced_security", value: "disabled"}); .value | IN("enabled", "disabled") | not)' \
     "$1" >/dev/null 2>&1
