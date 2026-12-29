@@ -137,7 +137,7 @@ interface is not a reason to centralize a single-product pipeline.
 
 | Reference                                                                  | Purpose                                                                 | Source                                                                                 |
 |----------------------------------------------------------------------------|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| [Check installed skills](#workflow-check-installed-skills)                 | Protect imported skills during pull request and merge queue checks       | [check-installed-skills.yaml](.github/workflows/check-installed-skills.yaml)            |
+| [Check installed skills](#workflow-check-installed-skills)                 | Protect imported skills during pull request and merge queue checks      | [check-installed-skills.yaml](.github/workflows/check-installed-skills.yaml)           |
 | [Create release](#workflow-create-release)                                 | Calculate a version and publish a GitHub release                        | [create-release.yaml](.github/workflows/create-release.yaml)                           |
 | [Scan TODO comments](#workflow-scan-todos)                                 | Turn actionable TODOs into tracked work                                 | [scan-for-todo-comments.yaml](.github/workflows/scan-for-todo-comments.yaml)           |
 | [Template sync](#workflow-template-sync)                                   | Open updates from an upstream template                                  | [template-sync.yaml](.github/workflows/template-sync.yaml)                             |

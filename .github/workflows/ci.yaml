@@ -2993,6 +2993,39 @@ jobs:
       - name: Reject disconnected native queue gates
         run: bash .github/tests/test-native-queue-gate.sh
 
+  test-check-installed-skills-action:
+    name: "[Test] Installed Skills - Action"
+    needs: select-ci-tests
+    if: ${{ github.event_name == 'pull_request' && needs.select-ci-tests.outputs.catalogue == 'true' }}
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: 🔒 Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: 📑 Checkout candidate history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check installed skill changes
+        uses: $/actions/check-installed-skills
+
+  test-check-installed-skills-workflow:
+    name: "[Test] Installed Skills - Workflow"
+    needs: select-ci-tests
+    if: ${{ github.event_name == 'pull_request' && needs.select-ci-tests.outputs.catalogue == 'true' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/check-installed-skills.yaml
+
   test-create-release:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Test] Create Release - Dry Run"
@@ -5340,6 +5373,8 @@ jobs:
       - test-dependency-review-comments
       - test-diagnose-flux
       - test-check-ci-run-budget
+      - test-check-installed-skills-action
+      - test-check-installed-skills-workflow
       - test-prepare-read-only-workspace
       - test-aggregate-job-checks-empty
       - test-aggregate-job-checks-success
@@ -5455,6 +5490,8 @@ jobs:
             ${{ needs.test-dependency-review-comments.result }}
             ${{ needs.test-diagnose-flux.result }}
             ${{ needs.test-check-ci-run-budget.result }}
+            ${{ needs.test-check-installed-skills-action.result }}
+            ${{ needs.test-check-installed-skills-workflow.result }}
             ${{ needs.test-prepare-read-only-workspace.result }}
             ${{ needs.test-aggregate-job-checks-empty.result }}
             ${{ needs.test-aggregate-job-checks-success.result }}
