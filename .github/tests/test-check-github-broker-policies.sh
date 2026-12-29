@@ -311,6 +311,12 @@ dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal for every rep
 dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal with another repository' "$(workload "$portal" "$portal_grant" "$portal_repositories"$'\n  - 494599576')"
 dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal with write access' "$(workload "$portal" "${portal_grant/contents: read/contents: write}" "$portal_repositories")"
 dotgithub_expect portal-project-code 1 "$not_reviewed" "the account that releases the portal" "$(workload system:serviceaccount:business-site:business-site "$portal_grant" "$portal_repositories")"
+# It also reads the file in which a repository of ours lists its applications. 1350892700 is khoist.
+readonly portal_files=$'repository_ids:\n  - 1350892700'
+dotgithub_expect portal-application-files 0 '1 broker trust policies' "the portal's policy for application files" "$(workload "$portal" "$portal_grant" "$portal_files")"
+dotgithub_expect portal-application-files 1 "$not_reviewed" 'application files in every repository' "$(workload "$portal" "$portal_grant")"
+dotgithub_expect portal-application-files 1 "$not_reviewed" "application files in a customer's project" "$(workload "$portal" "$portal_grant" "$portal_repositories")"
+dotgithub_expect portal-application-files 1 "$not_reviewed" 'application files with write access' "$(workload "$portal" "${portal_grant/contents: read/contents: write}" "$portal_files")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the retired Claude lane's policy" "$(workload "$claude" "$claude_grant" "$claude_repository")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the agents' policy under the retired Claude lane's identity" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" "the Claude lane's refresher for the agents' token" "$(workload "$claude" "$agents_grant")"
