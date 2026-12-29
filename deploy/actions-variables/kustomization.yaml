@@ -24,4 +24,5 @@ resources:
   - codeql-setup-on-khoist.yaml
   - codeql-setup-on-provider-cloudflare.yaml
   - dockerhub-username.yaml
+  - open-vsx-publishing-on-ksail.yaml
   - runtime-publication-enabled-on-business-site.yaml
