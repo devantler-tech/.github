@@ -20,6 +20,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - codeql-setup-on-bookkeeper.yaml
   - codeql-setup-on-khoist.yaml
   - codeql-setup-on-provider-cloudflare.yaml
   - dockerhub-username.yaml
