@@ -29,6 +29,7 @@ cp "$scratch/clean/.jscpd.json" "$scratch/clones/.jscpd.json"
 cp "$scratch/clean/first.sh" "$scratch/clones/first.sh"
 cp "$scratch/clean/first.sh" "$scratch/clones/second.sh"
 
+# The verdict goes to standard error. In one file with the rest, another line can land inside it.
 scan() {
   local scenario="$1" fixture="$2" executable="$3"
   mkdir "$scratch/reports/$scenario"
@@ -38,21 +39,21 @@ scan() {
     -v "$RUNNER_TEMP/strict-megalinter:/github/runner_temp/strict-megalinter:ro" \
     -w /workspace --entrypoint "$executable" "$image" \
     --config /workspace/.jscpd.json --reporters json,silent --output /reports -at100 . \
-    >"$scratch/$scenario.log" 2>&1
+    >"$scratch/$scenario.log" 2>"$scratch/$scenario.err"
 }
 
 for flavor in cupcake go; do
   # The two SHA-pinned MegaLinter action steps earlier in this job load these images.
   image=$(docker image inspect "ghcr.io/oxsecurity/megalinter-$flavor:v10.2.0" --format '{{.Id}}')
   scan "$flavor-clean" clean "$wrapper" || {
-    cat "$scratch/$flavor-clean.log" >&2
+    cat "$scratch/$flavor-clean".{log,err} >&2
     exit 1
   }
   jq -e '.statistics.total | .sources == 1 and .clones == 0' \
     "$scratch/reports/$flavor-clean/jscpd-report.json" >/dev/null
 
   scan "$flavor-permissive" clones jscpd || {
-    cat "$scratch/$flavor-permissive.log" >&2
+    cat "$scratch/$flavor-permissive".{log,err} >&2
     exit 1
   }
   jq -e '.statistics.total | .sources == 2 and .clones > 0' \
@@ -61,10 +62,10 @@ for flavor in cupcake go; do
   result=0
   scan "$flavor-strict" clones "$wrapper" || result=$?
   test "$result" = 1 || {
-    cat "$scratch/$flavor-strict.log" >&2
+    cat "$scratch/$flavor-strict".{log,err} >&2
     exit 1
   }
-  grep -F 'over threshold (0.0%)' "$scratch/$flavor-strict.log"
+  grep -F 'over threshold (0.0%)' "$scratch/$flavor-strict.err"
   jq -e --slurpfile permissive "$scratch/reports/$flavor-permissive/jscpd-report.json" '
     .statistics.total.sources == 2 and
     .statistics.total.clones == $permissive[0].statistics.total.clones and
