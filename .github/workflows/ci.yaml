@@ -2185,6 +2185,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/tests/test-catalogue-credentials.sh
 
+      - name: Check installed skill edits and merge queue attribution
+        run: bash .github/tests/test-check-installed-skills.sh
+
       - name: 🧪 Check deployment scope and full catalogue fallback
         shell: bash
         run: bash .github/tests/test-ci-catalogue-scope.sh

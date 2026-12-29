@@ -1,0 +1,16 @@
+name: Check installed skills
+description: Prevent edits to imported skills in a pull request or squash merge queue
+runs:
+  using: composite
+  steps:
+    - name: Check installed skill changes
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        BASE_REF: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref }}
+        PR_ACTOR: ${{ github.event.pull_request.user.login }}
+        PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+        PR_SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      run: bash "$GITHUB_ACTION_PATH/check-installed-skills.sh"
