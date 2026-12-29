@@ -4484,6 +4484,7 @@ jobs:
           MEGALINTER_CONFIG: /github/runner_temp/megalinter-advisory/.mega-linter.yml
           VALIDATE_ALL_CODEBASE: true
           APPLY_FIXES: none
+          FLAVOR_SUGGESTIONS: false
           JSON_REPORTER: true
           JSON_REPORTER_OUTPUT_DETAIL: simple
           JSON_REPORTER_FILE_NAME: mega-linter-report.json

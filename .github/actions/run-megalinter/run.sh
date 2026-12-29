@@ -13,7 +13,7 @@ cupcake | go) ;;
 esac
 
 report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
-if [[ ${DEFER_LINT_VERDICT:-false} == true && ( -e "$report" || -L "$report" ) ]]; then
+if [[ ${DEFER_LINT_VERDICT:-false} == true && (-e "$report" || -L "$report") ]]; then
   echo '::error::A MegaLinter report already exists before the scan.'
   exit 1
 fi
