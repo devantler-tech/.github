@@ -19,12 +19,18 @@ jq -e '.branches == ["main"] and
 jq '.plugins |= map(select((if type == "array" then .[0] else . end) != "@semantic-release/github"))' \
   "$config" >"$work/config.json"
 run="$(yq -r '.jobs.release.steps[] | select(.name == "🎉 Release") | .run' "$workflow")"
-release_command="\"\${RELEASE_TOOL_DIR:?}/node_modules/.bin/semantic-release\""
-hooks="\${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }}"
-dry="\${{ inputs.dry-run && '--dry-run' || '' }}"
-[[ "$run" == "$release_command $hooks $dry" ]] || fail 'unsupported shipped release command'
-run="${run//"$hooks"/}"
-run="${run//"$dry"/--dry-run}"
+expected_run="$(cat <<'EOF_RELEASE'
+release_args=()
+if [[ "$DISABLE_ISSUE_SIDE_EFFECTS" == true ]]; then
+  release_args+=(--success false --fail false)
+fi
+if [[ "$RELEASE_DRY_RUN" == true ]]; then
+  release_args+=(--dry-run)
+fi
+"${RELEASE_TOOL_DIR:?}/node_modules/.bin/semantic-release" "${release_args[@]}"
+EOF_RELEASE
+)"
+[[ "$run" == "$expected_run" ]] || fail 'unsupported shipped release command'
 fixture_git() {
   env -i PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 \
     GIT_ALLOW_PROTOCOL=file git -c core.hooksPath=/dev/null -c init.templateDir= "$@"
@@ -41,6 +47,7 @@ run_decision() {
   remote_before="$(fixture_git --git-dir="$remote" show-ref)"
   config_before="$(fixture_git -C "$repo" hash-object .releaserc)"
   if ! (cd "$repo" && env -i PATH="$PATH" RELEASE_TOOL_DIR="$release_tool_dir" \
+    DISABLE_ISSUE_SIDE_EFFECTS=false RELEASE_DRY_RUN=true \
     GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 GIT_ALLOW_PROTOCOL=file \
     bash -eo pipefail -c "$run \"\$@\"" release-fixture --no-ci --repository-url "file://$remote") >"$work/output" 2>&1; then
     cat "$work/output" >&2

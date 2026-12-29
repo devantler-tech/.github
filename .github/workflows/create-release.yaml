@@ -390,12 +390,19 @@ jobs:
         # GitHub already closes local issues from merge keywords. Disable the
         # nonessential notification hooks so a bare issue reference intended for
         # another repository cannot turn an otherwise-published release red.
-        run: >-
-          "${RELEASE_TOOL_DIR:?}/node_modules/.bin/semantic-release"
-          ${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }}
-          ${{ inputs.dry-run && '--dry-run' || '' }}
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          DISABLE_ISSUE_SIDE_EFFECTS: ${{ inputs.disable-issue-side-effects }}
+          RELEASE_DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          release_args=()
+          if [[ "$DISABLE_ISSUE_SIDE_EFFECTS" == true ]]; then
+            release_args+=(--success false --fail false)
+          fi
+          if [[ "$RELEASE_DRY_RUN" == true ]]; then
+            release_args+=(--dry-run)
+          fi
+          "${RELEASE_TOOL_DIR:?}/node_modules/.bin/semantic-release" "${release_args[@]}"
 
   offline-test:
     name: Offline release decisions
