@@ -2995,8 +2995,7 @@ jobs:
 
   test-check-installed-skills-action:
     name: "[Test] Installed Skills - Action"
-    needs: select-ci-tests
-    if: ${{ github.event_name == 'pull_request' && needs.select-ci-tests.outputs.catalogue == 'true' }}
+    if: ${{ github.event_name == 'pull_request' }}
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
@@ -3019,8 +3018,7 @@ jobs:
 
   test-check-installed-skills-workflow:
     name: "[Test] Installed Skills - Workflow"
-    needs: select-ci-tests
-    if: ${{ github.event_name == 'pull_request' && needs.select-ci-tests.outputs.catalogue == 'true' }}
+    if: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
       pull-requests: read
