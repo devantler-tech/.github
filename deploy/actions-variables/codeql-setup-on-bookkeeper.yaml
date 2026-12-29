@@ -1,0 +1,21 @@
+# Switches on bookkeeper's own CodeQL scan (.github/workflows/codeql.yaml), which also runs
+# for a contributor's fork. GitHub's default scan must be off there first:
+# organization-security-configurations/README.md.
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: ActionsVariable
+metadata:
+  name: codeql-setup-on-bookkeeper
+  annotations:
+    crossplane.io/external-name: bookkeeper:CODEQL_SETUP
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repository: bookkeeper
+    variableName: CODEQL_SETUP
+    value: advanced
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
