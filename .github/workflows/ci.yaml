@@ -3016,6 +3016,72 @@ jobs:
       - name: Check installed skill changes
         uses: $/actions/check-installed-skills
 
+      - name: Prepare an imported skill edit
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/installed-skill-native"
+          repository="$fixture/repository"
+          git -c init.templateDir= init --quiet -b main "$repository"
+          git -C "$repository" config user.name 'Installed skills fixture'
+          git -C "$repository" config user.email 'fixture@example.invalid'
+          skill="$repository/.agents/skills/imported"
+          mkdir -p "$skill"
+          cat >"$skill/SKILL.md" <<'EOF'
+          ---
+          name: imported
+          metadata:
+            github-repo: example-org/skills-source
+          ---
+          Imported instructions.
+          EOF
+          git -C "$repository" add .agents/skills/imported/SKILL.md
+          git -C "$repository" -c core.hooksPath=/dev/null commit --quiet --no-gpg-sign -m 'Install fixture skill'
+          base=$(git -C "$repository" rev-parse HEAD)
+          echo 'Manual edit.' >>"$skill/SKILL.md"
+          git -C "$repository" -c core.hooksPath=/dev/null commit --quiet --no-gpg-sign -am 'Edit fixture skill'
+          printf '%s %s\n' "$base" "$(git -C "$repository" rev-parse HEAD)" >"$fixture/revisions"
+
+          # Verify native event wiring and checkout before redirecting the guard's
+          # Git operations to the isolated history. The guard emits the verdict.
+          cat >"$fixture/fixture-env.sh" <<'EOF'
+          if [[ "$0" == */guard-installed-skill-edits.sh ]]; then
+            set -euo pipefail
+            jq -e --arg base "$BASE_SHA" --arg head "$HEAD_SHA" '
+              .pull_request.base.sha == $base and .pull_request.head.sha == $head
+            ' "$GITHUB_EVENT_PATH" >/dev/null
+            git --no-replace-objects cat-file -e "$BASE_SHA^{commit}"
+            git --no-replace-objects cat-file -e "$HEAD_SHA^{commit}"
+            fixture="$RUNNER_TEMP/installed-skill-native"
+            read -r BASE_SHA HEAD_SHA <"$fixture/revisions"
+            export BASE_SHA HEAD_SHA
+            cd "$fixture/repository"
+            unset BASH_ENV
+            exec bash "$0" "$@" 2>"$fixture/diagnostic"
+          fi
+          EOF
+
+      - name: Check the forbidden edit
+        id: forbidden-edit
+        continue-on-error: true
+        uses: $/actions/check-installed-skills
+        env:
+          BASH_ENV: ${{ runner.temp }}/installed-skill-native/fixture-env.sh
+
+      - name: Assert the guard blocked the imported edit
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.forbidden-edit.outcome }}
+        run: |
+          set -euo pipefail
+          diagnostic="$RUNNER_TEMP/installed-skill-native/diagnostic"
+          if [[ "$OUTCOME" != failure || ! -f "$diagnostic" ]] ||
+            ! grep -Fq 'refused: .agents/skills/imported/SKILL.md edits synced skill imported (upstream: example-org/skills-source)' "$diagnostic"; then
+            echo '::error::The native action must reject the imported edit and name its upstream repository.'
+            exit 1
+          fi
+          cat "$diagnostic"
+
   test-check-installed-skills-workflow:
     name: "[Test] Installed Skills - Workflow"
     if: ${{ github.event_name != 'merge_group' && github.event_name == 'pull_request' }}

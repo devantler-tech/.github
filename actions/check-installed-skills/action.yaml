@@ -1,5 +1,6 @@
 name: Check installed skills
 description: Prevent edits to imported skills in a pull request or squash merge queue
+author: devantler-tech
 runs:
   using: composite
   steps:
