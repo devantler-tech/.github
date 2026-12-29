@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"time"
 )
 
 // startupOptions bind a snapshot to the native invocation, never a branch name.
@@ -122,8 +123,36 @@ func normalizeStartupPRs(run *startupRunRecord) {
 	sort.Slice(run.PRs, func(i, j int) bool { return run.PRs[i].Number < run.PRs[j].Number })
 }
 
-// startupCensus requires every page, native identity and the calling run itself.
+// startupRereadPauses are the waits before an incomplete inventory is read again.
+// GitHub's listing can briefly be empty or cut short, and one such read must not
+// remove a finished change from the merge queue.
+var startupRereadPauses = []time.Duration{5 * time.Second, 15 * time.Second}
+
+// incompleteInventoryError names a listing that was not whole. Only this is read again.
+type incompleteInventoryError string
+
+func (e incompleteInventoryError) Error() string { return string(e) }
+
+// startupCensus returns one whole inventory, or the reason the last read was not whole.
+// Every other refusal is final at once.
 func startupCensus(ctx context.Context, api reader, o startupOptions, current startupRunRecord) ([]startupRunRecord, error) {
+	for _, pause := range startupRereadPauses {
+		runs, err := readStartupCensus(ctx, api, o, current)
+		var incomplete incompleteInventoryError
+		if !errors.As(err, &incomplete) {
+			return runs, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(pause):
+		}
+	}
+	return readStartupCensus(ctx, api, o, current)
+}
+
+// readStartupCensus requires every page, native identity and the calling run itself.
+func readStartupCensus(ctx context.Context, api reader, o startupOptions, current startupRunRecord) ([]startupRunRecord, error) {
 	var total uint64
 	var result []startupRunRecord
 	seen := map[uint64]bool{}
@@ -133,22 +162,26 @@ func startupCensus(ctx context.Context, api reader, o startupOptions, current st
 		var data startupRunsPage
 		path := fmt.Sprintf("repos/%s/actions/runs?head_sha=%s&per_page=100&page=%d", o.repository, o.head, page)
 		if err := readJSON(ctx, api, path, &data); err != nil {
-			return nil, errors.New("workflow_inventory_unreadable")
+			return nil, incompleteInventoryError("workflow_inventory_unreadable")
+		}
+		// The calling run is on this head, so a whole inventory is never empty.
+		if data.Total == nil || *data.Total == 0 {
+			return nil, incompleteInventoryError("workflow_inventory_incomplete")
 		}
 		// GitHub caps filtered workflow searches at 1,000 results. Reaching
 		// that boundary cannot prove that no later adverse run was omitted.
-		if data.Total == nil || *data.Total == 0 || *data.Total >= 1000 {
+		if *data.Total >= 1000 {
 			return nil, errors.New("workflow_inventory_incomplete")
 		}
 		if page == 1 {
 			total = *data.Total
 		}
 		if *data.Total != total || uint64(len(result)) > total {
-			return nil, errors.New("workflow_count_changed")
+			return nil, incompleteInventoryError("workflow_count_changed")
 		}
 		wanted := min(uint64(100), total-uint64(len(result)))
 		if uint64(len(data.Runs)) != wanted {
-			return nil, errors.New("workflow_page_incomplete")
+			return nil, incompleteInventoryError("workflow_page_incomplete")
 		}
 		for _, run := range data.Runs {
 			normalizeStartupPRs(&run)
@@ -168,7 +201,7 @@ func startupCensus(ctx context.Context, api reader, o startupOptions, current st
 		}
 		if uint64(len(result)) == total {
 			if !foundCurrent {
-				return nil, errors.New("current_run_missing")
+				return nil, incompleteInventoryError("current_run_missing")
 			}
 			return result, nil
 		}
