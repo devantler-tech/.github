@@ -9,6 +9,9 @@ name: 🛡️ Apply workflow execution policies
 # provider cannot express either. Both need the same authority, organization
 # administration, so they share this workflow and its one trust policy.
 #
+# For the same reason it applies organization-security-configurations/, which turns
+# GitHub's default CodeQL scan off where a repository runs its own.
+#
 # It runs when a change to the files or to a reconciler lands on main,
 # daily so a setting changed by hand is set back, and on demand. It never runs
 # for a pull request: its token can administer the organization, so it only
@@ -20,7 +23,9 @@ on:
     paths:
       - workflow-execution-policies/**
       - organization-rulesets/**
+      - organization-security-configurations/**
       - scripts/apply-organization-rulesets.sh
+      - scripts/apply-security-configurations.sh
       - scripts/apply-workflow-execution-policies.sh
       - scripts/validate-workflow-execution-policies.sh
       - scripts/workflow-policy-selectors.jq
@@ -54,8 +59,8 @@ jobs:
       # The GitHub token broker (devantler-tech/monorepo ADR 0020) grants this
       # write authority through
       # .github/chainguard/apply-workflow-execution-policies.sts.yaml: organization
-      # administration write, which is what manages Actions policies and
-      # organization rulesets, scoped to
+      # administration write, which is what manages Actions policies,
+      # organization rulesets and security configurations, scoped to
       # this repository because nothing here touches another. No App key is read,
       # and the action's post step revokes the token.
       - name: 🔑 Get an organization administration token from the token broker
@@ -79,3 +84,10 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           ORG: ${{ github.repository_owner }}
         run: bash scripts/apply-organization-rulesets.sh --org "$ORG"
+
+      - name: 🛡️ Apply the organization security configurations
+        if: ${{ !cancelled() && steps.app-token.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ORG: ${{ github.repository_owner }}
+        run: bash scripts/apply-security-configurations.sh --org "$ORG"
