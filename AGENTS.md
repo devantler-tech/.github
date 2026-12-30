@@ -260,8 +260,8 @@ Repo-specific watch-list for the daily engineer:
   [#226](https://github.com/devantler-tech/.github/issues/226). The same workflow applies the
   rulesets in [`organization-rulesets/`](organization-rulesets/README.md), which use a rule the provider
   does not know, and the settings in
-  [`organization-security-configurations/`](organization-security-configurations/README.md): GitHub's
-  default CodeQL scan, and reachability analysis for Dependabot alerts.
+  [`organization-security-configurations/`](organization-security-configurations/README.md): every
+  security feature of GitHub in every repository.
 - **`cd.yaml` is the publish path**, triggered on `v*` tags only; `ci.yaml` produces the PR-time
   required check. A red `cd.yaml` means the org-config OCI artifact didn't republish — investigate
   before assuming the live org is in sync.
