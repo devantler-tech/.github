@@ -544,6 +544,66 @@ spec:
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: RepositoryCustomProperty
 metadata:
+  name: eksempelby-cykler-type
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "eksempelby-cykler"
+    propertyName: Type
+    propertyType: single_select
+    propertyValue: ["Application"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: eksempelby-cykler-enableautomerge
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "eksempelby-cykler"
+    propertyName: EnableAutoMerge
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: eksempelby-cykler-scangithubactions
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "eksempelby-cykler"
+    propertyName: ScanGitHubActions
+    propertyType: true_false
+    propertyValue: ["true"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
+  name: eksempelby-cykler-alwaysvalidategoproject
+spec:
+  managementPolicies: [Observe, Create, Update]
+  forProvider:
+    repository: "eksempelby-cykler"
+    propertyName: AlwaysValidateGoProject
+    propertyType: true_false
+    propertyValue: ["false"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
+---
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryCustomProperty
+metadata:
   name: fleetdm-type
 spec:
   managementPolicies: [Observe, Create, Update]

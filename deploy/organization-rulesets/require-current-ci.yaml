@@ -28,6 +28,7 @@ spec:
               - bookkeeper
               - business-site
               - cloudflare
+              - eksempelby-cykler
               - fleetdm
               - guard-installed-skill-edits-action
               - handbook

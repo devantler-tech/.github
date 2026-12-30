@@ -1,0 +1,26 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: eksempelby-cykler
+  annotations:
+    # A new repository, not an adoption: the provider creates it from this manifest.
+    crossplane.io/external-name: eksempelby-cykler
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Start from the application template, in the same way as a customer's website.
+    template:
+      - owner: devantler-tech
+        repository: application-template
+        includeAllBranches: false
+  forProvider:
+    name: eksempelby-cykler
+    visibility: public
+    archived: false
+    description: "An example of a finished website from Devantler Tech. The bicycle shop is made up."
+    homepageUrl: "https://devantler.tech/websites/"
+    hasIssues: true
+    topics: ["example", "website", "sveltekit", "danish"]
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

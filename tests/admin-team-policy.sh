@@ -33,6 +33,7 @@ repositories=(
   agent-plugins
   setup-agent-skills-action
   update-agent-skills-action
+  eksempelby-cykler
   guard-installed-skill-edits-action
   bookkeeper
   kturbine

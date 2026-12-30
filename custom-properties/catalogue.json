@@ -101,6 +101,12 @@
       "scan_actions": true,
       "always_validate_go": false
     },
+    "eksempelby-cykler": {
+      "type": "Application",
+      "auto_merge": true,
+      "scan_actions": true,
+      "always_validate_go": false
+    },
     "fleetdm": {
       "type": "Infrastructure",
       "auto_merge": true,

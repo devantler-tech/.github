@@ -1,0 +1,26 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: IssueLabels
+metadata:
+  name: eksempelby-cykler
+  annotations:
+    crossplane.io/external-name: eksempelby-cykler
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+    - LateInitialize
+  forProvider:
+    repository: eksempelby-cykler
+    label:
+      - name: "dependencies"
+        color: "0366d6"
+      - name: "docker"
+        color: "21ceff"
+      - name: "javascript"
+        color: "168700"
+      - name: "github_actions"
+        color: "000000"
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
