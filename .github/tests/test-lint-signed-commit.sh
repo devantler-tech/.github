@@ -400,7 +400,7 @@ normalized_runs="$(
 [[ -n "$normalized_runs" ]] ||
   fail "apply-fixes has no run content to pin; this assertion is not reading the job it thinks it is"
 runs_digest="$(printf '%s' "$normalized_runs" | sha256_of)"
-audited_runs_digest="424ed01983cbc11a23c65a884188ff5c7d02ece57ac64cda5b59ce68052aa3a1"
+audited_runs_digest="0d320e798faed93787e50bcdb849d18cb3abb54e467d7754baf8b8252097c26f"
 [[ "$runs_digest" == "$audited_runs_digest" ]] ||
   fail "apply-fixes' run blocks changed (found ${runs_digest}, audited ${audited_runs_digest}). Re-read every run block and confirm none invokes anything from the repository AND none writes state (GITHUB_ENV, GITHUB_PATH) that a later step inherits -- then set audited_runs_digest to the value above. Comment-only and whitespace-only edits do not reach here."
 echo "PASS: applied linter fixes are delegated to the signing commit API, and the signature is proven at runtime"

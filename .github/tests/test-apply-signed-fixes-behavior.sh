@@ -318,16 +318,29 @@ unchanged
 # calls the patch applied and leaves the other as it was (ksail#9516).
 new_case patch-beside-a-fixed-twin
 block() { printf 'first\nsecond\nthird\n%s\nfourth\nfifth\nsixth\n' "$1"; }
-{ block fixed; printf 'between\n'; block broken; } >"$CASE_ROOT/repo/file.txt"
+{
+  block fixed
+  printf 'between\n'
+  block broken
+} >"$CASE_ROOT/repo/file.txt"
 "$REAL_GIT" -C "$CASE_ROOT/repo" commit -qam 'one block is fixed'
-{ block fixed; printf 'between\n'; block fixed; } >"$CASE_ROOT/repo/file.txt"
+{
+  block fixed
+  printf 'between\n'
+  block fixed
+} >"$CASE_ROOT/repo/file.txt"
 "$REAL_GIT" -C "$CASE_ROOT/repo" diff --binary --full-index HEAD >"$RUNNER_TEMP/$ARTIFACT_NAME.patch"
 "$REAL_GIT" -C "$CASE_ROOT/repo" restore -- file.txt
 run_step apply success
 "$REAL_GIT" -C "$CASE_ROOT/repo" diff --cached --exit-code --quiet && fail 'the second block was not fixed'
 run_step apply success 'already applied'
 # New lines above the finished fix move it, which is still nothing left to apply.
-{ printf 'new\nlines\nabove\n'; block fixed; printf 'between\n'; block fixed; } >"$CASE_ROOT/repo/file.txt"
+{
+  printf 'new\nlines\nabove\n'
+  block fixed
+  printf 'between\n'
+  block fixed
+} >"$CASE_ROOT/repo/file.txt"
 "$REAL_GIT" -C "$CASE_ROOT/repo" commit -qam 'fixed and moved down'
 run_step apply success 'already applied'
 no_api
