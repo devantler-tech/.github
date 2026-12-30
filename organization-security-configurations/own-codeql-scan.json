@@ -3,11 +3,7 @@
   "description": "Turns GitHub's default CodeQL scan off where the repository runs its own codeql.yaml, which also runs for forks. Changes nothing else.",
   "enforcement": "unenforced",
   "default_for_new_repos": "none",
-  "repositories": [
-    "bookkeeper",
-    "khoist",
-    "provider-cloudflare"
-  ],
+  "repositories": ["bookkeeper", "khoist", "provider-cloudflare"],
   "code_scanning_default_setup": "disabled",
   "code_scanning_delegated_alert_dismissal": "not_set",
   "code_security": "not_set",
