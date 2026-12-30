@@ -1,0 +1,15 @@
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: RepositoryPermissions
+metadata:
+  name: ksail-cluster-action
+  annotations:
+    crossplane.io/external-name: ksail-cluster-action
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  forProvider:
+    repository: ksail-cluster-action
+    enabled: true
+    allowedActions: all
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

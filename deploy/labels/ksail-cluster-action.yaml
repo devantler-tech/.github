@@ -1,0 +1,19 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: IssueLabels
+metadata:
+  name: ksail-cluster-action
+  annotations:
+    crossplane.io/external-name: ksail-cluster-action
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  forProvider:
+    repository: ksail-cluster-action
+    # The shared patch supplies the canonical taxonomy; keep the ones Dependabot applies.
+    label:
+      - name: dependencies
+        color: "0366d6"
+      - name: github_actions
+        color: "000000"
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
