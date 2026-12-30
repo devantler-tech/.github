@@ -150,7 +150,7 @@ for job in test coverage; do
     measured='test'
   else
     name='📄 Generate coverage'
-    base='test -timeout 20m -race -coverprofile=coverage.txt -covermode=atomic ./...'
+    base='test -timeout 30m -race -coverprofile=coverage.txt -covermode=atomic ./...'
     measured=coverage
   fi
   step "$job" "$name" >"$scratch/command.sh"
