@@ -32,6 +32,7 @@ resources:
   - monorepo.yaml
   - platform.yaml
   - ksail.yaml
+  - ksail-cluster-action.yaml
   - agent-plugins.yaml
   - anthropic.yaml
   - provider-anthropic.yaml
