@@ -6,15 +6,15 @@ interfaces. The [v0.20.0 provider catalogue](https://marketplace.upbound.io/prov
 and the [v0.24.0 provider catalogue](https://marketplace.upbound.io/providers/crossplane-contrib/provider-upjet-github/v0.24.0)
 have the same coverage for these settings.
 
-| Setting | Crossplane coverage | GitHub readback |
-| --- | --- | --- |
-| Code scanning default setup state, query suite, schedule and languages | No managed resource | [Get code scanning default setup](https://docs.github.com/en/rest/code-scanning/code-scanning#get-a-code-scanning-default-setup-configuration) |
-| Code Quality setup and languages | No managed resource | [Get Code Quality setup](https://docs.github.com/en/rest/code-quality/code-quality#get-a-code-quality-setup-configuration) |
-| Code Security, secret scanning and push protection | `Repository.spec.forProvider.securityAndAnalysis` | [Repository provider reference](https://registry.terraform.io/providers/integrations/github/latest/docs/resources/repository#security_and_analysis) |
+| Setting                                                                | Crossplane coverage                               | GitHub readback                 |
+|------------------------------------------------------------------------|---------------------------------------------------|---------------------------------|
+| Code scanning default setup state, query suite, schedule and languages | No managed resource                               | [Code scanning setup]           |
+| Code Quality setup and languages                                       | No managed resource                               | [Code Quality setup]            |
+| Code Security, secret scanning and push protection                     | `Repository.spec.forProvider.securityAndAnalysis` | [Repository provider reference] |
 
 For a new repository, finish choosing its languages before checking setup in
 GitHub. If the repository declares its own CodeQL workflow, verify that GitHub
-reports default setup as unconfigured and that the workflow supplies the required
+reports default setup as `not-configured` and that the workflow supplies the required
 results. Check Code Quality separately and keep paid AI findings off. The
 [shared security configurations](../organization-security-configurations/README.md)
 and [branch rules](../organization-rulesets/README.md) cover organization policy
@@ -26,3 +26,6 @@ it can record a baseline. Use the existing audit convention for an incomplete
 read and report the setting as unknown. Compare the expected values with GitHub in
 read-only mode once an approved reader is in place.
 
+[Code scanning setup]: https://docs.github.com/en/rest/code-scanning/code-scanning#get-a-code-scanning-default-setup-configuration
+[Code Quality setup]: https://docs.github.com/en/rest/code-quality/code-quality#get-a-code-quality-setup-configuration
+[Repository provider reference]: https://registry.terraform.io/providers/integrations/github/latest/docs/resources/repository#security_and_analysis
