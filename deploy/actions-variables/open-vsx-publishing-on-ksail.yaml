@@ -1,0 +1,21 @@
+# ksail's switch for publishing its editor extension to Open VSX: the release's
+# `open-vsx` job (cd.yaml) publishes only while it is "true". Open VSX trusts that
+# workflow, so there is no token. Turn publishing off by changing the value here.
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: ActionsVariable
+metadata:
+  name: open-vsx-publishing-on-ksail
+  annotations:
+    crossplane.io/external-name: ksail:OPEN_VSX_PUBLISHING
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repository: ksail
+    variableName: OPEN_VSX_PUBLISHING
+    value: "true"
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

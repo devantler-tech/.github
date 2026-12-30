@@ -14,6 +14,7 @@ resources:
   - grant-admins-on-guard-installed-skill-edits-action.yaml
   # Observe-adopted (access already existed).
   - grant-maintainers-on-ksail.yaml
+  - grant-maintainers-on-ksail-cluster-action.yaml
   - grant-maintainers-on-monorepo.yaml
   - grant-maintainers-on-platform.yaml
   # Created (grant did not exist yet).
@@ -53,6 +54,7 @@ resources:
   - grant-admins-on-application-template.yaml
   - grant-admins-on-homebrew-tap.yaml
   - grant-admins-on-ksail.yaml
+  - grant-admins-on-ksail-cluster-action.yaml
   - grant-admins-on-kyverno-policies.yaml
   - grant-admins-on-monorepo.yaml
   - grant-admins-on-platform.yaml

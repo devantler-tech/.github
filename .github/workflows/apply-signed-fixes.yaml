@@ -189,7 +189,11 @@ jobs:
           # verification the commit step performs for exactly that case.
           # --reverse --check succeeds only when the patch is present in full, so a base
           # change that touched one of the same files still falls through and fails below.
-          if git apply --reverse --check "$patch" 2>/dev/null; then
+          # Git also looks further up and down the file, so it can find another block that was
+          # already fixed (ksail#9516). A match away from the patch's own lines therefore
+          # counts only when there is nothing left to apply.
+          if applied="$(LC_ALL=C git apply --reverse --check --verbose "$patch" 2>&1)" &&
+            { [[ "$applied" != *'(offset '* ]] || ! git apply --check "$patch" 2>/dev/null; }; then
             echo "Patch is already applied on this branch; nothing to stage."
             exit 0
           fi

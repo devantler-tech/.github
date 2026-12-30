@@ -5,7 +5,9 @@
 # a service-account token of the platform cluster, may exchange. The token is for
 # the agents' egress gateway, which puts it on their requests.
 # The token lets the lane deliver repository changes and read checks, deployment
-# records, alerts and members. The broker mints from either BotAntler App.
+# records, alerts and members. It may also dismiss a code scanning alert that is
+# proven false (devantler-tech/monorepo#5824); GitHub has no smaller permission
+# for that. The broker mints from either BotAntler App.
 # Both Apps may create release tags (ADR 0020, decision 4).
 # check-github-broker-policies.yaml lists this policy in full and judges a pull
 # request by the list on main, so change that list first.
@@ -24,7 +26,7 @@ permissions:
   pull_requests: write
   repository_advisories: write
   secret_scanning_alerts: read
-  security_events: read
+  security_events: write
   statuses: read
   vulnerability_alerts: read
   workflows: write
