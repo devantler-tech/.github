@@ -37,6 +37,72 @@ jq -e -f "$work/contract.jq" "$work/workflow.json" >/dev/null || fail 'Go memory
 jq -e '[.jobs["golangci-lint"].steps[] | select(.uses // "" | startswith("golangci/golangci-lint-action@")) | .env.GOMEMLIMIT] == ["8GiB"]' "$work/workflow.json" >/dev/null ||
   fail 'Go memory override interface or preflight wiring: golangci-lint step must set GOMEMLIMIT 8GiB'
 
+# Cloudflare runs gosec separately with the same cap, before the fix exporter.
+cat >"$work/gosec-contract.jq" <<'JQ'
+def steps_with_id($id): map(select(.value.id == $id));
+.jobs["golangci-lint"].steps | to_entries |
+steps_with_id("golangci-lint") as $lint |
+steps_with_id("gosec-by-package") as $gosec |
+steps_with_id("fixes") as $fixes |
+"github.repository == 'devantler-tech/provider-cloudflare'" as $cloudflare |
+select(
+  ($lint | length) == 1 and ($gosec | length) == 1 and ($fixes | length) == 1 and
+  $gosec[0].key == ($lint[0].key + 1) and $gosec[0].key < $fixes[0].key and
+  ($lint[0].value.uses // "" | startswith("golangci/golangci-lint-action@")) and
+  $lint[0].value.with.args == ("${{ " + $cloudflare + " && '--fix --disable=gosec' || '--fix' }}") and
+  $fixes[0].value.uses == "$/.github/actions/prepare-fixes" and
+  ($gosec[0].value | .if == $cloudflare and .shell == "bash" and
+    .env.GOMEMLIMIT == $lint[0].value.env.GOMEMLIMIT and
+    (has("continue-on-error") | not) and (.run | type == "string" and length > 0))
+) | $gosec[0].value
+JQ
+jq -e -f "$work/gosec-contract.jq" "$work/workflow.json" >"$work/gosec-step.json" ||
+  fail 'Cloudflare gosec must run immediately after the scoped lint action and before fix export under the same memory cap'
+jq -r '.run' "$work/gosec-step.json" >"$work/gosec.sh"
+gosec_limit="$(jq -r '.env.GOMEMLIMIT' "$work/gosec-step.json")"
+
+module="$work/module with spaces"
+mkdir -p "$work/bin" "$module/internal/broken" "$module/internal/later"
+cat >"$work/bin/go" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$#" == 4 && "$1" == list && "$2" == -f && "$3" == '{{.Dir}}' && "$4" == ./... ]]
+printf 'go list\n' >>"$GOSEC_TEST_CALLS"
+case "$GOSEC_TEST_CASE" in
+  empty) exit 0 ;;
+  incomplete) printf '%s\n' "$PWD"; exit 23 ;;
+esac
+printf '%s\n' "$PWD" "$PWD/internal/broken" "$PWD/internal/later"
+SH
+cat >"$work/bin/golangci-lint" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$#" == 4 && "$1" == run && "$2" == --fix && "$3" == --enable-only=gosec && "$GOMEMLIMIT" == 8GiB ]]
+printf '%s\n' "$4" >>"$GOSEC_TEST_CALLS"
+[[ "$GOSEC_TEST_CASE" != finding || "$4" != "$PWD/internal/broken" ]]
+SH
+chmod +x "$work/bin/go" "$work/bin/golangci-lint"
+
+check_gosec() {
+  local scenario="$1" expected_result="$2" expected_calls="$3" result=failure
+  : >"$work/gosec-calls"
+  if (
+    cd "$module" &&
+      PATH="$work/bin:$PATH" GOMEMLIMIT="$gosec_limit" GOSEC_TEST_CASE="$scenario" GOSEC_TEST_CALLS="$work/gosec-calls" \
+        bash --noprofile --norc -eo pipefail "$work/gosec.sh"
+  ) >"$work/output" 2>&1; then
+    result=success
+  fi
+  [[ "$result" == "$expected_result" ]] || fail "gosec $scenario returned $result: $(cat "$work/output")"
+  [[ "$(cat "$work/gosec-calls")" == "$expected_calls" ]] || fail "gosec $scenario used unexpected commands: $(cat "$work/gosec-calls")"
+}
+all_packages="$(printf '%s\n' 'go list' "$module" "$module/internal/broken" "$module/internal/later")"
+check_gosec complete success "$all_packages"
+check_gosec incomplete failure 'go list'
+check_gosec empty failure 'go list'
+check_gosec finding failure "$all_packages"
+echo 'PASS: Cloudflare gosec wiring, bounded package scans, incomplete and empty inventory rejection, and continued scans after a finding'
+
 # Exercise the shipped preflight and actual Go runtime, never a second parser.
 cat >"$work/probe.go" <<'GO'
 package main

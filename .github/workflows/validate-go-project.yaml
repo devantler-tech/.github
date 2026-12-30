@@ -586,12 +586,33 @@ jobs:
         with:
           version: v2.14.0
           working-directory: ${{ needs.changes.outputs.module-directory }}
-          args: --fix
+          args: ${{ github.repository == 'devantler-tech/provider-cloudflare' && '--fix --disable=gosec' || '--fix' }}
           # Skip the action's `config verify` step: it fetches the golangci-lint
           # JSONSchema over the network (golangci-lint.run), which intermittently
           # times out ("context deadline exceeded") and fails the lint job. The
           # config is still validated at runtime by `golangci-lint run`.
           verify: false
+
+      # The Cloudflare SDK makes gosec's whole-module analysis exceed runner
+      # memory. Use the same package scope as the provider's own lint job for
+      # gosec and keep whole-module analysis for the other linters.
+      - name: Run gosec for each Cloudflare provider package
+        id: gosec-by-package
+        if: github.repository == 'devantler-tech/provider-cloudflare'
+        env:
+          GOMEMLIMIT: 8GiB
+        shell: bash
+        run: |
+          packages=$(go list -f '{{.Dir}}' ./...) || exit 1
+          if [[ -z "$packages" ]]; then
+            echo '::error::go list found no packages for gosec'
+            exit 1
+          fi
+          status=0
+          while IFS= read -r package; do
+            golangci-lint run --fix --enable-only=gosec "$package" || status=1
+          done <<< "$packages"
+          exit "$status"
 
       # Anchored at the repository ROOT: `git add .` is cwd-scoped and this job's
       # defaults.run.working-directory can be a nested module.
