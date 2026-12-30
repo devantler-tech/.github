@@ -95,12 +95,16 @@ jobs:
       contents: read
       pull-requests: read
     env:
+      # Only the required workflow on portal PRs can delegate to the site's required CI.
+      PORTAL_PR: >-
+        ${{ github.repository == 'devantler-tech/business-site' && github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch && toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
       # Use the same enrollment decision for module resolution and the full scan.
       # Enroll only repositories whose protected default tree scanned clean.
       REQUIRE_CLEAN_MEGALINTER: >-
         ${{ (github.repository == 'devantler-tech/bookkeeper' || github.repository == 'devantler-tech/business-site' || github.repository == 'devantler-tech/khoist' || github.repository == 'devantler-tech/ksail' || github.repository == 'devantler-tech/provider-anthropic' || github.repository == 'devantler-tech/provider-cloudflare' || github.repository == 'devantler-tech/provider-healthchecks' || github.repository == 'devantler-tech/provider-kagent' || github.repository == 'devantler-tech/provider-stalwart' || github.repository == 'devantler-tech/provider-umami' || github.repository == 'devantler-tech/provider-upjet-unifi') && github.event_name == 'pull_request' && toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
     outputs:
       go: ""
+      portal-ci: ""
       govulncheck: ""
       lintable: ""
       module-directory: ""
@@ -488,6 +492,7 @@ jobs:
     # The input is compared against both the boolean and the string because a workflow
     # reachable from more than one trigger receives it either way (AGENTS.md, *Gotchas*).
     if: |
+      needs.changes.outputs.portal-ci != 'true' &&
       (
         needs.changes.outputs.go == 'true'
         || (
@@ -525,7 +530,7 @@ jobs:
         working-directory: ${{ needs.changes.outputs.module-directory }}
     # Run when Go files change.
     if: |
-      needs.changes.outputs.go == 'true'
+      needs.changes.outputs.go == 'true' && needs.changes.outputs.portal-ci != 'true'
     permissions:
       contents: read
       # Required by upload-coverage to post coverage to GitHub Code Quality. The CALLING workflow

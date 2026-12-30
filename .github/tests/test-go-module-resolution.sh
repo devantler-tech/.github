@@ -184,6 +184,76 @@ for (const changed of ['go', 'govulncheck', 'lintable', 'none']) {
     assert.equal(evaluate(workflow.jobs.changes.steps.find(s => s.name === 'Reserve module helper checkout path').if, values), wanted);
   }
 }
+// A pull request cannot enroll itself or weaken the checks it is judged by. The two suite jobs are
+// left out only when the protected base has the whole test setup and the tested merge doesn't change it.
+const changes = workflow.jobs.changes;
+const portal = changes.steps.find(s => s.id === 'portal');
+assert.equal(changes.outputs['portal-ci'], '${{ steps.portal.outputs.enabled }}');
+assert.equal(portal.env, undefined);
+const checkout = changes.steps.find(s => s.uses?.startsWith('actions/checkout@'));
+const context = {
+  'github.repository': 'devantler-tech/business-site', 'github.event_name': 'pull_request',
+  'github.base_ref': 'main', 'github.event.repository.default_branch': 'main',
+  'toJSON(inputs)': '{}', "contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')": true,
+};
+for (const [key, other] of Object.entries({...context, positive: true})) {
+  const wanted = key === 'positive';
+  const direct = evaluate(changes.env.PORTAL_PR, {...context, [key]: other === true ? false : 'other'});
+  assert.equal(direct, wanted);
+  const flags = {'env.PORTAL_PR': String(direct)};
+  assert.equal(evaluate(checkout.with['fetch-depth'], flags), wanted ? 2 : 1);
+  for (const dir of ['server', '.']) {
+    assert.equal(evaluate(portal.if, {...flags, 'steps.module-directory.outputs.module-directory': dir}), wanted && dir === 'server');
+  }
+}
+const consumer = fixture('portal-gate', ['server/go.mod']);
+const setup = ['.github/workflows/ci.yaml', 'scripts/identity-cohorts.mjs', 'scripts/portal-coverage.mjs'];
+const identity = ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false'];
+function commit(files, message) {
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(consumer, file)), {recursive: true});
+    if (text === null) fs.rmSync(path.join(consumer, file));
+    else fs.writeFileSync(path.join(consumer, file), text);
+    git(consumer, 'add', '--', file);
+  }
+  git(consumer, ...identity, 'commit', '-qm', message);
+}
+function delegation() {
+  const out = path.join(scratch, 'delegation');
+  fs.writeFileSync(out, '');
+  const result = command('bash', ['-c', portal.run], consumer, {GITHUB_OUTPUT: out});
+  assert.equal(result.status, 0, result.stderr);
+  return fs.readFileSync(out, 'utf8');
+}
+// GitHub tests a merge whose first parent is the base and whose second parent is the pull request.
+function pullRequest(base, files) {
+  git(consumer, 'checkout', '-q', '-B', 'change', base);
+  commit(files, 'change');
+  git(consumer, 'checkout', '-q', '-B', 'tested', base);
+  git(consumer, ...identity, 'merge', '-q', '--no-ff', '-m', 'merge', 'change');
+  return delegation();
+}
+const start = git(consumer, 'rev-parse', 'HEAD').trim();
+const original = Object.fromEntries(setup.map(file => [file, 'throw Error("never execute this file")\n']));
+assert.equal(pullRequest(start, original), '', 'a pull request cannot enroll itself');
+git(consumer, 'checkout', '-q', '-B', 'base', start);
+commit(original, 'setup');
+const enrolled = git(consumer, 'rev-parse', 'HEAD').trim();
+assert.equal(delegation(), '', 'a commit that is not a merge keeps the full run');
+assert.equal(pullRequest(enrolled, {'server/feature.go': 'package server\n'}), 'enabled=true\n');
+for (const file of setup) {
+  assert.equal(pullRequest(enrolled, {[file]: 'changed\n'}), '', `a change of ${file} keeps the independent run`);
+  assert.equal(pullRequest(enrolled, {[file]: null}), '', `removing ${file} keeps the independent run`);
+}
+for (const job of [workflow.jobs.test, workflow.jobs.coverage]) {
+  for (const go of ['true', 'false']) for (const enabled of ['', 'true']) {
+    assert.equal(evaluate(job.if, {
+      'needs.changes.outputs.go': go, 'needs.changes.outputs.portal-ci': enabled,
+      'inputs.test-default-branch': false,
+      "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)": false,
+    }), go === 'true' && enabled === '');
+  }
+}
 const resolved = '${{ needs.changes.outputs.module-directory }}';
 assert.equal(workflow.jobs.changes.outputs['module-directory'], '${{ steps.module-directory.outputs.module-directory }}');
 for (const id of ['tidy', 'golangci-lint', 'deadcode', 'govulncheck', 'lint', 'build', 'test', 'coverage']) {
