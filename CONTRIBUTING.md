@@ -52,6 +52,8 @@ advertised workflows, deploy manifests, contact the organization, or prove crede
 | Organization community defaults        | Files under `.github/` can be inherited by other repositories. Keep them repository-neutral, and check existing target-specific policies   |
 | Generated workflow projection          | Change its production workflow or named generator and regenerate; never hand-edit the projection                                           |
 
+For Code Scanning and Code Quality, follow the [repository setup checks](docs/repository-analysis-settings.md).
+
 The catalogue was imported once; its documentation and components are authored here now.
 The obsolete, destructive importer has been removed; Git history retains that migration procedure
 and `actions/.imported-from` retains its provenance. The former `devantler-tech/actions` repository
