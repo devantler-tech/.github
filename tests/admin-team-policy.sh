@@ -43,6 +43,7 @@ repositories=(
   application-template
   homebrew-tap
   ksail
+  ksail-cluster-action
   kyverno-policies
   monorepo
   platform
@@ -50,6 +51,7 @@ repositories=(
   anthropic
   provider-anthropic
   provider-cloudflare
+  handbook
   healthchecks
   provider-healthchecks
   provider-kagent

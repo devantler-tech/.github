@@ -5,8 +5,15 @@ name: 🛡️ Apply workflow execution policies
 # GitHub provider cannot manage these policies yet, so this workflow applies
 # them until it can; moving them into deploy/ is tracked in #226.
 #
-# It runs when a change to the policies or to this reconciler lands on main,
-# daily so a policy changed by hand is set back, and on demand. It never runs
+# It also applies the organization rulesets in organization-rulesets/, which the
+# provider cannot express either. Both need the same authority, organization
+# administration, so they share this workflow and its one trust policy.
+#
+# For the same reason it applies organization-security-configurations/, which says
+# what GitHub's security features do in our repositories.
+#
+# It runs when a change to the files or to a reconciler lands on main,
+# daily so a setting changed by hand is set back, and on demand. It never runs
 # for a pull request: its token can administer the organization, so it only
 # ever runs reviewed code from main.
 
@@ -15,6 +22,10 @@ on:
     branches: [main]
     paths:
       - workflow-execution-policies/**
+      - organization-rulesets/**
+      - organization-security-configurations/**
+      - scripts/apply-organization-rulesets.sh
+      - scripts/apply-security-configurations.sh
       - scripts/apply-workflow-execution-policies.sh
       - scripts/validate-workflow-execution-policies.sh
       - scripts/workflow-policy-selectors.jq
@@ -48,7 +59,8 @@ jobs:
       # The GitHub token broker (devantler-tech/monorepo ADR 0020) grants this
       # write authority through
       # .github/chainguard/apply-workflow-execution-policies.sts.yaml: organization
-      # administration write, which is what manages Actions policies, scoped to
+      # administration write, which is what manages Actions policies,
+      # organization rulesets and security configurations, scoped to
       # this repository because nothing here touches another. No App key is read,
       # and the action's post step revokes the token.
       - name: 🔑 Get an organization administration token from the token broker
@@ -64,3 +76,18 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           ORG: ${{ github.repository_owner }}
         run: bash scripts/apply-workflow-execution-policies.sh --org "$ORG"
+
+      # One failing kind of file must not hold back the other.
+      - name: 🛡️ Apply the organization rulesets
+        if: ${{ !cancelled() && steps.app-token.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ORG: ${{ github.repository_owner }}
+        run: bash scripts/apply-organization-rulesets.sh --org "$ORG"
+
+      - name: 🛡️ Apply the organization security configurations
+        if: ${{ !cancelled() && steps.app-token.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ORG: ${{ github.repository_owner }}
+        run: bash scripts/apply-security-configurations.sh --org "$ORG"

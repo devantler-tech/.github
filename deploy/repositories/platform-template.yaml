@@ -17,17 +17,25 @@ spec:
     - Update
   forProvider:
     name: platform-template
-    description: "Opinionated, batteries-included Kubernetes platform (Flux GitOps + KSail + Talos) you instantiate from a template — fully automated bootstrap from GitHub Secrets. Derived from devantler-tech/platform."
+    description: "Template for your own production Kubernetes platform on Hetzner Cloud, run from Git with Flux, Talos and KSail. One workflow run sets up networking, certificates, sign-on, storage, databases, monitoring and backups. For homelabs and small teams."
     topics:
       [
+        "cilium",
+        "cloudnative-pg",
         "flux",
+        "gateway-api",
         "gitops",
         "hetzner",
+        "homelab",
+        "infrastructure-as-code",
         "ksail",
         "kubernetes",
-        "platform",
+        "longhorn",
+        "openbao",
+        "platform-engineering",
+        "self-hosted",
         "talos",
-        "template",
+        "template-repository",
       ]
   providerConfigRef:
     kind: ProviderConfig

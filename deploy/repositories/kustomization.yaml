@@ -22,6 +22,7 @@ resources:
   - anthropic.yaml
   - provider-anthropic.yaml
   - provider-cloudflare.yaml
+  - handbook.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-kagent.yaml
@@ -45,6 +46,7 @@ resources:
   - monorepo.yaml
   # KSail mirrors its existing workflow-mode Pages settings (#232).
   - ksail.yaml
+  - ksail-cluster-action.yaml
   - platform.yaml
   # Adopted once the deployed provider could update a repository that must sign off
   # web commits.

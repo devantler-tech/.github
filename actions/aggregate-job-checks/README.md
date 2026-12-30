@@ -83,7 +83,7 @@ This is a startup snapshot, not a monitor of later events or a 15-minute feedbac
 | `startup-clear`   | `true` only after a complete clear startup snapshot; unset when disabled or unsuccessful                          |
 | `startup-receipt` | Sanitized JSON with `scope: head_workflow_startup_snapshot`, a reason, and `state: clear`, `blocked` or `unknown` |
 
-A blocked or unknown verdict fails the action and emits no success output. For a startup failure, correct the workflow and rerun it. For unknown metadata, check API availability, the job's Actions read permission and the reported reason, then rerun the aggregate. A clear startup receipt does not override any other required check.
+When GitHub's answer is missing or incomplete, the check asks up to three times within about half a minute. A blocked verdict, or one that is still unknown then, fails the action and emits no success output. For a startup failure, correct the workflow and rerun it. For unknown metadata, check API availability, the job's Actions read permission and the reported reason, then rerun the aggregate. A clear startup receipt does not override any other required check.
 
 ## Job Result Values
 

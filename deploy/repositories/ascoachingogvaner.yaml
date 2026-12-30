@@ -6,7 +6,7 @@ metadata:
     crossplane.io/external-name: ascoachingogvaner
 spec:
   # Observe-only: Crossplane mirrors this repository read-only and writes nothing.
-  # The repository is public and serves the live AS Coaching og Vaner site, and the
+  # The repository is public and serves the live site of AS - Coaching, vaner og ro, and the
   # visibility below states that live value — so enacting this declaration would be
   # a no-op rather than a change. Enabling Create/Update is a separate, deliberate
   # step that waits on the provider repin tracked on devantler-tech/platform#2800.
@@ -16,7 +16,7 @@ spec:
     name: ascoachingogvaner
     visibility: public
     archived: false
-    description: "AS Coaching og Vaner — coaching website (platform tenant)"
+    description: "AS - Coaching, vaner og ro — coaching website (platform tenant)"
   providerConfigRef:
     kind: ProviderConfig
     name: default

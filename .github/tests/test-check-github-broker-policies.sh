@@ -280,7 +280,7 @@ repository=devantler-tech/.github expect 1 'outside the reviewed allowlist' 'the
 readonly platform_issuer=https://oidc.platform.devantler.tech
 workload() { printf '%s\n' '---' "issuer: ${workload_issuer:-$platform_issuer}" "subject: $1" 'permissions:' "$2" "${3:-}"; }
 readonly agents=system:serviceaccount:kagent-credentials:github-token-refresher
-readonly agents_grant=$'  actions: write\n  checks: read\n  contents: write\n  deployments: read\n  issues: write\n  members: read\n  merge_queues: write\n  metadata: read\n  organization_projects: write\n  pull_requests: write\n  repository_advisories: write\n  secret_scanning_alerts: read\n  security_events: read\n  statuses: read\n  vulnerability_alerts: read\n  workflows: write'
+readonly agents_grant=$'  actions: write\n  checks: read\n  contents: write\n  deployments: read\n  issues: write\n  members: read\n  merge_queues: write\n  metadata: read\n  organization_projects: write\n  pull_requests: write\n  repository_advisories: write\n  secret_scanning_alerts: read\n  security_events: write\n  statuses: read\n  vulnerability_alerts: read\n  workflows: write'
 readonly crossplane=system:serviceaccount:github-config:github-token-refresher
 readonly crossplane_grant=$'  actions_variables: write\n  administration: write\n  contents: read\n  issues: write\n  members: write\n  metadata: read\n  organization_actions_variables: write\n  organization_administration: write\n  repository_custom_properties: write'
 readonly claude=system:serviceaccount:claude-credentials:github-token-refresher
@@ -288,6 +288,11 @@ readonly claude_grant=$'  contents: read\n  issues: read\n  metadata: read' clau
 readonly not_reviewed='is not exactly the reviewed policy of a platform workload'
 dotgithub_expect() { repository=devantler-tech/.github identity="$1" expect "$2" "$3" "$4" "$5"; }
 dotgithub_expect agentic-engineer 0 '1 broker trust policies' "the agents' reviewed policy" "$(workload "$agents" "$agents_grant")"
+readonly agents_reading="${agents_grant/security_events: write/security_events: read}"
+[[ "$agents_reading" != "$agents_grant" ]] || fail 'the agents grant names no code scanning alerts'
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'the agents with code scanning alerts only to read' "$(workload "$agents" "$agents_reading")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'the agents without code scanning alerts' "$(workload "$agents" "$(grep -v security_events <<<"$agents_grant")")"
+dotgithub_expect agentic-engineer 1 "$not_reviewed" 'code scanning alerts as admin' "$(workload "$agents" "${agents_grant/security_events: write/security_events: admin}")"
 dotgithub_expect crossplane-github 0 '1 broker trust policies' "Crossplane's reviewed policy" "$(workload "$crossplane" "$crossplane_grant")"
 # KTurbine opens drafts in its test repository, provider-umami, and may do nothing anywhere else.
 readonly kturbine=system:serviceaccount:kturbine:github-token-refresher
@@ -306,6 +311,12 @@ dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal for every rep
 dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal with another repository' "$(workload "$portal" "$portal_grant" "$portal_repositories"$'\n  - 494599576')"
 dotgithub_expect portal-project-code 1 "$not_reviewed" 'the portal with write access' "$(workload "$portal" "${portal_grant/contents: read/contents: write}" "$portal_repositories")"
 dotgithub_expect portal-project-code 1 "$not_reviewed" "the account that releases the portal" "$(workload system:serviceaccount:business-site:business-site "$portal_grant" "$portal_repositories")"
+# It also reads the file in which a repository of ours lists its applications. 1350892700 is khoist.
+readonly portal_files=$'repository_ids:\n  - 1350892700'
+dotgithub_expect portal-application-files 0 '1 broker trust policies' "the portal's policy for application files" "$(workload "$portal" "$portal_grant" "$portal_files")"
+dotgithub_expect portal-application-files 1 "$not_reviewed" 'application files in every repository' "$(workload "$portal" "$portal_grant")"
+dotgithub_expect portal-application-files 1 "$not_reviewed" "application files in a customer's project" "$(workload "$portal" "$portal_grant" "$portal_repositories")"
+dotgithub_expect portal-application-files 1 "$not_reviewed" 'application files with write access' "$(workload "$portal" "${portal_grant/contents: read/contents: write}" "$portal_files")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the retired Claude lane's policy" "$(workload "$claude" "$claude_grant" "$claude_repository")"
 dotgithub_expect claude-engineer 1 "$not_reviewed" "the agents' policy under the retired Claude lane's identity" "$(workload "$agents" "$agents_grant")"
 dotgithub_expect agentic-engineer 1 "$not_reviewed" "the Claude lane's refresher for the agents' token" "$(workload "$claude" "$agents_grant")"

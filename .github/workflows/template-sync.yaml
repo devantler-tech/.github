@@ -62,6 +62,11 @@ on:
         required: false
         default: false
         type: boolean
+      preview:
+        description: Run the template pull and conflict checks with a read-only token. Requires dry-run to be false.
+        required: false
+        default: false
+        type: boolean
       use-app-token:
         description: >-
           When `true`, open the sync PR with a botantler App token from the
@@ -89,7 +94,7 @@ permissions: {}
 jobs:
   template-sync:
     name: Template sync
-    if: ${{ !inputs.dry-run }}
+    if: ${{ !inputs.dry-run && !inputs.preview }}
     timeout-minutes: 60
     runs-on: ubuntu-26.04
     env:
@@ -186,7 +191,9 @@ jobs:
           pr_title: ${{ inputs.pr-title }}
           pr_commit_msg: ${{ inputs.pr-commit-msg }}
           pr_labels: ${{ inputs.pr-labels }}
-          pr_branch_name_prefix: ${{ inputs.pr-branch-name-prefix }}
+          # A preview must exercise the pull even when a scheduled sync already opened a PR.
+          pr_branch_name_prefix: ${{ inputs.preview && format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) || inputs.pr-branch-name-prefix }}
+          is_dry_run: ${{ inputs.preview }}
           template_sync_ignore_file_path: ${{ inputs.template-sync-ignore-file-path }}
           # The action always pulls with `--tags`, so a caller that releases its own tags with the
           # template's version numbers gets "would clobber existing tag", the fetch fails, nothing
@@ -308,3 +315,119 @@ jobs:
         if: ${{ always() && inputs.use-app-token }}
         shell: bash
         run: rm -rf -- .devantler-tech-actions
+
+  preview:
+    name: Template sync preview
+    if: ${{ !inputs.dry-run && inputs.preview }}
+    timeout-minutes: 60
+    runs-on: ubuntu-26.04
+    env:
+      KEEP_WORKFLOW_FILES: ${{ inputs.leave-out-workflow-files && !inputs.use-app-token }}
+    permissions:
+      contents: read
+    # Keep the merge preparation in step with the publishing job. The token-routing
+    # test checks both sequences and their distinct credential paths.
+    steps:
+      - name: 🛡️ Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - name: 📑 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # actions-template-sync needs full history to compute and merge the
+          # template diff. It handles its own source and target authentication,
+          # so the checkout does not need to persist credentials.
+          fetch-depth: 0
+          persist-credentials: false
+          token: ${{ github.token }}
+      - name: 🧩 Merge the template's ignore entries
+        id: merge-ignore
+        if: ${{ inputs.merge-template-ignore-entries }}
+        uses: $/.github/actions/template-sync-preview
+        with:
+          phase: prepare
+          base-sha: ${{ github.sha }}
+          token: ${{ github.token }}
+          ignore-file: ${{ inputs.template-sync-ignore-file-path }}
+          source-repo: ${{ inputs.source-repo-path }}
+          upstream-branch: ${{ inputs.upstream-branch }}
+      - name: 🔄 Sync from template
+        id: sync
+        uses: AndreasAugustin/actions-template-sync@6e1d0089686f8940604fc15baae62367bf6ee860 # v2.6.0
+        with:
+          source_repo_path: ${{ inputs.source-repo-path }}
+          upstream_branch: ${{ inputs.upstream-branch }}
+          source_gh_token: ${{ github.token }}
+          target_gh_token: ${{ github.token }}
+          pr_title: ${{ inputs.pr-title }}
+          pr_commit_msg: ${{ inputs.pr-commit-msg }}
+          pr_labels: ${{ inputs.pr-labels }}
+          # A preview must exercise the pull even when a scheduled sync already opened a PR.
+          pr_branch_name_prefix: ${{ format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) }}
+          is_dry_run: ${{ inputs.preview }}
+          template_sync_ignore_file_path: ${{ inputs.template-sync-ignore-file-path }}
+          # The action always pulls with `--tags`, so a caller that releases its own tags with the
+          # template's version numbers gets "would clobber existing tag", the fetch fails, nothing
+          # merges and the run still passes (#861). `--no-tags` comes after the action's `--tags`
+          # and wins; the rest is the action's own default merge behaviour.
+          git_remote_pull_params: --no-tags --allow-unrelated-histories --squash --strategy=recursive -X theirs
+          # The action also ignores a failed pull: an unreachable source, a refused sign-in, a missing
+          # branch or a refused merge leaves nothing staged, so it reports "nothing to commit" and the
+          # run passes with no proposal (#887). Its precommit hook runs after the pull and before
+          # anything is staged, so it fails the run unless the squash pull completed (git writes
+          # SQUASH_MSG only then) and left no unmerged path. A consumer that is already up to date
+          # still passes: the squash pull completes with nothing new (template commits never enter
+          # this history), and the action then stops with "nothing to commit". A consumer whose
+          # history already holds the template's tip (git would say "nothing to squash" and write no
+          # SQUASH_MSG) never reaches the hook: the action's precheck finds that commit in the full
+          # checkout and stops first with success. The hooks come only from this input, never from a
+          # file in the caller.
+          is_allow_hooks: true
+          hooks: |
+            precommit:
+              commands:
+                - 'if [ ! -f "$(git rev-parse --git-path SQUASH_MSG)" ]; then echo "::error title=Template pull failed::The pull from the template did not complete (unreachable source, refused sign-in, missing branch or refused merge), so nothing was synced."; exit 1; fi'
+                # Leave the workflow files out, and note which ones the template would have changed. The
+                # caller's ignore list is applied first, the way the action does it later, so a file
+                # the caller owns is not noted.
+                - >-
+                  set -euo pipefail;
+                  if [[ "${KEEP_WORKFLOW_FILES-}" == true ]]; then
+                  ignore="${TEMPLATE_SYNC_IGNORE_FILE_PATH:-.templatesyncignore}";
+                  if [[ -s "$ignore" ]]; then
+                  tr -d '\r' < "$ignore" | sed '/^[[:blank:]]*#/d;s/#.*//' | awk NF | xargs -r git reset -q --;
+                  fi;
+                  git diff --cached --name-only HEAD -- .github/workflows > "$RUNNER_TEMP/template-sync-left-out";
+                  git reset -q HEAD -- .github/workflows;
+                  git clean -fdq -- .github/workflows;
+                  if [[ -n "$(git ls-tree HEAD -- .github/workflows)" ]]; then
+                  git checkout -q HEAD -- .github/workflows;
+                  fi;
+                  fi
+                - >-
+                  set -euo pipefail;
+                  git ls-files --unmerged -z | while IFS= read -r -d '' entry; do
+                  IFS=' ' read -r mode blob stage <<< "${entry%%$'\t'*}";
+                  path="${entry#*$'\t'}";
+                  if [[ "$stage" == 2 ]]; then
+                  ours_path="$path"; ours_blob="$blob"; ours_mode="$mode";
+                  elif [[ "$stage" == 3 && "$path" == "${ours_path-}" && "$blob" == "${ours_blob-}" ]]; then
+                  case "$ours_mode:$mode" in
+                  100644:100755|100755:100644)
+                  git --literal-pathspecs checkout --theirs -- "$path";
+                  git update-index --cacheinfo "$mode,$blob,$path";;
+                  esac;
+                  fi;
+                  done
+                - 'if [ -n "$(git ls-files --unmerged)" ]; then echo "::error title=Template merge conflict::The pull from the template left unmerged paths:"; git ls-files --unmerged | cut -f2 | sort -u; exit 1; fi'
+      - name: Report the proposed template changes
+        uses: $/.github/actions/template-sync-preview
+        with:
+          phase: report
+          base-sha: ${{ github.sha }}
+          token: ${{ github.token }}
+          ignore-file: ${{ inputs.template-sync-ignore-file-path }}
+          apply-pin-policy: ${{ inputs.use-app-token }}
+          pre-sync-sha: ${{ steps.merge-ignore.outputs.commit }}
+          branch-prefix: ${{ format('template-sync-preview/{0}-{1}', github.run_id, github.run_attempt) }}

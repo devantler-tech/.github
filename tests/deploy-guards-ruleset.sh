@@ -95,7 +95,8 @@ check_action_boundary() {
     } and
     .runs.steps[3].env == {
       TRUSTED_ROOT:"${{ github.action_path }}/../../..",
-      PR_BODY:"${{ github.event.pull_request.body }}",
+      GH_TOKEN:"${{ github.token }}",
+      PR_NUMBER:"${{ github.event.pull_request.number }}",
       BASE_DEPLOY:"${{ steps.data.outputs.base-deploy }}",
       CANDIDATE_DEPLOY:"${{ steps.data.outputs.candidate-deploy }}"
     }
@@ -118,7 +119,8 @@ for mutation in \
   '.runs.steps[2].env.TRUSTED_ROOT = "candidate"' \
   '.runs.steps[2].shell = "sh"' \
   '.runs.steps[2].if = "false"' \
-  '.runs.steps[3].env.PR_BODY = ""' \
+  '.runs.steps[3].env.PR_BODY = "${{ github.event.pull_request.body }}"' \
+  '.runs.steps[3].env.PR_NUMBER = "1"' \
   '.runs.steps[3].env.CANDIDATE_DEPLOY = "candidate/deploy"' \
   '.runs.steps[3]["continue-on-error"] = true'; do
   yq "$mutation" "$action" >"$scratch/unsafe-action.yaml"
@@ -248,6 +250,45 @@ for mode in healthy-deploy healthy-other log-empty log-partial diff-empty diff-p
     grep -qx "$producer" "$scratch/trace" || fail "$mode did not execute its intended Git producer"
     grep -q "injected Git $producer failure" "$scratch/result" || fail "$mode failed for an unrelated reason"
     [[ "$status" != 0 ]] || fail "producer $mode reported success"
+  fi
+done
+
+# The deletion step judges the body as it is now, so a re-run after an edit sees the new line.
+cp "$repo_root/scripts/validate-deploy-deletions.sh" "$scratch/trusted/scripts/"
+ac '.runs.steps[] | select(.name == "🗑️ Validate deploy/ deletions are acknowledged") | .run' >"$scratch/deletions.sh"
+cat >"$scratch/bin/kubectl" <<'KUBECTL'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1" == kustomize ]] || exit 94
+printf -- '---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: kept\n'
+[[ "$2" != base ]] || printf -- '---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: removed\n'
+KUBECTL
+cat >"$scratch/bin/gh" <<'GH'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$*" == 'api repos/devantler-tech/.github/pulls/42 --jq .body // ""' ]] || exit 95
+case "$MODE" in
+  acknowledged) printf 'Remove it.\n\nDeletion-Acknowledged: ConfigMap/removed\n' ;;
+  unacknowledged) printf 'Remove it.\n' ;;
+  unreadable) exit 1 ;;
+esac
+GH
+chmod +x "$scratch/bin/kubectl" "$scratch/bin/gh"
+mkdir "$scratch/runner"
+for mode in acknowledged unacknowledged unreadable; do
+  status=0
+  (cd "$scratch" && env -i PATH="$scratch/bin:$PATH" MODE="$mode" RUNNER_TEMP="$scratch/runner" \
+    GITHUB_REPOSITORY=devantler-tech/.github PR_NUMBER=42 BASE_DEPLOY=base CANDIDATE_DEPLOY=candidate \
+    TRUSTED_ROOT="$scratch/trusted" bash --noprofile --norc -e -o pipefail deletions.sh) \
+    >"$scratch/result" 2>&1 || status=$?
+  case "$mode" in
+  acknowledged) expected=0 message='OK' ;;
+  unacknowledged) expected=1 message='Deletion-Acknowledged: ConfigMap/removed' ;;
+  unreadable) expected=2 message='cannot read the pull-request body' ;;
+  esac
+  if [[ "$status" != "$expected" ]] || ! grep -qF "$message" "$scratch/result"; then
+    cat "$scratch/result" >&2
+    fail "a body that is $mode gave exit $status, expected $expected"
   fi
 done
 if [[ "${DEPLOY_GUARDS_SKIP_MUTATION:-}" != 1 ]]; then

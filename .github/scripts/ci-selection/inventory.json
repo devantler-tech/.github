@@ -65,6 +65,12 @@
     "test-check-ci-run-budget": {
       "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     },
+    "test-check-installed-skills-action": {
+      "if": "${{ github.event_name != 'merge_group' && github.event_name == 'pull_request' }}"
+    },
+    "test-check-installed-skills-workflow": {
+      "if": "${{ github.event_name != 'merge_group' && github.event_name == 'pull_request' }}"
+    },
     "test-apply-signed-fixes-verifies-without-a-patch": {
       "if": "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     },
@@ -78,6 +84,9 @@
       "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     },
     "test-template-sync-merge-ignore": {
+      "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    },
+    "test-template-sync-preview": {
       "if": "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     },
     "test-validate-go-project-interface": {
@@ -247,6 +256,8 @@
     "test-enable-auto-merge-author-gate": ["README.md"],
     "test-enable-auto-merge-pentad-gate": ["README.md"],
     "test-enable-auto-merge-queue": [],
+    "test-check-installed-skills-action": ["actions/check-installed-skills/"],
+    "test-check-installed-skills-workflow": [],
     "test-create-release": [],
     "test-create-release-egress": [],
     "test-create-release-no-issue-side-effects": [],
@@ -267,6 +278,7 @@
     "test-scan-for-todo-comments-ignore": ["actions/create-issues-from-todos/"],
     "test-template-sync": [],
     "test-template-sync-merge-ignore": [],
+    "test-template-sync-preview": [],
     "test-govulncheck-allowlist-honored": ["actions/upload-coverage/"],
     "test-govulncheck-strict-blocks": ["actions/upload-coverage/"],
     "test-govulncheck-action-lockstep": ["actions/upload-coverage/"],

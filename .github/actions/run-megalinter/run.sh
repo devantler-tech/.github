@@ -12,6 +12,12 @@ cupcake | go) ;;
   ;;
 esac
 
+report="$RUNNER_TEMP/megalinter-report/mega-linter-report.json"
+if [[ ${DEFER_LINT_VERDICT:-false} == true && (-e "$report" || -L "$report") ]]; then
+  echo '::error::A MegaLinter report already exists before the scan.'
+  exit 1
+fi
+
 # Dependabot updates the commit there, and CI requires the same one everywhere. The action at that
 # commit names the image, so the version in the comment is never trusted.
 pinned="$ACTION_PATH/../../workflows/validate-go-project.yaml"
@@ -59,7 +65,7 @@ done
 
 # Pass on the settings, and the GitHub values with the folders as the container sees them.
 arguments=()
-names="$(jq -r 'keys[] | select(IN("ACTION_PATH", "FLAVOR", "SETTINGS") | not)' <<<"$SETTINGS")"
+names="$(jq -r 'keys[] | select(IN("ACTION_PATH", "FLAVOR", "DEFER_LINT_VERDICT", "SETTINGS") | not)' <<<"$SETTINGS")"
 while IFS= read -r name; do
   arguments+=(--env "$name")
 done <<<"$names"
@@ -82,5 +88,12 @@ docker run --rm --pull never --workdir /github/workspace \
 if [[ -e "$directory/finished" && ! -e "$directory/ready" ]]; then
   cat "$directory/database.log"
   echo '::warning::The vulnerability database could not be prepared. The scan downloaded it itself.'
+fi
+
+# Exit 1 with a fresh report can reflect lint findings. Only the required report check in the
+# calling workflow may accept them. Setup and other container exit codes still fail here.
+if ((result == 1)) && [[ ${DEFER_LINT_VERDICT:-false} == true && -f "$report" && -s "$report" && ! -L "$report" ]]; then
+  echo 'MegaLinter exited with findings. The workflow will check the native report.'
+  exit 0
 fi
 exit "$result"

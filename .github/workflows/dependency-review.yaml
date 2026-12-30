@@ -158,9 +158,18 @@ jobs:
               ;;
           esac
 
+      # GitHub offers dependency review for a private repository only with Code Security, a paid
+      # product this organization does not use, and without it the action fails. The step is
+      # skipped, not the job: a required workflow whose only job is skipped can stay unsatisfied.
+      # A payload without the field still runs the review.
+      - name: ⏭️ Say that a private repository is not reviewed
+        if: github.event.repository.private == true
+        run: echo "::notice::Dependency review does not run in a private repository without Code Security."
+
       # Resolve this sibling action from the defining workflow's exact source,
       # independently of the consumer workspace; no helper checkout is needed.
       - name: 🛡️ Dependency Review
+        if: github.event.repository.private != true
         uses: $/actions/dependency-review
         with:
           fail-on-severity: ${{ steps.cfg.outputs.fail-on-severity }}

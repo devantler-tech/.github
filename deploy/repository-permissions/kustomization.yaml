@@ -30,6 +30,7 @@ resources:
   - dot-github.yaml
   - platform.yaml
   - ksail.yaml
+  - ksail-cluster-action.yaml
   - agent-plugins.yaml
   - unifi.yaml
   - platform-tenant-template.yaml
@@ -42,6 +43,7 @@ resources:
   - anthropic.yaml
   - provider-anthropic.yaml
   - provider-cloudflare.yaml
+  - handbook.yaml
   - healthchecks.yaml
   - provider-healthchecks.yaml
   - provider-kagent.yaml

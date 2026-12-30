@@ -333,3 +333,30 @@ func TestReviewRootWorkflowCallInheritsCallerEvent(t *testing.T) {
 		t.Fatal("false-clean: workflow_call uses caller event, not literal workflow_call")
 	}
 }
+
+// TestIgnoredWorkflowCheckoutNeedsItsOutcome refuses source from a checkout that may have failed unnoticed.
+func TestIgnoredWorkflowCheckoutNeedsItsOutcome(t *testing.T) {
+	for _, test := range []struct {
+		name, checkout, use string
+		refused             bool
+	}{
+		{"ignored without outcome check", "        continue-on-error: true\n", "", true},
+		{"ignored with outcome check", "        continue-on-error: true\n", "        if: \u0024{{ steps.source.outcome == 'success' }}\n", false},
+		{"explicitly not ignored", "        continue-on-error: false\n", "", false},
+		{"not ignored", "", "", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ci := "on: {pull_request: {}}\npermissions: {}\njobs:\n  read:\n    permissions: {contents: read}\n    steps:\n      - uses: actions/checkout@1111111111111111111111111111111111111111\n        id: source\n        with: {path: helper}\n" + test.checkout + "      - uses: ./helper/actions/fixture\n" + test.use
+			e := Audit(fixture(t, map[string]string{
+				".github/workflows/ci.yaml":  ci,
+				"actions/fixture/action.yml": "runs: {using: composite, steps: [{run: echo safe, shell: bash}]}\n",
+			}))
+			if !test.refused && e != nil {
+				t.Fatalf("proved checkout rejected: %v", e)
+			}
+			if test.refused && (e == nil || !strings.Contains(e.Error(), "checkout provenance")) {
+				t.Fatalf("ignored checkout accepted as proved source: %v", e)
+			}
+		})
+	}
+}

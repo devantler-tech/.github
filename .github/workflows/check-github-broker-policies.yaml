@@ -119,7 +119,7 @@ jobs:
                 "actions": "write", "checks": "read", "contents": "write",
                 "deployments": "read", "issues": "write", "members": "read",
                 "merge_queues": "write", "metadata": "read", "organization_projects": "write", "pull_requests": "write",
-                "repository_advisories": "write", "secret_scanning_alerts": "read", "security_events": "read",
+                "repository_advisories": "write", "secret_scanning_alerts": "read", "security_events": "write",
                 "statuses": "read", "vulnerability_alerts": "read", "workflows": "write"
               }
             },
@@ -143,6 +143,12 @@ jobs:
               "subject": "system:serviceaccount:kturbine:github-token-refresher",
               "repository_ids": [1486045217],
               "permissions": {"contents": "write", "issues": "read", "metadata": "read", "pull_requests": "write"}
+            },
+            "portal-application-files": {
+              "issuer": "https://oidc.platform.devantler.tech",
+              "subject": "system:serviceaccount:business-site:business-site-ses",
+              "repository_ids": [1350892700],
+              "permissions": {"contents": "read", "metadata": "read"}
             },
             "portal-project-code": {
               "issuer": "https://oidc.platform.devantler.tech",

@@ -2185,6 +2185,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/tests/test-catalogue-credentials.sh
 
+      - name: Check installed skill edits and merge queue attribution
+        run: bash .github/tests/test-check-installed-skills.sh
+
       - name: 🧪 Check deployment scope and full catalogue fallback
         shell: bash
         run: bash .github/tests/test-ci-catalogue-scope.sh
@@ -2990,6 +2993,103 @@ jobs:
       - name: Reject disconnected native queue gates
         run: bash .github/tests/test-native-queue-gate.sh
 
+  test-check-installed-skills-action:
+    name: "[Test] Installed Skills - Action"
+    if: ${{ github.event_name != 'merge_group' && github.event_name == 'pull_request' }}
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: 🔒 Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - name: 📑 Checkout candidate history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check installed skill changes
+        uses: $/actions/check-installed-skills
+
+      - name: Prepare an imported skill edit
+        shell: bash
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/installed-skill-native"
+          repository="$fixture/repository"
+          git -c init.templateDir= init --quiet -b main "$repository"
+          git -C "$repository" config user.name 'Installed skills fixture'
+          git -C "$repository" config user.email 'fixture@example.invalid'
+          skill="$repository/.agents/skills/imported"
+          mkdir -p "$skill"
+          cat >"$skill/SKILL.md" <<'EOF'
+          ---
+          name: imported
+          metadata:
+            github-repo: example-org/skills-source
+          ---
+          Imported instructions.
+          EOF
+          git -C "$repository" add .agents/skills/imported/SKILL.md
+          git -C "$repository" -c core.hooksPath=/dev/null commit --quiet --no-gpg-sign -m 'Install fixture skill'
+          base=$(git -C "$repository" rev-parse HEAD)
+          echo 'Manual edit.' >>"$skill/SKILL.md"
+          git -C "$repository" -c core.hooksPath=/dev/null commit --quiet --no-gpg-sign -am 'Edit fixture skill'
+          printf '%s %s\n' "$base" "$(git -C "$repository" rev-parse HEAD)" >"$fixture/revisions"
+
+          # Verify native event wiring and checkout before redirecting the guard's
+          # Git operations to the isolated history. The guard emits the verdict.
+          cat >"$fixture/fixture-env.sh" <<'EOF'
+          if [[ "$0" == */guard-installed-skill-edits.sh ]]; then
+            set -euo pipefail
+            jq -e --arg base "$BASE_SHA" --arg head "$HEAD_SHA" '
+              .pull_request.base.sha == $base and .pull_request.head.sha == $head
+            ' "$GITHUB_EVENT_PATH" >/dev/null
+            git --no-replace-objects cat-file -e "$BASE_SHA^{commit}"
+            git --no-replace-objects cat-file -e "$HEAD_SHA^{commit}"
+            fixture="$RUNNER_TEMP/installed-skill-native"
+            read -r BASE_SHA HEAD_SHA <"$fixture/revisions"
+            export BASE_SHA HEAD_SHA
+            cd "$fixture/repository"
+            unset BASH_ENV
+            exec bash "$0" "$@" 2>"$fixture/diagnostic"
+          fi
+          EOF
+
+      - name: Check the forbidden edit
+        id: forbidden-edit
+        continue-on-error: true
+        uses: $/actions/check-installed-skills
+        env:
+          BASH_ENV: ${{ runner.temp }}/installed-skill-native/fixture-env.sh
+
+      - name: Assert the guard blocked the imported edit
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.forbidden-edit.outcome }}
+        run: |
+          set -euo pipefail
+          diagnostic="$RUNNER_TEMP/installed-skill-native/diagnostic"
+          if [[ "$OUTCOME" != failure || ! -f "$diagnostic" ]] ||
+            ! grep -Fq 'refused: .agents/skills/imported/SKILL.md edits synced skill imported (upstream: example-org/skills-source)' "$diagnostic"; then
+            echo '::error::The native action must reject the imported edit and name its upstream repository.'
+            exit 1
+          fi
+          cat "$diagnostic"
+
+  test-check-installed-skills-workflow:
+    name: "[Test] Installed Skills - Workflow"
+    if: ${{ github.event_name != 'merge_group' && github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/check-installed-skills.yaml
+
   test-create-release:
     if: "${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
     name: "[Test] Create Release - Dry Run"
@@ -3278,6 +3378,22 @@ jobs:
       merge-template-ignore-entries: true
       leave-out-workflow-files: true
       dry-run: true
+
+  # GitHub validates the publish job's permission declarations even for a preview.
+  # As with the interface checks, call it only from protected push CI.
+  test-template-sync-preview:
+    if: "${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
+    name: "[Test] Template Sync - Preview"
+    uses: $/.github/workflows/template-sync.yaml
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    with:
+      source-repo-path: devantler-tech/.github
+      use-app-token: true
+      merge-template-ignore-entries: true
+      preview: true
 
   # ── Govulncheck allowlist self-test (regression guard for #282/#283) ──────────
   # validate-go-project.yaml's vuln-scan gate honors a `.govulncheck-allow.txt`
@@ -4452,10 +4568,58 @@ jobs:
           ' "$report/mega-linter-report.json" >/dev/null
           grep -F 'MD040/fenced-code-language' "$report/linters_logs/MARKDOWN_MARKDOWNLINT-WARNING.log"
 
-      - name: Prepare an unformatted JSON fixture
+      - name: Make the Markdown finding fail the scanner
         shell: bash
         run: |
           mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-advisory-report"
+          printf 'ENABLE_LINTERS: [MARKDOWN_MARKDOWNLINT]\n' > "$RUNNER_TEMP/megalinter-advisory/.mega-linter.yml"
+
+      - name: Run MegaLinter in parallel on a fixture with known findings
+        uses: $/.github/actions/run-megalinter
+        with:
+          flavor: cupcake
+          defer-lint-verdict: true
+        env:
+          DEFAULT_WORKSPACE: /github/runner_temp/megalinter-advisory
+          MEGALINTER_CONFIG: /github/runner_temp/megalinter-advisory/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          FLAVOR_SUGGESTIONS: false
+          FORMATTERS_DISABLE_ERRORS: false
+          JSON_REPORTER: true
+          JSON_REPORTER_OUTPUT_DETAIL: simple
+          JSON_REPORTER_FILE_NAME: mega-linter-report.json
+          REPORT_OUTPUT_FOLDER: /github/runner_temp/megalinter-report
+          GITHUB_COMMENT_REPORTER: false
+          GITHUB_STATUS_REPORTER: false
+
+      - name: Read the parallel verdict with the Markdown finding allowed
+        id: parallel-allowed
+        uses: $/.github/actions/read-megalinter-verdict
+        with:
+          linters-with-open-findings: MARKDOWN_MARKDOWNLINT
+
+      - name: Read the same parallel verdict without an exception
+        id: parallel-strict
+        uses: $/.github/actions/read-megalinter-verdict
+
+      - name: Check that the native report controls the finding
+        shell: bash
+        env:
+          ALLOWED_CLEAN: ${{ steps.parallel-allowed.outputs.clean }}
+          STRICT_CLEAN: ${{ steps.parallel-strict.outputs.clean }}
+        run: |
+          test "$ALLOWED_CLEAN" = true
+          test "$STRICT_CLEAN" = false
+          jq -e '
+            .return_code == 1 and (.linters | length == 1 and (.[0] |
+              .name == "MARKDOWN_MARKDOWNLINT" and .files_number == 1 and .total_number_errors == 1))
+          ' "$RUNNER_TEMP/megalinter-report/mega-linter-report.json" >/dev/null
+          mv "$RUNNER_TEMP/megalinter-report" "$RUNNER_TEMP/megalinter-parallel-report"
+
+      - name: Prepare an unformatted JSON fixture
+        shell: bash
+        run: |
           # MegaLinter detects fixes in the GitHub checkout. Commit the input
           # locally so the formatter's patch is measured against a clean index.
           fixture=megalinter-fixable-fixture.json
@@ -5212,6 +5376,13 @@ jobs:
       - name: 🧪 Test workflow execution policy reconciler
         run: bash tests/apply-workflow-execution-policies.sh
 
+      # Applied by the same workflow, and pinned offline for the same reason.
+      - name: 🧪 Test organization ruleset reconciler
+        run: bash tests/apply-organization-rulesets.sh
+
+      - name: 🧪 Test security configuration reconciler
+        run: bash tests/apply-security-configurations.sh
+
       # The drift check itself reads live GitHub state and runs on a schedule
       # (repository-drift-check.yaml); this only pins its comparison logic,
       # against fixtures, so it stays offline and PR-safe.
@@ -5269,6 +5440,8 @@ jobs:
       - test-dependency-review-comments
       - test-diagnose-flux
       - test-check-ci-run-budget
+      - test-check-installed-skills-action
+      - test-check-installed-skills-workflow
       - test-prepare-read-only-workspace
       - test-aggregate-job-checks-empty
       - test-aggregate-job-checks-success
@@ -5324,6 +5497,7 @@ jobs:
       - test-scan-for-todo-comments-default-control
       - test-template-sync
       - test-template-sync-merge-ignore
+      - test-template-sync-preview
       - test-govulncheck-allowlist-honored
       - test-govulncheck-strict-blocks
       - test-govulncheck-action-lockstep
@@ -5383,6 +5557,8 @@ jobs:
             ${{ needs.test-dependency-review-comments.result }}
             ${{ needs.test-diagnose-flux.result }}
             ${{ needs.test-check-ci-run-budget.result }}
+            ${{ needs.test-check-installed-skills-action.result }}
+            ${{ needs.test-check-installed-skills-workflow.result }}
             ${{ needs.test-prepare-read-only-workspace.result }}
             ${{ needs.test-aggregate-job-checks-empty.result }}
             ${{ needs.test-aggregate-job-checks-success.result }}
@@ -5438,6 +5614,7 @@ jobs:
             ${{ needs.test-scan-for-todo-comments-default-control.result }}
             ${{ needs.test-template-sync.result }}
             ${{ needs.test-template-sync-merge-ignore.result }}
+            ${{ needs.test-template-sync-preview.result }}
             ${{ needs.test-govulncheck-allowlist-honored.result }}
             ${{ needs.test-govulncheck-strict-blocks.result }}
             ${{ needs.test-govulncheck-action-lockstep.result }}

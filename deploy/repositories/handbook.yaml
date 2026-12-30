@@ -1,0 +1,25 @@
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: Repository
+metadata:
+  name: handbook
+  annotations:
+    # A new repository, not an adoption: the provider creates it from this manifest.
+    crossplane.io/external-name: handbook
+spec:
+  # Same policy as every other managed repository: without Delete, Crossplane can
+  # never delete the real repository.
+  managementPolicies: ["Observe", "Create", "Update"]
+  initProvider:
+    # Start with a README on main; everything else lands by pull request.
+    autoInit: true
+  forProvider:
+    name: handbook
+    # The only private repository. This manifest is public, so its name and
+    # description say nothing about what is in it.
+    visibility: private
+    archived: false
+    description: "How Devantler Tech works."
+    hasIssues: true
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

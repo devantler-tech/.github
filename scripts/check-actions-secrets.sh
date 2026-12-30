@@ -342,14 +342,18 @@ while IFS= read -r item; do
     fi
   fi
   # Only an expression reads a name, never a comment or plain text. One in an environment is read by a
-  # job that names the environment. A quoted name counts as an index (secrets['NAME']) only.
+  # job that names the environment. A quoted name counts as an index (secrets['NAME']) only. The condition
+  # of a job or a step is an expression without the braces. A job's own condition runs before the job has
+  # its environment.
   : >"$work/expressions"
   if [[ -s "$copy" ]]; then
     yq -o=json -I=0 '.' "$copy" 2>/dev/null | jq -r --arg environment "$environment" '
       (if $environment == "" then . else
         [(.jobs // {})[] | select((.environment | if type == "object" then .name else . end | strings | ascii_downcase) ==
           ($environment | ascii_downcase))] end) |
-      .. | strings | match("\\$\\{\\{((?:[^\u0027}]|\u0027[^\u0027]*\u0027|\\}(?!\\}))*)\\}\\}"; "g").captures[0].string |
+      ((if $environment == "" then .jobs[]? | .if, .steps[]?.if else .[].steps[]?.if end) |
+        strings | select(contains("${{") | not)),
+      (.. | strings | match("\\$\\{\\{((?:[^\u0027}]|\u0027[^\u0027]*\u0027|\\}(?!\\}))*)\\}\\}"; "g").captures[0].string) |
       gsub("(?<context>secrets|vars)\\s*\\[\\s*\u0027(?<index>[A-Za-z0-9_]+)\u0027\\s*\\]"; "\(.context).\(.index)"; "i") |
       gsub("\u0027[^\u0027]*\u0027"; "") | gsub("\\s+"; "")' >"$work/expressions" 2>/dev/null ||
       abort 'a reader is not valid YAML'

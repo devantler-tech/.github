@@ -14,6 +14,7 @@ resources:
   - grant-admins-on-guard-installed-skill-edits-action.yaml
   # Observe-adopted (access already existed).
   - grant-maintainers-on-ksail.yaml
+  - grant-maintainers-on-ksail-cluster-action.yaml
   - grant-maintainers-on-monorepo.yaml
   - grant-maintainers-on-platform.yaml
   # Created (grant did not exist yet).
@@ -24,6 +25,7 @@ resources:
   - grant-maintainers-on-anthropic.yaml
   - grant-maintainers-on-provider-anthropic.yaml
   - grant-maintainers-on-provider-cloudflare.yaml
+  - grant-maintainers-on-handbook.yaml
   - grant-maintainers-on-healthchecks.yaml
   - grant-maintainers-on-fleetdm.yaml
   - grant-maintainers-on-provider-healthchecks.yaml
@@ -52,6 +54,7 @@ resources:
   - grant-admins-on-application-template.yaml
   - grant-admins-on-homebrew-tap.yaml
   - grant-admins-on-ksail.yaml
+  - grant-admins-on-ksail-cluster-action.yaml
   - grant-admins-on-kyverno-policies.yaml
   - grant-admins-on-monorepo.yaml
   - grant-admins-on-platform.yaml
@@ -59,6 +62,7 @@ resources:
   - grant-admins-on-anthropic.yaml
   - grant-admins-on-provider-anthropic.yaml
   - grant-admins-on-provider-cloudflare.yaml
+  - grant-admins-on-handbook.yaml
   - grant-admins-on-healthchecks.yaml
   - grant-admins-on-provider-healthchecks.yaml
   - grant-admins-on-provider-kagent.yaml

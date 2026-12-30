@@ -3,8 +3,8 @@
 # (.github/workflows/apply-workflow-execution-policies.yaml), served by the GitHub
 # token broker (devantler-tech/monorepo ADR 0020, #1001). Only that workflow, on
 # this repository's main branch, may exchange its Actions OIDC token. It gets
-# organization administration write, which manages Actions policies, scoped to
-# this repository. organization_administration is a privileged permission, so
+# organization administration write, which manages Actions policies, organization
+# rulesets and security configurations, scoped to this repository. organization_administration is a privileged permission, so
 # the broker policy check allows it only as this workflow's reviewed grant. It
 # names no App, so the broker mints from either botantler App.
 issuer: https://token.actions.githubusercontent.com
