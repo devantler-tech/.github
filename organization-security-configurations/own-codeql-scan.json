@@ -1,6 +1,7 @@
 {
   "name": "Own CodeQL scan",
-  "description": "Turns GitHub's default CodeQL scan off where the repository runs its own codeql.yaml, which also runs for forks. Changes nothing else.",
+  "description": "Turns GitHub's default CodeQL scan off where the repository runs its own codeql.yaml, which also runs for forks. Also ranks Dependabot alerts by reachability. Changes nothing else.",
   "code_scanning_default_setup": "disabled",
+  "dependabot_reachability": "enabled",
   "repositories": ["bookkeeper", "khoist", "provider-cloudflare"]
 }

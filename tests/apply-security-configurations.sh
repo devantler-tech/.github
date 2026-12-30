@@ -16,8 +16,8 @@ fail() {
 # The stand-in keeps the configurations and their repositories in $STATE and every write in $WRITES. Like
 # GitHub, it fills a feature that a new configuration doesn't name with `disabled`, leaves two features out of
 # its answers, and moves a repository away from the configuration it had. ADVANCED is what it says about the
-# features for private repositories. FAIL names a call that fails, SLOW leaves an attachment unfinished, and
-# EXTRA_FEATURE stands for a feature GitHub adds later.
+# features for private repositories. FAIL names a call that fails, SLOW leaves an attachment unfinished,
+# EXTRA_FEATURE stands for a feature GitHub adds later, and SIDE_EFFECT changes one more feature with an update.
 mkdir "$tmp/bin" "$tmp/dir"
 cat >"$tmp/bin/gh" <<'STUB'
 #!/usr/bin/env bash
@@ -47,7 +47,8 @@ case "$*" in
 "-X PATCH $base/"*)
   jq -c '{update: .}' "$5" >>"$WRITES"
   change --argjson id "${3##*/}" --slurpfile body "$5" \
-    '.configurations |= map(if .id == $id and env.IGNORE_WRITE != "1" then . + $body[0] else . end)'
+    '.configurations |= map(if .id == $id and env.IGNORE_WRITE != "1" then . + $body[0]
+      + {updated_at: "later"} + (if env.SIDE_EFFECT == "1" then {secret_scanning: "disabled"} else {} end) else . end)'
   ;;
 "-X POST $base/"*"/attach --input "*)
   id="${3#"$base/"}"
@@ -73,13 +74,13 @@ reset() {
     repositories: (["one", "two", "three"] | to_entries
       | map({id: (.key + 101), name: .value, private: false, archived: false}))} | '"${1:-.}" >"$STATE"
   : >"$WRITES"
-  rm -f "$tmp/dir/other.json"
+  rm -f "$tmp/dir/other.json" "$tmp/dir/recommended.json"
   declare_own '"one", "two"'
 }
 # declare_own <repositories>
 declare_own() {
-  echo '{"name": "Own", "description": "d", "code_scanning_default_setup": "disabled", "repositories": ['"$1"']}' \
-    >"$tmp/dir/own.json"
+  echo '{"name": "Own", "description": "d", "code_scanning_default_setup": "disabled",
+    "dependabot_reachability": "'"${2:-enabled}"'", "repositories": ['"$1"']}' >"$tmp/dir/own.json"
 }
 # expect <exit code> <text>: one run. Its exit code is the last line of the output.
 expect() {
@@ -90,14 +91,17 @@ expect() {
 unattached() { ! grep -q '"attach"' "$WRITES" || fail "$1, but a repository was attached"; }
 unwritten() { [ ! -s "$WRITES" ] || fail "$1, but something was written"; }
 
-# A new configuration turns off the default scan only, and exactly the named repositories get it.
+# A new configuration turns off the default scan and turns on reachability analysis with the two features it
+# reads, nothing else, and exactly the named repositories get it.
 reset
 expect 0 "CREATED  own.json (configuration 9)"
 grep -qF "one was: Recommended" "$tmp/out" || fail "the configuration it had before is not in the log"
 grep -qF "two was: no configuration" "$tmp/out" || fail "a repository without a configuration is not in the log"
 grep -qxF "ATTACHED two" "$tmp/out" || fail "two was not attached"
 jq -se '.[0].create | .code_scanning_default_setup == "disabled" and .enforcement == "unenforced"
-  and (del(.name, .description, .enforcement, .code_scanning_default_setup) | length > 10 and all(.[]; . == "not_set"))' \
+  and .dependabot_reachability == "enabled" and .dependabot_alerts == "enabled" and .dependency_graph == "enabled"
+  and (del(.name, .description, .enforcement, .code_scanning_default_setup, .dependabot_reachability,
+    .dependabot_alerts, .dependency_graph) | length > 10 and all(.[]; . == "not_set"))' \
   "$WRITES" >/dev/null || fail "the new configuration changes another feature"
 jq -se '.[1].attach == {scope: "selected", selected_repository_ids: [101, 102]}' "$WRITES" >/dev/null ||
   fail "other repositories were attached"
@@ -122,13 +126,14 @@ expect 2 "Own is attached to a repository that is in no file: three"
 unwritten "a repository was in no file"
 
 # Moving its name to another file moves the repository.
-echo '{"name": "Default", "description": "d", "code_scanning_default_setup": "enabled", "repositories": ["three"]}' \
-  >"$tmp/dir/other.json"
+echo '{"name": "Default", "description": "d", "code_scanning_default_setup": "enabled",
+  "dependabot_reachability": "disabled", "repositories": ["three"]}' >"$tmp/dir/other.json"
 NEW_ID=10 expect 0 "three was: Own"
 grep -qxF "ATTACHED three" "$tmp/out" || fail "three was not moved"
 jq -e '[.attached[] | select(.name == "three") | .id] == [10]
-  and (.configurations[] | select(.id == 10) | .code_scanning_default_setup == "enabled")' "$STATE" >/dev/null ||
-  fail "three doesn't have the default scan again"
+  and (.configurations[] | select(.id == 10) | .code_scanning_default_setup == "enabled"
+    and .dependabot_reachability == "disabled" and .dependabot_alerts == "not_set")' "$STATE" >/dev/null ||
+  fail "three doesn't have the default scan again, or its alerts were changed"
 rm "$tmp/dir/other.json"
 
 # A configuration that someone changed by hand is set back.
@@ -140,6 +145,34 @@ cp "$tmp/s" "$STATE"
 IGNORE_WRITE=1 expect 1 "MISMATCH own.json: configuration 9 did not read back as sent"
 unattached "the change was not stored"
 expect 0 "UPDATED  own.json (configuration 9)"
+
+# A file without repositories changes one setting in a configuration that exists, and attaches nothing.
+declare_one() { echo '{"name": "'"$1"'", "dependabot_reachability": "enabled"}' >"$tmp/dir/recommended.json"; }
+reset '.configurations[0].secret_scanning = "enabled"'
+expect 0 "CREATED  own.json"
+: >"$WRITES"
+declare_one Recommended
+expect 0 "UPDATED  recommended.json (configuration 1)"
+jq -se '. == [{update: {dependabot_reachability: "enabled"}}]' "$WRITES" >/dev/null ||
+  fail "more than the one setting was written"
+: >"$WRITES"
+expect 0 "IN-SYNC  recommended.json (configuration 1)"
+unwritten "the setting already matched"
+declare_one Missing
+expect 2 "Missing doesn't exist, and recommended.json doesn't declare a whole configuration"
+unwritten "the configuration doesn't exist"
+for effect in IGNORE_WRITE SIDE_EFFECT; do
+  reset '.configurations[0].secret_scanning = "enabled"'
+  expect 0 "CREATED  own.json"
+  declare_one Recommended
+  export "$effect=1"
+  expect 1 "MISMATCH recommended.json: configuration 1 did not read back with only this change"
+  unset "$effect"
+done
+reset
+expect 0 "CREATED  own.json"
+declare_one Recommended
+FAIL="-X PATCH" expect 1 "FAILED   recommended.json: HTTP 403"
 
 # Nothing is attached when the configuration would change something else, or a write is refused.
 reset
@@ -174,7 +207,8 @@ reset '.configurations += [{id: 2, name: "Own"}, {id: 3, name: "Own"}]'
 expect 2 "more than one configuration"
 unwritten "two configurations had the name"
 for change in 'del(.name)' '.repositories = []' '.repositories = ["two", "one"]' '.repositories = ["../x"]' '.repos = []' \
-  '.code_scanning_default_setup = "not_set"'; do
+  '.code_scanning_default_setup = "not_set"' '.dependabot_reachability = "not_set"' 'del(.dependabot_reachability)' \
+  'del(.repositories)' '{name, dependabot_reachability: "on"}'; do
   reset
   jq "$change" "$tmp/dir/own.json" >"$tmp/next"
   mv "$tmp/next" "$tmp/dir/own.json"

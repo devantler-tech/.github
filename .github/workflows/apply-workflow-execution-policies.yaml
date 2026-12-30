@@ -10,7 +10,8 @@ name: 🛡️ Apply workflow execution policies
 # administration, so they share this workflow and its one trust policy.
 #
 # For the same reason it applies organization-security-configurations/, which turns
-# GitHub's default CodeQL scan off where a repository runs its own.
+# GitHub's default CodeQL scan off where a repository runs its own, and reachability
+# analysis for Dependabot alerts on.
 #
 # It runs when a change to the files or to a reconciler lands on main,
 # daily so a setting changed by hand is set back, and on demand. It never runs

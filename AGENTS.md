@@ -259,8 +259,9 @@ Repo-specific watch-list for the daily engineer:
   live policy. Moving these into `deploy/` once the provider supports them is
   [#226](https://github.com/devantler-tech/.github/issues/226). The same workflow applies the
   rulesets in [`organization-rulesets/`](organization-rulesets/README.md), which use a rule the provider
-  does not know, and turns GitHub's default CodeQL scan off for the repositories in
-  [`organization-security-configurations/`](organization-security-configurations/README.md).
+  does not know, and the settings in
+  [`organization-security-configurations/`](organization-security-configurations/README.md): GitHub's
+  default CodeQL scan, and reachability analysis for Dependabot alerts.
 - **`cd.yaml` is the publish path**, triggered on `v*` tags only; `ci.yaml` produces the PR-time
   required check. A red `cd.yaml` means the org-config OCI artifact didn't republish — investigate
   before assuming the live org is in sync.
