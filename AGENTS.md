@@ -195,7 +195,8 @@ account for both active bindings, not the retired singleton rule. Agents never a
 emergency bypass or fall back to a candidate-controlled validator.
 
 Organization-required workflows ignore pull request title/body edits even when their trigger lists
-`edited`. `pr-metadata-guards.yaml` provides manually dispatched read-only feedback from reviewed main.
+`edited`. The deletion check reads the body when it runs, so re-run the failed admission check after
+adding a `Deletion-Acknowledged:` line. `pr-metadata-guards.yaml` provides manually dispatched read-only feedback from reviewed main.
 It reads the current open catalogue PR through GitHub's API, binds validators to the workflow's
 immutable source revision, and treats the candidate as data only. It refuses fork PRs and other
 bases. It has no required-status binding; the existing full CI protection still applies.
@@ -258,8 +259,9 @@ Repo-specific watch-list for the daily engineer:
   live policy. Moving these into `deploy/` once the provider supports them is
   [#226](https://github.com/devantler-tech/.github/issues/226). The same workflow applies the
   rulesets in [`organization-rulesets/`](organization-rulesets/README.md), which use a rule the provider
-  does not know, and turns GitHub's default CodeQL scan off for the repositories in
-  [`organization-security-configurations/`](organization-security-configurations/README.md).
+  does not know, and the settings in
+  [`organization-security-configurations/`](organization-security-configurations/README.md): every
+  security feature of GitHub in every repository.
 - **`cd.yaml` is the publish path**, triggered on `v*` tags only; `ci.yaml` produces the PR-time
   required check. A red `cd.yaml` means the org-config OCI artifact didn't republish — investigate
   before assuming the live org is in sync.

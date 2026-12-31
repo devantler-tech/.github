@@ -1,0 +1,23 @@
+# business-site's switch for releasing finished changes by itself: every ten
+# minutes auto-release-runtime.yaml looks for tested changes and releases them,
+# only while it is "true". Turn it off by changing the value here. For a quick
+# pause, set the variable RUNTIME_RELEASE_PAUSED to "true" in that repository:
+# nothing resets it, and the daily check of the names reminds us that it is set.
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: ActionsVariable
+metadata:
+  name: runtime-auto-release-enabled-on-business-site
+  annotations:
+    crossplane.io/external-name: business-site:RUNTIME_AUTO_RELEASE_ENABLED
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+  forProvider:
+    repository: business-site
+    variableName: RUNTIME_AUTO_RELEASE_ENABLED
+    value: "true"
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

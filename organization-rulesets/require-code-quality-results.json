@@ -10,7 +10,7 @@
     },
     "repository_name": {
       "include": ["~ALL"],
-      "exclude": ["khoist", "ksail", "provider-cloudflare"]
+      "exclude": ["bookkeeper", "khoist", "ksail", "provider-cloudflare"]
     }
   },
   "rules": [

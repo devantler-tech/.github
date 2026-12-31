@@ -134,6 +134,12 @@ comments and helpers do not count as execution.
   shell variables, other than `*_IMAGE` assignments. A tool version needs a dotted
   number (`pkg@1.2`, not `pkg@1`). And a `#` inside a quoted string ends the scanned
   text.
+- **The release toolchain leaves npm out.** `semantic-release` depends on its npm plugin, which
+  brings a full copy of npm with its own old libraries inside. The plugin never runs that copy: it
+  runs the npm of the repository it releases, or the runner's. The `overrides` entry in
+  `.github/toolchains/semantic-release/package.json` therefore puts a tiny package that the set
+  already has in its place, so the security scans have nothing old to find there. Remove the entry
+  when a published npm passes the scans.
 
 ## Reliability
 

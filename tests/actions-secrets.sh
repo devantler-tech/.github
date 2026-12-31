@@ -404,6 +404,28 @@ check 1 'actions-secrets: unread 1' 'an environment variable read by a job with 
 reset
 reader unifi pages.yaml '' vars.PAGES_HOST
 check 1 'actions-secrets: unread 1' 'an environment variable read by a job with no environment'
+# The condition of a job or a step is an expression without the braces.
+condition() {
+  reset
+  printf '%s\n' 'jobs:' '  a:' "$@" | put repos/devantler-tech/khoist/contents/.github/workflows/site.yaml
+}
+condition "    if: vars.SITE_FLAG == 'on'"
+check 0 "$matches" "a variable in a job's condition"
+condition '    steps:' "      - if: always() && vars['SITE_FLAG'] == 'on'"
+check 0 "$matches" "a variable in a step's condition"
+condition "    if: github.ref == 'vars.SITE_FLAG'"
+check 1 'actions-secrets: unread 1' "a name quoted in a job's condition"
+condition "    if: \${{ always() }} && vars.SITE_FLAG"
+check 1 'actions-secrets: unread 1' 'a name beside the braces of a condition'
+condition '    env:' '      if: vars.SITE_FLAG'
+check 1 'actions-secrets: unread 1' "plain text in a value that is called 'if'"
+pages=repos/devantler-tech/unifi/contents/.github/workflows/pages.yaml
+reset
+printf '%s\n' 'jobs:' '  a:' '    environment: pages' '    steps:' "      - if: vars.PAGES_HOST != ''" | put "$pages"
+check 0 "$matches" "an environment variable in a step's condition"
+reset
+printf '%s\n' 'jobs:' '  a:' '    environment: pages' "    if: vars.PAGES_HOST != ''" | put "$pages"
+check 1 'actions-secrets: unread 1' "an environment variable in the job's own condition"
 users=orgs/devantler-tech/actions/variables/SHARED_USER/repositories
 reset
 listing repositories khoist ksail unifi | put "$users"

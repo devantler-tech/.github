@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # version-pin-census.sh [ROOT] — list every version pin the catalogue runs (#627).
 #
-# Scope: workflows, workflow templates, action metadata, Go modules and npm toolchains.
-# Each pin is one of:
+# Scope: workflows, workflow templates, action metadata, Go modules, module fixtures and npm
+# toolchains. Each pin is one of:
 #   tracked   Dependabot updates it: a full-SHA action reference with a version
 #             comment in a directory Dependabot's github-actions entry covers,
 #             a module in an updating gomod entry, or a locked toolchain dependency
@@ -217,9 +217,10 @@ while IFS= read -r file; do
   done <"$scratch/records"
 done <"$scratch/files"
 
-find . -name go.mod -not -path './.git/*' >"$scratch/gomods.raw"
+find . \( -name go.mod -o -name go.mod.fixture \) -not -path './.git/*' >"$scratch/gomods.raw"
 LC_ALL=C sort "$scratch/gomods.raw" >"$scratch/gomods"
 # A module that requires other modules must receive updates or be listed (frozen).
+# Fixture templates always need a listing because Dependabot reads go.mod files.
 # Requirements replaced by a local path are part of this repository, not versions.
 while IFS= read -r gomod; do
   gomod="${gomod#./}"
@@ -233,7 +234,7 @@ while IFS= read -r gomod; do
   ((requirements > 0)) || continue
   module="$(awk '$1 == "module" {print $2; exit}' "$gomod")"
   [[ -n "$module" ]] || unreadable "$gomod declares no module"
-  if grep -qxF "/$(dirname "$gomod")" "$scratch/gomod-dirs"; then
+  if [[ "${gomod##*/}" == go.mod ]] && grep -qxF "/$(dirname "$gomod")" "$scratch/gomod-dirs"; then
     classify module "$gomod" 1 "$module" tracked
   else
     classify module "$gomod" 1 "$module"

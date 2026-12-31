@@ -74,7 +74,7 @@ expect 0 "UPDATED  ruleset.json (1 bypass actors, not declared)"
 grep -qF 'was: {"conditions"' "$tmp/out" || fail "the previous ruleset is not in the log"
 jq -e '. == {repositoryRulesetId: "RRS_x", name: "Require code quality results", target: "BRANCH",
   enforcement: "ACTIVE", conditions: {refName: {include: ["~DEFAULT_BRANCH"], exclude: []},
-    repositoryName: {include: ["~ALL"], exclude: ["khoist", "ksail", "provider-cloudflare"], protected: true}},
+    repositoryName: {include: ["~ALL"], exclude: ["bookkeeper", "khoist", "ksail", "provider-cloudflare"], protected: true}},
   rules: [{type: "CODE_QUALITY", parameters: {codeQuality: {severity: "ALL"}}}]}' "$WRITES" >/dev/null ||
   fail "the write is not the declared ruleset"
 

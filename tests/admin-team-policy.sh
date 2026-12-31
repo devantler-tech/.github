@@ -33,6 +33,7 @@ repositories=(
   agent-plugins
   setup-agent-skills-action
   update-agent-skills-action
+  eksempelby-cykler
   guard-installed-skill-edits-action
   bookkeeper
   kturbine
@@ -43,6 +44,7 @@ repositories=(
   application-template
   homebrew-tap
   ksail
+  ksail-cluster-action
   kyverno-policies
   monorepo
   platform

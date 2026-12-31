@@ -56,6 +56,11 @@ mutate 'ignored Git headline failure' "$commit" 'headline="$(git log -1 --format
 # Head-read errors are also rejected by the independent full-OID validation;
 # softening that read alone no longer removes the behavioral guarantee.
 
+# shellcheck disable=SC2016
+mutate 'another fixed block taken for the patch' 'Apply fixes' '|| ! git apply --check "$patch" 2>/dev/null; }' '|| true; }' 'the second block was not fixed'
+# shellcheck disable=SC2016
+mutate 'moved fix applied again' 'Apply fixes' '|| ! git apply --check "$patch" 2>/dev/null; }' '|| false; }' 'patch-beside-a-fixed-twin: apply unexpectedly failed'
+
 before=$(
   cat <<'BLOCK'
 if ! jq -e 'type == "object" and (.commit | type == "object") and (.commit.message | type == "string")' <<<"$head_json" >/dev/null; then

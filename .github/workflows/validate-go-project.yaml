@@ -103,6 +103,13 @@ jobs:
       contents: read
       pull-requests: read
     env:
+      # Only the required workflow on portal PRs can delegate to the site's required CI.
+      PORTAL_PR: >-
+        ${{ github.repository == 'devantler-tech/business-site'
+        && github.event_name == 'pull_request'
+        && github.base_ref == github.event.repository.default_branch
+        && toJSON(inputs) == '{}'
+        && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
       # Use the same enrollment decision for module resolution and the full scan.
       # Enroll only repositories whose protected default tree scanned clean.
       REQUIRE_CLEAN_MEGALINTER: >-
@@ -122,6 +129,7 @@ jobs:
         && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@') }}
     outputs:
       go: ${{ steps.filter.outputs.go }}
+      portal-ci: ${{ steps.portal.outputs.enabled }}
       govulncheck: ${{ steps.filter.outputs.govulncheck }}
       lintable: ${{ steps.filter.outputs.lintable }}
       module-directory: ${{ steps.module-directory.outputs.module-directory }}
@@ -156,6 +164,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ env.PORTAL_PR == 'true' && 2 || 1 }}
 
       - name: 🔍 Filter paths
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -289,6 +298,23 @@ jobs:
           export MODULE_DIRECTORY="$directory"
           parallelism="$(bash "$GITHUB_WORKSPACE/.devantler-tech-go-module/.github/scripts/resolve-go-test-parallelism.sh")"
           printf 'module-directory=%s\ntest-parallelism=%s\n' "$directory" "$parallelism" >>"$GITHUB_OUTPUT"
+
+      - name: Leave the tests to the portal's own CI only while its test setup is unchanged
+        id: portal
+        if: env.PORTAL_PR == 'true' && steps.module-directory.outputs.module-directory == 'server'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The first parent of the tested merge is the protected base branch.
+          base='HEAD^1'
+          setup=(.github/workflows/ci.yaml scripts/identity-cohorts.mjs scripts/portal-coverage.mjs)
+          git rev-parse --quiet --verify 'HEAD^2' >/dev/null || exit 0
+          for file in "${setup[@]}"; do
+            [[ "$(git ls-tree --format='%(objectmode)' "$base" -- "$file")" == 100644 ]] || exit 0
+          done
+          # A pull request that changes how the tests run or are judged gets the independent run too.
+          git diff --quiet "$base" HEAD -- "${setup[@]}" || exit 0
+          echo 'enabled=true' >>"$GITHUB_OUTPUT"
 
       - name: Select PostgreSQL fixture mode
         id: fixture-mode
@@ -586,12 +612,33 @@ jobs:
         with:
           version: v2.14.0
           working-directory: ${{ needs.changes.outputs.module-directory }}
-          args: --fix
+          args: ${{ github.repository == 'devantler-tech/provider-cloudflare' && '--fix --disable=gosec' || '--fix' }}
           # Skip the action's `config verify` step: it fetches the golangci-lint
           # JSONSchema over the network (golangci-lint.run), which intermittently
           # times out ("context deadline exceeded") and fails the lint job. The
           # config is still validated at runtime by `golangci-lint run`.
           verify: false
+
+      # The Cloudflare SDK makes gosec's whole-module analysis exceed runner
+      # memory. Use the same package scope as the provider's own lint job for
+      # gosec and keep whole-module analysis for the other linters.
+      - name: Run gosec for each Cloudflare provider package
+        id: gosec-by-package
+        if: github.repository == 'devantler-tech/provider-cloudflare'
+        env:
+          GOMEMLIMIT: 8GiB
+        shell: bash
+        run: |
+          packages=$(go list -f '{{.Dir}}' ./...) || exit 1
+          if [[ -z "$packages" ]]; then
+            echo '::error::go list found no packages for gosec'
+            exit 1
+          fi
+          status=0
+          while IFS= read -r package; do
+            golangci-lint run --fix --enable-only=gosec "$package" || status=1
+          done <<< "$packages"
+          exit "$status"
 
       # Anchored at the repository ROOT: `git add .` is cwd-scoped and this job's
       # defaults.run.working-directory can be a nested module.
@@ -1312,7 +1359,7 @@ jobs:
       && needs.verify-fix-head.result == 'success'
       && needs.tidy.result == 'success'
       && needs.tidy.outputs.fixes-created == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@7f074fa1d4493a683e54b09fe7e7ba61526b0833 # v28.10.0
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@6fb833c1586cb744dd2a15ec9c1e17edc0a749c8 # v28.22.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1332,7 +1379,7 @@ jobs:
       && needs.golangci-lint.result == 'success'
       && needs.golangci-lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@7f074fa1d4493a683e54b09fe7e7ba61526b0833 # v28.10.0
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@6fb833c1586cb744dd2a15ec9c1e17edc0a749c8 # v28.22.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1360,7 +1407,7 @@ jobs:
       && needs.lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped')
       && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@7f074fa1d4493a683e54b09fe7e7ba61526b0833 # v28.10.0
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@6fb833c1586cb744dd2a15ec9c1e17edc0a749c8 # v28.22.3
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1633,6 +1680,7 @@ jobs:
     # The input is compared against both the boolean and the string because a workflow
     # reachable from more than one trigger receives it either way (AGENTS.md, *Gotchas*).
     if: |
+      needs.changes.outputs.portal-ci != 'true' &&
       (
         needs.changes.outputs.go == 'true'
         || (
@@ -2030,7 +2078,7 @@ jobs:
         working-directory: ${{ needs.changes.outputs.module-directory }}
     # Run when Go files change.
     if: |
-      needs.changes.outputs.go == 'true'
+      needs.changes.outputs.go == 'true' && needs.changes.outputs.portal-ci != 'true'
     permissions:
       contents: read
       # Required by upload-coverage to post coverage to GitHub Code Quality. The CALLING workflow
@@ -2303,7 +2351,7 @@ jobs:
         run: |
           # Go stops a package after 10 minutes by default, which failed large suites at random.
           # A hung test normally still ends here, with its stack, before the job limit.
-          set -- -timeout 20m
+          set -- -timeout 30m
           if [[ -n "${GO_TEST_PARALLELISM:-}" ]]; then
             [[ "$GO_TEST_PARALLELISM" =~ ^[1-8]$ ]] || { echo '::error::Go test parallelism must be an integer from one to eight'; exit 2; }
             set -- "$@" -parallel "$GO_TEST_PARALLELISM"

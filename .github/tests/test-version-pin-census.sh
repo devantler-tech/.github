@@ -158,6 +158,9 @@ expect missing-npm-lock 2 'requires a regular package.json and package-lock.json
 run_case stale-npm-lock
 sed -i.bak 's/1\.2\.3/1.2.4/' "$case_root/$npm_dir/package.json"
 expect stale-npm-lock 2 'does not lock the requirements'
+run_case unlisted-module-fixture
+cp "$case_root/mod-tracked/go.mod" "$case_root/mod-tracked/go.mod.fixture"
+expect unlisted-module-fixture 1 $'^violation\tmodule\tmod-tracked/go\\.mod\\.fixture:1\texample\\.com/tracked$'
 run_case stale-entry
 sed -i.bak 's/tool@1.2.3/tool@1.2.4/' "$case_root/.github/workflows/w.yaml"
 expect stale-entry 1 'stale manifest entry tool tool@1.2.3 in .github/workflows/w.yaml'

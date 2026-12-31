@@ -35,14 +35,14 @@
     {
       "kind": "module",
       "pin": "example.com/govulncheck-allowlist-fixture",
-      "files": [".github/tests/govulncheck-allowlist/go.mod"],
-      "refresh": "Frozen on purpose: the govulncheck self-tests need its known-vulnerable requirement. dependabot.yml ignores every dependency here."
+      "files": [".github/tests/govulncheck-allowlist/go.mod.fixture"],
+      "refresh": "Keep golang.org/x/text at v0.3.0 for the govulncheck self-tests. CI copies this template to go.mod for the scanner."
     },
     {
       "kind": "module",
       "pin": "example.com/govulncheck-generics",
-      "files": [".github/tests/govulncheck-generics/go.mod"],
-      "refresh": "Frozen on purpose: the govulncheck self-tests need its known-vulnerable requirement. dependabot.yml ignores every dependency here."
+      "files": [".github/tests/govulncheck-generics/go.mod.fixture"],
+      "refresh": "Keep golang.org/x/text at v0.3.0 for the govulncheck self-tests. CI copies this template to go.mod for the scanner."
     },
     {
       "kind": "tool",

@@ -17,7 +17,9 @@ spec:
     name: khoist
     visibility: public
     archived: false
-    description: "A cloud-native controller for composable, self-describing data products."
+    description: >-
+      KHoist is a Kubernetes controller for data mesh teams. Describe and publish data products
+      as Kubernetes resources, then find them in the KHoist registry.
     homepageUrl: https://khoist.devantler.tech/
     # Issues are used here; an undeclared bool takes the provider default (false) on update (#311).
     hasIssues: true
@@ -25,8 +27,11 @@ spec:
       [
         "controller",
         "data-catalog",
+        "data-discovery",
         "data-mesh",
+        "data-product",
         "data-products",
+        "dcat",
         "golang",
         "kubernetes",
         "kubernetes-controller",

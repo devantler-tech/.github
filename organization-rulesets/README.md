@@ -21,8 +21,8 @@ so the log holds what to go back to.
 
 ## Which repositories are left out, and why
 
-`khoist`, `ksail` and `provider-cloudflare` are left out. GitHub never starts its Code Quality check for a
-pull request from a fork, so a contributor's pull request could never merge there. All three run the same rules
+`bookkeeper`, `khoist`, `ksail` and `provider-cloudflare` are left out. GitHub never starts its Code Quality check for a
+pull request from a fork, so a contributor's pull request could never merge there. These repositories run the same rules
 in their own CodeQL scan, `.github/workflows/codeql.yaml`, which does run for forks, and the ruleset
 *Require code scanning results* blocks on every new finding from it. Code quality is therefore still required
 there.

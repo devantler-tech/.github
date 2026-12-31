@@ -11,6 +11,9 @@ import (
 	"time"
 )
 
+// The tests read an incomplete inventory again without waiting.
+func init() { startupRereadPauses = []time.Duration{0, 0} }
+
 type startupFixtureAPI struct {
 	responses map[string][][]byte
 	failures  map[string]error
@@ -276,6 +279,46 @@ func TestStartupMalformedOrIncompleteEvidenceNeverPasses(t *testing.T) {
 			api := startupFixture(t)
 			api.responses[startupRunsPath(1)][0] = change(t, api.responses[startupRunsPath(1)][0], tc.mutate)
 			runStartup(t, api, 2, "unknown")
+		})
+	}
+}
+
+// TestStartupReadsAnIncompleteInventoryAgain keeps one bad listing from refusing a finished change.
+func TestStartupReadsAnIncompleteInventoryAgain(t *testing.T) {
+	empty := func(p map[string]any) { p["workflow_runs"] = []any{}; p["total_count"] = 0 }
+	short := func(p map[string]any) { p["total_count"] = 3 }
+	foreign := func(p map[string]any) {
+		p["workflow_runs"].([]any)[0].(map[string]any)["head_sha"] = strings.Repeat("b", 40)
+	}
+	bad := startupRun(100, 2, 2, "pull_request", "completed", "startup_failure")
+	for _, tc := range []struct {
+		name  string
+		reads []func(map[string]any)
+		extra []map[string]any
+		code  int
+		state string
+		calls int
+	}{
+		// A verdict needs two whole reads, so each bad one adds a call.
+		{"empty once", []func(map[string]any){empty}, nil, 0, "clear", 3},
+		{"empty, then cut short", []func(map[string]any){empty, short}, nil, 0, "clear", 4},
+		{"never whole", []func(map[string]any){empty, empty, empty}, nil, 2, "unknown", 3},
+		{"a failure behind the empty listing", []func(map[string]any){empty}, []map[string]any{bad}, 1, "blocked", 3},
+		{"a wrong identity is final", []func(map[string]any){foreign}, nil, 2, "unknown", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := startupFixture(t, tc.extra...)
+			path := startupRunsPath(1)
+			whole := api.responses[path][0]
+			api.responses[path] = nil
+			for _, broken := range tc.reads {
+				api.responses[path] = append(api.responses[path], change(t, whole, broken))
+			}
+			api.responses[path] = append(api.responses[path], whole)
+			runStartup(t, api, tc.code, tc.state)
+			if api.calls[path] != tc.calls {
+				t.Fatalf("read the inventory %d times, want %d", api.calls[path], tc.calls)
+			}
 		})
 	}
 }

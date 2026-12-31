@@ -1,0 +1,15 @@
+apiVersion: actions.github.m.upbound.io/v1alpha1
+kind: RepositoryPermissions
+metadata:
+  name: eksempelby-cykler
+  annotations:
+    crossplane.io/external-name: eksempelby-cykler
+spec:
+  managementPolicies: ["Observe", "Create", "Update"]
+  forProvider:
+    repository: eksempelby-cykler
+    enabled: true
+    allowedActions: all
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default

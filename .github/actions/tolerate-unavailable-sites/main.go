@@ -35,8 +35,9 @@ const (
 
 var errRedirects = errors.New("too many redirects")
 
-// Lychee starts the text of a result with one of these when a site gave no complete answer.
-var noAnswer = []string{"Network error", "Failed to read response body", "Timeout"}
+// Lychee starts the text of a result with one of these when a site gave no complete answer. The last
+// one repeats the result of an address that was asked before, so without a code nobody answered then.
+var noAnswer = []string{"Network error", "Failed to read response body", "Timeout", "Error (cached)"}
 
 type link struct {
 	URL    string `json:"url"`
@@ -84,7 +85,8 @@ func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper,
 	}
 
 	var data bytes.Buffer
-	status := execute(lycheeArguments(args), &data, diagnostics)
+	args = lycheeArguments(args)
+	status := execute(args, &data, diagnostics)
 	// 0 means that every link worked and 2 that some did not. Anything else is no result.
 	if status != 0 && status != 2 {
 		fmt.Fprintf(diagnostics, "Lychee stopped before it reported its results (exit %d).\n", status)
@@ -97,7 +99,15 @@ func run(args []string, out, diagnostics io.Writer, transport http.RoundTripper,
 		return 1
 	}
 
-	failures, unchecked := judge(scan, out, transport, askBudget)
+	var policy statusPolicy
+	if *scan.Errors > 0 || *scan.Timeouts > 0 {
+		policy, err = readStatusPolicy(args)
+		if err != nil {
+			fmt.Fprintln(diagnostics, err)
+			return 1
+		}
+	}
+	failures, unchecked := judge(scan, out, transport, askBudget, policy)
 	if err := note(notes, unchecked); err != nil {
 		fmt.Fprintln(diagnostics, err)
 		return 1
@@ -230,7 +240,7 @@ func complete(count *int, rows map[string][]link) bool {
 
 // judge prints every link that did not work. It returns how many of them are wrong, and a line
 // for each one that could not be checked.
-func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.Duration) (int, []string) {
+func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.Duration, policy statusPolicy) (int, []string) {
 	// Links without a connection go first: only they can hide a host name that does not exist.
 	var unanswered, timedOut []string
 	for _, rows := range []map[string][]link{scan.ErrorMap, scan.TimeoutMap} {
@@ -246,7 +256,7 @@ func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.
 			}
 		}
 	}
-	second := askAll(append(unanswered, timedOut...), transport, budget)
+	second := askAll(append(unanswered, timedOut...), transport, budget, policy)
 
 	failures := 0
 	var lines, unchecked []string
@@ -254,7 +264,7 @@ func judge(scan report, out io.Writer, transport http.RoundTripper, budget time.
 		for source, links := range rows {
 			for _, entry := range links {
 				result, reason := judgeCode(entry.Status.Code), entry.Status.Text
-				if result == working {
+				if result == working || (policy != nil && entry.Status.Code >= http.StatusInternalServerError) {
 					// The repository's own settings do not accept this answer.
 					result = broken
 				}
@@ -325,7 +335,7 @@ type answer struct {
 }
 
 // askAll asks every target once, in order. A target it had no time for has no answer.
-func askAll(targets []string, transport http.RoundTripper, budget time.Duration) map[string]answer {
+func askAll(targets []string, transport http.RoundTripper, budget time.Duration, policy statusPolicy) map[string]answer {
 	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	defer cancel()
 	client := &http.Client{
@@ -357,7 +367,7 @@ func askAll(targets []string, transport http.RoundTripper, budget time.Duration)
 		go func() {
 			defer group.Done()
 			defer func() { <-slots }()
-			result := ask(ctx, client, target)
+			result := ask(ctx, client, target, policy)
 			lock.Lock()
 			defer lock.Unlock()
 			answers[target] = result
@@ -367,7 +377,7 @@ func askAll(targets []string, transport http.RoundTripper, budget time.Duration)
 	return answers
 }
 
-func ask(ctx context.Context, client *http.Client, target string) answer {
+func ask(ctx context.Context, client *http.Client, target string, policy statusPolicy) answer {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return answer{broken, err.Error()}
@@ -378,9 +388,9 @@ func ask(ctx context.Context, client *http.Client, target string) answer {
 		return answer{judgeError(err), err.Error()}
 	}
 	defer response.Body.Close()
-	result := answer{judgeCode(response.StatusCode), response.Status}
-	if result.verdict == working && request.URL.Fragment != "" {
-		return answer{unavailable, result.reason + ", but its headings were not read"}
+	result := answer{policy.retryCode(response.StatusCode), response.Status}
+	if result.verdict == working && request.URL.Fragment != "" && !provesFragment(response, request.URL.Fragment) {
+		return answer{unavailable, result.reason + ", but its fragment could not be verified"}
 	}
 	return result
 }
