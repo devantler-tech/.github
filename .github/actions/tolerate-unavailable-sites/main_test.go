@@ -208,7 +208,7 @@ func TestMissingHostIsAskedBeforeHangingSites(t *testing.T) {
 		return nil, ctx.Err()
 	}}
 	var out bytes.Buffer
-	failures, _ := judge(report{TimeoutMap: map[string][]link{"a.md": links}}, &out, transport, 100*time.Millisecond)
+	failures, _ := judge(report{TimeoutMap: map[string][]link{"a.md": links}}, &out, transport, 100*time.Millisecond, nil)
 	if failures != 1 || !strings.Contains(out.String(), "no time left for a second try") {
 		t.Fatalf("%d failures:\n%s", failures, out.String())
 	}
@@ -220,7 +220,7 @@ func TestLinkThatWasNeverAsked(t *testing.T) {
 	for text, want := range map[string]int{"Network error: x": 1, "Timeout": 0} {
 		rows := map[string][]link{"a.md": {entry("https://site.example/", text)}}
 		var out bytes.Buffer
-		if failures, _ := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, 0); failures != want {
+		if failures, _ := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, 0, nil); failures != want {
 			t.Errorf("%s: %d failures:\n%s", text, failures, out.String())
 		}
 	}
@@ -252,21 +252,26 @@ func TestSecondTryDecides(t *testing.T) {
 	for code, wanted := range map[int]string{200: "Worked on the second try", 404: "Broken link"} {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			t.Parallel()
-			var asked atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				if asked.Add(1) == 1 {
-					panic(http.ErrAbortHandler) // drops the connection without an answer
-				}
-				w.WriteHeader(code)
-			}))
-			t.Cleanup(server.Close)
 			failures := 0
 			if code == http.StatusNotFound {
 				failures = 1
 			}
-			expect(t, "<"+server.URL+"/page>", failures, wanted)
+			expect(t, "<"+answeringOnRetry(t, code)+">", failures, wanted)
 		})
 	}
+}
+
+func answeringOnRetry(t *testing.T, code int) string {
+	t.Helper()
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) == 1 {
+			panic(http.ErrAbortHandler) // drops the connection without an answer
+		}
+		w.WriteHeader(code)
+	}))
+	t.Cleanup(server.Close)
+	return server.URL + "/page"
 }
 
 // Lychee asks an address once and calls every repeated link to it "cached", without the reason.
@@ -285,7 +290,7 @@ func TestRepeatedLinkIsJudgedLikeTheFirst(t *testing.T) {
 			repeated.Status.Code = test.cached
 			rows := map[string][]link{"a.md": {entry(address, "Network error: x"), repeated}}
 			var out bytes.Buffer
-			if failures, _ := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, askBudget); failures != test.failures {
+			if failures, _ := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, askBudget, nil); failures != test.failures {
 				t.Fatalf("%d failures, want %d:\n%s", failures, test.failures, out.String())
 			}
 		})
@@ -300,6 +305,7 @@ func TestSecondTryHTMLFragments(t *testing.T) {
 		headers              map[string]string
 		code                 int
 		want                 verdict
+		policy               statusPolicy
 	}{
 		{name: "ID", body: target, code: 200, want: working},
 		{name: "legacy anchor", body: `<a name="heading"></a>`, code: 200, want: working},
@@ -333,6 +339,8 @@ func TestSecondTryHTMLFragments(t *testing.T) {
 		{name: "other successful status", body: target, code: 201, want: unavailable},
 		{name: "404 still fails", body: target, code: 404, want: broken},
 		{name: "503 still warns", body: target, code: 503, want: unavailable},
+		{name: "accepted 503 cannot prove a fragment", body: target, code: 503, want: unavailable,
+			policy: statusPolicy{{503, 503}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -351,7 +359,7 @@ func TestSecondTryHTMLFragments(t *testing.T) {
 			if fragment == "" {
 				fragment = "heading"
 			}
-			expectRetriedFragment(t, server.URL+"/page#"+fragment, test.want)
+			expectRetriedFragment(t, server.URL+"/page#"+fragment, test.want, test.policy)
 			if requested.Load() != 1 {
 				t.Fatalf("made %d requests, want the single retry", requested.Load())
 			}
@@ -377,7 +385,7 @@ func TestSecondTryRedirectFragments(t *testing.T) {
 				_, _ = io.WriteString(w, `<h2 id="heading">Heading</h2>`)
 			}))
 			t.Cleanup(server.Close)
-			expectRetriedFragment(t, server.URL+"/redirect#heading", want)
+			expectRetriedFragment(t, server.URL+"/redirect#heading", want, nil)
 			if requested.Load() != 2 {
 				t.Fatalf("made %d requests, want the single retry and its redirect", requested.Load())
 			}
@@ -385,11 +393,11 @@ func TestSecondTryRedirectFragments(t *testing.T) {
 	}
 }
 
-func expectRetriedFragment(t *testing.T, address string, want verdict) {
+func expectRetriedFragment(t *testing.T, address string, want verdict, policy statusPolicy) {
 	t.Helper()
 	rows := map[string][]link{"a.md": {entry(address, "Network error: x")}}
 	var out bytes.Buffer
-	failures, unchecked := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, askBudget)
+	failures, unchecked := judge(report{ErrorMap: rows}, &out, http.DefaultTransport, askBudget, policy)
 	wantLabel, wantFailures, wantUnchecked := "Worked on the second try", 0, 0
 	switch want {
 	case unavailable:
@@ -409,7 +417,7 @@ func TestUncheckedLinksAreKept(t *testing.T) {
 	links[0].Status.Code, links[1].Status.Code = http.StatusNotFound, http.StatusServiceUnavailable
 	path := filepath.Join(t.TempDir(), "unchecked-links")
 	for range 2 { // MegaLinter can start the check more than once
-		failures, unchecked := judge(report{ErrorMap: map[string][]link{"a.md": links}}, io.Discard, http.DefaultTransport, askBudget)
+		failures, unchecked := judge(report{ErrorMap: map[string][]link{"a.md": links}}, io.Discard, http.DefaultTransport, askBudget, nil)
 		if failures != 1 {
 			t.Fatalf("%d failures", failures)
 		}
