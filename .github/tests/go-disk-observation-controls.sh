@@ -9,6 +9,14 @@ fail() {
   printf 'go-disk-observation: %s\n' "$*" >&2
   exit 1
 }
+probe_is_running() {
+  local state
+  if state="$(ps -o stat= -p "$1" 2>/dev/null)" &&
+    [[ "$state" =~ ^[[:space:]]*[ZX] ]]; then
+    return 1
+  fi
+  kill -0 -- "$1" 2>/dev/null
+}
 mkdir "$scratch/repo"
 cd "$scratch/repo"
 git init -q
@@ -277,7 +285,7 @@ rc=0
 wait "$collector" || rc=$?
 [[ "$rc" == 143 ]] || fail 'rich cancellation changed the original signal result'
 ((SECONDS - cancel_started <= 6)) || fail 'rich cancellation waited for the cooperative frame budget'
-! kill -0 "$(cat "$scratch/command-pid")" 2>/dev/null || fail 'rich cancellation left its command alive'
+! probe_is_running "$(cat "$scratch/command-pid")" || fail 'rich cancellation left its command alive'
 count="$(cat "$scratch/probe-count")"
 sleep 3
 [[ "$(cat "$scratch/probe-count")" == "$count" ]] || fail 'rich sampler survived cancellation'
@@ -370,7 +378,7 @@ done
 # Keyed toolchain queries are also observers and must be bounded. An unbounded
 # `go env` can otherwise prevent the real command from ever starting.
 rm -rf -- "$RUNNER_TEMP/go-disk-observation"
-timeout_command=timeout
+timeout_command='timeout'
 if command -v gnutimeout >/dev/null 2>&1; then timeout_command=gnutimeout; fi
 if command -v gtimeout >/dev/null 2>&1; then timeout_command=gtimeout; fi
 rc=0
@@ -378,8 +386,17 @@ OBS_TEST_MODE=go-hung "$timeout_command" --kill-after=1s 7s bash "$script" snaps
 [[ "$rc" == 0 ]] || fail 'hung keyed Go query prevented ordinary command admission'
 jq -e '.complete==false' "$report" >/dev/null || fail 'hung Go query produced a complete observation'
 if [[ -f "$scratch/hung-pid" ]]; then
-  ! kill -0 "$(cat "$scratch/hung-pid")" 2>/dev/null || fail 'bounded query left an owned probe alive'
+  ! probe_is_running "$(cat "$scratch/hung-pid")" || fail 'bounded query left an owned probe alive'
 fi
+# Keep the PID present for both states, as it is when a parent has yet to reap a child.
+(
+  ps() { printf ' Z+\n'; }
+  ! probe_is_running "$$" || fail 'unreaped probe counted as running'
+  ps() { printf ' S\n'; }
+  probe_is_running "$$" || fail 'sleeping probe counted as stopped'
+  ps() { return 1; }
+  probe_is_running "$$" || fail 'failed process-state read hid a running probe'
+)
 printf 'Go disk observation cold/failed probe controls passed\n'
 # A slow but successful multi-component frame must not inherit the old single-df
 # edge budget. All reads remain individually bounded.
