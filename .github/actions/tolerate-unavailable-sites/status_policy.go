@@ -1,3 +1,4 @@
+// Package main applies repository-selected status codes to Lychee retries.
 package main
 
 import (
