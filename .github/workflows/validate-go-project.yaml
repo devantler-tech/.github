@@ -1359,7 +1359,7 @@ jobs:
       && needs.verify-fix-head.result == 'success'
       && needs.tidy.result == 'success'
       && needs.tidy.outputs.fixes-created == 'true' }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@6fb833c1586cb744dd2a15ec9c1e17edc0a749c8 # v28.22.3
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@4cfb1f69f8e67a6cf34d4b9e852800066ec421fe # v28.22.5
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1379,7 +1379,7 @@ jobs:
       && needs.golangci-lint.result == 'success'
       && needs.golangci-lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@6fb833c1586cb744dd2a15ec9c1e17edc0a749c8 # v28.22.3
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@4cfb1f69f8e67a6cf34d4b9e852800066ec421fe # v28.22.5
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
@@ -1407,7 +1407,7 @@ jobs:
       && needs.lint.outputs.fixes-created == 'true'
       && (needs.apply-tidy-fixes.result == 'success' || needs.apply-tidy-fixes.result == 'skipped')
       && (needs.apply-golangci-lint-fixes.result == 'success' || needs.apply-golangci-lint-fixes.result == 'skipped') }}
-    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@6fb833c1586cb744dd2a15ec9c1e17edc0a749c8 # v28.22.3
+    uses: devantler-tech/.github/.github/workflows/apply-signed-fixes.yaml@4cfb1f69f8e67a6cf34d4b9e852800066ec421fe # v28.22.5
     permissions:
       contents: read
       id-token: write # the signer's broker token; GitHub checks this grant even when signing is skipped
