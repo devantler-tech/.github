@@ -1,8 +1,8 @@
 # Issue labels for devantler-tech/handbook. The canonical org taxonomy
 # is appended to every IssueLabels by the shared patch in kustomization.yaml. This
-# repo declares no repo-specific extras yet (`label: []`); add this repo's own
-# dependency/ecosystem labels here (the ones Dependabot/Renovate apply) once they
-# exist, so the authoritative set doesn't strip them. See ../README.md.
+# file adds the four labels the maintainer asks use: an ask, urgency, cap delay and
+# confirmed urgent delivery. The asks moved here from the monorepo, whose closed asks
+# keep the same labels. See ../README.md.
 apiVersion: repo.github.m.upbound.io/v1alpha1
 kind: IssueLabels
 metadata:
@@ -17,8 +17,15 @@ spec:
     - LateInitialize
   forProvider:
     repository: handbook
-    # No repo-specific extras; the shared patch supplies the full canonical set.
-    label: []
+    label:
+      - name: "maintainer-ask"
+        color: "fbca04"
+      - name: "maintainer-ask-urgent"
+        color: "b60205"
+      - name: "maintainer-ask-cap-delayed"
+        color: "fbca04"
+      - name: "maintainer-ask-delivered"
+        color: "0e8a16"
   providerConfigRef:
     kind: ProviderConfig
     name: default
