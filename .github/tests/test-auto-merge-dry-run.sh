@@ -86,7 +86,7 @@ guard() {
         ORDINARY_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{},comment:{user:{login:"coderabbitai[bot]"}}},
         PULL_REQUEST_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{pull_request:{url:"https://example.test/1"}},comment:{user:{login:"github-code-quality[bot]"}}},
         REVIEW_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{pull_request:{url:"https://example.test/1"}},comment:{user:{login:"chatgpt-codex-connector[bot]"}}}} or
-      $fixture[0].run != "echo \"ordinary=$ORDINARY_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\necho \"pull_request=$PULL_REQUEST_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\necho \"review=$REVIEW_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\n" or
+      $fixture[0].run != "{\n  echo \"ordinary=$ORDINARY_COMMENT_EVENT\"\n  echo \"pull_request=$PULL_REQUEST_COMMENT_EVENT\"\n  echo \"review=$REVIEW_COMMENT_EVENT\"\n} >> \"$GITHUB_OUTPUT\"\n" or
       ($fixture[1].env | map_values(gsub("\\s";""))) != {ISSUE_COMMENT_ROUTE:$ordinary_route, PULL_REQUEST_COMMENT_ROUTE:$pr_route, REVIEW_COMMENT_ROUTE:$review_route} or
       $fixture[1].run != "test \"$ISSUE_COMMENT_ROUTE\" = skip\ntest \"$PULL_REQUEST_COMMENT_ROUTE\" = skip\ntest \"$REVIEW_COMMENT_ROUTE\" = run\n"
     then error("hosted comment fixture must evaluate every production route")
