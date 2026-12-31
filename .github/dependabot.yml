@@ -57,6 +57,16 @@ updates:
         patterns:
           - "*"
   - package-ecosystem: gomod
+    directory: /.github/actions/tolerate-unavailable-sites
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      link-check-wrapper:
+        patterns:
+          - "*"
+  - package-ecosystem: gomod
     directory: /tests/catalogue-credentials
     schedule:
       interval: weekly
