@@ -1,0 +1,10 @@
+{
+  "name": "devantler-tech-semantic-release-toolchain",
+  "private": true,
+  "dependencies": {
+    "semantic-release": "25.0.9"
+  },
+  "overrides": {
+    "npm": "npm:@semantic-release/error@4.0.0"
+  }
+}

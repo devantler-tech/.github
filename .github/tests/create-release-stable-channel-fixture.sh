@@ -2,8 +2,11 @@
 # Native stable/default-branch decisions; deliberately excludes GitHub publication.
 set -euo pipefail
 root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+# shellcheck source=.github/tests/offline-release-command.sh
+. "$root/.github/tests/offline-release-command.sh"
 workflow="${1:-$root/.github/workflows/create-release.yaml}"
 config="${2:-$root/.releaserc}"
+release_tool_dir="${RELEASE_TOOL_DIR:-$root/.github/toolchains/semantic-release}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail() {
@@ -17,16 +20,7 @@ jq -e '.branches == ["main"] and
   "$config" >/dev/null || fail 'unsupported stable/default-branch release configuration'
 jq '.plugins |= map(select((if type == "array" then .[0] else . end) != "@semantic-release/github"))' \
   "$config" >"$work/config.json"
-run="$(yq -r '.jobs.release.steps[] | select(.name == "🎉 Release") | .run' "$workflow")"
-hooks="\${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }}"
-dry="\${{ inputs.dry-run && '--dry-run' || '' }}"
-[[ "$run" == "npx semantic-release@25.0.9 $hooks $dry" ]] || fail 'unsupported shipped release command'
-run="${run//"$hooks"/}"
-run="${run//"$dry"/--dry-run}"
-read -r -a command_parts <<<"$run"
-cache="$(npm config get cache)"
-: >"$work/npm.conf"
-: >"$work/npm-global.conf"
+run="$(offline_release_command "$workflow")"
 fixture_git() {
   env -i PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 \
     GIT_ALLOW_PROTOCOL=file git -c core.hooksPath=/dev/null -c init.templateDir= "$@"
@@ -42,10 +36,7 @@ run_decision() {
   before="$(fixture_git -C "$repo" show-ref)"
   remote_before="$(fixture_git --git-dir="$remote" show-ref)"
   config_before="$(fixture_git -C "$repo" hash-object .releaserc)"
-  if ! (cd "$repo" && env -i PATH="$PATH" npm_config_cache="$cache" npm_config_offline=true \
-    npm_config_yes=true npm_config_userconfig="$work/npm.conf" npm_config_globalconfig="$work/npm-global.conf" \
-    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 GIT_ALLOW_PROTOCOL=file \
-    "${command_parts[@]}" --no-ci --repository-url "file://$remote") >"$work/output" 2>&1; then
+  if ! run_offline_release "$repo" "$release_tool_dir" false "$remote" "$run" >"$work/output" 2>&1; then
     cat "$work/output" >&2
     fail "$mode release command failed"
   fi

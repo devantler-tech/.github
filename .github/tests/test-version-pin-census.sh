@@ -23,9 +23,12 @@ bash "$census" "$root" >"$scratch/repo.tsv" 2>"$scratch/repo.err" || rc=$?
 grep -q $'^tracked\taction\t' "$scratch/repo.tsv" || fail 'the census found no tracked action pins'
 grep -q $'^manifest\timage\t.github/workflows/stale-repository-identifier.yaml:[0-9]*\tghcr.io/github-community-projects/stale_repos:v9.1.1@sha256:' "$scratch/repo.tsv" ||
   fail 'stale-repos must run its image by digest'
+grep -q $'^tracked\ttool\t.github/toolchains/semantic-release/package-lock.json:1\tsemantic-release@' "$scratch/repo.tsv" ||
+  fail 'the locked semantic-release must be tracked by Dependabot'
 
 base="$scratch/base"
-mkdir -p "$base/.github/workflows" "$base/actions/a" "$base/mod-tracked" "$base/mod-frozen" "$base/mod-local"
+npm_dir=.github/toolchains/tool
+mkdir -p "$base/.github/workflows" "$base/actions/a" "$base/mod-tracked" "$base/mod-frozen" "$base/mod-local" "$base/$npm_dir"
 cat >"$base/.github/dependabot.yml" <<'YAML'
 version: 2
 updates:
@@ -37,6 +40,8 @@ updates:
     directory: /mod-frozen
     ignore:
       - dependency-name: "*"
+  - package-ecosystem: npm
+    directory: /.github/toolchains/tool
 YAML
 cat >"$base/.github/workflows/w.yaml" <<YAML
 jobs:
@@ -74,6 +79,8 @@ YAML
 printf 'module example.com/tracked\n\ngo 1.26\n\nrequire example.com/dep v1.0.0\n' >"$base/mod-tracked/go.mod"
 printf 'module example.com/frozen\n\ngo 1.26\n\nrequire (\n\texample.com/old v0.3.0\n)\n' >"$base/mod-frozen/go.mod"
 printf 'module example.com/local\n\ngo 1.26\n\nrequire example.com/sibling v0.0.0\n\nreplace example.com/sibling => ../mod-tracked\n' >"$base/mod-local/go.mod"
+printf '%s\n' '{"dependencies":{"tool":"1.2.3"}}' >"$base/$npm_dir/package.json"
+printf '%s\n' '{"lockfileVersion":3,"packages":{"":{"dependencies":{"tool":"1.2.3"}},"node_modules/tool":{"version":"1.2.3"}}}' >"$base/$npm_dir/package-lock.json"
 jq -n --arg d "$digest" '{schema: 1, pins: [
   {kind: "image", pin: ("postgres:17@" + $d), files: [".github/workflows/w.yaml"], refresh: "Resolve the new tag digest in a reviewed PR."},
   {kind: "image", pin: ("ghcr.io/example/tool:v2@" + $d), files: [".github/workflows/w.yaml"], refresh: "Resolve the new tag digest in a reviewed PR."},
@@ -101,6 +108,7 @@ expect baseline 0
 [[ "$(grep -c $'^tracked\taction\t' "$scratch/baseline.tsv")" == 3 ]] || fail 'baseline: three tracked action pins expected'
 [[ "$(grep -c '^manifest' "$scratch/baseline.tsv")" == 7 ]] || fail 'baseline: seven listed pins expected'
 grep -q $'^tracked\tmodule\tmod-tracked/go.mod:1\texample.com/tracked$' "$scratch/baseline.tsv" || fail 'baseline: tracked module missing'
+grep -qxF "$(printf 'tracked\ttool\t%s/package-lock.json:1\ttool@1.2.3' "$npm_dir")" "$scratch/baseline.tsv" || fail 'baseline: tracked npm pin missing'
 ! grep -q 'example.com/local\|ignored' "$scratch/baseline.tsv" || fail 'baseline: local replacements and comments are not pins'
 
 run_case tag-ref
@@ -138,6 +146,18 @@ expect untracked-module 1 $'^violation\tmodule\tmod-new/go.mod:1\texample.com/ne
 run_case frozen-unlisted
 jq '.pins |= map(select(.kind != "module"))' "$base/.github/version-pins.json" >"$case_root/.github/version-pins.json"
 expect frozen-unlisted 1 $'^violation\tmodule\tmod-frozen/go.mod:1\texample.com/frozen'
+run_case untracked-npm
+sed -i.bak 's#/.github/toolchains/tool$#/.github/toolchains/other#' "$case_root/.github/dependabot.yml"
+expect untracked-npm 1 $'^violation\ttool\t.github/toolchains/tool/package-lock.json:1\ttool@1.2.3'
+run_case ignored-npm
+printf '    ignore:\n      - dependency-name: tool\n' >>"$case_root/.github/dependabot.yml"
+expect ignored-npm 1 $'^violation\ttool\t.github/toolchains/tool/package-lock.json:1\ttool@1.2.3'
+run_case missing-npm-lock
+rm "$case_root/$npm_dir/package-lock.json"
+expect missing-npm-lock 2 'requires a regular package.json and package-lock.json'
+run_case stale-npm-lock
+sed -i.bak 's/1\.2\.3/1.2.4/' "$case_root/$npm_dir/package.json"
+expect stale-npm-lock 2 'does not lock the requirements'
 run_case unlisted-module-fixture
 cp "$case_root/mod-tracked/go.mod" "$case_root/mod-tracked/go.mod.fixture"
 expect unlisted-module-fixture 1 $'^violation\tmodule\tmod-tracked/go\\.mod\\.fixture:1\texample\\.com/tracked$'

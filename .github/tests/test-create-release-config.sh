@@ -16,11 +16,76 @@ fi
 release_run="$(
   yq -r '.jobs.release.steps[] | select(.name == "🎉 Release") | .run' "$workflow"
 )"
-expected_run="npx semantic-release@25.0.9 \${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }} \${{ inputs.dry-run && '--dry-run' || '' }}"
-if [[ "$release_run" != "$expected_run" ]]; then
-  echo "create-release must disable semantic-release success and fail hooks when opted in" >&2
+if [[ -z "$release_run" || "$release_run" == *"\${{"* ]]; then
+  echo "create-release must pass the caller's hook and dry-run settings through the environment" >&2
   exit 1
 fi
+
+check_release_toolchain() {
+  jq -e '
+    . as $workflow | .jobs.release as $job | $job.steps as $steps |
+    [$steps | to_entries[] | select(.value.name == "📦 Install locked semantic-release")] as $install |
+    [$steps | to_entries[] | select(.value.name == "🎉 Release")] as $release |
+    ($install | length) == 1 and ($release | length) == 1 and $install[0].key < $release[0].key and
+    ([$workflow.env, $job.env] | all((. // {}) | to_entries |
+      all((.key | test("(^|_)(token|secret)(_|$)"; "i") | not) and
+          (.value | tostring | test("outputs[.]token|github[.]token|\\bsecrets\\b"; "i") | not)))) and
+    $release[0].value.env == {GITHUB_TOKEN:"${{ steps.app-token.outputs.token }}",
+      DISABLE_ISSUE_SIDE_EFFECTS:"${{ inputs.disable-issue-side-effects }}", RELEASE_DRY_RUN:"${{ inputs.dry-run }}"} and
+    ($install[0].value |
+      .shell == "bash" and .if == null and (.["continue-on-error"] // false) == false and
+      .env == {CATALOGUE_REPOSITORY:"${{ job.workflow_repository }}", CATALOGUE_SHA:"${{ job.workflow_sha }}"} and
+      (.run | contains("mktemp -d \"$RUNNER_TEMP/") and
+        contains("\"https://github.com/$CATALOGUE_REPOSITORY.git\" \"$CATALOGUE_SHA\"") and
+        contains("source_path=\".github/toolchains/semantic-release/$file\"") and
+        contains("\"$CATALOGUE_SHA:$source_path\"") and
+        contains("cd \"$release_tool_dir\"\nnpm ci --ignore-scripts --no-audit --no-fund\n") and
+        contains("RELEASE_TOOL_DIR=%s\\n")))
+  ' >/dev/null
+}
+release_workflow="$(yq -o=json '.' "$workflow")"
+if ! check_release_toolchain <<<"$release_workflow"; then
+  echo "create-release must install from the immutable catalogue source without release credentials and bind release settings to caller inputs" >&2
+  exit 1
+fi
+while IFS='|' read -r label mutation; do
+  changed="$(jq "$mutation" <<<"$release_workflow")"
+  if check_release_toolchain <<<"$changed"; then
+    echo "release toolchain control was accepted: $label" >&2
+    exit 1
+  fi
+done <<'EOF_TOOLCHAIN_CONTROLS'
+caller commit|(.jobs.release.steps[] | select(.name == "📦 Install locked semantic-release").env.CATALOGUE_SHA) = "${{ github.sha }}"
+mutable fetch|(.jobs.release.steps[] | select(.name == "📦 Install locked semantic-release").run) |= sub("[.]git\" \"[$]CATALOGUE_SHA\""; ".git\" main")
+install runs in checkout|(.jobs.release.steps[] | select(.name == "📦 Install locked semantic-release").run) |= sub("cd \"[$]release_tool_dir\""; "cd \"$GITHUB_WORKSPACE\"")
+lifecycle scripts allowed|(.jobs.release.steps[] | select(.name == "📦 Install locked semantic-release").run) |= sub(" --ignore-scripts"; "")
+release token passed to install|(.jobs.release.steps[] | select(.name == "📦 Install locked semantic-release").env.GITHUB_TOKEN) = "${{ steps.app-token.outputs.token }}"
+release token inherited by install|.jobs.release.env.GITHUB_TOKEN = "${{ steps.app-token.outputs.token }}"
+EOF_TOOLCHAIN_CONTROLS
+
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+release_tool_dir="$tmp_dir/release toolchain"
+release_bin="$release_tool_dir/node_modules/.bin/semantic-release"
+mkdir -p "$(dirname "$release_bin")"
+cat >"$release_bin" <<'EOF_RELEASE'
+#!/usr/bin/env bash
+printf '%s\n' invoked "$@"
+EOF_RELEASE
+chmod +x "$release_bin"
+for disable_hooks in false true; do
+  for dry_run in false true; do
+    expected_args=(invoked)
+    [[ "$disable_hooks" == false ]] || expected_args+=(--success false --fail false)
+    [[ "$dry_run" == false ]] || expected_args+=(--dry-run)
+    if ! actual_args="$(env -i PATH="$PATH" RELEASE_TOOL_DIR="$release_tool_dir" \
+      DISABLE_ISSUE_SIDE_EFFECTS="$disable_hooks" RELEASE_DRY_RUN="$dry_run" bash -eo pipefail -c "$release_run")" ||
+      [[ "$actual_args" != "$(printf '%s\n' "${expected_args[@]}")" ]]; then
+      echo "create-release passed unexpected arguments with hook suppression=$disable_hooks and dry-run=$dry_run" >&2
+      exit 1
+    fi
+  done
+done
 
 # The release token comes from the GitHub token broker (devantler-tech/monorepo ADR 0020). Its
 # grants live in two trust policies: create-release-with-hooks (contents, issues and pull requests
@@ -85,8 +150,6 @@ if [[ "$setup_node_cache" != "false" ]]; then
   exit 1
 fi
 
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf "$tmp_dir"' EXIT
 mkdir -p "$tmp_dir/bin" "$tmp_dir/runner" "$tmp_dir/workspace"
 export GITHUB_PATH="$tmp_dir/runner/github-path"
 cat >"$tmp_dir/bin/npm" <<'EOF'
