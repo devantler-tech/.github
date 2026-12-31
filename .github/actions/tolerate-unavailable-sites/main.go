@@ -380,8 +380,8 @@ func ask(ctx context.Context, client *http.Client, target string) answer {
 	}
 	defer response.Body.Close()
 	result := answer{judgeCode(response.StatusCode), response.Status}
-	if result.verdict == working && request.URL.Fragment != "" {
-		return answer{unavailable, result.reason + ", but its headings were not read"}
+	if result.verdict == working && request.URL.Fragment != "" && !provesFragment(response, request.URL.Fragment) {
+		return answer{unavailable, result.reason + ", but its fragment could not be verified"}
 	}
 	return result
 }
