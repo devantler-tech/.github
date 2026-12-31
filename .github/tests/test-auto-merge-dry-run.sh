@@ -9,23 +9,27 @@ yq -o=json '.' "${2:-$root/.github/workflows/ci.yaml}" >"$work/ci.json"
 jq -n --slurpfile workflow "$work/workflow.json" --slurpfile ci "$work/ci.json" \
   '{workflow:$workflow[0],ci:$ci[0]}' >"$work/bundle.json"
 condition="\${{ github.event_name != 'merge_group' && !startsWith(github.event.head_commit.message, 'chore(main): release ') }}"
-eligibility="!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"
+reviewers="$(jq -r '.env.TRUSTED_REVIEW_ACTORS' "$work/workflow.json")"
+eligibility="!inputs.dry-run && (github.event_name != 'issue_comment' || (github.event.issue.pull_request && contains(fromJSON('$reviewers'), github.event.comment.user.login)))"
 # Bind the hosted fixture to the production expression. The only substitutions
-# supply the event name, the issue object and the disabled dry-run input.
+# supply the event name, the issue and comment objects and the disabled dry-run input.
 fixture_route() {
   local event_expression="fromJSON(steps.comment-payloads.outputs.$1)"
   local predicate="${eligibility//inputs.dry-run/${event_expression}.dry_run}"
   predicate="${predicate//github.event_name/${event_expression}.event_name}"
   predicate="${predicate//github.event.issue/${event_expression}.issue}"
+  predicate="${predicate//github.event.comment/${event_expression}.comment}"
   printf "\${{ (%s) && 'run' || 'skip' }}" "$predicate" | tr -d '[:space:]'
 }
 
 ordinary_comment_route="$(fixture_route ordinary)"
 pull_request_comment_route="$(fixture_route pull_request)"
+review_comment_route="$(fixture_route review)"
 # required-ci-call.jq holds the rule for a call that gates required CI.
 guard() {
   jq -L "$root/.github/tests" -e --arg condition "$condition" --arg eligibility "$eligibility" \
-    --arg ordinary_route "$ordinary_comment_route" --arg pr_route "$pull_request_comment_route" '
+    --arg ordinary_route "$ordinary_comment_route" --arg pr_route "$pull_request_comment_route" \
+    --arg review_route "$review_comment_route" '
     include "required-ci-call";
     def runnable: .if == null and (.["continue-on-error"] // false) == false and
       (.shell == null or .shell == "bash") and .["working-directory"] == null;
@@ -38,7 +42,7 @@ guard() {
     elif $w.jobs.eligibility.if != $eligibility or
       $w.jobs.eligibility.permissions != {} or $w.jobs.eligibility.needs != null or
       ($w.jobs.eligibility["continue-on-error"] // false) != false
-    then error("eligibility boundary must skip ordinary issue comments and dry runs and preserve live pull request and merge-group reporting")
+    then error("eligibility boundary must skip dry runs and comments that no reviewer bot wrote on a pull request and preserve live pull request and merge-group reporting")
     elif ($w.jobs["auto-merge"].if | gsub("\\s";"")) != "!inputs.dry-run&&needs.eligibility.outputs.eligible=='\''true'\''&&(github.event_name=='\''pull_request'\''||inputs.enforce-review-gates||vars.ENFORCE_MERGE_GATES=='\''true'\'')" or
       $w.jobs["disarm-untrusted-update"].if != "!inputs.dry-run && needs.eligibility.outputs.disarm == '\''true'\''"
     then error("dry-run must exclude every privileged job")
@@ -79,12 +83,13 @@ guard() {
       ($fixture | map(.id)) != ["comment-payloads","comment-eligibility"] or
       any($fixture[]; (runnable | not) or .uses != null) or
       ($fixture[0].env | map_values(fromjson)) != {
-        ORDINARY_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{}},
-        PULL_REQUEST_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{pull_request:{url:"https://example.test/1"}}}} or
-      $fixture[0].run != "echo \"ordinary=$ORDINARY_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\necho \"pull_request=$PULL_REQUEST_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\n" or
-      ($fixture[1].env | map_values(gsub("\\s";""))) != {ISSUE_COMMENT_ROUTE:$ordinary_route, PULL_REQUEST_COMMENT_ROUTE:$pr_route} or
-      $fixture[1].run != "test \"$ISSUE_COMMENT_ROUTE\" = skip\ntest \"$PULL_REQUEST_COMMENT_ROUTE\" = run\n"
-    then error("hosted comment fixture must evaluate both production routes")
+        ORDINARY_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{},comment:{user:{login:"coderabbitai[bot]"}}},
+        PULL_REQUEST_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{pull_request:{url:"https://example.test/1"}},comment:{user:{login:"github-code-quality[bot]"}}},
+        REVIEW_COMMENT_EVENT:{event_name:"issue_comment",dry_run:false,issue:{pull_request:{url:"https://example.test/1"}},comment:{user:{login:"chatgpt-codex-connector[bot]"}}}} or
+      $fixture[0].run != "echo \"ordinary=$ORDINARY_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\necho \"pull_request=$PULL_REQUEST_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\necho \"review=$REVIEW_COMMENT_EVENT\" >> \"$GITHUB_OUTPUT\"\n" or
+      ($fixture[1].env | map_values(gsub("\\s";""))) != {ISSUE_COMMENT_ROUTE:$ordinary_route, PULL_REQUEST_COMMENT_ROUTE:$pr_route, REVIEW_COMMENT_ROUTE:$review_route} or
+      $fixture[1].run != "test \"$ISSUE_COMMENT_ROUTE\" = skip\ntest \"$PULL_REQUEST_COMMENT_ROUTE\" = skip\ntest \"$REVIEW_COMMENT_ROUTE\" = run\n"
+    then error("hosted comment fixture must evaluate every production route")
     else true end' "$1"
 }
 guard "$work/bundle.json" >/dev/null
@@ -97,6 +102,8 @@ refuse_mutations "$work/bundle.json" <<'CASES'
 live path changed	.workflow.on.workflow_call.inputs["dry-run"].default=true	default-off
 redundant eligibility runner	.workflow.jobs.eligibility.if=null	eligibility boundary
 ordinary issue comment allocates a runner	.workflow.jobs.eligibility.if="!inputs.dry-run"	eligibility boundary
+any PR comment allocates a runner	.workflow.jobs.eligibility.if="!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"	eligibility boundary
+a reviewer missing from the job condition	.workflow.jobs.eligibility.if |= sub(",\"chatgpt-codex-connector\\[bot\\]\"";"")	eligibility boundary
 PR comments lose review and revocation	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name != 'issue_comment'"	eligibility boundary
 reversed eligibility	.workflow.jobs.eligibility.if="inputs.dry-run"	eligibility boundary
 event-gated live reporting	.workflow.jobs.eligibility.if="!inputs.dry-run && github.event_name == 'pull_request'"	eligibility boundary

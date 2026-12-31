@@ -53,11 +53,13 @@ if [[ "$enabled_test_uses" != "$/.github/workflows/enable-auto-merge-dry-run.yam
   status=1
 fi
 
-# Required runs must report successfully even when ineligible. Only ordinary
-# issue comments and the independent dry-run fixture skip this job.
+# Required runs must report successfully even when ineligible. Only comments that carry
+# no review evidence and the independent dry-run fixture skip this job. The names come from
+# TRUSTED_REVIEW_ACTORS, so the inlined list cannot drift from the classifiers (#1292).
+reviewers="$(yq -r '.env.TRUSTED_REVIEW_ACTORS' "$workflow")"
 eligibility_job_condition="$(yq -r '.jobs.eligibility.if // ""' "$workflow")"
-if [[ "$eligibility_job_condition" != "!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)" ]]; then
-  echo "::error file=$workflow::eligibility must skip ordinary issue comments and dry runs while preserving all pull request and merge-group reporting"
+if [[ "$eligibility_job_condition" != "!inputs.dry-run && (github.event_name != 'issue_comment' || (github.event.issue.pull_request && contains(fromJSON('$reviewers'), github.event.comment.user.login)))" ]]; then
+  echo "::error file=$workflow::eligibility must skip dry runs and comments that no reviewer bot wrote on a pull request while preserving all pull request and merge-group reporting"
   status=1
 fi
 

@@ -2891,12 +2891,18 @@ jobs:
       - name: Prepare comment payloads
         id: comment-payloads
         env:
-          ORDINARY_COMMENT_EVENT: '{"event_name":"issue_comment","dry_run":false,"issue":{}}'
+          ORDINARY_COMMENT_EVENT: >-
+            {"event_name":"issue_comment","dry_run":false,"issue":{},"comment":{"user":{"login":"coderabbitai[bot]"}}}
           PULL_REQUEST_COMMENT_EVENT: >-
-            {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}}}
+            {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}},
+            "comment":{"user":{"login":"github-code-quality[bot]"}}}
+          REVIEW_COMMENT_EVENT: >-
+            {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}},
+            "comment":{"user":{"login":"chatgpt-codex-connector[bot]"}}}
         run: |
           echo "ordinary=$ORDINARY_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
           echo "pull_request=$PULL_REQUEST_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+          echo "review=$REVIEW_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
 
       - name: 🧪 Evaluate comment eligibility in GitHub Actions
         id: comment-eligibility
@@ -2905,14 +2911,25 @@ jobs:
           ISSUE_COMMENT_ROUTE: >-
             ${{ (!fromJSON(steps.comment-payloads.outputs.ordinary).dry_run &&
             (fromJSON(steps.comment-payloads.outputs.ordinary).event_name != 'issue_comment' ||
-            fromJSON(steps.comment-payloads.outputs.ordinary).issue.pull_request)) && 'run' || 'skip' }}
+            (fromJSON(steps.comment-payloads.outputs.ordinary).issue.pull_request &&
+            contains(fromJSON('["coderabbitai[bot]","chatgpt-codex-connector[bot]"]'),
+            fromJSON(steps.comment-payloads.outputs.ordinary).comment.user.login)))) && 'run' || 'skip' }}
           PULL_REQUEST_COMMENT_ROUTE: >-
             ${{ (!fromJSON(steps.comment-payloads.outputs.pull_request).dry_run &&
             (fromJSON(steps.comment-payloads.outputs.pull_request).event_name != 'issue_comment' ||
-            fromJSON(steps.comment-payloads.outputs.pull_request).issue.pull_request)) && 'run' || 'skip' }}
+            (fromJSON(steps.comment-payloads.outputs.pull_request).issue.pull_request &&
+            contains(fromJSON('["coderabbitai[bot]","chatgpt-codex-connector[bot]"]'),
+            fromJSON(steps.comment-payloads.outputs.pull_request).comment.user.login)))) && 'run' || 'skip' }}
+          REVIEW_COMMENT_ROUTE: >-
+            ${{ (!fromJSON(steps.comment-payloads.outputs.review).dry_run &&
+            (fromJSON(steps.comment-payloads.outputs.review).event_name != 'issue_comment' ||
+            (fromJSON(steps.comment-payloads.outputs.review).issue.pull_request &&
+            contains(fromJSON('["coderabbitai[bot]","chatgpt-codex-connector[bot]"]'),
+            fromJSON(steps.comment-payloads.outputs.review).comment.user.login)))) && 'run' || 'skip' }}
         run: |
           test "$ISSUE_COMMENT_ROUTE" = skip
-          test "$PULL_REQUEST_COMMENT_ROUTE" = run
+          test "$PULL_REQUEST_COMMENT_ROUTE" = skip
+          test "$REVIEW_COMMENT_ROUTE" = run
 
       - name: 🧪 Verify non-mutating workflow boundary
         run: bash .github/tests/test-auto-merge-dry-run.sh
