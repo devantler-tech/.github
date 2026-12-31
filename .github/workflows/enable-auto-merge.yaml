@@ -220,10 +220,14 @@ jobs:
         run: bash .github/tests/test-is-current-pull-request-lifecycle.sh
 
   # Required pull request and merge-group runs report even when ineligible.
-  # Pull request comments can add or revoke review evidence. Ordinary issue
-  # comments need no runner, and dry runs report via the independent fixture.
+  # A reviewer bot's comment on a pull request can add or revoke review evidence.
+  # No other comment needs a runner, and dry runs report via the independent fixture.
+  # A job condition cannot read env, so the names repeat TRUSTED_REVIEW_ACTORS.
+  # test-enable-auto-merge-author-gate.sh fails when the two differ.
   eligibility:
-    if: "!inputs.dry-run && (github.event_name != 'issue_comment' || github.event.issue.pull_request)"
+    if: >-
+      !inputs.dry-run && (github.event_name != 'issue_comment' || (github.event.issue.pull_request &&
+      contains(fromJSON('["coderabbitai[bot]","chatgpt-codex-connector[bot]"]'), github.event.comment.user.login)))
     permissions: {}
     timeout-minutes: 5
     runs-on: ubuntu-24.04-arm
