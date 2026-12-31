@@ -79,6 +79,13 @@ for the architecture, the credentials, and the Observe-first adoption flow.
   ([crossplane-contrib/provider-upjet-github `package/crds/`](https://github.com/crossplane-contrib/provider-upjet-github)
   and `examples-generated/namespaced/`) — the CRs cannot be schema-validated locally (no cluster; CI
   only runs `kubectl kustomize`).
+- **Removing a topic takes two changes in one pull request.** `topics` is a merged set. An entry that the
+  provider wrote during adoption stays in the live object after it leaves the file, and the provider then
+  puts it back on GitHub (#300). When you remove an entry that may be that old, also give the resource a new
+  `metadata.name` and keep its external name, as `deploy/repositories/platform-template.yaml` does. Flux then
+  creates a clean object and prunes the old one, which leaves the repository alone because `Delete` is
+  omitted. A clean object holds no adopted values, so declare the live value of `visibility`, `isTemplate`,
+  `homepageUrl` and every `has*` setting first. The pull request body must acknowledge the removed name.
 - **`IssueLabels` is authoritative** (Terraform `github_issue_labels`): it declares a repo's
   **complete** label set and **removes** any undeclared label. Before applying it to a repo with live
   labels, enumerate that repo's existing labels (including Dependabot's `dependencies` /
