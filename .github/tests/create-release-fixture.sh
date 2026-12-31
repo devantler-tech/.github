@@ -2,8 +2,11 @@
 # Execute shipped release decisions against local Git remotes, without auth.
 set -euo pipefail
 root="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+# shellcheck source=.github/tests/offline-release-command.sh
+. "$root/.github/tests/offline-release-command.sh"
 workflow="${1:-$root/.github/workflows/create-release.yaml}"
 config="${2:-$root/.releaserc}"
+release_tool_dir="${RELEASE_TOOL_DIR:-$root/.github/toolchains/semantic-release}"
 disabled="${DISABLE_ISSUE_SIDE_EFFECTS:-false}"
 warning_enabled="${WARN_MISSING_BREAKING_BANG:-false}"
 [[ "$disabled" == true || "$disabled" == false ]] || {
@@ -32,21 +35,7 @@ jq -e '
 }
 jq '.plugins |= map(select((if type == "array" then .[0] else . end) != "@semantic-release/github"))' \
   "$config" >"$work/decisions.json"
-run="$(yq -r '.jobs.release.steps[] | select(.name == "🎉 Release") | .run' "$workflow")"
-hooks="\${{ inputs.disable-issue-side-effects && '--success false --fail false' || '' }}"
-dry="\${{ inputs.dry-run && '--dry-run' || '' }}"
-[[ "$run" == "npx semantic-release@25.0.9 $hooks $dry" ]] || {
-  echo 'FAIL: unsupported shipped release command' >&2
-  exit 1
-}
-flags=''
-[[ "$disabled" == false ]] || flags='--success false --fail false'
-run="${run//"$hooks"/$flags}"
-run="${run//"$dry"/--dry-run}"
-read -r -a command_parts <<<"$run"
-cache="$(npm config get cache)"
-: >"$work/npm-user.conf"
-: >"$work/npm-global.conf"
+run="$(offline_release_command "$workflow")"
 yq -r '.jobs.release.steps[] | select(.id == "breaking-bang-guard") | .run' "$workflow" >"$work/guard.sh"
 [[ -s "$work/guard.sh" ]] || {
   echo 'FAIL: missing shipped warning guard' >&2
@@ -121,10 +110,7 @@ while IFS=$'\t' read -r name message expected; do
     echo "FAIL: $name warning guard changed unsupported configuration" >&2
     exit 1
   }
-  if ! (cd "$repo" && env -i PATH="$PATH" npm_config_cache="$cache" npm_config_offline=true npm_config_yes=true \
-    npm_config_userconfig="$work/npm-user.conf" npm_config_globalconfig="$work/npm-global.conf" \
-    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_COUNT=0 GIT_ALLOW_PROTOCOL=file \
-    "${command_parts[@]}" --no-ci --repository-url "file://$remote") >"$work/output" 2>&1; then
+  if ! run_offline_release "$repo" "$release_tool_dir" "$disabled" "$remote" "$run" >"$work/output" 2>&1; then
     cat "$work/output" >&2
     echo "FAIL: $name release command failed" >&2
     exit 1
