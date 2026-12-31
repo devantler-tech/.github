@@ -75,6 +75,13 @@ check "success and skipped pass" "success skipped success" 0 "$passed_msg" -- "‚
 check "a failed job fails" "success failure skipped" 1 "$failed_msg" -- "$abandoned_msg" "$unknown_prefix"
 check "a cancelled job fails" "success cancelled" 1 "$failed_msg" -- "$abandoned_msg" "$unknown_prefix"
 
+# Every line counts, however the caller wrote the list (#1121).
+check "results on several lines pass" $'success\nskipped\n\n  success\n' 0 "$passed_msg" -- "‚ùå"
+check "a failed job on a later line fails" $'success\nfailure' 1 "$failed_msg" -- "$passed_msg"
+check "a cancelled job after a blank line fails" $'success\n\n  cancelled\n' 1 "$failed_msg" -- "$passed_msg"
+check "an abandoned job on a later line fails" $'success\nabandoned' 1 "$abandoned_msg" -- "$passed_msg"
+check "an unrecognised value on a later line fails" $'success\nbogus' 1 "${unknown_prefix} 'bogus'." -- "$passed_msg"
+
 # abandoned: fails (passing it would be the unsafe direction) with its own message and remedy.
 check "an abandoned job fails as abandoned" "success abandoned skipped" 1 \
   "$abandoned_msg" "Re-run" -- "$unknown_prefix" "$failed_msg" "$passed_msg"

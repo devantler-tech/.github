@@ -9,7 +9,7 @@ author: devantler-tech
 inputs:
   job-results:
     description: |
-      Space-separated list of job results to check.
+      List of job results to check, separated by spaces or newlines.
       Each result should be one of: success, failure, cancelled, skipped.
       GitHub can also report `abandoned` for a job it gave up on (a runner or
       infrastructure outcome, beyond the four documented values); it fails the
@@ -70,7 +70,9 @@ runs:
 
         # Disable globbing so wildcards in input are not expanded.
         set -f
-        read -r -a results <<< "$JOB_RESULTS"
+        # Read every line: without -d, `read` stops at the first newline and the results after it
+        # would never be checked. It returns 1 at the end of the input, which is expected here.
+        read -r -d '' -a results <<< "$JOB_RESULTS" || true
 
         failed=false
         abandoned=false
