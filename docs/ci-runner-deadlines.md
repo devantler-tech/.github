@@ -6,7 +6,6 @@ This is the direct-runner slice of [#749](https://github.com/devantler-tech/.git
 
 The complete job graphs of three successful native CI attempts supplied execution observations for all 88 directly declared runner jobs at that revision. Durations below are the largest completed-at minus started-at interval across each job’s successful matrix legs; queue wait before runner allocation is excluded. These are a small recent sample, not percentile or cold-cache guarantees. Runs are named by number only, because GitHub deletes old runs and a link to one then fails the link check. The skill-action rows below are historical: their jobs and limits now live in the standalone [setup](https://github.com/devantler-tech/setup-agent-skills-action), [update](https://github.com/devantler-tech/update-agent-skills-action), and [edit guard](https://github.com/devantler-tech/guard-installed-skill-edits-action) repositories.
 
-
 - Run `40187013932`, attempt 1, at `ffeaa63025977646c256f7b956af6dd913f8b7ea`.
 - Run `40194487344`, attempt 1, at `5c32ee64719c107a99f35580d60a34839850e2b8`.
 - Run `40195032035`, attempt 1, at `1f0338d110c4cb41c7f6379f4c8776820b99546d`.
