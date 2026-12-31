@@ -39,7 +39,7 @@ jobs:
 
 | Input                    | Description                                                                       | Required | Default                |
 |--------------------------|-----------------------------------------------------------------------------------|----------|------------------------|
-| `job-results`            | Space-separated list of job results to check                                      | Yes      | —                      |
+| `job-results`            | List of job results to check, separated by spaces or newlines                     | Yes      | —                      |
 | `check-name`             | Display name used in success/failure messages                                     | No       | `CI - Required Checks` |
 | `require-complete-ci`    | Require every supplied job to succeed and verify workflow startup                 | No       | `false`                |
 | `check-workflow-startup` | Inspect current-head workflow startup evidence                                    | No       | `false`                |
