@@ -2900,9 +2900,11 @@ jobs:
             {"event_name":"issue_comment","dry_run":false,"issue":{"pull_request":{"url":"https://example.test/1"}},
             "comment":{"user":{"login":"chatgpt-codex-connector[bot]"}}}
         run: |
-          echo "ordinary=$ORDINARY_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
-          echo "pull_request=$PULL_REQUEST_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
-          echo "review=$REVIEW_COMMENT_EVENT" >> "$GITHUB_OUTPUT"
+          {
+            echo "ordinary=$ORDINARY_COMMENT_EVENT"
+            echo "pull_request=$PULL_REQUEST_COMMENT_EVENT"
+            echo "review=$REVIEW_COMMENT_EVENT"
+          } >> "$GITHUB_OUTPUT"
 
       - name: 🧪 Evaluate comment eligibility in GitHub Actions
         id: comment-eligibility
