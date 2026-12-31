@@ -1,3 +1,4 @@
+// Command tolerate-unavailable-sites verifies reachable HTML fragments during retries.
 package main
 
 import (
