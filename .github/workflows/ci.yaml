@@ -3422,6 +3422,8 @@ jobs:
   # These jobs exercise the SAME action the gate uses against a pinned-vulnerable
   # fixture (.github/tests/govulncheck-allowlist) so the contract is provable and stable:
   #   • allowlisted ⇒ the scan PASSES,  • strict (no allow-file) ⇒ the scan FAILS.
+  # Materialize the module manifests in these jobs so dependency automation on
+  # the repository does not treat the fixtures as runnable modules.
   # The default-on caller scans this repo's clean fixture on main pushes. Dedicated
   # vulnerable fixtures below establish allowlist and strict-failure verdicts.
   test-govulncheck-allowlist-honored:
@@ -3448,11 +3450,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select the fixture toolchain
+      - name: Materialize the scanner fixture
         env:
           GO_VERSION: ${{ matrix.go }}
           FIXTURE: ${{ matrix.fixture }}
-        run: sed -i "s/^go .*/go $GO_VERSION/" ".github/tests/$FIXTURE/go.mod"
+        run: |
+          cd ".github/tests/$FIXTURE"
+          sed "s/^go .*/go $GO_VERSION/" go.mod.fixture > go.mod
+          cp go.sum.fixture go.sum
 
       - name: Prepare the fixture scanner
         uses: $/.github/actions/govulncheck
@@ -3503,11 +3508,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Select the fixture toolchain
+      - name: Materialize the scanner fixture
         env:
           GO_VERSION: ${{ matrix.go }}
           FIXTURE: ${{ matrix.fixture }}
-        run: sed -i "s/^go .*/go $GO_VERSION/" ".github/tests/$FIXTURE/go.mod"
+        run: |
+          cd ".github/tests/$FIXTURE"
+          sed "s/^go .*/go $GO_VERSION/" go.mod.fixture > go.mod
+          cp go.sum.fixture go.sum
 
       # Same fixture, but with NO allow-file: the strict path must FAIL on the
       # reachable advisory. continue-on-error lets the run proceed so the next step

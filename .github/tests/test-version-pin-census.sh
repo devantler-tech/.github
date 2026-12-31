@@ -138,6 +138,9 @@ expect untracked-module 1 $'^violation\tmodule\tmod-new/go.mod:1\texample.com/ne
 run_case frozen-unlisted
 jq '.pins |= map(select(.kind != "module"))' "$base/.github/version-pins.json" >"$case_root/.github/version-pins.json"
 expect frozen-unlisted 1 $'^violation\tmodule\tmod-frozen/go.mod:1\texample.com/frozen'
+run_case unlisted-module-fixture
+cp "$case_root/mod-tracked/go.mod" "$case_root/mod-tracked/go.mod.fixture"
+expect unlisted-module-fixture 1 $'^violation\tmodule\tmod-tracked/go\\.mod\\.fixture:1\texample\\.com/tracked$'
 run_case stale-entry
 sed -i.bak 's/tool@1.2.3/tool@1.2.4/' "$case_root/.github/workflows/w.yaml"
 expect stale-entry 1 'stale manifest entry tool tool@1.2.3 in .github/workflows/w.yaml'
