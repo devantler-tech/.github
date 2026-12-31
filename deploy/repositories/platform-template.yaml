@@ -3,7 +3,7 @@ kind: Repository
 metadata:
   # Not the repository's name: this object replaced one that kept two retired topics
   # as its own (#300). `topics` is a merged set, so removing an entry here removes only
-  # what Flux owns. AGENTS.md says how to retire a topic.
+  # what Flux owns. kustomization.yaml here says how to retire a topic.
   name: platform-template-repository
   annotations:
     crossplane.io/external-name: platform-template
