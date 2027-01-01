@@ -74,6 +74,8 @@ resources:
 # exactly the drift that check exists to find.
 #  - squash-only merge policy (merge commits + rebase disabled; auto-merge,
 #    auto-delete head branches, always-suggest-updating-PR-branches enabled).
+#  - PR_TITLE for the squash subject of writable repositories, so the reviewed
+#    title also drives semantic releases.
 #  - webCommitSignoffRequired: true — declared precisely BECAUSE the org enforces
 #    it. Leaving the field unconfigured creates a permanent false-versus-live-true
 #    diff. The deployed provider-upjet-github v0.20.0 embeds
@@ -98,6 +100,9 @@ patches:
         path: /spec/forProvider/allowSquashMerge
         value: true
       - op: add
+        path: /spec/forProvider/squashMergeCommitTitle
+        value: PR_TITLE
+      - op: add
         path: /spec/forProvider/allowMergeCommit
         value: false
       - op: add
@@ -118,3 +123,13 @@ patches:
       - op: add
         path: /spec/forProvider/hasDownloads
         value: false
+  # The two Observe-only declarations mirror their current live squash setting.
+  - target:
+      group: repo.github.m.upbound.io
+      version: v1alpha1
+      kind: Repository
+      name: ^(ascoachingogvaner|wedding-app)$
+    patch: |-
+      - op: add
+        path: /spec/forProvider/squashMergeCommitTitle
+        value: COMMIT_OR_PR_TITLE

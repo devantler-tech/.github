@@ -205,6 +205,20 @@ unsafe_policies="$(
 [[ -z "$unsafe_policies" ]] ||
   fail "active Repository resources must not pair Update with LateInitialize, must exclude Delete, and must Observe: $unsafe_policies"
 
+wrong_squash_title="$(
+  yq -N '
+    select(
+      .kind == "Repository" and
+      .spec.forProvider.archived != true and
+      (.spec.managementPolicies | contains(["Update"])) and
+      .spec.forProvider.squashMergeCommitTitle != "PR_TITLE"
+    ) |
+    .metadata.name
+  ' "$render"
+)"
+[[ -z "$wrong_squash_title" ]] ||
+  fail "writable repositories must use the pull request title when squashing: $wrong_squash_title"
+
 # Every active repository must declare webCommitSignoffRequired: true in
 # forProvider because the org enforces commit signoff and live is therefore
 # always true. Leaving the field unconfigured creates its own permanent false

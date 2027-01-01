@@ -18,7 +18,6 @@ spec:
     mergeCommitMessage: PR_TITLE
     mergeCommitTitle: MERGE_MESSAGE
     squashMergeCommitMessage: COMMIT_MESSAGES
-    squashMergeCommitTitle: COMMIT_OR_PR_TITLE
     topics:
       [
         "ai-agents",

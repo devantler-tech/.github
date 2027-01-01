@@ -32,8 +32,7 @@ expect_failure() {
 }
 
 # run_validator_head <pr_title> <commit_count> <first_subject> <paths...> — the
-# head-aware form: the guard is told how many commits the branch carries and what
-# the first one says, so it can judge the subject GitHub will actually squash under.
+# head-aware form checks the lone commit's subject as well as the PR title during rollout.
 run_validator_head() {
   local title="$1" count="$2" subject="$3"
   shift 3
@@ -91,29 +90,23 @@ expect_success \
   'refactor(ci): simplify the validation workflow' \
   .github/workflows/ci.yaml
 
-# --- the subject that ACTUALLY lands ------------------------------------------
-# This repository is configured squash_merge_commit_title = COMMIT_OR_PR_TITLE, so
-# a SINGLE-commit branch squashes under that commit's subject and the PR title is
-# never consulted. Validating the title alone therefore green-lights a deploy/
-# change that semantic-release will refuse to release — issue #170, reproduced by
-# .github#169: its title was edited to a feat:, its lone commit stayed a chore:,
-# the guard passed, and no version was cut, so the archived-repository CR was
-# never published.
+# Protect a deploy change before and after the repository setting reconciles.
 #
 # run_validator_head <pr_title> <commit_count> <first_subject> -- <paths...>
 
-# A single-commit branch is judged on its COMMIT subject, not the PR title.
 expect_failure_head \
   'feat: archive the doggy-countdown repository' 1 'chore(github): archive doggy-countdown' \
   deploy/archived-repositories/doggy-countdown.yaml
 
-# ...and a releasing commit subject still passes even when the title is not.
-expect_success_head \
+expect_failure_head \
   'chore: tidy the archived repository list' 1 'feat(deploy): archive doggy-countdown' \
   deploy/archived-repositories/doggy-countdown.yaml
 
-# A MULTI-commit branch has no single commit subject to inherit, so GitHub falls
-# back to the PR title and so does the guard.
+expect_success_head \
+  'feat: archive the doggy-countdown repository' 1 'fix(deploy): archive doggy-countdown' \
+  deploy/archived-repositories/doggy-countdown.yaml
+
+# Either squash mode uses the PR title for a branch with multiple commits.
 expect_success_head \
   'feat: archive the doggy-countdown repository' 3 'chore(github): archive doggy-countdown' \
   deploy/archived-repositories/doggy-countdown.yaml
@@ -126,7 +119,7 @@ expect_failure_head \
 # an unreadable subject is an infrastructure symptom (shallow checkout, empty
 # base..head range), not a licence to trust a field GitHub will not use.
 expect_failure_head \
-  'feat: a release-driving title that GitHub will NOT use' 1 '' \
+  'feat: archive the doggy-countdown repository' 1 '' \
   deploy/archived-repositories/doggy-countdown.yaml
 
 # ...but that fail-closed must not leak into the non-deploy exemption.
