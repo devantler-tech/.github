@@ -578,6 +578,33 @@ jobs:
             golangci-lint run --fix --enable-only=gosec "$package" || status=1
           done <<< "$packages"
           exit "$status"
+      # The linter can type-check before applying an edit that makes a package invalid.
+      - name: Validate applied Go fixes
+        id: validate-go-fixes
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed_go_files="$(mktemp)"
+          trap 'rm -f -- "$changed_go_files"' EXIT
+          git diff --no-renames --name-only -z HEAD -- '*.go' > "$changed_go_files"
+          git ls-files --others --exclude-standard -z -- '*.go' >> "$changed_go_files"
+
+          declare -A changed_packages=()
+          while IFS= read -r -d '' file; do
+            directory=.
+            if [[ "$file" == */* ]]; then
+              directory="${file%/*}"
+            fi
+            changed_packages["$directory"]=1
+          done < "$changed_go_files"
+
+          for directory in "${!changed_packages[@]}"; do
+            (
+              cd -- "./$directory"
+              go list -mod=readonly -test -export . >/dev/null
+            )
+          done
       # Anchored at the repository ROOT: `git add .` is cwd-scoped and this job's
       # defaults.run.working-directory can be a nested module.
       - name: "\U0001F4E6 Prepare and upload applied fixes"
