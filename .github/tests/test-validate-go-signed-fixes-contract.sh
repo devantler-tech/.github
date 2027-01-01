@@ -132,10 +132,10 @@ lint_order="$(yq -r "${lint_steps}[] | select(.id == \"golangci-lint\" or .id ==
   fail 'Go fix validation must run after both lint steps and before fix export'
 validate_step="$(yq -r "${lint_steps}[] | select(.id == \"validate-go-fixes\")" "$workflow")"
 [[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
-  "$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
+"$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
   fail 'Go fix validation must run in Bash from the repository root'
 [[ "$(yq -r 'has("if")' <<<"$validate_step")" == false &&
-  "$(yq -r '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
+"$(yq -r '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
   fail 'Go fix validation must use the default success guard and block export on failure'
 validate_run="$(yq -r '.run // ""' <<<"$validate_step")"
 [[ -n "$validate_run" ]] || fail 'Go fix validation must have an inline run block'
@@ -177,12 +177,18 @@ GO_WRAPPER
   }
 
   : >"$calls"
-  run_validation || { cat "$output" >&2; fail 'Go fix validation rejected a clean repository'; }
+  run_validation || {
+    cat "$output" >&2
+    fail 'Go fix validation rejected a clean repository'
+  }
   [[ ! -s "$calls" ]] || fail 'Go fix validation must skip the compiler when there are no Go changes'
 
   gofmt -w "$repository/module/alpha/alpha.go" "$repository/module/alpha/alpha_test.go" \
     "$repository/module/beta/beta.go"
-  run_validation || { cat "$output" >&2; fail 'Go fix validation rejected valid formatting changes'; }
+  run_validation || {
+    cat "$output" >&2
+    fail 'Go fix validation rejected valid formatting changes'
+  }
   expected_command='list -mod=readonly -test -export .'
   printf '%s\t%s\n' "$repository/module/alpha" "$expected_command" "$repository/module/beta" "$expected_command" |
     diff -u - <(sort "$calls") || fail 'Go fix validation must compile each changed package once'
