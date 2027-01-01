@@ -17,11 +17,6 @@ on:
         type: boolean
         default: false
         description: "Ignored: this entrypoint never exports or applies signed fixes."
-      validate-applied-go-fixes:
-        required: false
-        type: boolean
-        default: false
-        description: "Compile the Go packages and tests touched by formatting before exporting the patch. A compile error stops the patch export."
       working-directory:
         required: false
         type: string
@@ -80,10 +75,9 @@ on:
 #     Pull-request and merge-queue runs keep a shared group, so a superseded run still
 #     cancels. test-validate-go-default-branch-concurrency.sh guards this.
 #
-# Adding a discriminator only ever splits groups further; it cannot merge two that were
-# separate, so this direction of change cannot reintroduce #587.
+# Include the inputs that change behavior so calls with different configurations can finish independently.
 concurrency:
-  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.validate-applied-go-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 permissions: {}
 jobs:
@@ -584,11 +578,8 @@ jobs:
           done <<< "$packages"
           exit "$status"
       # The linter can type-check before applying an edit that makes a package invalid.
-      # Pilot the compile check on KSail's required pull-request workflow, which has no caller inputs.
       - name: Validate applied Go fixes
         id: validate-go-fixes
-        if: >-
-          ${{ inputs.validate-applied-go-fixes == true || (github.repository == 'devantler-tech/ksail' && github.event_name == 'pull_request' && toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')) }}
         working-directory: .
         shell: bash
         run: |

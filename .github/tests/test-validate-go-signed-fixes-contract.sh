@@ -3,7 +3,7 @@
 
 # Verify the triggering head regardless of patch production. Eligible patches use unique
 # artifacts and run through isolated writers in sequence. Any failed writer blocks its
-# successors. Go lint fixes in scope must compile before export. Read-only validation rejects a dirty tree.
+# successors. Go lint fixes must compile before export. Read-only validation rejects a dirty tree.
 
 set -euo pipefail
 
@@ -30,11 +30,13 @@ input='.["on"].workflow_call.inputs."apply-signed-fixes"'
 [[ "$(yq -r "${input}.default" "$workflow")" == "true" ]] ||
   fail "apply-signed-fixes must default to true; signed auto-fix commits are the shipped state (#1075)"
 
-validation_input='.["on"].workflow_call.inputs."validate-applied-go-fixes"'
-[[ "$(yq -r "${validation_input}.type" "$workflow")" == boolean ]] ||
-  fail 'validate-applied-go-fixes must be a boolean workflow_call input'
-[[ "$(yq -o=json -I=0 "${validation_input}.default" "$workflow")" == false ]] ||
-  fail 'validate-applied-go-fixes must default to boolean false'
+readonly_workflow=.github/workflows/validate-go-project-readonly.yaml
+for entrypoint in "$workflow" "$readonly_workflow" .github/workflows/validate-go-project-ci.yaml; do
+  [[ "$(yq -r '.["on"].workflow_call.inputs | has("validate-applied-go-fixes")' "$entrypoint")" == false ]] ||
+    fail "$entrypoint must omit the validate-applied-go-fixes workflow input"
+  [[ "$(yq -r '.concurrency.group // ""' "$entrypoint")" != *validate-applied-go-fixes* ]] ||
+    fail "$entrypoint must omit the retired validation input from the concurrency group"
+done
 
 # The one decision every gate below reads. The org-required direct run has no `inputs` context at
 # all, so a gate written on the input alone can never enable that run; it is recognised by its own
@@ -57,10 +59,9 @@ flag_off_go='.jobs."test-validate-go-project"'
 [[ "$(yq -r "${flag_off_go}.with.\"apply-signed-fixes\"" "$ci_workflow")" == "false" ]] ||
   fail "CI must instantiate apply-signed-fixes=false against the clean Go fixture; with the default on, the read-only arm only exists if a self-test opts out"
 
-[[ "$(yq -o=json -I=0 "${flag_on}.with.\"validate-applied-go-fixes\"" "$ci_workflow")" == true ]] ||
-  fail 'the hosted signed-fixes self-test must opt in to validation with boolean true'
-[[ "$(yq -r "${flag_off_go}.with | has(\"validate-applied-go-fixes\")" "$ci_workflow")" == false ]] ||
-  fail 'the hosted read-only self-test must exercise the default by omitting validate-applied-go-fixes'
+obsolete_callers="$(yq -r '.jobs | to_entries[] | select(.value.with | has("validate-applied-go-fixes")) | .key' "$ci_workflow")"
+[[ -z "$obsolete_callers" ]] ||
+  fail "CI callers must omit validate-applied-go-fixes: $obsolete_callers"
 
 grep -Eq '^\|[[:blank:]]+`apply-signed-fixes`[[:blank:]]+\|[[:blank:]]+Input \(boolean\)[[:blank:]]+\|[[:blank:]]+`true`[[:blank:]]+\|' "$readme" ||
   fail "README Validate Go Project inputs must document apply-signed-fixes default true"
@@ -138,28 +139,21 @@ done
 
 # A fixer can introduce a compiler error after the linter has checked the original source.
 lint_steps='.jobs."golangci-lint".steps'
-lint_order="$(yq -r "${lint_steps}[] | select(.id == \"golangci-lint\" or .id == \"gosec-by-package\" or .id == \"validate-go-fixes\" or .id == \"fixes\") | .id" "$workflow")"
-[[ "$lint_order" == $'golangci-lint\ngosec-by-package\nvalidate-go-fixes\nfixes' ]] ||
-  fail 'Go fix validation must run after both lint steps and before fix export'
-validate_step="$(yq -r "${lint_steps}[] | select(.id == \"validate-go-fixes\")" "$workflow")"
-[[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
-"$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
-  fail 'Go fix validation must run in Bash from the repository root'
-expected_validation_if="$(
-  cat <<'EXPRESSION'
-${{ inputs.validate-applied-go-fixes == true
-|| (github.repository == 'devantler-tech/ksail'
-&& github.event_name == 'pull_request'
-&& toJSON(inputs) == '{}'
-&& contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')) }}
-EXPRESSION
-)"
-validation_if="$(yq -r '.if' <<<"$validate_step")"
-[[ "${validation_if//$'\n'/ }" == "${expected_validation_if//$'\n'/ }" ]] ||
-  fail 'Go fix validation must require explicit opt-in or an input-free KSail pull request using the required workflow, with implicit success checking'
-[[ "$(yq -o=json -I=0 '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
-  fail 'Go fix validation must block export on failure'
-validate_run="$(yq -r '.run // ""' <<<"$validate_step")"
+validate_selector="${lint_steps}[] | select(.id == \"validate-go-fixes\")"
+for entrypoint in "$workflow" "$readonly_workflow"; do
+  lint_order="$(yq -r "${lint_steps}[] | select(.id == \"golangci-lint\" or .id == \"gosec-by-package\" or .id == \"validate-go-fixes\" or .id == \"fixes\") | .id" "$entrypoint")"
+  [[ "$lint_order" == $'golangci-lint\ngosec-by-package\nvalidate-go-fixes\nfixes' ]] ||
+    fail "$entrypoint must run Go fix validation after both lint steps and before patch preparation"
+  validate_step="$(yq -r "$validate_selector" "$entrypoint")"
+  [[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
+  "$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
+    fail "$entrypoint must run Go fix validation in Bash from the repository root"
+  [[ "$(yq -r 'has("if")' <<<"$validate_step")" == false ]] ||
+    fail "$entrypoint must leave Go fix validation on implicit success checking"
+  [[ "$(yq -o=json -I=0 '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
+    fail "$entrypoint must block patch export when Go fix validation fails"
+done
+validate_run="$(yq -r "${validate_selector} | .run // \"\"" "$workflow")"
 [[ -n "$validate_run" ]] || fail 'Go fix validation must have an inline run block'
 
 (
