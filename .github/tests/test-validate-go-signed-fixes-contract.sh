@@ -145,7 +145,8 @@ validate_step="$(yq -r "${lint_steps}[] | select(.id == \"validate-go-fixes\")" 
 [[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
 "$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
   fail 'Go fix validation must run in Bash from the repository root'
-expected_validation_if="$(cat <<'EXPRESSION'
+expected_validation_if="$(
+  cat <<'EXPRESSION'
 ${{ inputs.validate-applied-go-fixes == true
 || (github.repository == 'devantler-tech/ksail'
 && github.event_name == 'pull_request'
