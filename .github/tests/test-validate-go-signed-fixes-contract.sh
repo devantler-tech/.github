@@ -3,7 +3,7 @@
 
 # Verify the triggering head regardless of patch production. Eligible patches use unique
 # artifacts and run through isolated writers in sequence. Any failed writer blocks its
-# successors. Read-only validation rejects a dirty tree.
+# successors. Opted-in Go lint fixes must compile before export. Read-only validation rejects a dirty tree.
 
 set -euo pipefail
 
@@ -30,6 +30,12 @@ input='.["on"].workflow_call.inputs."apply-signed-fixes"'
 [[ "$(yq -r "${input}.default" "$workflow")" == "true" ]] ||
   fail "apply-signed-fixes must default to true; signed auto-fix commits are the shipped state (#1075)"
 
+validation_input='.["on"].workflow_call.inputs."validate-applied-go-fixes"'
+[[ "$(yq -r "${validation_input}.type" "$workflow")" == boolean ]] ||
+  fail 'validate-applied-go-fixes must be a boolean workflow_call input'
+[[ "$(yq -o=json -I=0 "${validation_input}.default" "$workflow")" == false ]] ||
+  fail 'validate-applied-go-fixes must default to boolean false'
+
 # The one decision every gate below reads. The org-required direct run has no `inputs` context at
 # all, so a gate written on the input alone can never enable that run; it is recognised by its own
 # workflow ref instead (a called workflow inherits the CALLER's ref -- measured on
@@ -50,6 +56,11 @@ flag_on='.jobs."test-validate-go-project-apply-signed-fixes"'
 flag_off_go='.jobs."test-validate-go-project"'
 [[ "$(yq -r "${flag_off_go}.with.\"apply-signed-fixes\"" "$ci_workflow")" == "false" ]] ||
   fail "CI must instantiate apply-signed-fixes=false against the clean Go fixture; with the default on, the read-only arm only exists if a self-test opts out"
+
+[[ "$(yq -o=json -I=0 "${flag_on}.with.\"validate-applied-go-fixes\"" "$ci_workflow")" == true ]] ||
+  fail 'the hosted signed-fixes self-test must opt in to validation with boolean true'
+[[ "$(yq -r "${flag_off_go}.with | has(\"validate-applied-go-fixes\")" "$ci_workflow")" == false ]] ||
+  fail 'the hosted read-only self-test must exercise the default by omitting validate-applied-go-fixes'
 
 grep -Eq '^\|[[:blank:]]+`apply-signed-fixes`[[:blank:]]+\|[[:blank:]]+Input \(boolean\)[[:blank:]]+\|[[:blank:]]+`true`[[:blank:]]+\|' "$readme" ||
   fail "README Validate Go Project inputs must document apply-signed-fixes default true"
@@ -124,6 +135,98 @@ for job in tidy golangci-lint lint; do
   fi
   rm -rf "$fixture"
 done
+
+# A fixer can introduce a compiler error after the linter has checked the original source.
+lint_steps='.jobs."golangci-lint".steps'
+lint_order="$(yq -r "${lint_steps}[] | select(.id == \"golangci-lint\" or .id == \"gosec-by-package\" or .id == \"validate-go-fixes\" or .id == \"fixes\") | .id" "$workflow")"
+[[ "$lint_order" == $'golangci-lint\ngosec-by-package\nvalidate-go-fixes\nfixes' ]] ||
+  fail 'Go fix validation must run after both lint steps and before fix export'
+validate_step="$(yq -r "${lint_steps}[] | select(.id == \"validate-go-fixes\")" "$workflow")"
+[[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
+"$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
+  fail 'Go fix validation must run in Bash from the repository root'
+[[ "$(yq -r '.if' <<<"$validate_step")" == '${{ inputs.validate-applied-go-fixes }}' ]] ||
+  fail 'Go fix validation must use the exact opt-in guard with implicit success checking'
+[[ "$(yq -o=json -I=0 '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
+  fail 'Go fix validation must block export on failure'
+validate_run="$(yq -r '.run // ""' <<<"$validate_step")"
+[[ -n "$validate_run" ]] || fail 'Go fix validation must have an inline run block'
+
+(
+  fixture="$(mktemp -d)"
+  trap 'rm -rf "$fixture"' EXIT
+  repository="$fixture/repository"
+  calls="$fixture/go-calls"
+  output="$fixture/validation.log"
+  mkdir -p "$fixture/bin" "$repository/module/alpha" "$repository/module/beta"
+  real_go="$(command -v go)" || fail 'Go is required to exercise fix validation'
+  cat >"$fixture/bin/go" <<'GO_WRAPPER'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\t%s\n' "$PWD" "$*" >>"$GO_VALIDATION_CALLS"
+exec "$GO_VALIDATION_REAL_GO" "$@"
+GO_WRAPPER
+  chmod +x "$fixture/bin/go"
+
+  printf 'module example.invalid/fixes\n\ngo 1.22\n' >"$repository/module/go.mod"
+  printf 'package alpha\n\nconst value=1\n' >"$repository/module/alpha/alpha.go"
+  printf 'package beta\n\nconst value=2\n' >"$repository/module/beta/beta.go"
+  printf 'package alpha\n\nfunc fixtureValue() int {return 1}\n' >"$repository/module/alpha/alpha_test.go"
+  git -C "$repository" init -q
+  git -C "$repository" config user.email test@example.invalid
+  git -C "$repository" config user.name test
+  git -C "$repository" config commit.gpgsign false
+  git -C "$repository" add module
+  git -C "$repository" commit -qm base
+
+  run_validation() {
+    (
+      cd "$repository" || exit 1
+      PATH="$fixture/bin:$PATH" GO_VALIDATION_CALLS="$calls" GO_VALIDATION_REAL_GO="$real_go" \
+        GOENV=off GOFLAGS='' GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOWORK=off \
+        bash -euo pipefail -c "$validate_run"
+    ) >"$output" 2>&1
+  }
+
+  : >"$calls"
+  run_validation || {
+    cat "$output" >&2
+    fail 'Go fix validation rejected a clean repository'
+  }
+  [[ ! -s "$calls" ]] || fail 'Go fix validation must skip the compiler when there are no Go changes'
+
+  gofmt -w "$repository/module/alpha/alpha.go" "$repository/module/alpha/alpha_test.go" \
+    "$repository/module/beta/beta.go"
+  run_validation || {
+    cat "$output" >&2
+    fail 'Go fix validation rejected valid formatting changes'
+  }
+  expected_command='list -mod=readonly -test -export .'
+  printf '%s\t%s\n' "$repository/module/alpha" "$expected_command" "$repository/module/beta" "$expected_command" |
+    diff -u - <(sort "$calls") || fail 'Go fix validation must compile each changed package once'
+
+  git -C "$repository" restore -- module/alpha/alpha.go module/alpha/alpha_test.go module/beta/beta.go
+  cat >"$repository/module/alpha/alpha_test.go" <<'BROKEN_GO'
+package alpha
+
+func fixtureValue() int {
+	value := 1
+	value := 2
+	return value
+}
+BROKEN_GO
+  : >"$calls"
+  if run_validation; then
+    fail 'Go fix validation accepted a duplicate short declaration in a changed test file'
+  fi
+  [[ "$(cat "$calls")" == "$repository/module/alpha"$'\t'"$expected_command" ]] ||
+    fail 'Go fix validation must compile the package even when only a test file changed'
+  grep -Eq 'alpha_test\.go:[0-9]+:[0-9]+: no new variables on left side of :=' "$output" || {
+    cat "$output" >&2
+    fail 'Go fix validation must surface the duplicate short declaration compiler error'
+  }
+)
+echo 'PASS: Go fix validation skips clean trees, compiles changed packages, and blocks invalid fixes before export'
 
 # Replacement runs must verify the head even when every producer reports no patch.
 verify='.jobs."verify-fix-head"'
