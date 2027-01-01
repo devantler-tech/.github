@@ -1053,6 +1053,7 @@ jobs:
     with:
       pr-owner: ${{ github.event.pull_request.user.login }} # optional
       apply-signed-fixes: false
+      validate-applied-go-fixes: true # opt in to compiling formatter changes
 ```
 
 > **Note:** The calling workflow must grant `code-quality: write` so coverage can be uploaded to GitHub Code Quality. Coverage requires the repo's **Code Quality** to be enabled (_Settings → Code quality_).
@@ -1065,6 +1066,7 @@ jobs:
 |---------------------------|-----------------|---------|----------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `pr-owner`                | Input (string)  | -       | No       | Pull request author login. Signed fixes exclude exactly dependabot[bot], dependabot, renovate[bot], renovatebot and renovate                                                                                                                                                                                                                                                                                                                              |
 | `apply-signed-fixes`      | Input (boolean) | `true`  | No       | Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit (on by default; the org-required direct run is opted in by its workflow ref). Pass false to keep a caller read-only. Forks, Dependabot/Renovate branches and non-PR events are always read-only and fail with their diff if changes remain; other same-repository automation branches (release, bot-authored) do receive fixer commits like any contributor branch |
+| `validate-applied-go-fixes` | Input (boolean) | `false` | No      | Compile the Go packages and tests touched by formatting. A compile error stops the patch export. |
 | `working-directory`       | Input (string)  | `""`    | No       | Tracked module directory. Empty called inputs select the root; input-free required runs prefer a tracked root module, otherwise the sole tracked nested module. Unsafe or ambiguous selection fails.                                                                                                                                                                                                                                                      |
 | `enable-test-parallelism` | Input (boolean) | `false` | No       | Opt in to bounded Go test workers in both Test and race/atomic Coverage.                                                                                                                                                                                                                                                                                                                                                                                  |
 | `test-parallelism`        | Input (number)  | `8`     | No       | Worker count from 1 through 8; used only when the parallelism opt-in is true.                                                                                                                                                                                                                                                                                                                                                                             |
@@ -1073,6 +1075,9 @@ jobs:
 | `measure-disk-usage`      | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup and Go results stay unchanged.                                                                                                                                                                                                                                                                                                                        |
 | `manual-workflow-fixes`   | Input (boolean) | `false` | No       | Opt in to complete workflow-file patches for manual application, including after lint errors; existing upload eligibility still applies                                                                                                                                                                                                                                                                                                                   |
 | `test-default-branch`     | Input (boolean) | `true`  | No       | Run the Go test suite on every default-branch run, not just when the diff touched a Go file. On by default: a test can take a non-Go file as its subject, so a diff-only gate leaves the default branch reporting green over a suite it never ran. Set to `false` to accept a default branch that can report green without the suite having run                                                                                                           |
+
+The compile check is available to reusable callers during the trial. The input-free
+organization-required workflow will be tested during the [rollout](https://github.com/devantler-tech/.github/issues/1516).
 
 #### Bounded Go test workers
 
@@ -1201,6 +1206,7 @@ generator and regenerate it; CI checks the complete projection and credential bo
 | `minimum-free-disk-gib`   | Input (number)  | `64`    | No       | Keep the preinstalled toolchains when at least this many GiB (1–1024) are measured free. Low or unknown capacity removes them; 1024 does so below 1 TiB free. |
 | `measure-disk-usage`      | Input (boolean) | `false` | No       | Record sampled filesystem headroom around cleanup and during build, test and race coverage; cleanup is unchanged                                              |
 | `apply-signed-fixes`      | Input (boolean) | `false` | No       | Ignored: signed fixes are always disabled                                                                                                                     |
+| `validate-applied-go-fixes` | Input (boolean) | `false` | No      | Compile the Go packages and tests touched by formatting before exporting any patch. |
 | `manual-workflow-fixes`   | Input (boolean) | `false` | No       | Prepare workflow-file fixes even after lint errors; patch upload is disabled and lint errors still fail                                                       |
 | `test-default-branch`     | Input (boolean) | `true`  | No       | Run the suite on default-branch invocations                                                                                                                   |
 
@@ -1232,6 +1238,7 @@ use `validate-go-project.yaml`.
 |---------------------------|-----------------|---------|----------|---------------------------------------------------------------------------|
 | `pr-owner`                | Input (string)  | -       | No       | Preserved production input                                                |
 | `apply-signed-fixes`      | Input (boolean) | `true`  | No       | Preserved production input; the CI caller passes `false`                  |
+| `validate-applied-go-fixes` | Input (boolean) | `false` | No      | Preserved production input for the interface check. |
 | `working-directory`       | Input (string)  | `""`    | No       | Preserved production input; the CI caller passes `""`, so no job executes |
 | `enable-test-parallelism` | Input (boolean) | `false` | No       | Preserved production input                                                |
 | `test-parallelism`        | Input (number)  | `8`     | No       | Preserved production input                                                |

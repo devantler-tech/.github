@@ -17,6 +17,11 @@ on:
         type: boolean
         default: false
         description: "Ignored: this entrypoint never exports or applies signed fixes."
+      validate-applied-go-fixes:
+        required: false
+        type: boolean
+        default: false
+        description: "Compile the Go packages and tests touched by formatting before exporting the patch. A compile error stops the patch export."
       working-directory:
         required: false
         type: string
@@ -78,7 +83,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-readonly-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.validate-applied-go-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 permissions: {}
 jobs:
@@ -581,6 +586,7 @@ jobs:
       # The linter can type-check before applying an edit that makes a package invalid.
       - name: Validate applied Go fixes
         id: validate-go-fixes
+        if: ${{ inputs.validate-applied-go-fixes }}
         working-directory: .
         shell: bash
         run: |

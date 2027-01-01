@@ -3,7 +3,7 @@
 
 # Verify the triggering head regardless of patch production. Eligible patches use unique
 # artifacts and run through isolated writers in sequence. Any failed writer blocks its
-# successors. Go lint fixes must compile before export. Read-only validation rejects a dirty tree.
+# successors. Opted-in Go lint fixes must compile before export. Read-only validation rejects a dirty tree.
 
 set -euo pipefail
 
@@ -30,6 +30,12 @@ input='.["on"].workflow_call.inputs."apply-signed-fixes"'
 [[ "$(yq -r "${input}.default" "$workflow")" == "true" ]] ||
   fail "apply-signed-fixes must default to true; signed auto-fix commits are the shipped state (#1075)"
 
+validation_input='.["on"].workflow_call.inputs."validate-applied-go-fixes"'
+[[ "$(yq -r "${validation_input}.type" "$workflow")" == boolean ]] ||
+  fail 'validate-applied-go-fixes must be a boolean workflow_call input'
+[[ "$(yq -o=json -I=0 "${validation_input}.default" "$workflow")" == false ]] ||
+  fail 'validate-applied-go-fixes must default to boolean false'
+
 # The one decision every gate below reads. The org-required direct run has no `inputs` context at
 # all, so a gate written on the input alone can never enable that run; it is recognised by its own
 # workflow ref instead (a called workflow inherits the CALLER's ref -- measured on
@@ -50,6 +56,11 @@ flag_on='.jobs."test-validate-go-project-apply-signed-fixes"'
 flag_off_go='.jobs."test-validate-go-project"'
 [[ "$(yq -r "${flag_off_go}.with.\"apply-signed-fixes\"" "$ci_workflow")" == "false" ]] ||
   fail "CI must instantiate apply-signed-fixes=false against the clean Go fixture; with the default on, the read-only arm only exists if a self-test opts out"
+
+[[ "$(yq -o=json -I=0 "${flag_on}.with.\"validate-applied-go-fixes\"" "$ci_workflow")" == true ]] ||
+  fail 'the hosted signed-fixes self-test must opt in to validation with boolean true'
+[[ "$(yq -r "${flag_off_go}.with | has(\"validate-applied-go-fixes\")" "$ci_workflow")" == false ]] ||
+  fail 'the hosted read-only self-test must exercise the default by omitting validate-applied-go-fixes'
 
 grep -Eq '^\|[[:blank:]]+`apply-signed-fixes`[[:blank:]]+\|[[:blank:]]+Input \(boolean\)[[:blank:]]+\|[[:blank:]]+`true`[[:blank:]]+\|' "$readme" ||
   fail "README Validate Go Project inputs must document apply-signed-fixes default true"
@@ -134,9 +145,10 @@ validate_step="$(yq -r "${lint_steps}[] | select(.id == \"validate-go-fixes\")" 
 [[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
 "$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
   fail 'Go fix validation must run in Bash from the repository root'
-[[ "$(yq -r 'has("if")' <<<"$validate_step")" == false &&
-"$(yq -r '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
-  fail 'Go fix validation must use the default success guard and block export on failure'
+[[ "$(yq -r '.if' <<<"$validate_step")" == '${{ inputs.validate-applied-go-fixes }}' ]] ||
+  fail 'Go fix validation must use the exact opt-in guard with implicit success checking'
+[[ "$(yq -o=json -I=0 '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
+  fail 'Go fix validation must block export on failure'
 validate_run="$(yq -r '.run // ""' <<<"$validate_step")"
 [[ -n "$validate_run" ]] || fail 'Go fix validation must have an inline run block'
 

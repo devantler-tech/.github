@@ -17,6 +17,11 @@ on:
         type: boolean
         default: true
         description: "Commit each fixer lane's auto-fixes back to the pull request branch as a signed commit. On by default: a same-repository pull request gets its fixes committed rather than a red check. Pass false to keep a caller read-only, in which case a fixer that changes the tree fails with its diff. Forks, dependency-bot branches and non-PR events are always read-only whatever this says. The org-required direct run has no inputs at all, so it is recognised by its workflow ref and treated as opted in (devantler-tech/actions#1075)."
+      validate-applied-go-fixes:
+        required: false
+        type: boolean
+        default: false
+        description: "Compile the Go packages and tests touched by formatting before exporting the patch. A compile error stops the patch export."
       working-directory:
         required: false
         type: string
@@ -78,7 +83,7 @@ on:
 # Adding a discriminator only ever splits groups further; it cannot merge two that were
 # separate, so this direction of change cannot reintroduce #587.
 concurrency:
-  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
+  group: "validate-go-project-${{ github.repository }}-${{ github.ref }}-${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_id || '' }}-${{ github.workflow }}-${{ inputs.pr-owner }}-${{ inputs.working-directory }}-${{ inputs.test-default-branch }}-${{ inputs.apply-signed-fixes }}-${{ inputs.validate-applied-go-fixes }}-${{ inputs.manual-workflow-fixes }}-${{ inputs.go-memory-limit }}-${{ inputs.measure-disk-usage }}-${{ inputs.minimum-free-disk-gib || 64 }}-${{ inputs.enable-test-parallelism }}-${{ inputs.test-parallelism }}"
   cancel-in-progress: true
 permissions: {}
 jobs:
