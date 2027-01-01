@@ -295,14 +295,14 @@ build_fixture "$transport"
 mkdir -p "$transport/bin" "$transport/graphql"
 yq '.spec.forProvider *= {"allowAutoMerge": true, "allowRebaseMerge": false, "allowUpdateBranch": true, "deleteBranchOnMerge": true,
   "mergeCommitTitle": "MERGE_MESSAGE", "mergeCommitMessage": "PR_TITLE",
-  "squashMergeCommitTitle": "COMMIT_OR_PR_TITLE", "squashMergeCommitMessage": "COMMIT_MESSAGES"}' \
+  "squashMergeCommitTitle": "PR_TITLE", "squashMergeCommitMessage": "COMMIT_MESSAGES"}' \
   "$transport/render.yaml" >"$transport/render.new"
 mv "$transport/render.new" "$transport/render.yaml"
 for file in "$transport"/live/*.json; do
   jq '. + {node_id: ("R_" + .name), full_name: ("devantler-tech/" + .name),
     allow_auto_merge: true, allow_rebase_merge: false, allow_update_branch: true,
     delete_branch_on_merge: true, merge_commit_title: "MERGE_MESSAGE", merge_commit_message: "PR_TITLE",
-    squash_merge_commit_title: "COMMIT_OR_PR_TITLE", squash_merge_commit_message: "COMMIT_MESSAGES"}' "$file" >"$file.new"
+    squash_merge_commit_title: "PR_TITLE", squash_merge_commit_message: "COMMIT_MESSAGES"}' "$file" >"$file.new"
   mv "$file.new" "$file"
   jq '{data: {repository: {
     id: .node_id, nameWithOwner: .full_name, isPrivate: .private,
@@ -361,6 +361,15 @@ expect_transport_status() {
 
 expect_transport_status "$transport" 0 "complete REST response"
 [[ ! -e "$transport/graphql-calls" ]] || fail "complete REST data must not query GraphQL"
+
+squash_title_drift="$work/squash-title-drift"
+cp -R "$transport" "$squash_title_drift"
+jq '.squash_merge_commit_title = "COMMIT_OR_PR_TITLE"' \
+  "$squash_title_drift/live/fixture-repo-1.json" >"$squash_title_drift/changed.json"
+mv "$squash_title_drift/changed.json" "$squash_title_drift/live/fixture-repo-1.json"
+expect_transport_status "$squash_title_drift" 1 "repository returns to a commit-based squash title"
+grep -Fq 'DRIFT fixture-repo-1.squashMergeCommitTitle' "$squash_title_drift/stdout" ||
+  fail "squash title drift must name the changed field"
 
 merge_defaults="$work/missing-merge-defaults"
 cp -R "$transport" "$merge_defaults"
