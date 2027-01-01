@@ -146,7 +146,7 @@ for entrypoint in "$workflow" "$readonly_workflow"; do
     fail "$entrypoint must run Go fix validation after both lint steps and before patch preparation"
   validate_step="$(yq -r "$validate_selector" "$entrypoint")"
   [[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
-     "$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
+  "$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
     fail "$entrypoint must run Go fix validation in Bash from the repository root"
   [[ "$(yq -r 'has("if")' <<<"$validate_step")" == false ]] ||
     fail "$entrypoint must leave Go fix validation on implicit success checking"
