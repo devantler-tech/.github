@@ -10,7 +10,7 @@ spec:
     name: bookkeeper
     visibility: public
     archived: false
-    description: "Sends supplier invoices from your mailbox to Numina and drafts the entries for your Stripe payments. Self-hosted with Helm, no AI."
+    description: "Sends supplier invoices from your mailbox to Numina and drafts Stripe payment entries. Install with Homebrew or Helm. No AI."
     homepageUrl: "https://devantler.tech/projects/#bookkeeper-integration"
     hasIssues: true
     topics:
@@ -19,6 +19,7 @@ spec:
         "numina",
         "jmap",
         "helm-chart",
+        "homebrew",
         "go",
         "accounting-automation",
         "invoice-automation",
