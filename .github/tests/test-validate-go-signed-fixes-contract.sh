@@ -3,7 +3,7 @@
 
 # Verify the triggering head regardless of patch production. Eligible patches use unique
 # artifacts and run through isolated writers in sequence. Any failed writer blocks its
-# successors. Opted-in Go lint fixes must compile before export. Read-only validation rejects a dirty tree.
+# successors. Go lint fixes in scope must compile before export. Read-only validation rejects a dirty tree.
 
 set -euo pipefail
 
@@ -145,8 +145,18 @@ validate_step="$(yq -r "${lint_steps}[] | select(.id == \"validate-go-fixes\")" 
 [[ "$(yq -r '.shell' <<<"$validate_step")" == bash &&
 "$(yq -r '.working-directory' <<<"$validate_step")" == . ]] ||
   fail 'Go fix validation must run in Bash from the repository root'
-[[ "$(yq -r '.if' <<<"$validate_step")" == '${{ inputs.validate-applied-go-fixes }}' ]] ||
-  fail 'Go fix validation must use the exact opt-in guard with implicit success checking'
+expected_validation_if="$(
+  cat <<'EXPRESSION'
+${{ inputs.validate-applied-go-fixes == true
+|| (github.repository == 'devantler-tech/ksail'
+&& github.event_name == 'pull_request'
+&& toJSON(inputs) == '{}'
+&& contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')) }}
+EXPRESSION
+)"
+validation_if="$(yq -r '.if' <<<"$validate_step")"
+[[ "${validation_if//$'\n'/ }" == "${expected_validation_if//$'\n'/ }" ]] ||
+  fail 'Go fix validation must require explicit opt-in or an input-free KSail pull request using the required workflow, with implicit success checking'
 [[ "$(yq -o=json -I=0 '."continue-on-error" // false' <<<"$validate_step")" == false ]] ||
   fail 'Go fix validation must block export on failure'
 validate_run="$(yq -r '.run // ""' <<<"$validate_step")"

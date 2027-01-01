@@ -1033,6 +1033,8 @@ separate `dry-run` input for interface checks.
 - **Code Coverage**: Generates a Cobertura report and uploads it to **GitHub Code Quality** (native PR coverage).
 - **Dependency reuse**: The read-only `golangci-lint` job can reuse a module archive for the same operating system, architecture and module on both main and pull requests. Every module restore checks the actual matched key before a tool or writer can use it; a foreign or malformed match is discarded. The default-branch Test job remains the only module-cache writer and starts from an exact dependency key, preventing saved archives from accumulating retired modules. Go still checks requested module versions and checksums.
 
+The organisation-required pull request workflow on KSail pilots the formatter compile check without caller inputs. Reusable callers still opt in with `validate-applied-go-fixes`. The [rollout issue](https://github.com/devantler-tech/.github/issues/1516) tracks the pilot and removal of the temporary flag.
+
 #### Usage
 
 This example disables fixer commits. No App secret is needed either way: the signed-fix jobs get

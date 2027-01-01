@@ -584,9 +584,11 @@ jobs:
           done <<< "$packages"
           exit "$status"
       # The linter can type-check before applying an edit that makes a package invalid.
+      # Pilot the compile check on KSail's required pull-request workflow, which has no caller inputs.
       - name: Validate applied Go fixes
         id: validate-go-fixes
-        if: ${{ inputs.validate-applied-go-fixes }}
+        if: >-
+          ${{ inputs.validate-applied-go-fixes == true || (github.repository == 'devantler-tech/ksail' && github.event_name == 'pull_request' && toJSON(inputs) == '{}' && contains(github.workflow_ref, '/.github/workflows/validate-go-project.yaml@')) }}
         working-directory: .
         shell: bash
         run: |
