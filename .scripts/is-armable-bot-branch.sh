@@ -8,6 +8,7 @@
 #
 # Skill updates are left out on purpose: they change what every agent is told to do, so each one is
 # read before it merges (devantler-tech/monorepo#2614).
+# Agent Plugins release PRs also need a review before they can publish a marketplace version (#1527).
 #
 # This separates the two kinds of work. It is not a boundary against a writer who picks a
 # programmed branch name on purpose: such a writer can already merge with the same token.
@@ -25,8 +26,7 @@ repository="$1" author="$2" branch="$3" cross_repository="$4"
 [[ "$author" =~ ^(app/botantler-[12]|botantler-[12]\[bot\])$ ]] || exit 0
 [[ "$cross_repository" == false ]] || exit 1
 case "$repository:$branch" in
-devantler-tech/homebrew-tap:bump-?*) exit 0 ;;                         # Cask bumps
-devantler-tech/agent-plugins:release-please--branches--main) exit 0 ;; # release pull request
+devantler-tech/homebrew-tap:bump-?*) exit 0 ;; # Cask bumps
 esac
 case "$branch" in
 chore/template-sync_?*) exit 0 ;; # template sync

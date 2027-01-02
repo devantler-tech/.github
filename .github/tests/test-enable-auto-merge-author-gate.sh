@@ -483,11 +483,12 @@ expect_branch() {
   fi
 }
 for app in 'app/botantler-1' 'app/botantler-2' 'botantler-1[bot]' 'botantler-2[bot]'; do
-  # Programmed updaters keep working.
+  # Cask bumps, template sync and website news remain eligible.
   expect_branch 0 devantler-tech/homebrew-tap "$app" bump-ksail-7.302.2 false
-  expect_branch 0 devantler-tech/agent-plugins "$app" release-please--branches--main false
   expect_branch 0 devantler-tech/wedding-app "$app" chore/template-sync_598dcd0 false
   expect_branch 0 devantler-tech/wedding-app "$app" chore/website-news false
+  # Agent Plugins releases require independent review.
+  expect_branch 1 devantler-tech/agent-plugins "$app" release-please--branches--main false
   # A skill update is somebody else's instructions to our agents, so it needs a review first.
   expect_branch 1 devantler-tech/agent-plugins "$app" deps/agent-skills-update-agentic-engineering-unslop false
   expect_branch 1 devantler-tech/platform "$app" deps/agent-skills-update false
