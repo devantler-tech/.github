@@ -14,6 +14,7 @@ spec:
     visibility: public
     archived: false
     description: "Experimental: finds the model and reasoning level that give proven work from coding agents on kagent."
+    homepageUrl: "https://github.com/devantler-tech/kturbine#try-it-locally"
     hasIssues: true
     topics: ["kagent", "coding-agents", "model-evaluation"]
   providerConfigRef:
