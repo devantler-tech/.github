@@ -26,7 +26,7 @@ repository="$1" author="$2" branch="$3" cross_repository="$4"
 [[ "$author" =~ ^(app/botantler-[12]|botantler-[12]\[bot\])$ ]] || exit 0
 [[ "$cross_repository" == false ]] || exit 1
 case "$repository:$branch" in
-devantler-tech/homebrew-tap:bump-?*) exit 0 ;;                         # Cask bumps
+devantler-tech/homebrew-tap:bump-?*) exit 0 ;; # Cask bumps
 esac
 case "$branch" in
 chore/template-sync_?*) exit 0 ;; # template sync
