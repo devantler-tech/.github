@@ -1,0 +1,34 @@
+# KTurbine's token may push branches in its test repository, and the same right
+# makes tags and with them releases (#1421). The organization's rule lets the
+# release Apps through, and KTurbine's token comes from one of them. So nobody
+# may make a version tag here during the trial, and there is no bypass.
+#
+# This also stops the repository's own releases. How to lift it after the trial
+# (devantler-tech/kturbine#3): set enforcement to disabled here and in
+# tests/kturbine-trial-tag-ruleset.sh, and remove the token's policy unless
+# KTurbine goes on. Remove this file only after that is live: removing it alone
+# would leave the rule in force on GitHub.
+apiVersion: repo.github.m.upbound.io/v1alpha1
+kind: RepositoryRuleset
+metadata:
+  name: provider-umami-forbid-version-tags
+spec:
+  managementPolicies:
+    - Observe
+    - Create
+    - Update
+    - LateInitialize
+  forProvider:
+    repository: provider-umami
+    name: Forbid version tags (KTurbine trial)
+    target: tag
+    enforcement: active
+    conditions:
+      - refName:
+          - include: ["refs/tags/v*", "refs/tags/v*/**/*"]
+            exclude: []
+    rules:
+      - creation: true
+  providerConfigRef:
+    kind: ProviderConfig
+    name: default
