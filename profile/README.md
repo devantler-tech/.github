@@ -6,7 +6,7 @@ Tools with public source code for running Kubernetes and working with AI agents,
 
 | Project                                                                      | What it does                                                                                               | Start here                                                                                   |
 |------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| **[KSail](https://github.com/devantler-tech/ksail)**                         | Creates and runs Kubernetes clusters, locally or in the cloud, from one tool.                              | [Quickstart](https://ksail.devantler.tech/start/quickstart/)                                 |
+| **[KSail](https://github.com/devantler-tech/ksail)**                         | Creates and runs Kubernetes clusters, locally or in the cloud. For you and your AI agents.                 | [Quickstart](https://ksail.devantler.tech/start/quickstart/)                                 |
 | **[Agent Plugins](https://github.com/devantler-tech/agent-plugins)**         | Teaches VS Code, GitHub Copilot CLI and Claude Code new skills, and connects them to tools.                | [Install](https://github.com/devantler-tech/agent-plugins#start-here)                        |
 | **[Platform Template](https://github.com/devantler-tech/platform-template)** | Sets up your own Kubernetes platform on Hetzner Cloud, managed through Git.                                | [What you get](https://github.com/devantler-tech/platform-template#what-you-get)             |
 | **[Platform](https://github.com/devantler-tech/platform)**                   | The live platform behind our own services, shared as a reference.                                          | [How it is built](https://github.com/devantler-tech/platform/blob/main/docs/architecture.md) |
@@ -17,8 +17,9 @@ Tools with public source code for running Kubernetes and working with AI agents,
 
 ## Custom software
 
-Need to replace a manual step or connect two systems?
-[See Devantler Tech's fixed-price web apps and integrations](https://devantler.tech/#services).
+**Open for new projects.** We build websites, web apps and integrations for businesses and private customers at a fixed price,
+and can host and maintain them afterwards. [See the services and prices](https://devantler.tech/#services) or
+[get in touch](https://devantler.tech/#contact). The first conversation is free.
 
 ## Follow the work
 
